@@ -150,9 +150,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.sonar/cache
-          key: ${{ runner.os }}-sonar-scanner-12.1.0
+          key: ${{ runner.os }}-sonar-tool-12.1.0
           restore-keys: |
-            ${{ runner.os }}-sonar-scanner-
+            ${{ runner.os }}-sonar-tool-
 
       - name: Download test and coverage artifacts
         uses: actions/download-artifact@v8
@@ -161,12 +161,14 @@ jobs:
           path: TestResults
 
       - name: Install SonarScanner for .NET
+        env:
+          CACHE_HIT: ${{ steps.cache-sonar.outputs.cache-hit }}
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           $scannerDir = Join-Path $env:USERPROFILE '.sonar/cache/scanner'
           $scannerExe = Join-Path $scannerDir 'dotnet-sonarscanner.exe'
-          if ('${{ steps.cache-sonar.outputs.cache-hit }}' -ne 'true' -or -not (Test-Path $scannerExe)) {
+          if ($env:CACHE_HIT -ne 'true' -or -not (Test-Path $scannerExe)) {
             dotnet tool update dotnet-sonarscanner --version 12.1.0 --tool-path $scannerDir
           }
 
@@ -175,7 +177,7 @@ jobs:
 
       - name: Authenticate with SonarQube Cloud (OIDC)
         id: sonar-auth
-        uses: SonarSource/sonarqube-auth-action@v1.2
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2
         with:
           project-key: liusxml_winrack
           export-env: false
@@ -191,10 +193,12 @@ jobs:
           & $scanner begin `
             /k:"liusxml_winrack" `
             /o:"liusxml" `
+            /d:sonar.token="$env:SONAR_TOKEN" `
             /d:sonar.host.url="https://sonarcloud.io" `
+            /d:sonar.scanner.skipJreProvisioning=true `
             /d:sonar.cs.cobertura.reportsPaths="TestResults/**/*.cobertura.xml" `
             /d:sonar.exclusions=".agents/**,TestResults/**"
 
           dotnet build WinRack.slnx --no-restore --no-incremental -c Release -p:Platform=x64 -m:1 -nr:false
 
-          & $scanner end
+          & $scanner end /d:sonar.token="$env:SONAR_TOKEN"
