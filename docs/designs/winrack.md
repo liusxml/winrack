@@ -36,7 +36,7 @@
 ## Non-Goals
 
 *   **不做旧 `nTrun` 文件兼容与常驻热键弹窗**：不解析 `.ini`/`.nbs` 旧启动器配置，不实现全局热键常驻搜索浮窗。
-*   **不做 MSIX 打包、微软商店上架与商业化收费**：不采用隔断宿主机 `Win + R` 与用户态经典右键的 MSIX 容器，不设付费授权或闭源插件。
+*   **不做 MSIX 打包与微软商店上架**：不采用隔断宿主机 `Win + R` 与用户态经典右键的 MSIX 容器。
 *   **v1 不做原生 STDIO MCP 服务端、异步后台 CLI 与 `NativeAOT` 双运行时**：无头 AI 接入在 v1 聚焦同步 `--json` CLI 与 `SKILL.md`（原生 STDIO MCP 服务端与安全异步任务模型延后至 v1.1）；命令行共享桌面端 `.NET 11` 运行时，不另编独立原生运行时副本；不自动改写外部 AI 客户端或 IDE 私有配置，不内置聊天框。
 *   **v1 不做 Windows 11 现代第一层右键菜单、右键多选及 `PATHEXT` 注册表改写**：v1 仅提供用户态单选经典右键菜单，多文件导入通过界面拖拽完成；Windows `Win + R` 原生解析 `PATH` 中的 `.lnk`/`.url`，禁止向 `HKCU\Environment\PATHEXT` 写入值以免覆盖遮蔽系统级 `.EXE/.CMD/.BAT` 扩展名。
 *   **v1 不做 `vfox` 多项目目录监听与 Shell Profile 自动修改**：不构建跨目录项目列表监听器，不自动改写 `$PROFILE` 或 `.bashrc`，禁止修改 CMD `AutoRun`，不在界面暴露 `use -s`、`upgrade`（Scoop 托管版由 Scoop 升级）与 `exec`。
@@ -225,10 +225,10 @@ Tests:
 *   **Cons**: 单份 `.bak` 会在连续两次操作后丢失初始版本，无法支持多步还原与无头变动溯源；不使用结构化语法树处理 `.vfox.toml` 则无法在保留项目原有注释与其他节配置的前提下增量写入新版工具依赖。
 *   **Reason for Rejection**: 未采纳。保留完整多版本 `snapshots/` 回滚、按角色拆分的 `audit` 日志以及 `VYaml` + `Tomlyn` 保留注释方案，仅删去单机多余的分布式链路追踪，并将跨进程锁调整为固定加锁序与兼容只读查询，以可控复杂度换取变更安全。
 
-### Alternative H: MSIX / 微软商店分发、商用收费或采用 `MIT` / `GPL-3.0`
+### Alternative H: MSIX / 微软商店分发或采用 `MIT` / `GPL-3.0`
 
 *   **Pros**: 商店提供托管分发与代签；`MIT` 简短，`GPL` 强制衍生开源。
-*   **Cons**: MSIX 沙箱隔离阻碍宿主机 `Win + R` 与用户态经典右键集成；上层开源工具壳软件采用封闭收费转化预期微弱且丧失免费签名计划资格；`MIT` 缺少专利保护与反制条款，`GPL` 强传染性影响社区库引用。
+*   **Cons**: MSIX 沙箱隔离阻碍宿主机 `Win + R` 与用户态经典右键集成；`MIT` 缺少专利保护与反制条款，`GPL` 强传染性影响社区库引用。
 *   **Reason for Rejection**: 未采纳。坚持 `Apache-2.0` 纯开源与 Unpackaged 三渠道自由分发，并在首个公开正式发布后申请接入免费开源代码签名。
 
 ## Non-Functional Requirements
