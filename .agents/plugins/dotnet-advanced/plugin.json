@@ -1,0 +1,11 @@
+{
+  "name": "dotnet-advanced",
+  "displayName": ".NET Advanced",
+  "version": "0.2.3",
+  "description": "Advanced .NET and C# skills for niche scenarios that are not part of the core dotnet plugin.",
+  "author": {
+    "name": "Microsoft",
+    "url": "https://github.com/dotnet/skills"
+  },
+  "repository": "https://github.com/dotnet/skills"
+}

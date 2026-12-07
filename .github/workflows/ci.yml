@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+jobs:
+  build-and-test:
+    name: Build & Test (Windows x64)
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up .NET SDK from global.json
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          skip-lts-prepass: true
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Restore solution
+        run: dotnet restore WinRack.slnx
+
+      - name: Build solution (Release x64)
+        run: dotnet build WinRack.slnx --no-restore -c Release -p:Platform=x64 -m:1 -nr:false
+
+      - name: Verify Unpackaged resources.pri output
+        run: |
+          $appOut = 'src/ChonkyBird.WinRack.App/bin/x64/Release/net11.0-windows10.0.26100.0'
+          if (-not (Test-Path "$appOut/resources.pri")) {
+            throw "Missing expected Unpackaged resource index: $appOut/resources.pri"
+          }
+          if (Test-Path "$appOut/WinRack.App.pri") {
+            throw "Unexpected WinRack.App.pri emitted alongside resources.pri"
+          }
+
+      - name: Run Core.Tests with Cobertura coverage
+        run: dotnet test --project tests/ChonkyBird.WinRack.Core.Tests/ChonkyBird.WinRack.Core.Tests.csproj -c Release --no-build --results-directory TestResults/Core -- --coverage --coverage-output-format cobertura --coverage-output core-coverage.cobertura.xml --hangdump --crashdump
+
+      - name: Run Presentation.Tests
+        run: dotnet test --project tests/ChonkyBird.WinRack.Presentation.Tests/ChonkyBird.WinRack.Presentation.Tests.csproj -c Release --no-build --results-directory TestResults/Presentation -- --hangdump --crashdump
+
+      - name: Run Cli.Tests
+        run: dotnet test --project tests/ChonkyBird.WinRack.Cli.Tests/ChonkyBird.WinRack.Cli.Tests.csproj -c Release --no-build --results-directory TestResults/Cli -- --hangdump --crashdump
+
+      - name: Run Architecture.Tests
+        run: dotnet test --project tests/ChonkyBird.WinRack.Architecture.Tests/ChonkyBird.WinRack.Architecture.Tests.csproj -c Release --no-build --results-directory TestResults/Architecture
+
+      - name: Verify Core Cobertura line coverage (>= 80%)
+        run: |
+          $reportPath = 'TestResults/Core/core-coverage.cobertura.xml'
+          if (-not (Test-Path $reportPath)) {
+            $fallback = Get-ChildItem -Path 'TestResults/Core' -Filter '*.cobertura.xml' -Recurse | Select-Object -First 1
+            if (-not $fallback) {
+              throw "Cobertura coverage report not found under TestResults/Core"
+            }
+            $reportPath = $fallback.FullName
+          }
+          [xml]$xml = Get-Content -Path $reportPath -Raw
+          $pkg = $xml.coverage.packages.package | Where-Object { $_.name -match '^ChonkyBird\.WinRack\.Core(\.dll)?$' } | Select-Object -First 1
+          if (-not $pkg) {
+            throw "Package ChonkyBird.WinRack.Core not found in $reportPath"
+          }
+          $pct = [math]::Round([double]::Parse($pkg.'line-rate', [System.Globalization.CultureInfo]::InvariantCulture) * 100.0, 2)
+          Write-Host "ChonkyBird.WinRack.Core line coverage: $pct%"
+          if ($pct -lt 80.0) {
+            throw "Core line coverage $pct% is below required 80% threshold."
+          }
+
+      - name: Upload test and coverage artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-win-x64
+          path: TestResults
+          retention-days: 7
+          if-no-files-found: ignore

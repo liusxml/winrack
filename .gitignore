@@ -1,0 +1,29 @@
+## Build outputs & artifacts
+bin/
+obj/
+artifacts/
+TestResults/
+coverage/
+publish/
+
+## IDEs & Editors
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/extensions.json
+
+## Logs, crash dumps & OS files
+*.log
+*.dmp
+*.tmp
+Thumbs.db
+Desktop.ini
+
+# Local machine-specific agent MCP configs
+.agents/plugins/rider/mcp_config.json

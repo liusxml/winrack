@@ -1,0 +1,11 @@
+{
+  "name": "dotnet",
+  "displayName": ".NET",
+  "version": "0.2.7",
+  "description": "C# language server (LSP) integration for coding agents and high-level .NET development skills.",
+  "author": {
+    "name": "Microsoft",
+    "url": "https://github.com/dotnet/skills"
+  },
+  "repository": "https://github.com/dotnet/skills"
+}

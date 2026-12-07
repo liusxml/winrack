@@ -1,0 +1,12 @@
+{
+  "name": "dotnet-upgrade",
+  "displayName": ".NET Upgrade",
+  "version": "0.1.1",
+  "description": "Skills for migrating and upgrading .NET projects across framework versions, language features, and compatibility targets.",
+  "author": {
+    "name": "Microsoft",
+    "url": "https://github.com/dotnet/skills"
+  },
+  "repository": "https://github.com/dotnet/skills",
+  "disabled": true
+}

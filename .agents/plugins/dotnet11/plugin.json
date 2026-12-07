@@ -1,0 +1,11 @@
+{
+  "name": "dotnet11",
+  "displayName": ".NET 11",
+  "version": "0.1.4",
+  "description": "Skills for .NET 11 APIs and language features.",
+  "author": {
+    "name": "Microsoft",
+    "url": "https://github.com/dotnet/skills"
+  },
+  "repository": "https://github.com/dotnet/skills"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "dotnet-msbuild",
+  "displayName": ".NET MSBuild",
+  "version": "0.1.13",
+  "description": "Comprehensive MSBuild and .NET build skills: failure diagnosis, performance optimization, code quality, and modernization.",
+  "author": {
+    "name": "Microsoft",
+    "url": "https://github.com/dotnet/skills"
+  },
+  "repository": "https://github.com/dotnet/skills",
+  "disabled": true
+}

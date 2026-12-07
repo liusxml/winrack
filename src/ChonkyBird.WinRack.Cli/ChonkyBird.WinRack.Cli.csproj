@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>winrack</AssemblyName>
+    <RootNamespace>ChonkyBird.WinRack.Cli</RootNamespace>
+    <SelfContained>false</SelfContained>
+    <PublishReadyToRun Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ChonkyBird.WinRack.Core\ChonkyBird.WinRack.Core.csproj" />
+  </ItemGroup>
+</Project>

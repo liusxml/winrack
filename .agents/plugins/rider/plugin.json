@@ -1,0 +1,15 @@
+{
+  "name": "rider",
+  "displayName": "Rider MCP",
+  "version": "1.0.0",
+  "description": "Project-level JetBrains Rider built-in MCP Server integration for WinRack: IDE-backed C#/.NET code intelligence, ReSharper diagnostics, semantic refactoring, build/run/test execution, and VCS workflows.",
+  "author": {
+    "name": "chonkybird.com"
+  },
+  "homepage": "https://www.jetbrains.com/help/rider/mcp-server.html",
+  "suggestedPrompts": [
+    "用 Rider 检查 WinRack 当前文件与解决方案的编译错误和 ReSharper 告警",
+    "用 Rider 语义查找指定 C# 类型或方法的全部引用与实现",
+    "通过 Rider 查看当前仓库 Git 状态并执行解决方案构建或单元测试"
+  ]
+}

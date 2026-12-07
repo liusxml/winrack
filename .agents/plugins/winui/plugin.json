@@ -1,0 +1,12 @@
+{
+  "name": "winui",
+  "displayName": "WinUI 3",
+  "version": "0.8.0",
+  "description": "Agents and skills for WinUI 3 app development. Create new WinUI 3 desktop apps, convert from other frameworks to WinUI 3, or add features to existing WinUI 3 applications.",
+  "author": {
+    "name": "Microsoft",
+    "url": "https://github.com/microsoft/winappCli"
+  },
+  "repository": "https://github.com/microsoft/winappCli",
+  "logo": "assets/logo.svg"
+}

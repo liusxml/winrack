@@ -1,0 +1,21 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="ARM64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/ChonkyBird.WinRack.Core/ChonkyBird.WinRack.Core.csproj" />
+    <Project Path="src/ChonkyBird.WinRack.Presentation/ChonkyBird.WinRack.Presentation.csproj" />
+    <Project Path="src/ChonkyBird.WinRack.Cli/ChonkyBird.WinRack.Cli.csproj" />
+    <Project Path="src/ChonkyBird.WinRack.App/ChonkyBird.WinRack.App.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+      <Platform Solution="*|ARM64" Project="ARM64" />
+    </Project>
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ChonkyBird.WinRack.Core.Tests/ChonkyBird.WinRack.Core.Tests.csproj" />
+    <Project Path="tests/ChonkyBird.WinRack.Presentation.Tests/ChonkyBird.WinRack.Presentation.Tests.csproj" />
+    <Project Path="tests/ChonkyBird.WinRack.Cli.Tests/ChonkyBird.WinRack.Cli.Tests.csproj" />
+    <Project Path="tests/ChonkyBird.WinRack.Architecture.Tests/ChonkyBird.WinRack.Architecture.Tests.csproj" />
+  </Folder>
+</Solution>

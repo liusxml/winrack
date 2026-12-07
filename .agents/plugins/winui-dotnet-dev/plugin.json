@@ -1,0 +1,14 @@
+{
+  "name": "winui-dotnet-dev",
+  "displayName": "WinUI 3 & .NET Desktop Dev",
+  "version": "1.2.0",
+  "description": "Project-level WinUI 3, Windows App SDK, and .NET 11 development bundle for WinRack: integrates official Microsoft Learn MCP and NuGet MCP servers with rules, crash diagnostics, and API/package verification skills.",
+  "author": {
+    "name": "chonkybird.com"
+  },
+  "suggestedPrompts": [
+    "用 Microsoft Learn MCP 核对 WinUI 3 / Windows App SDK 2.7 与 .NET 11 官方 API",
+    "用 NuGet MCP 审计 WinRack 依赖安全、最新版本与 Directory.Packages.props 集中版本",
+    "按 winui-crash-diagnostics 排查 WinRack 启动异常、resources.pri 或崩溃转储"
+  ]
+}

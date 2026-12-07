@@ -1,0 +1,29 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.{cs,csx}]
+indent_size = 4
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_prefer_braces = true:warning
+dotnet_sort_system_directives_first = true
+
+[*.{xml,xaml,csproj,props,targets,slnx,manifest,resx,resw,json}]
+indent_size = 2
+
+[*.{cmd,bat,iss}]
+end_of_line = crlf
+
+[obj/**]
+generated_code = true
+dotnet_diagnostic.CS1591.severity = none
+
+[*.g{,.i}.cs]
+generated_code = true
+dotnet_diagnostic.CS1591.severity = none

@@ -1,0 +1,7 @@
+T:System.Runtime.InteropServices.DllImportAttribute;Use [LibraryImport] instead of [DllImport].
+P:System.DateTime.Now;Use injected TimeProvider instead of DateTime.Now.
+P:System.DateTime.UtcNow;Use injected TimeProvider instead of DateTime.UtcNow.
+P:System.DateTimeOffset.Now;Use injected TimeProvider instead of DateTimeOffset.Now.
+P:System.DateTimeOffset.UtcNow;Use injected TimeProvider instead of DateTimeOffset.UtcNow.
+M:System.Type.GetTypeFromProgID(System.String);Use COM source generation ([GeneratedComInterface]) and CoCreateInstance instead of GetTypeFromProgID.
+T:System.Windows.Application;Do not reference WPF System.Windows.Application in WinRack.
