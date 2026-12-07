@@ -18,7 +18,7 @@ Verify WinUI 3, .NET 11, and NuGet dependencies against authoritative first-part
    - Call `microsoft_code_sample_search` (optionally filtering by `language: "csharp"`) for verified code snippets.
    - Call `microsoft_docs_fetch` on a returned Microsoft Learn URL when full article context, signatures, or prerequisites are needed.
    - Fall back to `search_web` (`domain: "learn.microsoft.com"`) or `context7` MCP (`resolve-library-id` / `query-docs`) if the Microsoft Learn MCP server is unavailable.
-2. Filter all findings strictly against root `AGENTS.md` and `BannedSymbols.txt` (prefer WinUI 3 `Microsoft.UI.*` APIs; reject legacy UWP `Windows.UI.*` / `CoreDispatcher` and WPF APIs; keep `Core`, `Presentation`, and `Cli` isolated per `ArchitectureBoundaryTests`).
+2. Filter all findings strictly against root `AGENTS.md` and `BannedSymbols.txt` (prefer WinUI 3 `Microsoft.UI.*` APIs; reject legacy UWP `Windows.UI.Xaml.*` / `CoreDispatcher` and WPF APIs; keep `Core`, `Presentation`, and `Cli` isolated per `ArchitectureBoundaryTests`).
 
 ## 2. Auditing & Upgrading Dependencies (NuGet MCP & `dotnet` CLI)
 

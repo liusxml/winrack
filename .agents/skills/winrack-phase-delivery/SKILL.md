@@ -52,7 +52,7 @@ Run from the `WinRack` repository root (pass `rootFolder` as the active workspac
    - **External fork PR policy**: External fork PRs skip the OIDC `sonarqube` job and are exempt from the pre-merge SonarQube gate; once `Build & Test (Windows x64)` and review pass, a repository admin merges via the ruleset's PR-only bypass, and post-merge `main` CI runs full SonarQube analysis.
 
 ## 6. Squash Merge & Branch Cleanup
-After the branch is up to date with `main`, all required checks are green, all review threads are resolved (`Protect main` ruleset), and the user approves merging:
+After the branch is up to date with `main`, all required checks are green (external fork PRs: see the exemption in section 5), all review threads are resolved (`Protect main` ruleset), and the user approves merging:
 1. Squash-merge and delete the remote branch:
    ```powershell
    gh pr merge <pr> --squash --delete-branch --subject "<type>(<scope>): <imperative summary> (#<pr>)"
