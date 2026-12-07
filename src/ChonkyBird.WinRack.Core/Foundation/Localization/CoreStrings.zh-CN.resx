@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Error_None" xml:space="preserve">
+    <value>操作已成功完成。</value>
+  </data>
+  <data name="Error_ValidationFailed" xml:space="preserve">
+    <value>输入或状态校验失败。</value>
+  </data>
+  <data name="Error_InvalidArguments" xml:space="preserve">
+    <value>命令行参数无效或不完整。</value>
+  </data>
+  <data name="Error_InvalidAlias" xml:space="preserve">
+    <value>快捷指令别名格式不符合要求。</value>
+  </data>
+  <data name="Error_AmbiguousExecutableCandidate" xml:space="preserve">
+    <value>找到多个可执行候选文件，请显式指定目标。</value>
+  </data>
+  <data name="Error_RequiresInteractiveGui" xml:space="preserve">
+    <value>此操作需要在 WinRack 桌面交互界面中执行。</value>
+  </data>
+  <data name="Error_ElevationDenied" xml:space="preserve">
+    <value>管理员提权已被用户取消或拒绝。</value>
+  </data>
+  <data name="Error_SdkManagedByVfox" xml:space="preserve">
+    <value>该运行时 SDK 归属 vfox 管理，请勿通过 Scoop 安装。</value>
+  </data>
+  <data name="Error_SelfUpdateRequiresExternalShell" xml:space="preserve">
+    <value>从 WinRack 自身运行目录执行自更新需要在外部终端中运行。</value>
+  </data>
+  <data name="Error_LockBusy" xml:space="preserve">
+    <value>其他 WinRack 进程正在占用所需的域锁。</value>
+  </data>
+  <data name="Error_AliasShadowed" xml:space="preserve">
+    <value>所请求别名被 PATH 中的已有命令遮蔽。</value>
+  </data>
+  <data name="Error_ReservedCommandConflict" xml:space="preserve">
+    <value>所请求别名与 Windows 系统保留命令冲突。</value>
+  </data>
+  <data name="Error_VfoxNotFound" xml:space="preserve">
+    <value>未能定位 vfox 可执行文件。</value>
+  </data>
+  <data name="Error_VfoxVersionTooOld" xml:space="preserve">
+    <value>当前已安装的 vfox 版本低于最低要求。</value>
+  </data>
+  <data name="Error_DeveloperModeDisabled" xml:space="preserve">
+    <value>Windows 开发者模式尚未开启。</value>
+  </data>
+  <data name="Error_UnsupportedShortcutTarget" xml:space="preserve">
+    <value>不支持所选快捷方式的目标类型。</value>
+  </data>
+  <data name="Error_ProcessTimeout" xml:space="preserve">
+    <value>外部子进程执行超时。</value>
+  </data>
+  <data name="Error_UnsupportedSchemaVersion" xml:space="preserve">
+    <value>配置文件的 Schema 版本高于当前 WinRack 版本支持范围。</value>
+  </data>
+  <data name="Error_ConfigCorrupted" xml:space="preserve">
+    <value>配置文件已损坏，已保留备份以便恢复。</value>
+  </data>
+  <data name="Error_SnapshotConflict" xml:space="preserve">
+    <value>快照目标在生成后被外部修改，存在回滚冲突。</value>
+  </data>
+  <data name="Error_NetworkError" xml:space="preserve">
+    <value>网络请求失败或返回了无效响应。</value>
+  </data>
+  <data name="Error_GeneralError" xml:space="preserve">
+    <value>发生了未预期的错误。</value>
+  </data>
+  <data name="Error_Cancelled" xml:space="preserve">
+    <value>操作已取消。</value>
+  </data>
+  <data name="CliUsageHeader" xml:space="preserve">
+    <value>WinRack CLI - 同步开发环境与快捷启动命令行接口</value>
+  </data>
+  <data name="CliUsageCommands" xml:space="preserve">
+    <value>用法: winrack &lt;command&gt; [--json]&#10;命令:&#10;  env-check [--json]    检查数据根目录、锁目录及基础环境状态&#10;  --version             显示 CLI 版本号&#10;  --help                显示帮助信息</value>
+  </data>
+  <data name="CliEnvCheckTitle" xml:space="preserve">
+    <value>WinRack 环境检查</value>
+  </data>
+  <data name="CliEnvCheckDataRoot" xml:space="preserve">
+    <value>数据根目录</value>
+  </data>
+  <data name="CliEnvCheckMode" xml:space="preserve">
+    <value>目录模式</value>
+  </data>
+  <data name="CliEnvCheckModePortable" xml:space="preserve">
+    <value>便携模式</value>
+  </data>
+  <data name="CliEnvCheckModeCustom" xml:space="preserve">
+    <value>自定义沙箱 (WINRACK_HOME)</value>
+  </data>
+  <data name="CliEnvCheckModeDefault" xml:space="preserve">
+    <value>默认用户目录</value>
+  </data>
+  <data name="CliEnvCheckLocksWritable" xml:space="preserve">
+    <value>锁目录可写</value>
+  </data>
+  <data name="CliEnvCheckLanguage" xml:space="preserve">
+    <value>生效语言</value>
+  </data>
+  <data name="CliEnvCheckScoop" xml:space="preserve">
+    <value>检测到 Scoop</value>
+  </data>
+  <data name="CliEnvCheckVfox" xml:space="preserve">
+    <value>检测到 vfox</value>
+  </data>
+  <data name="CliUnknownCommand" xml:space="preserve">
+    <value>未知命令或参数无效: {0}</value>
+  </data>
+  <data name="CliLockHeldBy" xml:space="preserve">
+    <value>锁正由 {0} (PID {1}) 因操作 '{2}' 持有</value>
+  </data>
+  <data name="CliYes" xml:space="preserve">
+    <value>是</value>
+  </data>
+  <data name="CliNo" xml:space="preserve">
+    <value>否</value>
+  </data>
+</root>
