@@ -18,10 +18,7 @@ Verify WinUI 3, .NET 11, and NuGet dependencies against authoritative first-part
    - Call `microsoft_code_sample_search` (optionally filtering by `language: "csharp"`) for verified code snippets.
    - Call `microsoft_docs_fetch` on a returned Microsoft Learn URL when full article context, signatures, or prerequisites are needed.
    - Fall back to `search_web` (`domain: "learn.microsoft.com"`) or `context7` MCP (`resolve-library-id` / `query-docs`) if the Microsoft Learn MCP server is unavailable.
-2. Filter all findings strictly against **WinRack** architecture rules (`AGENTS.md` and `BannedSymbols.txt`):
-   - **Accept**: `Microsoft.UI.Xaml.*`, `Microsoft.UI.Dispatching.DispatcherQueue`, `Microsoft.Windows.AppLifecycle.AppInstance`, `[LibraryImport]`, `[GeneratedComInterface]`, `System.Text.Json` source generation (`JsonSerializerIsReflectionEnabledByDefault=false`), `System.Threading.Lock`, injected `TimeProvider`, `PeriodicTimer`.
-   - **Reject**: legacy UWP (`Windows.UI.Xaml.*`, `CoreDispatcher`), WPF (`System.Windows.Application`), `[DllImport]`, `DateTime.Now`/`UtcNow`, `Type.GetTypeFromProgID`.
-3. Verify `ChonkyBird.WinRack.Core`, `ChonkyBird.WinRack.Presentation`, and `ChonkyBird.WinRack.Cli` remain isolated per `ArchitectureBoundaryTests`.
+2. Filter all findings strictly against root `AGENTS.md` and `BannedSymbols.txt` (prefer WinUI 3 `Microsoft.UI.*` APIs; reject legacy UWP `Windows.UI.*` / `CoreDispatcher` and WPF APIs; keep `Core`, `Presentation`, and `Cli` isolated per `ArchitectureBoundaryTests`).
 
 ## 2. Auditing & Upgrading Dependencies (NuGet MCP & `dotnet` CLI)
 
@@ -36,26 +33,13 @@ Verify WinUI 3, .NET 11, and NuGet dependencies against authoritative first-part
    dotnet list WinRack.slnx package --outdated
    dotnet list WinRack.slnx package --vulnerable --include-transitive
    ```
-3. Follow **Central Package Management (CPM)** strictly:
-   - Edit versions **only** in `Directory.Packages.props`.
-   - Keep `<PackageReference Include="..." />` versionless in every `.csproj`.
-   - Prefer stable releases unless explicitly instructed otherwise.
-   - Do **not** add `Microsoft.Extensions.DependencyInjection.Abstractions` directly to `Core.csproj` (already supplied by `net11.0-windows`; adding it triggers `NU1510`).
+3. Follow Central Package Management rules in root `AGENTS.md` (versions only in `Directory.Packages.props`, prefer latest stable, avoid `NU1510`).
 
 ## 3. Post-Change Verification
 
-After modifying APIs or package versions, validate from the `WinRack` repository root:
+After modifying APIs or package versions, verify a zero-warning Release x64 build from the `WinRack` repository root, then run the full MTP test, Cobertura coverage, and `resources.pri` verification gate defined in the `winrack-phase-delivery` skill:
 
 ```powershell
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = "1"
 dotnet build WinRack.slnx -c Release -p:Platform=x64 -m:1 -nr:false
-dotnet test --project tests/ChonkyBird.WinRack.Core.Tests/ChonkyBird.WinRack.Core.Tests.csproj -c Release
-dotnet test --project tests/ChonkyBird.WinRack.Presentation.Tests/ChonkyBird.WinRack.Presentation.Tests.csproj -c Release
-dotnet test --project tests/ChonkyBird.WinRack.Cli.Tests/ChonkyBird.WinRack.Cli.Tests.csproj -c Release
-dotnet test --project tests/ChonkyBird.WinRack.Architecture.Tests/ChonkyBird.WinRack.Architecture.Tests.csproj -c Release
 ```
-
-Ensure 0 warnings / 0 errors (`TreatWarningsAsErrors=true`) and 100% passing test suites (including `ArchitectureBoundaryTests`).
-
-- On Windows, `dotnet test` uses Microsoft.Testing.Platform named pipes that may fail with `UnauthorizedAccessException` inside the sandbox; try sandboxed first, then retry with `BypassSandbox: true` using the same `toolSummary`.
-- Verify `src/ChonkyBird.WinRack.App/bin/x64/Release/net11.0-windows10.0.26100.0/resources.pri` exists (not `WinRack.App.pri`).
