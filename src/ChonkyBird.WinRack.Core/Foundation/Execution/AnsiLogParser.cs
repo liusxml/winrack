@@ -104,12 +104,13 @@ public static partial class AnsiLogParser
         var pendingCarriageReturn = false;
         var lastIndex = 0;
 
-        foreach (Match match in AllEscapeSequencesRegex().Matches(input))
+        var inputSpan = input.AsSpan();
+        foreach (var match in AllEscapeSequencesRegex().EnumerateMatches(inputSpan))
         {
             if (match.Index > lastIndex)
             {
                 AppendVisibleSlice(
-                    input.AsSpan(lastIndex, match.Index - lastIndex),
+                    inputSpan.Slice(lastIndex, match.Index - lastIndex),
                     committedRuns,
                     currentLineRuns,
                     currentTone,
@@ -117,7 +118,7 @@ public static partial class AnsiLogParser
                     ref pendingCarriageReturn);
             }
 
-            if (TryParseSgrParameters(match.ValueSpan, out var parameters))
+            if (TryParseSgrParameters(inputSpan.Slice(match.Index, match.Length), out var parameters))
             {
                 ApplySgrParameters(parameters, ref currentTone, ref currentBold);
             }
@@ -128,7 +129,7 @@ public static partial class AnsiLogParser
         if (lastIndex < input.Length)
         {
             AppendVisibleSlice(
-                input.AsSpan(lastIndex),
+                inputSpan.Slice(lastIndex),
                 committedRuns,
                 currentLineRuns,
                 currentTone,
@@ -411,7 +412,9 @@ public static partial class AnsiLogParser
         return tokens;
     }
 
-    [GeneratedRegex(@"\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\)|[ -/]+[0-~]|[@-Z\\-_])", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\)|[PX^_][^\x1B]*(?:\x1B(?!\\)[^\x1B]*)*\x1B\\|[ -/]+[0-~]|[@-OQ-WYZ\\78=>])",
+        RegexOptions.CultureInvariant)]
     private static partial Regex AllEscapeSequencesRegex();
 
     private sealed class SegmentRunBuilder(AnsiTextTone tone, bool isBold)

@@ -216,6 +216,25 @@ public static class ElevatedPipeProtocol
     }
 
     /// <summary>
+    /// Queries the owner security identifier (SID) of the connected named pipe server object.
+    /// </summary>
+    /// <param name="pipe">Connected named pipe stream.</param>
+    /// <returns>The pipe owner's <see cref="SecurityIdentifier"/>, or <see langword="null"/> if unavailable.</returns>
+    public static SecurityIdentifier? TryGetPipeOwnerSid(PipeStream pipe)
+    {
+        ArgumentNullException.ThrowIfNull(pipe);
+
+        try
+        {
+            return pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException or PlatformNotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Creates a one-time <c>.tok</c> file atomically with restricted ACLs directly upon creation and flushes to disk.
     /// </summary>
     /// <param name="directory">Directory in which the token file is created.</param>

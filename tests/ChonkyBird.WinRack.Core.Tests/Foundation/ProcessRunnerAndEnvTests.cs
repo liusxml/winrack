@@ -495,6 +495,14 @@ public sealed class ProcessRunnerAndEnvTests
 
         Assert.Equal("Done", AnsiLogParser.StripAnsi("Done\r\x1B[0m"));
         Assert.Equal("ab", AnsiLogParser.StripAnsi("a\x1B(Bb"));
+        Assert.Equal("abc", AnsiLogParser.StripAnsi("a\u001B7b\u001B8c"));
+        Assert.Equal("abc", Assert.Single(AnsiLogParser.ParseSegments("a\u001B7b\u001B8c")).Text);
+        Assert.Equal("ab", AnsiLogParser.StripAnsi("a\u001BP$qm\u001B\\b"));
+        Assert.Equal("ab", Assert.Single(AnsiLogParser.ParseSegments("a\u001BP$qm\u001B\\b")).Text);
+        Assert.Equal("ab", AnsiLogParser.StripAnsi("a\u001BXsos\u001B\\b"));
+        Assert.Equal("ab", AnsiLogParser.StripAnsi("a\u001B^pm\u001B\\b"));
+        Assert.Equal("ab", AnsiLogParser.StripAnsi("a\u001B_apc\u001B\\b"));
+        Assert.Equal("ab", AnsiLogParser.StripAnsi("a\u001BPfoo\u001Bbar\u001B\\b"));
         Assert.Equal("beforeafter", AnsiLogParser.StripAnsi("before\u001B]0;one\ntwo\u0007after"));
         Assert.Equal("beforeafter", Assert.Single(AnsiLogParser.ParseSegments("before\u001B]0;one\ntwo\u0007after")).Text);
     }

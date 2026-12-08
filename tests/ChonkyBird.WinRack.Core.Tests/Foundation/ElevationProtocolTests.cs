@@ -36,14 +36,32 @@ public sealed partial class ElevationProtocolTests
         var fileSecurity = ElevatedPipeProtocol.CreateRestrictedFileSecurity();
         Assert.True(fileSecurity.AreAccessRulesProtected);
         var fileRules = fileSecurity.GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier))
-            .Cast<FileSystemAccessRule>();
+            .Cast<FileSystemAccessRule>()
+            .ToArray();
+        Assert.Contains(fileRules, rule =>
+            rule.AccessControlType == AccessControlType.Allow &&
+            rule.IdentityReference.Equals(currentUserSid) &&
+            rule.FileSystemRights.HasFlag(FileSystemRights.FullControl));
+        Assert.Contains(fileRules, rule =>
+            rule.AccessControlType == AccessControlType.Allow &&
+            rule.IdentityReference.Equals(adminsSid) &&
+            rule.FileSystemRights.HasFlag(FileSystemRights.FullControl));
         Assert.All(fileRules, rule =>
             Assert.True(rule.IdentityReference.Equals(currentUserSid) || rule.IdentityReference.Equals(adminsSid)));
 
         var pipeSecurity = ElevatedPipeProtocol.CreateRestrictedPipeSecurity();
         Assert.True(pipeSecurity.AreAccessRulesProtected);
         var pipeRules = pipeSecurity.GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier))
-            .Cast<PipeAccessRule>();
+            .Cast<PipeAccessRule>()
+            .ToArray();
+        Assert.Contains(pipeRules, rule =>
+            rule.AccessControlType == AccessControlType.Allow &&
+            rule.IdentityReference.Equals(currentUserSid) &&
+            rule.PipeAccessRights.HasFlag(PipeAccessRights.FullControl));
+        Assert.Contains(pipeRules, rule =>
+            rule.AccessControlType == AccessControlType.Allow &&
+            rule.IdentityReference.Equals(adminsSid) &&
+            rule.PipeAccessRights.HasFlag(PipeAccessRights.ReadWrite));
         Assert.All(pipeRules, rule =>
             Assert.True(rule.IdentityReference.Equals(currentUserSid) || rule.IdentityReference.Equals(adminsSid)));
 
@@ -67,6 +85,9 @@ public sealed partial class ElevationProtocolTests
         Assert.Equal(0, closedClientPid);
         Assert.False(Win32NamedPipeInterop.TryGetServerProcessId(closedPipeHandle, out var closedServerPid));
         Assert.Equal(0, closedServerPid);
+
+        using var disconnectedClientPipe = new NamedPipeClientStream(".", $"winrack-test-disconn-{Guid.NewGuid():N}", PipeDirection.InOut);
+        Assert.Null(ElevatedPipeProtocol.TryGetPipeOwnerSid(disconnectedClientPipe));
 
         using var unconnectedPipe = ElevatedPipeProtocol.CreateServerPipe($"winrack-test-unconn-{Guid.NewGuid():N}");
         Assert.False(Win32NamedPipeInterop.TryGetClientProcessId(unconnectedPipe.SafePipeHandle, out var unconnClientPid));
@@ -274,6 +295,17 @@ public sealed partial class ElevationProtocolTests
             .TryGetFailure(out var readTimeoutFailure));
         Assert.Equal(WinRackErrorCode.ProcessTimeout, readTimeoutFailure.Code);
 
+        var ownerPipeName = $"winrack-test-owner-{Guid.NewGuid():N}";
+        await using (var ownerServer = ElevatedPipeProtocol.CreateServerPipe(ownerPipeName))
+        await using (var ownerClient = ElevatedPipeProtocol.CreateClientPipe(ownerPipeName))
+        {
+            await Task.WhenAll(
+                ownerServer.WaitForConnectionAsync(TestContext.Current.CancellationToken),
+                ownerClient.ConnectAsync(2000, TestContext.Current.CancellationToken));
+            using var identity = WindowsIdentity.GetCurrent();
+            Assert.Equal(identity.User, ElevatedPipeProtocol.TryGetPipeOwnerSid(ownerClient));
+        }
+
         var disposedStream = new MemoryStream();
         await disposedStream.DisposeAsync();
         Assert.True((await ElevatedPipeProtocol.WriteFrameAsync(
@@ -309,6 +341,7 @@ public sealed partial class ElevationProtocolTests
                     exceptionRecorder: null,
                     ioTimeout: TimeSpan.FromSeconds(5),
                     timeProvider: TimeProvider.System,
+                    expectedTokenDirectory: tokenDir,
                     cancellationToken: TestContext.Current.CancellationToken),
                 TestContext.Current.CancellationToken);
             return WinRackResult.Ok(Environment.ProcessId);
@@ -342,6 +375,7 @@ public sealed partial class ElevationProtocolTests
                     parameters.ParentProcessId,
                     parameters.TokenFilePath,
                     executor,
+                    expectedTokenDirectory: tokenDir,
                     cancellationToken: TestContext.Current.CancellationToken),
                 TestContext.Current.CancellationToken);
             return WinRackResult.Ok(Environment.ProcessId + 999);
@@ -364,6 +398,7 @@ public sealed partial class ElevationProtocolTests
                     parameters.TokenFilePath,
                     executor,
                     ioTimeout: TimeSpan.FromMilliseconds(300),
+                    expectedTokenDirectory: tokenDir,
                     cancellationToken: TestContext.Current.CancellationToken),
                 TestContext.Current.CancellationToken);
             return WinRackResult.Ok(Environment.ProcessId);
@@ -388,6 +423,7 @@ public sealed partial class ElevationProtocolTests
                     crashingExecutor,
                     crashRecorder,
                     ioTimeout: TimeSpan.FromSeconds(5),
+                    expectedTokenDirectory: tokenDir,
                     cancellationToken: TestContext.Current.CancellationToken),
                 TestContext.Current.CancellationToken);
             return WinRackResult.Ok(Environment.ProcessId);
@@ -420,6 +456,16 @@ public sealed partial class ElevationProtocolTests
         var executor = new StubElevatedActionExecutor();
 
         Assert.Throws<ArgumentOutOfRangeException>(() => new ElevationHelper(ioTimeout: TimeSpan.Zero));
+        Assert.Throws<ArgumentException>(() => new ElevationHelper(tokenDirectory: tokenDir));
+        var defaultTokenDir = ElevationHelper.GetDefaultTokenDirectory();
+        Assert.NotNull(new ElevationHelper(tokenDirectory: defaultTokenDir));
+
+        using (var currentIdentity = WindowsIdentity.GetCurrent())
+        {
+            Assert.Null(ElevationHelper.ResolveUserTempDirectoryForSid(null));
+            Assert.Null(ElevationHelper.ResolveUserTempDirectoryForSid(new SecurityIdentifier(WellKnownSidType.BuiltinGuestsSid, null)));
+            Assert.Equal(defaultTokenDir, ElevationHelper.ResolveUserTempDirectoryForSid(currentIdentity.User), StringComparer.OrdinalIgnoreCase);
+        }
 
         // 1. Connect timeout when launched worker never connects.
         var silentHelper = new ElevationHelper(
@@ -503,8 +549,27 @@ public sealed partial class ElevationProtocolTests
             executor,
             new GlobalExceptionRecorder(sandbox.CreatePathProvider(), ProcessRole.Uac, sandbox.TimeProvider),
             ioTimeout: TimeSpan.FromMilliseconds(50),
+            expectedTokenDirectory: tokenDir,
             cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(File.Exists(missingServerTokenPath));
+
+        // When pipe connection fails without an explicit expectedTokenDirectory, worker must not delete unverified token files.
+        var unverifiedServerTokenPath = ElevatedPipeProtocol.WriteOneTimeTokenFile(tokenDir, ElevatedPipeProtocol.GenerateOneTimeTokenHex());
+        try
+        {
+            Assert.Equal(1, await ElevationHelper.RunWorkerSessionAsync(
+                $"missing-server-{Guid.NewGuid():N}",
+                Environment.ProcessId,
+                unverifiedServerTokenPath,
+                executor,
+                ioTimeout: TimeSpan.FromMilliseconds(50),
+                cancellationToken: TestContext.Current.CancellationToken));
+            Assert.True(File.Exists(unverifiedServerTokenPath));
+        }
+        finally
+        {
+            ElevatedPipeProtocol.TryDeleteTokenFile(unverifiedServerTokenPath, tokenDir);
+        }
 
         // Server sends invalid ElevatedActionRequest directly over raw pipe -> worker returns ValidationFailed response + exit 1.
         var invalidReqPipeName = $"winrack-uac-raw-{Guid.NewGuid():N}";
@@ -518,6 +583,7 @@ public sealed partial class ElevationProtocolTests
                 rawTokenPath,
                 executor,
                 ioTimeout: TimeSpan.FromSeconds(5),
+                expectedTokenDirectory: tokenDir,
                 cancellationToken: TestContext.Current.CancellationToken);
 
             await rawServer.WaitForConnectionAsync(TestContext.Current.CancellationToken);
@@ -555,6 +621,7 @@ public sealed partial class ElevationProtocolTests
                     parameters.TokenFilePath,
                     failingExecutor,
                     ioTimeout: TimeSpan.FromSeconds(5),
+                    expectedTokenDirectory: tokenDir,
                     cancellationToken: TestContext.Current.CancellationToken);
                 return WinRackResult.Ok(Environment.ProcessId);
             }),
@@ -605,6 +672,7 @@ public sealed partial class ElevationProtocolTests
                     parameters.TokenFilePath,
                     hugeFailureExecutor,
                     ioTimeout: TimeSpan.FromSeconds(5),
+                    expectedTokenDirectory: tokenDir,
                     cancellationToken: TestContext.Current.CancellationToken);
                 return WinRackResult.Ok(Environment.ProcessId);
             }),
@@ -678,6 +746,81 @@ public sealed partial class ElevationProtocolTests
             Assert.True(hostReply.Success);
             Assert.Equal(0, await hostTask);
         }
+
+        // Default worker host mode (expectedTokenDirectory: null) resolves the pipe owner's default token directory
+        // for valid host tokens and refuses tokens placed in an unrelated sandbox directory without deleting them.
+        var defaultHostPipe = $"winrack-uac-def-{Guid.NewGuid():N}";
+        var defaultHostTokenPath = ElevatedPipeProtocol.WriteOneTimeTokenFile(defaultTokenDir, ElevatedPipeProtocol.GenerateOneTimeTokenHex());
+        try
+        {
+            await using var defaultHostServer = ElevatedPipeProtocol.CreateServerPipe(defaultHostPipe);
+            var defaultHostArgs = new[]
+            {
+                "--elevated-worker",
+                "--pipe",
+                defaultHostPipe,
+                "--parent-pid",
+                Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                "--token-file",
+                defaultHostTokenPath,
+            };
+            var defaultHostTask = Task.Run(
+                () => ElevationHelper.RunElevatedWorkerHost(defaultHostArgs, executor, hostCrashRecorder),
+                TestContext.Current.CancellationToken);
+
+            var defConnectTask = defaultHostServer.WaitForConnectionAsync(TestContext.Current.CancellationToken);
+            var defFirst = await Task.WhenAny(defConnectTask, defaultHostTask, Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            Assert.Same(defConnectTask, defFirst);
+            await defConnectTask;
+
+            Assert.True((await ElevatedPipeProtocol.ReadFrameAsync(
+                defaultHostServer,
+                FoundationJsonContext.Default.ElevatedHandshakeFrame,
+                cancellationToken: TestContext.Current.CancellationToken)).IsSuccess);
+            Assert.True((await ElevatedPipeProtocol.WriteFrameAsync(
+                defaultHostServer,
+                new ElevatedActionRequest(ElevatedActionKind.SetLongPaths, Enabled: true),
+                FoundationJsonContext.Default.ElevatedActionRequest,
+                cancellationToken: TestContext.Current.CancellationToken)).IsSuccess);
+            Assert.True((await ElevatedPipeProtocol.ReadFrameAsync(
+                defaultHostServer,
+                FoundationJsonContext.Default.ElevatedActionResponse,
+                cancellationToken: TestContext.Current.CancellationToken)).TryGetSuccess(out var defReply));
+            Assert.True(defReply.Success);
+            Assert.Equal(0, await defaultHostTask);
+            Assert.False(File.Exists(defaultHostTokenPath));
+        }
+        finally
+        {
+            ElevatedPipeProtocol.TryDeleteTokenFile(defaultHostTokenPath, defaultTokenDir);
+        }
+
+        var outsidePipe = $"winrack-uac-outside-{Guid.NewGuid():N}";
+        var outsideTokenPath = ElevatedPipeProtocol.WriteOneTimeTokenFile(tokenDir, ElevatedPipeProtocol.GenerateOneTimeTokenHex());
+        try
+        {
+            await using var outsideServer = ElevatedPipeProtocol.CreateServerPipe(outsidePipe);
+            var outsideArgs = new[]
+            {
+                "--elevated-worker",
+                "--pipe",
+                outsidePipe,
+                "--parent-pid",
+                Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                "--token-file",
+                outsideTokenPath,
+            };
+            var outsideTask = Task.Run(
+                () => ElevationHelper.RunElevatedWorkerHost(outsideArgs, executor, hostCrashRecorder),
+                TestContext.Current.CancellationToken);
+            await outsideServer.WaitForConnectionAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(1, await outsideTask);
+            Assert.True(File.Exists(outsideTokenPath));
+        }
+        finally
+        {
+            ElevatedPipeProtocol.TryDeleteTokenFile(outsideTokenPath, tokenDir);
+        }
     }
 
     [Fact]
@@ -745,13 +888,19 @@ public sealed partial class ElevationProtocolTests
             new ElevatedActionRequest(ElevatedActionKind.AddDefenderExclusion, TargetPath: excludeDir),
             TestContext.Current.CancellationToken)).IsSuccess);
         var recordedProcess = Assert.Single(stubRunner.Requests);
-        var expectedPowerShellPath = Path.Combine(
+        var systemPsDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.System),
             "WindowsPowerShell",
-            "v1.0",
-            "powershell.exe");
+            "v1.0");
+        var expectedPowerShellPath = Path.Combine(systemPsDir, "powershell.exe");
+        var expectedModulesDir = Path.Combine(systemPsDir, "Modules");
+        var expectedDefenderModulePath = Path.Combine(expectedModulesDir, "Defender", "Defender.psd1");
         Assert.Equal(expectedPowerShellPath, recordedProcess.FilePath);
-        Assert.Equal(Path.GetFullPath(excludeDir), recordedProcess.AdditionalEnvironmentVariables!["WINRACK_DEFENDER_EXCLUSION_PATH"]);
+        Assert.Equal(expectedModulesDir, recordedProcess.AdditionalEnvironmentVariables!["PSModulePath"]);
+        Assert.Equal(expectedDefenderModulePath, recordedProcess.AdditionalEnvironmentVariables["WINRACK_DEFENDER_MODULE_PATH"]);
+        Assert.Equal(Path.GetFullPath(excludeDir), recordedProcess.AdditionalEnvironmentVariables["WINRACK_DEFENDER_EXCLUSION_PATH"]);
+        Assert.Contains(@"Microsoft.PowerShell.Core\Import-Module -Name $env:WINRACK_DEFENDER_MODULE_PATH -Force", recordedProcess.Arguments[3], StringComparison.Ordinal);
+        Assert.Contains(@"Defender\Add-MpPreference", recordedProcess.Arguments[3], StringComparison.Ordinal);
 
         stubRunner.NextResult = WinRackResult.Ok(new ProcessExecutionResult(1, string.Empty, "Access token=abc", TimeSpan.FromMilliseconds(5)));
         var defenderFail = await executor.ExecuteActionAsync(
