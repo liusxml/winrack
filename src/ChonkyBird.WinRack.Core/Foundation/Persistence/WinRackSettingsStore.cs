@@ -398,6 +398,12 @@ public sealed class WinRackSettingsStore
                         loadFailure.Parameters);
                 }
 
+                if (loaded.RecoveredFromCorruption)
+                {
+                    // Corrupt payload was backed up; do not embed raw corrupt bytes into ChangeJournal snapshots.
+                    existingBytes = null;
+                }
+
                 currentSettings = loaded.Settings;
             }
             else

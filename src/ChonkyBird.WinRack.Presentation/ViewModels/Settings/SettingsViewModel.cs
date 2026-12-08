@@ -442,8 +442,20 @@ public sealed partial class SettingsViewModel : ObservableObject
                 cancellationToken).ConfigureAwait(false);
             if (rollbackResult.TryGetFailure(out var rollbackFailure))
             {
-                await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(rollbackFailure))
-                    .ConfigureAwait(false);
+                // Reconcile UI state best-effort because an earlier snapshot entry may have applied before failure.
+                var reconciledResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
+                var reconciledSnapshots = await _changeJournal.ListSnapshotsAsync(cancellationToken).ConfigureAwait(false);
+                await _uiDispatcher.EnqueueAsync(() =>
+                {
+                    ApplySnapshotsResult(reconciledSnapshots);
+                    if (reconciledResult.TryGetSuccess(out var reconciled))
+                    {
+                        ApplyLoadedSettings(reconciled.Settings);
+                    }
+
+                    StatusMessage = null;
+                    ErrorBanner = _errorCodeLocalizer.FormatFailure(rollbackFailure);
+                }).ConfigureAwait(false);
                 return;
             }
 

@@ -226,7 +226,15 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
             }
 
             ReleaseActiveCts(linkedCts);
-            await FinalizeTaskUiStateAsync(outcome).ConfigureAwait(false);
+            try
+            {
+                await FinalizeTaskUiStateAsync(outcome).ConfigureAwait(false);
+            }
+            catch (Exception finalizeEx) when (finalizeEx is InvalidOperationException or ObjectDisposedException or OperationCanceledException)
+            {
+                // Preserve completed task outcome if UI finalization cannot run during teardown.
+            }
+
             return outcome;
         }
         finally
@@ -256,35 +264,41 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
 
         if (cts is not null)
         {
-            Task cancelTask;
+            Task? cancelTask = null;
             try
             {
                 cancelTask = cts.CancelAsync();
             }
-            catch (ObjectDisposedException)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                // Task finished concurrently just before cancellation was requested.
-                cancelTask = Task.CompletedTask;
+                // Task finished concurrently or cancellation callback faulted; continue to drain check.
             }
 
-            if (!cancelTask.IsCompleted)
+            if (cancelTask is not null)
             {
-                _ = cancelTask.ContinueWith(
-                    static t => _ = t.Exception,
-                    CancellationToken.None,
-                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-                    TaskScheduler.Default);
-
-                var remainingCancelBudget = GetRemainingBudget(startedAt, budget);
-                if (remainingCancelBudget > TimeSpan.Zero)
+                if (cancelTask.IsFaulted)
                 {
-                    try
+                    _ = cancelTask.Exception;
+                }
+                else if (!cancelTask.IsCompleted)
+                {
+                    _ = cancelTask.ContinueWith(
+                        static t => _ = t.Exception,
+                        CancellationToken.None,
+                        TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                        TaskScheduler.Default);
+
+                    var remainingCancelBudget = GetRemainingBudget(startedAt, budget);
+                    if (remainingCancelBudget > TimeSpan.Zero)
                     {
-                        await cancelTask.WaitAsync(remainingCancelBudget, CancellationToken.None).ConfigureAwait(false);
-                    }
-                    catch (Exception ex) when (ex is TimeoutException or OperationCanceledException or ObjectDisposedException)
-                    {
-                        // Continue with any remaining shutdown wait budget.
+                        try
+                        {
+                            await cancelTask.WaitAsync(remainingCancelBudget, CancellationToken.None).ConfigureAwait(false);
+                        }
+                        catch (Exception ex) when (ex is not OutOfMemoryException)
+                        {
+                            // Continue with remaining shutdown budget so operation drain is still verified.
+                        }
                     }
                 }
             }

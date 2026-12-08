@@ -50,6 +50,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     private readonly IShellLauncher _shellLauncher;
     private readonly ErrorCodeLocalizer _errorCodeLocalizer;
     private readonly IUiDispatcher _uiDispatcher;
+    private readonly Func<bool> _isProcessElevated;
     private readonly bool _isInitializing;
 
     private IReadOnlyList<ScoopInstalledApp> _allInstalled = [];
@@ -68,6 +69,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     /// <param name="shellLauncher">Shell folder and URL launcher.</param>
     /// <param name="errorCodeLocalizer">Error and localized resource helper.</param>
     /// <param name="uiDispatcher">UI thread dispatcher.</param>
+    /// <param name="isProcessElevated">Optional privilege probe returning whether the current session is elevated.</param>
     public AppsInstalledViewModel(
         ScoopWorkspaceStore workspaceStore,
         IScoopCommandExecutor commandExecutor,
@@ -77,7 +79,8 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         IDialogService dialogService,
         IShellLauncher shellLauncher,
         ErrorCodeLocalizer errorCodeLocalizer,
-        IUiDispatcher uiDispatcher)
+        IUiDispatcher uiDispatcher,
+        Func<bool>? isProcessElevated = null)
     {
         ArgumentNullException.ThrowIfNull(workspaceStore);
         ArgumentNullException.ThrowIfNull(commandExecutor);
@@ -98,6 +101,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         _shellLauncher = shellLauncher;
         _errorCodeLocalizer = errorCodeLocalizer;
         _uiDispatcher = uiDispatcher;
+        _isProcessElevated = isProcessElevated ?? (static () => Environment.IsPrivilegedProcess);
 
         _isInitializing = true;
         SearchQuery = string.Empty;
@@ -231,31 +235,10 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     [RelayCommand]
     private async Task UpdateAllAppsAsync(CancellationToken cancellationToken = default)
     {
-        var hasNonBrokenGlobalApps = _allInstalled.Any(static app => app.Scope == ScoopScope.Global && !app.IsBroken);
-        List<WinRackResult<IReadOnlyList<string>>> argResults = ScopeFilter switch
+        var bulkPlan = await TryBuildBulkUpdatePlanAsync(cancellationToken).ConfigureAwait(false);
+        if (!bulkPlan.ShouldExecute)
         {
-            ScoopScopeFilter.Global => [ScoopCommandBuilder.BuildUpdateArgs(updateAll: true, global: true)],
-            ScoopScopeFilter.User => [ScoopCommandBuilder.BuildUpdateArgs(updateAll: true, global: false)],
-            _ when hasNonBrokenGlobalApps =>
-            [
-                ScoopCommandBuilder.BuildUpdateArgs(updateAll: true, global: false),
-                ScoopCommandBuilder.BuildUpdateArgs(updateAll: true, global: true),
-            ],
-            _ => [ScoopCommandBuilder.BuildUpdateArgs(updateAll: true, global: false)],
-        };
-
-        var commands = new List<IReadOnlyList<string>>(argResults.Count);
-        foreach (var argResult in argResults)
-        {
-            if (!argResult.TryGetSuccess(out var args))
-            {
-                argResult.TryGetFailure(out var argsFailure);
-                await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(argsFailure))
-                    .ConfigureAwait(false);
-                return;
-            }
-
-            commands.Add(args);
+            return;
         }
 
         var title = _errorCodeLocalizer.Localization.GetStringOrFallback("Task_UpdateAllTitle", "Updating all Scoop apps");
@@ -267,13 +250,111 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
             _uiDispatcher,
             _errorCodeLocalizer,
             title,
-            commands,
+            bulkPlan.Commands,
             refreshAfterSuccess: true,
             forceRefreshCatalog: false,
             () => _disposed,
             error => ErrorBanner = error,
             ApplySnapshot,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            bulkPlan.RootExpectation).ConfigureAwait(false);
+    }
+
+    private async Task<(bool ShouldExecute, List<IReadOnlyList<string>> Commands, ScoopRootExpectation? RootExpectation)> TryBuildBulkUpdatePlanAsync(
+        CancellationToken cancellationToken)
+    {
+        var empty = new List<IReadOnlyList<string>>();
+        var globalApps = _allInstalled
+            .Where(static app => app.Scope == ScoopScope.Global && !app.IsBroken)
+            .ToArray();
+
+        if (ScopeFilter == ScoopScopeFilter.User)
+        {
+            var userOnlyCommands = await TryMaterializeUpdateCommandsAsync([ScoopCommandBuilder.BuildUpdateArgs(updateAll: true, global: false)])
+                .ConfigureAwait(false);
+            return userOnlyCommands is null
+                ? (false, empty, null)
+                : (true, userOnlyCommands, null);
+        }
+
+        if (ScopeFilter == ScoopScopeFilter.Global)
+        {
+            if (globalApps.Length == 0)
+            {
+                return (false, empty, null);
+            }
+
+            if (!_isProcessElevated())
+            {
+                var deniedMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                    "Apps_GlobalUpdateRequiresElevation",
+                    "Updating global Scoop packages requires running WinRack or an external terminal as Administrator.");
+                await _uiDispatcher.EnqueueAsync(() => ErrorBanner = deniedMessage).ConfigureAwait(false);
+                return (false, empty, null);
+            }
+
+            var globalRequests = globalApps
+                .Select(static app => ScoopCommandBuilder.BuildUpdateArgs(app.Name, global: true))
+                .ToArray();
+            var globalCommands = await TryMaterializeUpdateCommandsAsync(globalRequests).ConfigureAwait(false);
+            return globalCommands is null
+                ? (false, empty, null)
+                : (true, globalCommands, BuildRootExpectation(ScoopScope.Global));
+        }
+
+        var requests = new List<WinRackResult<IReadOnlyList<string>>>
+        {
+            ScoopCommandBuilder.BuildUpdateArgs(updateAll: true, global: false),
+        };
+
+        if (globalApps.Length > 0)
+        {
+            if (_isProcessElevated())
+            {
+                foreach (var globalApp in globalApps)
+                {
+                    requests.Add(ScoopCommandBuilder.BuildUpdateArgs(globalApp.Name, global: true));
+                }
+            }
+            else
+            {
+                var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                    "Dialog_UpdateAllUserOnly_Title",
+                    "Global Scoop updates require Administrator");
+                var confirmMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                    "Dialog_UpdateAllUserOnly_Message",
+                    "Global Scoop packages cannot be updated without Administrator privileges. Update user-scoped Scoop apps only?");
+                var updateUserOnly = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+                    .ConfigureAwait(false);
+                if (!updateUserOnly)
+                {
+                    return (false, empty, null);
+                }
+            }
+        }
+
+        var commands = await TryMaterializeUpdateCommandsAsync(requests).ConfigureAwait(false);
+        return commands is null ? (false, empty, null) : (true, commands, null);
+    }
+
+    private async Task<List<IReadOnlyList<string>>?> TryMaterializeUpdateCommandsAsync(
+        IReadOnlyList<WinRackResult<IReadOnlyList<string>>> requests)
+    {
+        var commands = new List<IReadOnlyList<string>>(requests.Count);
+        foreach (var request in requests)
+        {
+            if (!request.TryGetSuccess(out var args))
+            {
+                request.TryGetFailure(out var failure);
+                await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(failure))
+                    .ConfigureAwait(false);
+                return null;
+            }
+
+            commands.Add(args);
+        }
+
+        return commands;
     }
 
     [RelayCommand]

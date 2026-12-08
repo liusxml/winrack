@@ -162,25 +162,31 @@ internal static class ScoopCommandTaskRunner
         await uiDispatcher.EnqueueAsync(() => setError(null)).ConfigureAwait(false);
 
         var rootMismatchDetected = false;
+        var completedCommandCount = 0;
         var outcome = await RunWriteSequenceAsync(
             taskDrawer,
             commandExecutor,
             settingsStore,
+            errorCodeLocalizer,
             taskTitle,
             commandSequence,
             rootExpectation,
             () => rootMismatchDetected = true,
+            () => Interlocked.Increment(ref completedCommandCount),
             cancellationToken).ConfigureAwait(false);
 
         if (outcome.TryGetFailure(out var taskFailure))
         {
-            if (rootMismatchDetected)
+            if (rootMismatchDetected || (refreshAfterSuccess && Volatile.Read(ref completedCommandCount) > 0))
             {
-                await TryRefreshAfterRootMismatchAsync(
+                await TryRefreshWorkspaceBestEffortAsync(
                     workspaceStore,
                     settingsStore,
                     uiDispatcher,
+                    forceRefreshCatalog: !rootMismatchDetected && forceRefreshCatalog,
                     isDisposed,
+                    setError: null,
+                    errorCodeLocalizer,
                     applySnapshot,
                     cancellationToken).ConfigureAwait(false);
             }
@@ -197,38 +203,16 @@ internal static class ScoopCommandTaskRunner
 
         if (refreshAfterSuccess)
         {
-            try
-            {
-                var refreshResult = await RefreshWorkspaceWithSettingsAsync(
-                    workspaceStore,
-                    settingsStore,
-                    forceRefreshCatalog,
-                    cancellationToken).ConfigureAwait(false);
-
-                await uiDispatcher.EnqueueAsync(() =>
-                {
-                    if (isDisposed())
-                    {
-                        return;
-                    }
-
-                    if (refreshResult.TryGetSuccess(out var refreshed))
-                    {
-                        if (ReferenceEquals(refreshed, workspaceStore.CurrentSnapshot))
-                        {
-                            applySnapshot(refreshed);
-                        }
-                    }
-                    else if (refreshResult.TryGetFailure(out var refreshFailure))
-                    {
-                        setError(errorCodeLocalizer.FormatFailure(refreshFailure));
-                    }
-                }).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                // Preserve success return for an already-completed write if the follow-up refresh is cancelled.
-            }
+            await TryRefreshWorkspaceBestEffortAsync(
+                workspaceStore,
+                settingsStore,
+                uiDispatcher,
+                forceRefreshCatalog,
+                isDisposed,
+                setError,
+                errorCodeLocalizer,
+                applySnapshot,
+                cancellationToken).ConfigureAwait(false);
         }
 
         return true;
@@ -265,20 +249,24 @@ internal static class ScoopCommandTaskRunner
             taskDrawer,
             commandExecutor,
             settingsStore,
+            errorCodeLocalizer: null,
             title,
             [args],
             rootExpectation: null,
             onRootMismatch: null,
+            onCommandSucceeded: null,
             cancellationToken);
 
     private static Task<WinRackResult> RunWriteSequenceAsync(
         TaskDrawerViewModel taskDrawer,
         IScoopCommandExecutor commandExecutor,
         WinRackSettingsStore settingsStore,
+        ErrorCodeLocalizer? errorCodeLocalizer,
         string title,
         IReadOnlyList<IReadOnlyList<string>> commandSequence,
         ScoopRootExpectation? rootExpectation,
         Action? onRootMismatch,
+        Action? onCommandSucceeded,
         CancellationToken cancellationToken)
         => taskDrawer.RunTaskAsync(
             title,
@@ -291,7 +279,7 @@ internal static class ScoopCommandTaskRunner
                     return WinRackResult.Fail(settingsFailure.Code, settingsFailure.Detail, settingsFailure.Parameters);
                 }
 
-                if (!TryValidateExpectedRoot(rootExpectation, settings, out var rootFailure, out var mismatchDetected))
+                if (!TryValidateExpectedRoot(rootExpectation, settings, errorCodeLocalizer, out var rootFailure, out var mismatchDetected))
                 {
                     if (mismatchDetected)
                     {
@@ -325,6 +313,8 @@ internal static class ScoopCommandTaskRunner
                     {
                         return WinRackResult.Fail(WinRackErrorCode.GeneralError, $"ExitCode={completed.ExitCode}");
                     }
+
+                    onCommandSucceeded?.Invoke();
                 }
 
                 return WinRackResult.Ok();
@@ -334,6 +324,7 @@ internal static class ScoopCommandTaskRunner
     private static bool TryValidateExpectedRoot(
         ScoopRootExpectation? rootExpectation,
         WinRackSettings settings,
+        ErrorCodeLocalizer? errorCodeLocalizer,
         out WinRackFailure failure,
         out bool mismatchDetected)
     {
@@ -364,17 +355,22 @@ internal static class ScoopCommandTaskRunner
         }
 
         mismatchDetected = true;
-        failure = new WinRackFailure(
-            WinRackErrorCode.ValidationFailed,
-            "The active Scoop root changed after this view was loaded. Refresh and retry the operation.");
+        var localizedMessage = errorCodeLocalizer?.Localization.GetStringOrFallback(
+            "Apps_StaleScoopRoot",
+            "The active Scoop root changed after this view was loaded. Refresh and retry the operation.")
+            ?? "The active Scoop root changed after this view was loaded. Refresh and retry the operation.";
+        failure = new WinRackFailure(WinRackErrorCode.ValidationFailed, localizedMessage);
         return false;
     }
 
-    private static async Task TryRefreshAfterRootMismatchAsync(
+    private static async Task TryRefreshWorkspaceBestEffortAsync(
         ScoopWorkspaceStore workspaceStore,
         WinRackSettingsStore settingsStore,
         IUiDispatcher uiDispatcher,
+        bool forceRefreshCatalog,
         Func<bool> isDisposed,
+        Action<string?>? setError,
+        ErrorCodeLocalizer errorCodeLocalizer,
         Action<ScoopWorkspaceSnapshot> applySnapshot,
         CancellationToken cancellationToken)
     {
@@ -383,24 +379,32 @@ internal static class ScoopCommandTaskRunner
             var refreshResult = await RefreshWorkspaceWithSettingsAsync(
                 workspaceStore,
                 settingsStore,
-                forceRefreshCatalog: false,
+                forceRefreshCatalog,
                 cancellationToken).ConfigureAwait(false);
-            if (!refreshResult.TryGetSuccess(out var refreshed))
-            {
-                return;
-            }
 
             await uiDispatcher.EnqueueAsync(() =>
             {
-                if (!isDisposed() && ReferenceEquals(refreshed, workspaceStore.CurrentSnapshot))
+                if (isDisposed())
                 {
-                    applySnapshot(refreshed);
+                    return;
+                }
+
+                if (refreshResult.TryGetSuccess(out var refreshed))
+                {
+                    if (ReferenceEquals(refreshed, workspaceStore.CurrentSnapshot))
+                    {
+                        applySnapshot(refreshed);
+                    }
+                }
+                else if (setError is not null && refreshResult.TryGetFailure(out var refreshFailure))
+                {
+                    setError(errorCodeLocalizer.FormatFailure(refreshFailure));
                 }
             }).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            // Ignore cancellation while synchronizing the UI after a stale-root rejection.
+            // Preserve the primary write outcome if the follow-up workspace refresh is cancelled.
         }
     }
 }

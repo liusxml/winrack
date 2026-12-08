@@ -12,6 +12,7 @@ using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Execution;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Scoop.Paths;
+using ChonkyBird.WinRack.Core.Scoop.Scanner;
 using ChonkyBird.WinRack.Presentation.DependencyInjection;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
@@ -205,33 +206,61 @@ public sealed class LocalizationAndAppsViewModelTests
         var releaseSlowTask = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var cancelCallbackStarted = new ManualResetEventSlim(false);
         using var releaseCancelCallback = new ManualResetEventSlim(false);
-        var slowTask = drawer.RunTaskAsync(
-            "Slow Cancel Callback Task",
+        Task<WinRackResult>? slowTask = null;
+        try
+        {
+            slowTask = drawer.RunTaskAsync(
+                "Slow Cancel Callback Task",
+                async (_, taskCt) =>
+                {
+                    using var registration = taskCt.Register(() =>
+                    {
+                        cancelCallbackStarted.Set();
+                        releaseCancelCallback.Wait(CancellationToken.None);
+                    });
+                    started.TrySetResult();
+                    await releaseSlowTask.Task;
+                    return WinRackResult.Ok();
+                },
+                ct);
+
+            await started.Task.WaitAsync(ct);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var drained = await drawer.CancelAndWaitForShutdownAsync(TimeSpan.FromMilliseconds(60));
+            sw.Stop();
+            Assert.False(drained);
+            Assert.True(sw.Elapsed < TimeSpan.FromMilliseconds(900), $"Shutdown wait took {sw.ElapsedMilliseconds} ms.");
+            Assert.True(cancelCallbackStarted.Wait(TimeSpan.FromSeconds(2), ct));
+        }
+        finally
+        {
+            releaseCancelCallback.Set();
+            releaseSlowTask.TrySetResult();
+            if (slowTask is not null)
+            {
+                _ = await slowTask;
+            }
+        }
+
+        Assert.False(drawer.IsRunning);
+
+        // Throwing cancellation callback must still check task drain and return true once operation completes.
+        var throwingStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var throwingTask = drawer.RunTaskAsync(
+            "Throwing Cancel Callback Task",
             async (_, taskCt) =>
             {
-                using var registration = taskCt.Register(() =>
-                {
-                    cancelCallbackStarted.Set();
-                    releaseCancelCallback.Wait(CancellationToken.None);
-                });
-                started.TrySetResult();
-                await releaseSlowTask.Task;
+                using var registration = taskCt.Register(() => throw new InvalidOperationException("callback boom"));
+                throwingStarted.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, taskCt);
                 return WinRackResult.Ok();
             },
             ct);
-
-        await started.Task.WaitAsync(ct);
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        var drained = await drawer.CancelAndWaitForShutdownAsync(TimeSpan.FromMilliseconds(60));
-        sw.Stop();
-        Assert.False(drained);
-        Assert.True(sw.Elapsed < TimeSpan.FromMilliseconds(900), $"Shutdown wait took {sw.ElapsedMilliseconds} ms.");
-        Assert.True(cancelCallbackStarted.Wait(TimeSpan.FromSeconds(2), ct));
-
-        releaseCancelCallback.Set();
-        releaseSlowTask.TrySetResult();
-        _ = await slowTask;
-        Assert.False(drawer.IsRunning);
+        await throwingStarted.Task.WaitAsync(ct);
+        var faultedCallbackDrained = await drawer.CancelAndWaitForShutdownAsync(TimeSpan.FromMilliseconds(300));
+        Assert.True(faultedCallbackDrained);
+        var throwingOutcome = await throwingTask;
+        Assert.True(throwingOutcome.IsFailure);
     }
 
     [Fact]
@@ -341,7 +370,28 @@ public sealed class LocalizationAndAppsViewModelTests
         using var drawer = new TaskDrawerViewModel(dispatcher, clipboard, localizer, sandbox.TimeProvider);
         var executor = sandbox.ScoopCommandExecutor;
 
-        using var installedVm = new AppsInstalledViewModel(sandbox.WorkspaceStore, executor, sandbox.SettingsStore, sandbox.ScoopPathResolver, drawer, dialog, shellLauncher, localizer, dispatcher);
+        using var installedVm = new AppsInstalledViewModel(
+            sandbox.WorkspaceStore,
+            executor,
+            sandbox.SettingsStore,
+            sandbox.ScoopPathResolver,
+            drawer,
+            dialog,
+            shellLauncher,
+            localizer,
+            dispatcher,
+            static () => false);
+        using var elevatedInstalledVm = new AppsInstalledViewModel(
+            sandbox.WorkspaceStore,
+            executor,
+            sandbox.SettingsStore,
+            sandbox.ScoopPathResolver,
+            drawer,
+            dialog,
+            shellLauncher,
+            localizer,
+            dispatcher,
+            static () => true);
         using var exploreVm = new AppsExploreViewModel(sandbox.WorkspaceStore, executor, sandbox.SettingsStore, drawer, dialog, shellLauncher, localizer, dispatcher);
         using var bucketsVm = new AppsBucketsViewModel(sandbox.WorkspaceStore, executor, sandbox.SettingsStore, drawer, dialog, localizer, dispatcher);
 
@@ -365,19 +415,43 @@ public sealed class LocalizationAndAppsViewModelTests
         installedVm.OpenHomepageCommand.Execute(globalApp);
         Assert.Single(shellLauncher.OpenedUrls); // javascript: URI ignored cleanly.
 
+        // Non-elevated Global bulk update must fail closed without invoking Scoop; elevated runs explicit per-app target.
+        var beforeNonElevatedGlobalCount = sandbox.ReadCapturedScoopCommands().Count;
         await installedVm.UpdateAllAppsCommand.ExecuteAsync(null);
-        Assert.Contains(sandbox.ReadCapturedScoopCommands(), c => c == $"{sandbox.ScoopUserRoot}|update * --global");
+        Assert.Equal(beforeNonElevatedGlobalCount, sandbox.ReadCapturedScoopCommands().Count);
+        Assert.NotNull(installedVm.ErrorBanner);
 
+        elevatedInstalledVm.ScopeFilter = ScoopScopeFilter.Global;
+        await elevatedInstalledVm.UpdateAllAppsCommand.ExecuteAsync(null);
+        var afterElevatedGlobal = sandbox.ReadCapturedScoopCommands();
+        Assert.Contains(afterElevatedGlobal, c => c == $"{sandbox.ScoopUserRoot}|update git --global");
+        Assert.DoesNotContain(afterElevatedGlobal, static c => c.EndsWith("|update * --global", StringComparison.Ordinal));
+
+        // Non-elevated All asks user-only confirmation; declined runs nothing, confirmed runs user-only 'update *'.
         installedVm.ScopeFilter = ScoopScopeFilter.All;
+        dialog.NextConfirmationResult = false;
+        var beforeDeclinedAllCount = sandbox.ReadCapturedScoopCommands().Count;
+        await installedVm.UpdateAllAppsCommand.ExecuteAsync(null);
+        Assert.Equal(beforeDeclinedAllCount, sandbox.ReadCapturedScoopCommands().Count);
+
+        dialog.NextConfirmationResult = true;
+        await installedVm.UpdateAllAppsCommand.ExecuteAsync(null);
+        var postNonElevatedAll = sandbox.ReadCapturedScoopCommands();
+        Assert.Equal(beforeDeclinedAllCount + 1, postNonElevatedAll.Count);
+        Assert.Equal($"{sandbox.ScoopUserRoot}|update *", postNonElevatedAll[^1]);
+
         installedVm.SearchQuery = "regex";
         var filteredApp = Assert.Single(installedVm.FilteredApps);
         installedVm.SearchQuery = string.Empty;
 
         await installedVm.UpdateAppCommand.ExecuteAsync(filteredApp);
-        await installedVm.UpdateAllAppsCommand.ExecuteAsync(null);
-        var postUpdateAllCommands = sandbox.ReadCapturedScoopCommands();
-        Assert.Contains(postUpdateAllCommands, c => c == $"{sandbox.ScoopUserRoot}|update *");
-        Assert.Contains(postUpdateAllCommands, c => c == $"{sandbox.ScoopUserRoot}|update * --global");
+        elevatedInstalledVm.ScopeFilter = ScoopScopeFilter.All;
+        var beforeElevatedAllCount = sandbox.ReadCapturedScoopCommands().Count;
+        await elevatedInstalledVm.UpdateAllAppsCommand.ExecuteAsync(null);
+        var postUpdateAllCommands = sandbox.ReadCapturedScoopCommands().Skip(beforeElevatedAllCount).ToArray();
+        Assert.Equal(
+            [$"{sandbox.ScoopUserRoot}|update *", $"{sandbox.ScoopUserRoot}|update git --global"],
+            postUpdateAllCommands);
 
         await installedVm.HoldAppCommand.ExecuteAsync(filteredApp);
         await installedVm.UnholdAppCommand.ExecuteAsync(filteredApp);
@@ -474,6 +548,31 @@ public sealed class LocalizationAndAppsViewModelTests
             null));
         Assert.NotNull(installedVm.ErrorBanner);
         Assert.Contains(drawer.LogEntries, static e => e.IsError && e.Text.Contains("boom", StringComparison.Ordinal));
+
+        // Verify partial write sequence failure still refreshes workspace when an earlier command succeeded.
+        var failGlobalDir = Path.Combine(sandbox.ScoopGlobalRoot, "apps", "failpkg", "current");
+        Directory.CreateDirectory(failGlobalDir);
+        await File.WriteAllTextAsync(Path.Combine(failGlobalDir, "manifest.json"), """{"version":"1.0.0"}""", ct);
+        await File.WriteAllTextAsync(Path.Combine(failGlobalDir, "install.json"), """{"bucket":"main","architecture":"64bit","hold":false}""", ct);
+        await elevatedInstalledVm.RefreshCommand.ExecuteAsync(null);
+
+        var partialSequenceRefreshes = 0;
+        EventHandler<ScoopWorkspaceSnapshot> onWorkspaceRefreshCounter = (_, _) => Interlocked.Increment(ref partialSequenceRefreshes);
+        sandbox.WorkspaceStore.WorkspaceUpdated += onWorkspaceRefreshCounter;
+        try
+        {
+            await elevatedInstalledVm.UpdateAllAppsCommand.ExecuteAsync(null);
+        }
+        finally
+        {
+            sandbox.WorkspaceStore.WorkspaceUpdated -= onWorkspaceRefreshCounter;
+        }
+
+        Assert.True(partialSequenceRefreshes > 0);
+        Assert.NotNull(elevatedInstalledVm.ErrorBanner);
+
+        // Clean up extra global failpkg app before testing missing-scoop.
+        Directory.Delete(Path.Combine(sandbox.ScoopGlobalRoot, "apps", "failpkg"), recursive: true);
 
         await sandbox.SettingsStore.SaveAsync(
             new WinRackSettings { CustomScoopRoot = Path.Combine(sandbox.RootDirectory, "missing-scoop") },
@@ -863,5 +962,56 @@ public sealed class LocalizationAndAppsViewModelTests
 
         Assert.Null(vm.StatusMessage);
         Assert.NotNull(vm.ErrorBanner);
+
+        // Partial rollback failure (entry 1 succeeds on settings.json, entry 2 fails on locked file) reconciles UI state.
+        const string darkJson = """{"schemaVersion":1,"theme":"dark","language":"zh-TW"}""";
+        const string lightJson = """{"schemaVersion":1,"theme":"light","language":"en-US"}""";
+        const string extraBefore = "{\"extra\":1}";
+        const string extraAfter = "{\"extra\":2}";
+        var extraFile = Path.Combine(sandbox.PathProvider.DataRoot, "rollback-extra.json");
+        await File.WriteAllTextAsync(sandbox.PathProvider.SettingsFilePath, darkJson, ct);
+        await File.WriteAllTextAsync(extraFile, extraAfter, ct);
+        await vm.LoadCommand.ExecuteAsync(null);
+        Assert.Equal(WinRackTheme.Dark, vm.SelectedTheme);
+
+        sandbox.TimeProvider.Advance(TimeSpan.FromSeconds(1));
+        Assert.True((await sandbox.ChangeJournal.RecordSnapshotAsync(
+            ChangeTrigger.Settings,
+            "Partial failure test",
+            [
+                new ChangeSnapshotEntry(
+                    SnapshotTargetKind.JsonFile,
+                    extraFile,
+                    RegistryKey: null,
+                    ValueName: null,
+                    ValueKind: null,
+                    ExistedBefore: true,
+                    PreviousContent: extraBefore,
+                    PreviousHash: FileChangeJournal.ComputeSha256Hex(extraBefore),
+                    PostChangeHash: FileChangeJournal.ComputeSha256Hex(extraAfter)),
+                new ChangeSnapshotEntry(
+                    SnapshotTargetKind.JsonFile,
+                    sandbox.PathProvider.SettingsFilePath,
+                    RegistryKey: null,
+                    ValueName: null,
+                    ValueKind: null,
+                    ExistedBefore: true,
+                    PreviousContent: lightJson,
+                    PreviousHash: FileChangeJournal.ComputeSha256Hex(lightJson),
+                    PostChangeHash: FileChangeJournal.ComputeSha256Hex(darkJson)),
+            ],
+            "snap-partial",
+            ct)).IsSuccess);
+        await vm.RefreshSnapshotsCommand.ExecuteAsync(null);
+        var partialSnapshot = vm.Snapshots.Single(static s => s.SnapshotId == "snap-partial");
+
+        await using (new FileStream(extraFile, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            await vm.RollbackSnapshotCommand.ExecuteAsync(partialSnapshot);
+        }
+
+        Assert.Null(vm.StatusMessage);
+        Assert.NotNull(vm.ErrorBanner);
+        Assert.Equal(WinRackTheme.Light, vm.SelectedTheme);
     }
 }

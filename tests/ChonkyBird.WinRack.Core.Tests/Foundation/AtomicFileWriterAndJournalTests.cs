@@ -1328,6 +1328,26 @@ public sealed class AtomicFileWriterAndJournalTests
         var snapshotsResult = await journal.ListSnapshotsAsync(ct);
         Assert.True(snapshotsResult.TryGetSuccess(out var snapshots));
         Assert.Contains(snapshots, static s => s.SourceSummary == "Update desktop prefs");
+
+        // Recovering corrupt settings.json during UpdatePreferencesAsync backs it up and clears corrupt bytes from snapshot.
+        await File.WriteAllBytesAsync(paths.SettingsFilePath, [0x00, 0x01, 0x7B, 0xFF], ct);
+        sandbox.TimeProvider.Advance(TimeSpan.FromSeconds(1));
+        var recoverUpdate = await store.UpdatePreferencesAsync(
+            WinRackTheme.Light,
+            WinRackLanguage.EnUs,
+            null,
+            "Recover corrupt during prefs save",
+            ct);
+        Assert.True(recoverUpdate.TryGetSuccess(out var recoveredSaved));
+        Assert.Equal(WinRackTheme.Light, recoveredSaved.Theme);
+        Assert.NotEmpty(Directory.GetFiles(paths.DataRoot, "settings.corrupt-*.bak"));
+
+        var postRecoverSnapshotsResult = await journal.ListSnapshotsAsync(ct);
+        Assert.True(postRecoverSnapshotsResult.TryGetSuccess(out var postRecoverSnapshots));
+        var recoverSnapshot = postRecoverSnapshots.Single(static s => s.SourceSummary == "Recover corrupt during prefs save");
+        var recoverEntry = Assert.Single(recoverSnapshot.Entries);
+        Assert.False(recoverEntry.ExistedBefore);
+        Assert.Null(recoverEntry.PreviousContent);
     }
 
     public sealed class StubHklmRollbackHandler : IHklmRegistryRollbackHandler
