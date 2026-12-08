@@ -15,6 +15,7 @@ public interface ICrossProcessLockLease : IAsyncDisposable, IDisposable
 
     /// <summary>
     /// Gets the lease metadata written to the acquired lock files.
+    /// For composite leases, <see cref="LockLeaseInfo.AcquiredAtUtc"/> reflects completion of lock acquisition.
     /// </summary>
     LockLeaseInfo LeaseInfo { get; }
 }

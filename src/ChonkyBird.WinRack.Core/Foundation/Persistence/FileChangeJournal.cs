@@ -1,11 +1,13 @@
 using System.Buffers;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
 using System.Security;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using Microsoft.Win32;
@@ -20,6 +22,9 @@ public sealed partial class FileChangeJournal : IChangeJournal
 {
     private const int MaxSnapshotFileBytes = 8 * 1024 * 1024;
     private const string TimestampFormat = "yyyyMMdd'T'HHmmssfff'Z'";
+    private const int HResultSharingViolation = unchecked((int)0x80070020);
+    private const int HResultLockViolation = unchecked((int)0x80070021);
+    private static readonly TimeSpan ReservationTimeout = TimeSpan.FromSeconds(5);
 
     private static readonly JsonSerializerOptions IndentedOptions =
         new(FoundationJsonContext.Default.Options) { WriteIndented = true };
@@ -31,9 +36,11 @@ public sealed partial class FileChangeJournal : IChangeJournal
 
     private readonly IWinRackPathProvider _pathProvider;
     private readonly string _normalizedSnapshotsDir;
+    private readonly string _normalizedSettingsPath;
     private readonly AtomicFileWriter _atomicFileWriter;
     private readonly TimeProvider _timeProvider;
     private readonly IHklmRegistryRollbackHandler? _hklmRollbackHandler;
+    private readonly ICrossProcessLockManager? _lockManager;
 
     /// <summary>
     /// Maximum number of snapshot files retained in <c>snapshots/</c> before oldest entries are pruned.
@@ -50,20 +57,26 @@ public sealed partial class FileChangeJournal : IChangeJournal
     /// Optional elevated UAC handler for allowlisted <c>HKLM</c> rollback entries.
     /// When omitted, allowlisted <c>HKLM</c> rollbacks return <see cref="WinRackErrorCode.RequiresInteractiveGui"/>.
     /// </param>
+    /// <param name="lockManager">
+    /// Optional cross-process lock manager used to synchronize conflict checks and restores that target <c>settings.json</c>.
+    /// </param>
     public FileChangeJournal(
         IWinRackPathProvider pathProvider,
         AtomicFileWriter? atomicFileWriter = null,
         TimeProvider? timeProvider = null,
-        IHklmRegistryRollbackHandler? hklmRollbackHandler = null)
+        IHklmRegistryRollbackHandler? hklmRollbackHandler = null,
+        ICrossProcessLockManager? lockManager = null)
     {
         ArgumentNullException.ThrowIfNull(pathProvider);
 
         _pathProvider = pathProvider;
         _normalizedSnapshotsDir = Path.GetFullPath(pathProvider.SnapshotsDirectory)
             .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        _normalizedSettingsPath = Path.GetFullPath(pathProvider.SettingsFilePath);
         _atomicFileWriter = atomicFileWriter ?? AtomicFileWriter.Default;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _hklmRollbackHandler = hklmRollbackHandler;
+        _lockManager = lockManager;
     }
 
     /// <inheritdoc />
@@ -125,6 +138,16 @@ public sealed partial class FileChangeJournal : IChangeJournal
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            await using var reservationLock = await TryAcquireJournalReservationLockAsync(
+                _pathProvider.SnapshotsDirectory,
+                cancellationToken).ConfigureAwait(false);
+            if (reservationLock is null)
+            {
+                return WinRackResult.Fail<ChangeSnapshot>(
+                    WinRackErrorCode.LockBusy,
+                    "Snapshot journal reservation lock timed out.");
+            }
+
             if (FindSnapshotFilePath(effectiveId) is not null)
             {
                 return WinRackResult.Fail<ChangeSnapshot>(
@@ -144,6 +167,12 @@ public sealed partial class FileChangeJournal : IChangeJournal
             var fileName = $"{createdAtUtc.ToString(TimestampFormat, CultureInfo.InvariantCulture)}-{effectiveId}.json";
             var filePath = Path.Combine(_pathProvider.SnapshotsDirectory, fileName);
             var jsonBytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, IndentedJsonContext.ChangeSnapshot);
+            if (jsonBytes.Length > MaxSnapshotFileBytes)
+            {
+                return WinRackResult.Fail<ChangeSnapshot>(
+                    WinRackErrorCode.ValidationFailed,
+                    $"Snapshot '{effectiveId}' serialized size ({jsonBytes.Length} bytes) exceeds the {MaxSnapshotFileBytes}-byte limit.");
+            }
 
             await _atomicFileWriter.WriteAllBytesAsync(filePath, jsonBytes, cancellationToken).ConfigureAwait(false);
             PruneSnapshotsToLimit(_pathProvider.SnapshotsDirectory);
@@ -180,6 +209,16 @@ public sealed partial class FileChangeJournal : IChangeJournal
                     $"Snapshot '{snapshotId}' was not found.");
             }
 
+            await using var reservationLock = await TryAcquireJournalReservationLockAsync(
+                _pathProvider.SnapshotsDirectory,
+                cancellationToken).ConfigureAwait(false);
+            if (reservationLock is null)
+            {
+                return WinRackResult.Fail<ChangeSnapshot>(
+                    WinRackErrorCode.LockBusy,
+                    "Snapshot journal reservation lock timed out.");
+            }
+
             var loaded = await ReadSnapshotFileAsync(filePath, cancellationToken).ConfigureAwait(false);
             if (!loaded.TryGetSuccess(out var snapshot))
             {
@@ -209,6 +248,13 @@ public sealed partial class FileChangeJournal : IChangeJournal
 
             var updatedSnapshot = snapshot with { Entries = updatedEntries };
             var jsonBytes = JsonSerializer.SerializeToUtf8Bytes(updatedSnapshot, IndentedJsonContext.ChangeSnapshot);
+            if (jsonBytes.Length > MaxSnapshotFileBytes)
+            {
+                return WinRackResult.Fail<ChangeSnapshot>(
+                    WinRackErrorCode.ValidationFailed,
+                    $"Snapshot '{snapshotId}' serialized size ({jsonBytes.Length} bytes) exceeds the {MaxSnapshotFileBytes}-byte limit.");
+            }
+
             await _atomicFileWriter.WriteAllBytesAsync(filePath, jsonBytes, cancellationToken).ConfigureAwait(false);
 
             return WinRackResult.Ok(updatedSnapshot);
@@ -301,7 +347,34 @@ public sealed partial class FileChangeJournal : IChangeJournal
                 validationFailure.Parameters);
         }
 
-        return DetectConflicts(snapshot);
+        ICrossProcessLockLease? settingsLease = null;
+        if (_lockManager is not null && SnapshotTargetsSettings(snapshot.Entries))
+        {
+            var lockResult = await _lockManager.AcquireAsync(
+                LockDomain.Settings,
+                "journal.check-conflicts",
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (!lockResult.TryGetSuccess(out settingsLease))
+            {
+                lockResult.TryGetFailure(out var lockFailure);
+                return WinRackResult.Fail<IReadOnlyList<RollbackConflict>>(
+                    lockFailure.Code,
+                    lockFailure.Detail,
+                    lockFailure.Parameters);
+            }
+        }
+
+        try
+        {
+            return DetectConflicts(snapshot, ignoreAlreadyAtPreChange: false);
+        }
+        finally
+        {
+            if (settingsLease is not null)
+            {
+                await settingsLease.DisposeAsync().ConfigureAwait(false);
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -323,47 +396,71 @@ public sealed partial class FileChangeJournal : IChangeJournal
             return validationResult;
         }
 
-        if (!forceOnConflict)
+        ICrossProcessLockLease? settingsLease = null;
+        if (_lockManager is not null && SnapshotTargetsSettings(snapshot.Entries))
         {
-            var conflictCheck = DetectConflicts(snapshot);
-            if (!conflictCheck.TryGetSuccess(out var conflicts))
+            var lockResult = await _lockManager.AcquireAsync(
+                LockDomain.Settings,
+                "journal.rollback",
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (!lockResult.TryGetSuccess(out settingsLease))
             {
-                conflictCheck.TryGetFailure(out var conflictReadFailure);
-                return WinRackResult.Fail(
-                    conflictReadFailure.Code,
-                    conflictReadFailure.Detail,
-                    conflictReadFailure.Parameters);
+                lockResult.TryGetFailure(out var lockFailure);
+                return WinRackResult.Fail(lockFailure.Code, lockFailure.Detail, lockFailure.Parameters);
             }
+        }
 
-            if (conflicts.Count > 0)
+        try
+        {
+            if (!forceOnConflict)
             {
-                var metadata = new Dictionary<string, string>(StringComparer.Ordinal)
+                var conflictCheck = DetectConflicts(snapshot, ignoreAlreadyAtPreChange: true);
+                if (!conflictCheck.TryGetSuccess(out var conflicts))
                 {
-                    ["snapshotId"] = snapshot.SnapshotId,
-                    ["conflictCount"] = conflicts.Count.ToString(CultureInfo.InvariantCulture),
-                    ["firstConflictTarget"] = conflicts[0].TargetDisplay,
-                };
+                    conflictCheck.TryGetFailure(out var conflictReadFailure);
+                    return WinRackResult.Fail(
+                        conflictReadFailure.Code,
+                        conflictReadFailure.Detail,
+                        conflictReadFailure.Parameters);
+                }
 
-                return WinRackResult.Fail(
-                    WinRackErrorCode.SnapshotConflict,
-                    $"Detected {conflicts.Count} external modification conflict(s) since snapshot '{snapshot.SnapshotId}'.",
-                    metadata);
+                if (conflicts.Count > 0)
+                {
+                    var metadata = new Dictionary<string, string>(StringComparer.Ordinal)
+                    {
+                        ["snapshotId"] = snapshot.SnapshotId,
+                        ["conflictCount"] = conflicts.Count.ToString(CultureInfo.InvariantCulture),
+                        ["firstConflictTarget"] = conflicts[0].TargetDisplay,
+                    };
+
+                    return WinRackResult.Fail(
+                        WinRackErrorCode.SnapshotConflict,
+                        $"Detected {conflicts.Count} external modification conflict(s) since snapshot '{snapshot.SnapshotId}'.",
+                        metadata);
+                }
             }
-        }
 
-        for (var i = snapshot.Entries.Count - 1; i >= 0; i--)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var entry = snapshot.Entries[i];
-            var applyResult = await ApplyRollbackEntryAsync(entry, cancellationToken).ConfigureAwait(false);
-            if (applyResult.IsFailure)
+            for (var i = snapshot.Entries.Count - 1; i >= 0; i--)
             {
-                return applyResult;
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var entry = snapshot.Entries[i];
+                var applyResult = await ApplyRollbackEntryAsync(entry, cancellationToken).ConfigureAwait(false);
+                if (applyResult.IsFailure)
+                {
+                    return applyResult;
+                }
+            }
+
+            return WinRackResult.Ok();
+        }
+        finally
+        {
+            if (settingsLease is not null)
+            {
+                await settingsLease.DisposeAsync().ConfigureAwait(false);
             }
         }
-
-        return WinRackResult.Ok();
     }
 
     /// <summary>
@@ -481,7 +578,9 @@ public sealed partial class FileChangeJournal : IChangeJournal
         return WinRackResult.Ok();
     }
 
-    private static WinRackResult<IReadOnlyList<RollbackConflict>> DetectConflicts(ChangeSnapshot snapshot)
+    private static WinRackResult<IReadOnlyList<RollbackConflict>> DetectConflicts(
+        ChangeSnapshot snapshot,
+        bool ignoreAlreadyAtPreChange)
     {
         var conflicts = new List<RollbackConflict>();
 
@@ -497,6 +596,11 @@ public sealed partial class FileChangeJournal : IChangeJournal
             }
 
             currentState.TryGetSuccess(out var actualHash);
+            if (ignoreAlreadyAtPreChange && IsAlreadyAtPreChangeState(entry, actualHash))
+            {
+                continue;
+            }
+
             var displayTarget = FormatDisplayTarget(entry);
 
             if (entry.PostChangeHash is "")
@@ -509,6 +613,21 @@ public sealed partial class FileChangeJournal : IChangeJournal
                         ExpectedHash: string.Empty,
                         ActualHash: actualHash,
                         Reason: "Target was expected to be absent after the recorded operation, but currently exists with external content."));
+                }
+
+                continue;
+            }
+
+            if (!entry.ExistedBefore && entry.PostChangeHash is null)
+            {
+                if (actualHash is not null)
+                {
+                    conflicts.Add(new RollbackConflict(
+                        entry.TargetKind,
+                        displayTarget,
+                        ExpectedHash: string.Empty,
+                        ActualHash: actualHash,
+                        Reason: "Target did not exist before the operation and has no finalized post-change hash, yet currently exists."));
                 }
 
                 continue;
@@ -536,6 +655,56 @@ public sealed partial class FileChangeJournal : IChangeJournal
         }
 
         return WinRackResult.Ok<IReadOnlyList<RollbackConflict>>(conflicts);
+    }
+
+    private bool SnapshotTargetsSettings(IReadOnlyList<ChangeSnapshotEntry> entries)
+        => entries.Any(entry =>
+            entry.TargetKind is SnapshotTargetKind.JsonFile or SnapshotTargetKind.YamlFile &&
+            !string.IsNullOrWhiteSpace(entry.TargetPath) &&
+            string.Equals(Path.GetFullPath(entry.TargetPath), _normalizedSettingsPath, StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsAlreadyAtPreChangeState(ChangeSnapshotEntry entry, string? actualHash)
+    {
+        if (!entry.ExistedBefore)
+        {
+            return actualHash is null;
+        }
+
+        return ResolvePreChangeHashFallback(entry) is { } preHash &&
+               string.Equals(actualHash, preHash, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static async Task<FileStream?> TryAcquireJournalReservationLockAsync(
+        string snapshotsDirectory,
+        CancellationToken cancellationToken)
+    {
+        var lockPath = Path.Combine(snapshotsDirectory, ".journal.lock");
+        var startTimestamp = Stopwatch.GetTimestamp();
+
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                return new FileStream(
+                    lockPath,
+                    FileMode.OpenOrCreate,
+                    FileAccess.ReadWrite,
+                    FileShare.None,
+                    bufferSize: 1,
+                    FileOptions.None);
+            }
+            catch (IOException ex) when (ex.HResult == HResultSharingViolation || ex.HResult == HResultLockViolation)
+            {
+                if (Stopwatch.GetElapsedTime(startTimestamp) >= ReservationTimeout)
+                {
+                    return null;
+                }
+
+                await Task.Delay(TimeSpan.FromMilliseconds(10), cancellationToken).ConfigureAwait(false);
+            }
+        }
     }
 
     private static WinRackResult<string?> ReadCurrentTargetHash(ChangeSnapshotEntry entry)
@@ -755,7 +924,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
 
             var bytes = await AtomicFileWriter.ReadAllBytesSharedAsync(filePath, cancellationToken).ConfigureAwait(false);
             var snapshot = JsonSerializer.Deserialize(bytes, FoundationJsonContext.Default.ChangeSnapshot);
-            if (snapshot is null)
+            if (snapshot is null || snapshot.Entries is null)
             {
                 return WinRackResult.Fail<ChangeSnapshot>(
                     WinRackErrorCode.ConfigCorrupted,

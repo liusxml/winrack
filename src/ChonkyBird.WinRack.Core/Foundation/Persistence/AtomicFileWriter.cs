@@ -11,6 +11,7 @@ public sealed class AtomicFileWriter
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     private readonly ImmutableArray<TimeSpan> _retryDelays;
+    private readonly Action<int>? _onMoveRetry;
 
     /// <summary>
     /// Default retry backoff delays (<c>20, 40, 80, 120, 160 ms</c>) for transient move contention.
@@ -36,8 +37,14 @@ public sealed class AtomicFileWriter
     /// Optional sequence of retry delays between <see cref="File.Move(string, string, bool)"/> attempts.
     /// Defaults to <see cref="DefaultRetryDelays"/>.
     /// </param>
-    public AtomicFileWriter(IReadOnlyList<TimeSpan>? retryDelays = null)
+    /// <param name="onMoveRetry">
+    /// Optional callback invoked with the 1-based retry index before waiting to retry a contended move.
+    /// </param>
+    public AtomicFileWriter(
+        IReadOnlyList<TimeSpan>? retryDelays = null,
+        Action<int>? onMoveRetry = null)
     {
+        _onMoveRetry = onMoveRetry;
         if (retryDelays is null)
         {
             _retryDelays = DefaultRetryDelays;
@@ -99,6 +106,7 @@ public sealed class AtomicFileWriter
                 }
                 catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && attempt < _retryDelays.Length)
                 {
+                    _onMoveRetry?.Invoke(attempt + 1);
                     var delay = _retryDelays[attempt];
                     if (delay > TimeSpan.Zero)
                     {
@@ -166,6 +174,7 @@ public sealed class AtomicFileWriter
                 }
                 catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && attempt < _retryDelays.Length)
                 {
+                    _onMoveRetry?.Invoke(attempt + 1);
                     var delay = _retryDelays[attempt];
                     if (delay > TimeSpan.Zero)
                     {
@@ -272,7 +281,8 @@ public sealed class AtomicFileWriter
             Directory.CreateDirectory(directory);
         }
 
-        var tempPath = $"{fullPath}.tmp.{Guid.NewGuid():N}";
+        var tempName = $".{Guid.NewGuid():N}.tmp";
+        var tempPath = string.IsNullOrEmpty(directory) ? tempName : Path.Combine(directory, tempName);
         return (fullPath, tempPath);
     }
 

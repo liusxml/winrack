@@ -22,7 +22,8 @@ public sealed class FileCrossProcessLockManager : ICrossProcessLockManager
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> ProcessSemaphores =
         new(StringComparer.OrdinalIgnoreCase);
 
-    private readonly AsyncLocal<HeldLockFrame?> _heldLockStack = new();
+    private static readonly AsyncLocal<HeldLockFrame?> HeldLockStack = new();
+
     private readonly IWinRackPathProvider _pathProvider;
     private readonly string _normalizedDataRoot;
     private readonly TimeProvider _timeProvider;
@@ -118,12 +119,18 @@ public sealed class FileCrossProcessLockManager : ICrossProcessLockManager
         var minRequestedRank = (int)orderedDomains[0];
         var maxRequestedRank = (int)orderedDomains[^1];
 
-        ValidateNestingOrder(_heldLockStack, _normalizedDataRoot, minRequestedRank);
+        ValidateNestingOrder(HeldLockStack, _normalizedDataRoot, minRequestedRank);
+
+        // Discard already-released head frames so retry loops after LockBusy never accumulate dead frames.
+        var previousFrame = HeldLockStack.Value;
+        while (previousFrame is not null && previousFrame.IsReleased)
+        {
+            previousFrame = previousFrame.Parent;
+        }
 
         // Push the active nesting frame synchronously in the caller's ExecutionContext before yielding.
-        var previousFrame = _heldLockStack.Value;
         var currentFrame = new HeldLockFrame(_normalizedDataRoot, maxRequestedRank, previousFrame);
-        _heldLockStack.Value = currentFrame;
+        HeldLockStack.Value = currentFrame;
 
         var effectiveTimeout = timeout ?? (ProcessRole == ProcessRole.Cli ? CliDefaultTimeout : GuiDefaultTimeout);
         return AcquireManyCoreAsync(orderedDomains, operation, effectiveTimeout, currentFrame, cancellationToken);
@@ -156,7 +163,8 @@ public sealed class FileCrossProcessLockManager : ICrossProcessLockManager
                 return null;
             }
 
-            return JsonSerializer.Deserialize(stream, FoundationJsonContext.Default.LockLeaseInfo);
+            var lease = JsonSerializer.Deserialize(stream, FoundationJsonContext.Default.LockLeaseInfo);
+            return lease is not null && Enum.IsDefined(lease.Role) ? lease : null;
         }
         catch (IOException)
         {
@@ -183,28 +191,23 @@ public sealed class FileCrossProcessLockManager : ICrossProcessLockManager
         HeldLockFrame frame,
         CancellationToken cancellationToken)
     {
-        var ensureResult = _pathProvider.EnsureDirectoriesExist();
-        if (ensureResult.TryGetFailure(out var ensureFailure))
-        {
-            frame.Release(_heldLockStack);
-            return WinRackResult.Fail<ICrossProcessLockLease>(
-                ensureFailure.Code,
-                ensureFailure.Detail,
-                ensureFailure.Parameters);
-        }
-
-        var lease = new LockLeaseInfo(
-            Environment.ProcessId,
-            ProcessRole,
-            operation,
-            _timeProvider.GetUtcNow());
-        var leaseBytes = JsonSerializer.SerializeToUtf8Bytes(lease, FoundationJsonContext.Default.LockLeaseInfo);
-
         var startTimestamp = Stopwatch.GetTimestamp();
         var acquiredSlots = new List<AcquiredSlot>(orderedDomains.Length);
 
         try
         {
+            var ensureResult = _pathProvider.EnsureDirectoriesExist();
+            if (ensureResult.TryGetFailure(out var ensureFailure))
+            {
+                frame.Release(HeldLockStack);
+                return WinRackResult.Fail<ICrossProcessLockLease>(
+                    ensureFailure.Code,
+                    ensureFailure.Detail,
+                    ensureFailure.Parameters);
+            }
+
+            LockLeaseInfo? lastLease = null;
+
             foreach (var domain in orderedDomains)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -218,7 +221,7 @@ public sealed class FileCrossProcessLockManager : ICrossProcessLockManager
                 if (!enteredSemaphore)
                 {
                     ReleaseSlotsInReverseOrder(acquiredSlots);
-                    frame.Release(_heldLockStack);
+                    frame.Release(HeldLockStack);
                     return BuildLockBusyFailure(domain, orderedDomains, effectiveTimeout);
                 }
 
@@ -241,11 +244,21 @@ public sealed class FileCrossProcessLockManager : ICrossProcessLockManager
                 {
                     semaphore.Release();
                     ReleaseSlotsInReverseOrder(acquiredSlots);
-                    frame.Release(_heldLockStack);
+                    frame.Release(HeldLockStack);
                     return BuildLockBusyFailure(domain, orderedDomains, effectiveTimeout);
                 }
 
                 acquiredSlots.Add(new AcquiredSlot(lockPath, semaphore, stream));
+
+                var domainLease = new LockLeaseInfo(
+                    Environment.ProcessId,
+                    ProcessRole,
+                    operation,
+                    _timeProvider.GetUtcNow());
+                var leaseBytes = JsonSerializer.SerializeToUtf8Bytes(
+                    domainLease,
+                    FoundationJsonContext.Default.LockLeaseInfo);
+                lastLease = domainLease;
 
                 // Overwrite full file contents and truncate any leftover bytes from longer previous leases.
                 stream.Seek(0, SeekOrigin.Begin);
@@ -255,12 +268,12 @@ public sealed class FileCrossProcessLockManager : ICrossProcessLockManager
             }
 
             return WinRackResult.Ok<ICrossProcessLockLease>(
-                new LeaseHandle(orderedDomains, lease, acquiredSlots, frame, _heldLockStack));
+                new LeaseHandle(orderedDomains, lastLease!, acquiredSlots, frame, HeldLockStack));
         }
         catch
         {
             ReleaseSlotsInReverseOrder(acquiredSlots);
-            frame.Release(_heldLockStack);
+            frame.Release(HeldLockStack);
             throw;
         }
     }

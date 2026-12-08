@@ -176,20 +176,41 @@ public sealed class CrossProcessLockManagerTests
             sandbox.TimeProvider,
             pollInterval: TimeSpan.FromMilliseconds(10));
 
-        var holderLeaseResult = await holder.AcquireAsync(
-            LockDomain.Vfox,
-            "vfox-install",
-            cancellationToken: TestContext.Current.CancellationToken);
-        Assert.True(holderLeaseResult.TryGetSuccess(out var holderLease));
+        var holderAcquired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseHolder = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        await using (holderLease)
+        var holderTask = Task.Run(
+            async () =>
+            {
+                try
+                {
+                    var holderLeaseResult = await holder.AcquireAsync(
+                        LockDomain.Vfox,
+                        "vfox-install",
+                        cancellationToken: TestContext.Current.CancellationToken);
+                    Assert.True(holderLeaseResult.TryGetSuccess(out var holderLease));
+
+                    await using (holderLease)
+                    {
+                        holderAcquired.TrySetResult();
+                        await releaseHolder.Task.WaitAsync(TestContext.Current.CancellationToken);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    holderAcquired.TrySetException(ex);
+                    throw;
+                }
+            },
+            TestContext.Current.CancellationToken);
+
+        await holderAcquired.Task;
+        try
         {
-            var busyResult = await Task.Run(
-                () => contender.AcquireAsync(
-                    LockDomain.Vfox,
-                    "cli-check",
-                    TimeSpan.FromMilliseconds(80),
-                    TestContext.Current.CancellationToken).AsTask(),
+            var busyResult = await contender.AcquireAsync(
+                LockDomain.Vfox,
+                "cli-check",
+                TimeSpan.FromMilliseconds(80),
                 TestContext.Current.CancellationToken);
 
             Assert.True(busyResult.TryGetFailure(out var failure));
@@ -199,6 +220,11 @@ public sealed class CrossProcessLockManagerTests
             Assert.Equal("vfox-install", failure.Parameters["holderOperation"]);
             Assert.Equal("gui", failure.Parameters["holderRole"]);
             Assert.Equal(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), failure.Parameters["holderPid"]);
+        }
+        finally
+        {
+            releaseHolder.TrySetResult();
+            await holderTask;
         }
 
         var retryAfterRelease = await contender.AcquireAsync(
@@ -291,6 +317,70 @@ public sealed class CrossProcessLockManagerTests
             await manager.AcquireAsync(LockDomain.Settings, "   ", cancellationToken: TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
             await manager.AcquireAsync(LockDomain.Settings, "bad-timeout", TimeSpan.FromMilliseconds(-1), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task AcquireAsyncEnforcesOrderAcrossManagersOnSameRootAndIsolatesDifferentRoots()
+    {
+        using var sandboxOne = new IsolatedWinRackSandbox();
+        using var sandboxTwo = new IsolatedWinRackSandbox();
+        var pathsOne = sandboxOne.CreatePathProvider();
+        var pathsTwo = sandboxTwo.CreatePathProvider();
+
+        var managerA = new FileCrossProcessLockManager(pathsOne, ProcessRole.Gui, sandboxOne.TimeProvider);
+        var managerB = new FileCrossProcessLockManager(pathsOne, ProcessRole.Cli, sandboxOne.TimeProvider);
+        var otherRootManager = new FileCrossProcessLockManager(pathsTwo, ProcessRole.Cli, sandboxTwo.TimeProvider);
+
+        var scoopResult = await managerA.AcquireAsync(
+            LockDomain.Scoop,
+            "scoop-op",
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(scoopResult.TryGetSuccess(out var scoopLease));
+
+        await using (scoopLease)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await managerB.AcquireAsync(
+                    LockDomain.Settings,
+                    "out-of-order",
+                    cancellationToken: TestContext.Current.CancellationToken));
+
+            var isolatedResult = await otherRootManager.AcquireAsync(
+                LockDomain.Settings,
+                "other-root-settings",
+                cancellationToken: TestContext.Current.CancellationToken);
+            Assert.True(isolatedResult.TryGetSuccess(out var isolatedLease));
+            await isolatedLease.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task TryReadLeaseAndLockBusyRejectUndefinedNumericRole()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider();
+        paths.EnsureDirectoriesExist();
+        var manager = new FileCrossProcessLockManager(paths, ProcessRole.Cli, sandbox.TimeProvider, pollInterval: TimeSpan.FromMilliseconds(10));
+        var lockPath = paths.GetLockFilePath(LockDomain.Scoop);
+
+        const string undefinedRoleJson = "{\"pid\":999,\"role\":99,\"operation\":\"foreign\",\"acquiredAtUtc\":\"2026-01-01T00:00:00+00:00\"}";
+        await File.WriteAllTextAsync(lockPath, undefinedRoleJson, TestContext.Current.CancellationToken);
+        Assert.Null(manager.TryReadLease(LockDomain.Scoop));
+
+        await using var externalLock = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
+        externalLock.SetLength(0);
+        await externalLock.WriteAsync(Encoding.UTF8.GetBytes(undefinedRoleJson), TestContext.Current.CancellationToken);
+        externalLock.Flush(flushToDisk: true);
+
+        var busyResult = await manager.AcquireAsync(
+            LockDomain.Scoop,
+            "contend-invalid-role",
+            TimeSpan.FromMilliseconds(50),
+            TestContext.Current.CancellationToken);
+        Assert.True(busyResult.TryGetFailure(out var failure));
+        Assert.Equal(WinRackErrorCode.LockBusy, failure.Code);
+        Assert.NotNull(failure.Parameters);
+        Assert.False(failure.Parameters.ContainsKey("holderRole"));
     }
 
     private static string ReadLockText(string lockPath)

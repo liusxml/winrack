@@ -25,27 +25,32 @@ public sealed class AtomicFileWriterAndJournalTests
         var target = Path.Combine(dir, "config.json");
         await File.WriteAllTextAsync(target, "initial", TestContext.Current.CancellationToken);
 
+        var retryObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var holder = new FileStream(target, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        var writer = new AtomicFileWriter(
-            [
-                TimeSpan.FromMilliseconds(20),
-                TimeSpan.FromMilliseconds(40),
-                TimeSpan.FromMilliseconds(80),
-                TimeSpan.FromMilliseconds(120),
-                TimeSpan.FromMilliseconds(160),
-            ]);
-
-        var releaseTask = Task.Run(async () =>
+        try
         {
-            await Task.Delay(50, TestContext.Current.CancellationToken);
-            await holder.DisposeAsync();
-        }, TestContext.Current.CancellationToken);
+            var writer = new AtomicFileWriter(
+                [
+                    TimeSpan.FromMilliseconds(20),
+                    TimeSpan.FromMilliseconds(40),
+                    TimeSpan.FromMilliseconds(80),
+                    TimeSpan.FromMilliseconds(120),
+                    TimeSpan.FromMilliseconds(160),
+                ],
+                onMoveRetry: _ => retryObserved.TrySetResult());
 
-        await writer.WriteAllTextAsync(target, "{\"ok\":true}", TestContext.Current.CancellationToken);
-        await releaseTask;
+            var writeTask = writer.WriteAllTextAsync(target, "{\"ok\":true}", TestContext.Current.CancellationToken);
+            await Task.WhenAny(retryObserved.Task, writeTask);
+            await holder.DisposeAsync();
+            await writeTask;
+        }
+        finally
+        {
+            await holder.DisposeAsync();
+        }
 
         Assert.Equal("{\"ok\":true}", await AtomicFileWriter.ReadAllTextSharedAsync(target, TestContext.Current.CancellationToken));
-        Assert.Empty(Directory.EnumerateFiles(dir, "*.tmp.*", SearchOption.TopDirectoryOnly));
+        Assert.Empty(Directory.EnumerateFiles(dir, "*.tmp", SearchOption.TopDirectoryOnly));
     }
 
     [Fact]
@@ -77,7 +82,7 @@ public sealed class AtomicFileWriterAndJournalTests
             fastWriter.WriteAllTextAsync(target, "new-value", TestContext.Current.CancellationToken));
         Assert.True(lockError is IOException or UnauthorizedAccessException);
 
-        Assert.Empty(Directory.EnumerateFiles(dir, "*.tmp.*", SearchOption.TopDirectoryOnly));
+        Assert.Empty(Directory.EnumerateFiles(dir, "*.tmp", SearchOption.TopDirectoryOnly));
     }
 
     [Fact]
@@ -279,6 +284,15 @@ public sealed class AtomicFileWriterAndJournalTests
         Assert.True(newFileSnapshot.IsSuccess);
 
         await File.WriteAllTextAsync(createdFilePath, "created: true", TestContext.Current.CancellationToken);
+
+        var unfinalizedConflict = await journal.RollbackAsync("new-file", cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(unfinalizedConflict.TryGetFailure(out var unfinalizedFailure));
+        Assert.Equal(WinRackErrorCode.SnapshotConflict, unfinalizedFailure.Code);
+        Assert.True(File.Exists(createdFilePath));
+
+        var finalizeNew = await journal.FinalizePostChangeStateAsync("new-file", TestContext.Current.CancellationToken);
+        Assert.True(finalizeNew.IsSuccess);
+
         var deleteRollback = await journal.RollbackAsync("new-file", cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(deleteRollback.IsSuccess);
         Assert.False(File.Exists(createdFilePath));
@@ -825,6 +839,265 @@ public sealed class AtomicFileWriterAndJournalTests
         var hklmFailResult = await journal.RollbackAsync("hklm-devmode", forceOnConflict: true, TestContext.Current.CancellationToken);
         Assert.True(hklmFailResult.TryGetFailure(out var hklmFailure));
         Assert.Equal(WinRackErrorCode.ElevationDenied, hklmFailure.Code);
+    }
+
+    [Fact]
+    public async Task AtomicFileWriterSupportsLongFilenamesAndLeavesNoTempFiles()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var dir = Path.Combine(sandbox.RootDirectory, "long-names");
+        Directory.CreateDirectory(dir);
+        var target = Path.Combine(dir, new string('a', 205) + ".json");
+
+        await AtomicFileWriter.Default.WriteAllTextAsync(target, "{\"long\":1}", TestContext.Current.CancellationToken);
+        Assert.Equal("{\"long\":1}", await AtomicFileWriter.ReadAllTextSharedAsync(target, TestContext.Current.CancellationToken));
+        Assert.Empty(Directory.EnumerateFiles(dir, "*.tmp", SearchOption.TopDirectoryOnly));
+    }
+
+    [Fact]
+    public void AtomicFileWriterSyncSupportsLongFilenamesAndLeavesNoTempFiles()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var dir = Path.Combine(sandbox.RootDirectory, "long-names-sync");
+        Directory.CreateDirectory(dir);
+        var target = Path.Combine(dir, new string('b', 205) + ".json");
+
+        AtomicFileWriter.Default.WriteAllTextSync(target, "{\"long\":2}");
+        Assert.Equal("{\"long\":2}", AtomicFileWriter.ReadAllTextShared(target));
+        Assert.Empty(Directory.EnumerateFiles(dir, "*.tmp", SearchOption.TopDirectoryOnly));
+    }
+
+    [Fact]
+    public async Task ChangeJournalRejectsNullEntriesSnapshotAsCorrupted()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider();
+        paths.EnsureDirectoriesExist();
+        var journal = new FileChangeJournal(paths, AtomicFileWriter.Default, sandbox.TimeProvider);
+
+        var prefix = sandbox.TimeProvider.GetUtcNow().ToUniversalTime().ToString("yyyyMMdd'T'HHmmssfff'Z'", System.Globalization.CultureInfo.InvariantCulture);
+        await File.WriteAllTextAsync(
+            Path.Combine(paths.SnapshotsDirectory, $"{prefix}-nullentries.json"),
+            "{\"schemaVersion\":1,\"snapshotId\":\"nullentries\",\"createdAtUtc\":\"2026-12-08T12:00:00Z\",\"trigger\":\"Settings\",\"sourceSummary\":\"corrupt\",\"entries\":null}",
+            TestContext.Current.CancellationToken);
+
+        var result = await journal.GetSnapshotAsync("nullentries", TestContext.Current.CancellationToken);
+        Assert.True(result.TryGetFailure(out var failure));
+        Assert.Equal(WinRackErrorCode.ConfigCorrupted, failure.Code);
+    }
+
+    [Fact]
+    public async Task ChangeJournalAllowsRetryableRollbackWhenOneEntryAlreadyReverted()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider();
+        paths.EnsureDirectoriesExist();
+        var journal = new FileChangeJournal(paths, AtomicFileWriter.Default, sandbox.TimeProvider);
+
+        var fileA = Path.Combine(paths.DataRoot, "part-a.json");
+        var fileB = Path.Combine(paths.DataRoot, "part-b.json");
+        const string initialA = "{\"a\":1}";
+        const string initialB = "{\"b\":1}";
+        await File.WriteAllTextAsync(fileA, initialA, TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(fileB, initialB, TestContext.Current.CancellationToken);
+
+        var recordResult = await journal.RecordSnapshotAsync(
+            ChangeTrigger.VfoxConfig,
+            "Multi-file retryable update",
+            [
+                new ChangeSnapshotEntry(
+                    SnapshotTargetKind.JsonFile,
+                    fileA,
+                    null,
+                    null,
+                    null,
+                    ExistedBefore: true,
+                    PreviousContent: initialA,
+                    PreviousHash: FileChangeJournal.ComputeSha256Hex(initialA)),
+                new ChangeSnapshotEntry(
+                    SnapshotTargetKind.JsonFile,
+                    fileB,
+                    null,
+                    null,
+                    null,
+                    ExistedBefore: true,
+                    PreviousContent: initialB,
+                    PreviousHash: FileChangeJournal.ComputeSha256Hex(initialB)),
+            ],
+            "retry-multi",
+            TestContext.Current.CancellationToken);
+        Assert.True(recordResult.IsSuccess);
+
+        await File.WriteAllTextAsync(fileA, "{\"a\":2}", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(fileB, "{\"b\":2}", TestContext.Current.CancellationToken);
+        Assert.True((await journal.FinalizePostChangeStateAsync("retry-multi", TestContext.Current.CancellationToken)).IsSuccess);
+
+        // Simulate partial prior rollback: fileA is already back to PreviousContent while fileB still holds PostChangeHash.
+        await File.WriteAllTextAsync(fileA, initialA, TestContext.Current.CancellationToken);
+
+        var checkResult = await journal.CheckRollbackConflictsAsync("retry-multi", TestContext.Current.CancellationToken);
+        Assert.True(checkResult.TryGetSuccess(out var checkConflicts));
+        Assert.Single(checkConflicts);
+        Assert.Equal(fileA, checkConflicts[0].TargetDisplay);
+
+        var rollbackResult = await journal.RollbackAsync("retry-multi", forceOnConflict: false, TestContext.Current.CancellationToken);
+        Assert.True(rollbackResult.IsSuccess);
+        Assert.Equal(initialA, await File.ReadAllTextAsync(fileA, TestContext.Current.CancellationToken));
+        Assert.Equal(initialB, await File.ReadAllTextAsync(fileB, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ChangeJournalAcquiresSettingsLockWhenRollingBackSettingsTarget()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider();
+        paths.EnsureDirectoriesExist();
+
+        var journalLocks = new FileCrossProcessLockManager(paths, ProcessRole.Cli, sandbox.TimeProvider, pollInterval: TimeSpan.FromMilliseconds(10));
+        var holderLocks = new FileCrossProcessLockManager(paths, ProcessRole.Gui, sandbox.TimeProvider, pollInterval: TimeSpan.FromMilliseconds(10));
+        var journal = new FileChangeJournal(paths, AtomicFileWriter.Default, sandbox.TimeProvider, lockManager: journalLocks);
+
+        const string initialSettings = "{\"schemaVersion\":1,\"theme\":\"light\"}";
+        await File.WriteAllTextAsync(paths.SettingsFilePath, initialSettings, TestContext.Current.CancellationToken);
+        Assert.True((await journal.RecordSnapshotAsync(
+            ChangeTrigger.Settings,
+            "Mutate settings",
+            [
+                new ChangeSnapshotEntry(
+                    SnapshotTargetKind.JsonFile,
+                    paths.SettingsFilePath,
+                    null,
+                    null,
+                    null,
+                    ExistedBefore: true,
+                    PreviousContent: initialSettings,
+                    PreviousHash: FileChangeJournal.ComputeSha256Hex(initialSettings)),
+            ],
+            "settings-snap",
+            TestContext.Current.CancellationToken)).IsSuccess);
+        await File.WriteAllTextAsync(paths.SettingsFilePath, "{\"schemaVersion\":1,\"theme\":\"dark\"}", TestContext.Current.CancellationToken);
+        Assert.True((await journal.FinalizePostChangeStateAsync("settings-snap", TestContext.Current.CancellationToken)).IsSuccess);
+
+        sandbox.TimeProvider.Advance(TimeSpan.FromSeconds(1));
+        var otherFile = Path.Combine(paths.DataRoot, "other.yaml");
+        await File.WriteAllTextAsync(otherFile, "v: 1", TestContext.Current.CancellationToken);
+        Assert.True((await journal.RecordSnapshotAsync(
+            ChangeTrigger.VfoxConfig,
+            "Mutate non-settings",
+            [
+                new ChangeSnapshotEntry(
+                    SnapshotTargetKind.YamlFile,
+                    otherFile,
+                    null,
+                    null,
+                    null,
+                    ExistedBefore: true,
+                    PreviousContent: "v: 1",
+                    PreviousHash: FileChangeJournal.ComputeSha256Hex("v: 1")),
+            ],
+            "other-snap",
+            TestContext.Current.CancellationToken)).IsSuccess);
+        await File.WriteAllTextAsync(otherFile, "v: 2", TestContext.Current.CancellationToken);
+        Assert.True((await journal.FinalizePostChangeStateAsync("other-snap", TestContext.Current.CancellationToken)).IsSuccess);
+
+        var settingsLocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseSettings = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var holderTask = Task.Run(
+            async () =>
+            {
+                try
+                {
+                    var leaseResult = await holderLocks.AcquireAsync(
+                        LockDomain.Settings,
+                        "external-settings-hold",
+                        cancellationToken: TestContext.Current.CancellationToken);
+                    Assert.True(leaseResult.TryGetSuccess(out var lease));
+                    await using (lease)
+                    {
+                        settingsLocked.TrySetResult();
+                        await releaseSettings.Task.WaitAsync(TestContext.Current.CancellationToken);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    settingsLocked.TrySetException(ex);
+                    throw;
+                }
+            },
+            TestContext.Current.CancellationToken);
+
+        await settingsLocked.Task;
+        try
+        {
+            var conflictWhileLocked = await journal.CheckRollbackConflictsAsync("settings-snap", TestContext.Current.CancellationToken);
+            Assert.True(conflictWhileLocked.TryGetFailure(out var conflictLockFailure));
+            Assert.Equal(WinRackErrorCode.LockBusy, conflictLockFailure.Code);
+
+            var rollbackWhileLocked = await journal.RollbackAsync("settings-snap", cancellationToken: TestContext.Current.CancellationToken);
+            Assert.True(rollbackWhileLocked.TryGetFailure(out var rollbackLockFailure));
+            Assert.Equal(WinRackErrorCode.LockBusy, rollbackLockFailure.Code);
+
+            // Non-settings rollback must not wait on LockDomain.Settings.
+            var nonSettingsRollback = await journal.RollbackAsync("other-snap", cancellationToken: TestContext.Current.CancellationToken);
+            Assert.True(nonSettingsRollback.IsSuccess);
+            Assert.Equal("v: 1", await File.ReadAllTextAsync(otherFile, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            releaseSettings.TrySetResult();
+            await holderTask;
+        }
+
+        Assert.True((await journal.CheckRollbackConflictsAsync("settings-snap", TestContext.Current.CancellationToken)).TryGetSuccess(out var unlockedConflicts));
+        Assert.Empty(unlockedConflicts);
+        Assert.True((await journal.RollbackAsync("settings-snap", cancellationToken: TestContext.Current.CancellationToken)).IsSuccess);
+        Assert.Equal(initialSettings, await File.ReadAllTextAsync(paths.SettingsFilePath, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task SettingsStoreBacksUpCorruptFileBeforeSaveAndRejectsOversizedPayloads()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider();
+        paths.EnsureDirectoriesExist();
+        var locks = new FileCrossProcessLockManager(paths, ProcessRole.Gui, sandbox.TimeProvider);
+        var store = new WinRackSettingsStore(paths, locks, AtomicFileWriter.Default, timeProvider: sandbox.TimeProvider);
+
+        // SaveAsync backs up pre-existing corrupt settings instead of silently discarding them.
+        const string corruptContent = "{not-valid-json";
+        await File.WriteAllTextAsync(paths.SettingsFilePath, corruptContent, TestContext.Current.CancellationToken);
+        var saveOverCorrupt = await store.SaveAsync(
+            new WinRackSettings { Theme = WinRackTheme.Dark, Language = WinRackLanguage.EnUs },
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(saveOverCorrupt.IsSuccess);
+
+        var backupsAfterSave = Directory.GetFiles(paths.DataRoot, "settings.corrupt-*.bak", SearchOption.TopDirectoryOnly);
+        Assert.Single(backupsAfterSave);
+        Assert.Equal(corruptContent, await File.ReadAllTextAsync(backupsAfterSave[0], TestContext.Current.CancellationToken));
+
+        // Oversized serialized settings are rejected on SaveAsync without mutating settings.json.
+        var baselineText = await File.ReadAllTextAsync(paths.SettingsFilePath, TestContext.Current.CancellationToken);
+        var oversizedSave = await store.SaveAsync(
+            new WinRackSettings { DismissedCheckupRuleIds = [new string('x', 2_200_000)] },
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(oversizedSave.TryGetFailure(out var saveOversizedFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, saveOversizedFailure.Code);
+        Assert.Equal(baselineText, await File.ReadAllTextAsync(paths.SettingsFilePath, TestContext.Current.CancellationToken));
+
+        // Oversized settings.json on disk is rejected non-destructively on LoadSync and LoadAsync.
+        var oversizedBytes = new byte[(2 * 1024 * 1024) + 128];
+        Array.Fill(oversizedBytes, (byte)' ');
+        await File.WriteAllBytesAsync(paths.SettingsFilePath, oversizedBytes, TestContext.Current.CancellationToken);
+
+        var syncOversized = store.LoadSync();
+        Assert.True(syncOversized.TryGetFailure(out var syncOversizedFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, syncOversizedFailure.Code);
+
+        var asyncOversized = await store.LoadAsync(TestContext.Current.CancellationToken);
+        Assert.True(asyncOversized.TryGetFailure(out var asyncOversizedFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, asyncOversizedFailure.Code);
+        Assert.True(File.Exists(paths.SettingsFilePath));
+        Assert.Single(Directory.GetFiles(paths.DataRoot, "settings.corrupt-*.bak", SearchOption.TopDirectoryOnly));
     }
 
     public sealed class StubHklmRollbackHandler : IHklmRegistryRollbackHandler
