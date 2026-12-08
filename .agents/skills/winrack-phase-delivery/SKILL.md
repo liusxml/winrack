@@ -28,9 +28,10 @@ Execute planned `WinRack` work slices incrementally while keeping `main` releasa
 ## 4. Local Verification Gate
 Run from the `WinRack` repository root (pass `rootFolder` as the active workspace root to `rider_mcp` tools when queried):
 1. Check IDE diagnostics via Rider (`get_project_problems` / `post_edit_quality_check`).
-2. Run Release x64 build (0 warnings, 0 errors) and verify `src/ChonkyBird.WinRack.App/bin/x64/Release/net11.0-windows10.0.26100.0/resources.pri` exists (and `WinRack.App.pri` does not):
+2. Restore packages on a fresh checkout or after dependency changes (retry `dotnet restore` with `BypassSandbox: true` using the same `toolSummary` if `%APPDATA%\NuGet\NuGet.Config` is blocked inside the sandbox), then run the Release x64 build (0 warnings, 0 errors) and verify `src/ChonkyBird.WinRack.App/bin/x64/Release/net11.0-windows10.0.26100.0/resources.pri` exists (and `WinRack.App.pri` does not):
    ```powershell
    $env:DOTNET_CLI_TELEMETRY_OPTOUT = "1"
+   dotnet restore WinRack.slnx
    dotnet build WinRack.slnx --no-restore -c Release -p:Platform=x64 -m:1 -nr:false
    ```
 3. Run all 4 MTP test projects with `--no-build` (retry with `BypassSandbox: true` using the same `toolSummary` if the Windows sandbox blocks MTP named pipes), placing `--results-directory` and `--coverage-output` under your session `scratch/` directory so `git status` stays clean, and verify `Core` Cobertura line coverage `>= 80%`:

@@ -28,7 +28,7 @@ Authoritative architecture, compiler, security, and workflow invariants distille
   - Prefer `sealed` classes, `System.Threading.Lock`, `[LoggerMessage]`, `ConfigureAwait(false)` in `Core`, and `x:Bind` with unload unsubscription.
   - Write all source code comments (XML documentation comments and inline comments) in clear, concise **English**; keep localized UI strings strictly in `.resx`/`.resw` resource files.
   - Keep test and method names free of underscores (`CA1707`); avoid empty-condition `for (;;)` loops (`S1994`), duplicate method bodies (`S4144`), empty marker types (`S2094`), and constant-returning `Main` methods (`S3400`).
-  - In test code as well as production code: prefer `static` helpers (`S2325`), `[LoggerMessage]` (`CA1848`), `TestContext.Current.CancellationToken` (`xUnit1051`), comments in empty intentional overrides (`S1186`), `public` exception test doubles (`S3871`), and no direct `throw` expressions inside `ToString()` (`S3877`).
+  - In test code as well as production code: prefer `static` helpers (`S2325`), `[LoggerMessage]` (`CA1848`), comments in empty intentional overrides (`S1186`), and no direct `throw` expressions inside `ToString()` (`S3877`); in tests only, pass `TestContext.Current.CancellationToken` (`xUnit1051`) and keep exception test doubles `public` (`S3871`), while production async APIs propagate the caller's `CancellationToken`.
   - Never name a lambda parameter `_` when discarding inside the lambda body (`_ = ...` reassigns the parameter and fails with `CS0029`).
   - Wrap C# 15 `partial` `[ObservableProperty]` constructor assignments in an initialization guard flag (`try { ... } finally { ... }`) so `OnXxxChanged` does not read uninitialized properties (`NullReferenceException` -> `0xc000027b`).
 
