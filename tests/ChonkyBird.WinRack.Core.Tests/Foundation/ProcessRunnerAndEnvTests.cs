@@ -197,7 +197,8 @@ public sealed class ProcessRunnerAndEnvTests
         Assert.True(truncated.OutputTruncated);
         Assert.True(truncated.StandardOutput.Length <= 40);
 
-        // Explicit stdin and stderr capture plus non-zero exit code without exception throwing.
+        // Explicit stdin and stderr capture (with callback + WorkingDirectory) plus non-zero exit code.
+        var stderrLines = new List<string>();
         var ioResult = await runner.RunAsync(
             new ProcessExecutionRequest
             {
@@ -209,15 +210,37 @@ public sealed class ProcessRunnerAndEnvTests
                     "-Command",
                     "$t=[Console]::In.ReadToEnd(); [Console]::Out.WriteLine('OUT:'+$t.Trim()); [Console]::Error.WriteLine('ERR:ok'); exit 7",
                 ],
+                WorkingDirectory = Environment.SystemDirectory,
                 StandardInputText = "hello-stdin\n",
                 UseFreshEnvironment = false,
+                OnOutputLine = line =>
+                {
+                    if (line.IsStandardError)
+                    {
+                        stderrLines.Add(line.Text);
+                    }
+                },
             },
             TestContext.Current.CancellationToken);
         Assert.True(ioResult.TryGetSuccess(out var ioSuccess));
         Assert.Equal(7, ioSuccess.ExitCode);
         Assert.Equal("OUT:hello-stdin", ioSuccess.StandardOutput.Trim());
         Assert.Equal("ERR:ok", ioSuccess.StandardError.Trim());
+        Assert.Contains("ERR:ok", stderrLines);
         Assert.True(ioSuccess.Duration >= TimeSpan.Zero);
+
+        // Exact-newline truncation boundary hits remainingBudget <= 1 guard cleanly.
+        var boundaryTruncResult = await runner.RunAsync(
+            new ProcessExecutionRequest
+            {
+                FilePath = "cmd.exe",
+                Arguments = ["/c", "echo 1234567890& echo SECOND"],
+                MaxCapturedOutputChars = 11,
+                UseFreshEnvironment = false,
+            },
+            TestContext.Current.CancellationToken);
+        Assert.True(boundaryTruncResult.TryGetSuccess(out var boundaryTrunc));
+        Assert.True(boundaryTrunc.OutputTruncated);
     }
 
     [Fact]
@@ -240,6 +263,72 @@ public sealed class ProcessRunnerAndEnvTests
         Assert.True(result.TryGetSuccess(out var execution));
         Assert.Equal(0, execution.ExitCode);
         Assert.Equal("LONG_PS_OK", execution.StandardOutput.Trim());
+
+        // Non-PowerShell executables bypass stdin fallback even when exceeding threshold.
+        var nonPs = await runner.RunAsync(
+            new ProcessExecutionRequest
+            {
+                FilePath = "cmd.exe",
+                Arguments = ["/c", "echo NO_FALLBACK"],
+                EnableLongCommandStdinFallback = true,
+                LongCommandThresholdChars = 5,
+                UseFreshEnvironment = false,
+            },
+            TestContext.Current.CancellationToken);
+        Assert.True(nonPs.TryGetSuccess(out var nonPsExec));
+        Assert.Equal("NO_FALLBACK", nonPsExec.StandardOutput.Trim());
+
+        // Existing -NoProfile / -NonInteractive flags are preserved during fallback rewriting.
+        var existingFlags = await runner.RunAsync(
+            new ProcessExecutionRequest
+            {
+                FilePath = "powershell.exe",
+                Arguments = ["-NoProfile", "-NonInteractive", "-Command", "Write-Output 'EXISTING_FLAGS_OK'"],
+                EnableLongCommandStdinFallback = true,
+                LongCommandThresholdChars = 5,
+                UseFreshEnvironment = false,
+            },
+            TestContext.Current.CancellationToken);
+        Assert.True(existingFlags.TryGetSuccess(out var flagsExec));
+        Assert.Equal("EXISTING_FLAGS_OK", flagsExec.StandardOutput.Trim());
+
+        // Guard clauses skip rewriting when -Command is missing, not at Count - 2, or has empty script.
+        var trailingArgs = await runner.RunAsync(
+            new ProcessExecutionRequest
+            {
+                FilePath = "powershell.exe",
+                Arguments = ["-NoProfile", "-NonInteractive", "-Command", "Write-Output 'NOT_TAIL'", "extra"],
+                EnableLongCommandStdinFallback = true,
+                LongCommandThresholdChars = 5,
+                UseFreshEnvironment = false,
+            },
+            TestContext.Current.CancellationToken);
+        Assert.True(trailingArgs.TryGetSuccess(out var trailingExec));
+        Assert.Contains("NOT_TAIL", trailingExec.StandardOutput, StringComparison.Ordinal);
+
+        var emptyCommand = await runner.RunAsync(
+            new ProcessExecutionRequest
+            {
+                FilePath = "powershell.exe",
+                Arguments = ["-NoProfile", "-NonInteractive", "-Command", string.Empty],
+                EnableLongCommandStdinFallback = true,
+                LongCommandThresholdChars = 5,
+                UseFreshEnvironment = false,
+            },
+            TestContext.Current.CancellationToken);
+        Assert.True(emptyCommand.IsSuccess);
+
+        var versionOnly = await runner.RunAsync(
+            new ProcessExecutionRequest
+            {
+                FilePath = "powershell.exe",
+                Arguments = ["-NoProfile", "-NonInteractive", "-Version"],
+                EnableLongCommandStdinFallback = true,
+                LongCommandThresholdChars = 5,
+                UseFreshEnvironment = false,
+            },
+            TestContext.Current.CancellationToken);
+        Assert.True(versionOnly.IsSuccess);
     }
 
     [Fact]
@@ -248,6 +337,10 @@ public sealed class ProcessRunnerAndEnvTests
         var realFreshBlock = Win32EnvironmentInterop.ReadFreshUserEnvironmentBlock();
         Assert.NotEmpty(realFreshBlock);
         Assert.True(realFreshBlock.ContainsKey("Path") || realFreshBlock.ContainsKey("SystemRoot"));
+
+        var defaultProvider = new Win32FreshEnvironmentProvider();
+        Assert.NotEmpty(defaultProvider.GetFreshEnvironment());
+        Assert.NotEmpty(defaultProvider.BuildChildEnvironmentOverrides());
 
         var parsed = Win32EnvironmentInterop.ParseEnvironmentEntries(
             "=C:=C:\\temp\0FOO=bar=baz\0EMPTY=\0MALFORMED_LINE\0\0".AsSpan());
@@ -337,10 +430,12 @@ public sealed class ProcessRunnerAndEnvTests
 
         const string rawProgress = "10%\r\x1B[32;1mDone\x1B[0m\r\nNext \x1B]0;Window Title\x07line";
         Assert.Equal("Done\nNext line", AnsiLogParser.StripAnsi(rawProgress));
+        Assert.Equal("alpha\nbeta", AnsiLogParser.StripAnsi("alpha\r\nbeta"));
+        Assert.Equal("keep\n", AnsiLogParser.StripAnsi("discard\rkeep\r\n\r"));
 
         const string styledText =
             "\x1B[90mmuted \x1B[31merr \x1B[32mok \x1B[33mwarn \x1B[36minfo \x1B[1mbold \x1B[22mplain " +
-            "\x1B[38;5;196mx256 \x1B[38;2;255;1;2mxrgb \x1B[mreset";
+            "\x1B[38;5;196mx256 \x1B[38;2;255;1;2mxrgb \x1B[38m\x1B[999m\x1B[2J\x1B[?25h\x1B[35mpurple \x1B[;0mreset \x1B[mtail";
 
         var segments = AnsiLogParser.ParseSegments(styledText);
         Assert.Contains(segments, s => s.Text == "muted " && s.Tone == AnsiTextTone.Muted && !s.IsBold);
@@ -350,7 +445,7 @@ public sealed class ProcessRunnerAndEnvTests
         Assert.Contains(segments, s => s.Text == "info " && s.Tone == AnsiTextTone.Info && !s.IsBold);
         Assert.Contains(segments, s => s.Text == "bold " && s.Tone == AnsiTextTone.Info && s.IsBold);
         Assert.Contains(segments, s => s.Text == "plain x256 xrgb " && s.Tone == AnsiTextTone.Info && !s.IsBold);
-        Assert.Contains(segments, s => s.Text == "reset" && s.Tone == AnsiTextTone.Default && !s.IsBold);
+        Assert.Contains(segments, s => s.Text == "purple reset tail" && s.Tone == AnsiTextTone.Default && !s.IsBold);
     }
 
     [Fact]
@@ -377,6 +472,72 @@ public sealed class ProcessRunnerAndEnvTests
         var folderIcon = Win32ShellIconExtractor.TryExtractIcon(sandbox.RootDirectory, smallIcon: false);
         Assert.NotNull(folderIcon);
         Assert.Equal(folderIcon.Width * folderIcon.Height * 4, folderIcon.Bgra32Pixels.Length);
+
+        var monoIcoPath = Path.Combine(sandbox.RootDirectory, "mono16.ico");
+        WriteMonochrome16x16Icon(monoIcoPath);
+        var monoIcon = Win32ShellIconExtractor.TryExtractIcon(monoIcoPath, smallIcon: true);
+        Assert.NotNull(monoIcon);
+        Assert.Equal(monoIcon.Width * monoIcon.Height * 4, monoIcon.Bgra32Pixels.Length);
+
+        var color24IcoPath = Path.Combine(sandbox.RootDirectory, "color24.ico");
+        WriteColor24Bit16x16Icon(color24IcoPath);
+        var color24Icon = Win32ShellIconExtractor.TryExtractIcon(color24IcoPath, smallIcon: false);
+        Assert.NotNull(color24Icon);
+        Assert.Equal(color24Icon.Width * color24Icon.Height * 4, color24Icon.Bgra32Pixels.Length);
+    }
+
+    private static void WriteMonochrome16x16Icon(string path)
+    {
+        // 16x16 1bpp DIB: ICONDIR (6) + ICONDIRENTRY (16) + BITMAPINFOHEADER (40) + 2 palette (8) + XOR (64) + AND (64)
+        var bytes = new byte[6 + 16 + 40 + 8 + 64 + 64];
+        bytes[2] = 1; // type = icon
+        bytes[4] = 1; // image count = 1
+        bytes[6] = 16; // width
+        bytes[7] = 16; // height
+        bytes[8] = 2; // color count
+        bytes[12] = 1; // planes
+        bytes[14] = 1; // bit count
+        BitConverter.TryWriteBytes(bytes.AsSpan(14 + 4), 40 + 8 + 64 + 64); // bytesInRes
+        BitConverter.TryWriteBytes(bytes.AsSpan(18), 22); // imageOffset
+
+        var hdr = bytes.AsSpan(22);
+        BitConverter.TryWriteBytes(hdr, 40); // biSize
+        BitConverter.TryWriteBytes(hdr[4..], 16); // biWidth
+        BitConverter.TryWriteBytes(hdr[8..], 32); // biHeight (XOR + AND)
+        BitConverter.TryWriteBytes(hdr[12..], (ushort)1); // biPlanes
+        BitConverter.TryWriteBytes(hdr[14..], (ushort)1); // biBitCount
+        bytes[62 + 4] = 0xFF;
+        bytes[62 + 5] = 0xFF;
+        bytes[62 + 6] = 0xFF; // palette[1] = white
+        // Half opaque black XOR, half transparent AND mask.
+        Array.Fill(bytes, (byte)0x0F, 22 + 48 + 64, 64);
+        Array.Fill(bytes, (byte)0x55, 22 + 48, 64);
+        File.WriteAllBytes(path, bytes);
+    }
+
+    private static void WriteColor24Bit16x16Icon(string path)
+    {
+        // 16x16 24bpp DIB: ICONDIR (6) + ICONDIRENTRY (16) + BITMAPINFOHEADER (40) + XOR (16*16*3=768) + AND (64)
+        const int imageSize = 40 + 768 + 64;
+        var bytes = new byte[22 + imageSize];
+        bytes[2] = 1;
+        bytes[4] = 1;
+        bytes[6] = 16;
+        bytes[7] = 16;
+        bytes[12] = 1;
+        bytes[14] = 24;
+        BitConverter.TryWriteBytes(bytes.AsSpan(14), imageSize);
+        BitConverter.TryWriteBytes(bytes.AsSpan(18), 22);
+
+        var hdr = bytes.AsSpan(22);
+        BitConverter.TryWriteBytes(hdr, 40);
+        BitConverter.TryWriteBytes(hdr[4..], 16);
+        BitConverter.TryWriteBytes(hdr[8..], 32);
+        BitConverter.TryWriteBytes(hdr[12..], (ushort)1);
+        BitConverter.TryWriteBytes(hdr[14..], (ushort)24);
+        Array.Fill(bytes, (byte)0x80, 22 + 40, 768);
+        Array.Fill(bytes, (byte)0xF0, 22 + 40 + 768, 64);
+        File.WriteAllBytes(path, bytes);
     }
 
     private static bool IsProcessAlive(int pid)
