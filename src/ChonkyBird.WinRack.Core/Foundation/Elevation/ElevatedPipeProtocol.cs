@@ -258,18 +258,123 @@ public static class ElevatedPipeProtocol
     }
 
     /// <summary>
-    /// Reads a one-time <c>.tok</c> file exclusively and deletes it cleanly before returning success.
+    /// Validates that <paramref name="tokenFilePath"/> is a non-reparse, canonical token path matching
+    /// <c>winrack-uac-&lt;32hex&gt;.tok</c> (and optionally inside <paramref name="expectedDirectory"/>).
     /// </summary>
-    /// <param name="tokenFilePath">Full path to the <c>.tok</c> file.</param>
-    /// <returns>Trimmed token string or a structured error.</returns>
-    public static WinRackResult<string> ReadAndDeleteOneTimeTokenFile(string tokenFilePath)
+    /// <param name="tokenFilePath">Candidate token file path.</param>
+    /// <param name="expectedDirectory">Optional expected parent directory confining token files.</param>
+    /// <returns><see langword="true"/> if safe to open or delete; otherwise, <see langword="false"/>.</returns>
+    public static bool IsValidTokenFilePath(string? tokenFilePath, string? expectedDirectory = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(tokenFilePath);
+        if (string.IsNullOrWhiteSpace(tokenFilePath) || !Path.IsPathFullyQualified(tokenFilePath))
+        {
+            return false;
+        }
+
+        string fullPath;
+        try
+        {
+            fullPath = Path.GetFullPath(tokenFilePath);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+
+        var fileName = Path.GetFileName(fullPath);
+        if (!IsTokenFileName(fileName))
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(expectedDirectory))
+        {
+            string expectedFullDir;
+            try
+            {
+                expectedFullDir = Path.GetFullPath(expectedDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return false;
+            }
+
+            var actualDir = Path.GetDirectoryName(fullPath)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (!string.Equals(actualDir, expectedFullDir, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
 
         try
         {
+            var info = new FileInfo(fullPath);
+            if (info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                return false;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool IsTokenFileName(string fileName)
+    {
+        const string prefix = "winrack-uac-";
+        const string suffix = ".tok";
+        const int expectedLength = 12 + 32 + 4;
+
+        if (fileName.Length != expectedLength ||
+            !fileName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
+            !fileName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var hexSpan = fileName.AsSpan(prefix.Length, 32);
+        foreach (var ch in hexSpan)
+        {
+            if (!char.IsAsciiHexDigit(ch))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Reads a validated host-created <c>.tok</c> file through an exclusive delete-on-close handle.
+    /// </summary>
+    /// <param name="tokenFilePath">Full path to the <c>.tok</c> file.</param>
+    /// <param name="expectedDirectory">Optional expected parent directory confining token files.</param>
+    /// <returns>Trimmed token string or a structured error.</returns>
+    public static WinRackResult<string> ReadAndDeleteOneTimeTokenFile(string tokenFilePath, string? expectedDirectory = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tokenFilePath);
+
+        if (!IsValidTokenFilePath(tokenFilePath, expectedDirectory))
+        {
+            return WinRackResult.Fail<string>(
+                WinRackErrorCode.ElevationDenied,
+                "Elevation token file path failed security validation.");
+        }
+
+        var fullPath = Path.GetFullPath(tokenFilePath);
+        try
+        {
             byte[] bytes;
-            using (var stream = new FileStream(tokenFilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+            using (var stream = new FileStream(
+                       fullPath,
+                       FileMode.Open,
+                       FileAccess.Read,
+                       FileShare.None,
+                       4096,
+                       FileOptions.DeleteOnClose))
             {
                 if (stream.Length <= 0 || stream.Length > MaxTokenFileBytes)
                 {
@@ -290,7 +395,6 @@ public static class ElevatedPipeProtocol
                     "Elevation token file contents failed validation.");
             }
 
-            File.Delete(tokenFilePath);
             return WinRackResult.Ok(token);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException)
@@ -301,26 +405,28 @@ public static class ElevatedPipeProtocol
         }
         finally
         {
-            TryDeleteTokenFile(tokenFilePath);
+            TryDeleteTokenFile(fullPath, expectedDirectory);
         }
     }
 
     /// <summary>
-    /// Best-effort deletion of a temporary elevation token file.
+    /// Best-effort deletion of a temporary elevation token file matching the host naming policy.
     /// </summary>
-    /// <param name="tokenFilePath">Token file path; ignored when null or empty.</param>
-    public static void TryDeleteTokenFile(string? tokenFilePath)
+    /// <param name="tokenFilePath">Token file path; ignored when null, empty, or outside token naming bounds.</param>
+    /// <param name="expectedDirectory">Optional expected parent directory confining token files.</param>
+    public static void TryDeleteTokenFile(string? tokenFilePath, string? expectedDirectory = null)
     {
-        if (string.IsNullOrWhiteSpace(tokenFilePath))
+        if (!IsValidTokenFilePath(tokenFilePath, expectedDirectory))
         {
             return;
         }
 
         try
         {
-            if (File.Exists(tokenFilePath))
+            var fullPath = Path.GetFullPath(tokenFilePath!);
+            if (File.Exists(fullPath))
             {
-                File.Delete(tokenFilePath);
+                File.Delete(fullPath);
             }
         }
         catch (IOException)

@@ -215,10 +215,15 @@ public sealed class WindowsElevatedActionExecutor : IElevatedActionExecutor
 
             case ElevatedActionKind.AddDefenderExclusion:
                 var fullPath = Path.GetFullPath(request.TargetPath!);
+                var systemPowerShellPath = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.System),
+                    "WindowsPowerShell",
+                    "v1.0",
+                    "powershell.exe");
                 var processResult = await _processRunner.RunAsync(
                     new ProcessExecutionRequest
                     {
-                        FilePath = "powershell.exe",
+                        FilePath = systemPowerShellPath,
                         Arguments =
                         [
                             "-NoProfile",
@@ -618,6 +623,7 @@ public sealed class ElevationHelper : IElevationHelper
     /// <param name="ioTimeout">Optional I/O timeout; defaults to <see cref="ElevatedPipeProtocol.DefaultIoTimeout"/>.</param>
     /// <param name="timeProvider">Optional time provider; defaults to <see cref="TimeProvider.System"/>.</param>
     /// <param name="defenderTargetValidator">Optional validator restricting Defender exclusions to a confirmed Scoop root.</param>
+    /// <param name="expectedTokenDirectory">Optional expected parent directory confining one-time token access.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns><c>0</c> if the action executed successfully; <c>1</c> otherwise.</returns>
     public static async Task<int> RunWorkerSessionAsync(
@@ -629,6 +635,7 @@ public sealed class ElevationHelper : IElevationHelper
         TimeSpan? ioTimeout = null,
         TimeProvider? timeProvider = null,
         Func<string, bool>? defenderTargetValidator = null,
+        string? expectedTokenDirectory = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pipeName);
@@ -642,7 +649,7 @@ public sealed class ElevationHelper : IElevationHelper
 
         try
         {
-            var tokenRead = ElevatedPipeProtocol.ReadAndDeleteOneTimeTokenFile(tokenFilePath);
+            var tokenRead = ElevatedPipeProtocol.ReadAndDeleteOneTimeTokenFile(tokenFilePath, expectedTokenDirectory);
             if (!tokenRead.TryGetSuccess(out var tokenHex))
             {
                 return 1;
@@ -731,7 +738,7 @@ public sealed class ElevationHelper : IElevationHelper
         }
         finally
         {
-            ElevatedPipeProtocol.TryDeleteTokenFile(tokenFilePath);
+            ElevatedPipeProtocol.TryDeleteTokenFile(tokenFilePath, expectedTokenDirectory);
             if (clientPipe is not null)
             {
                 await clientPipe.DisposeAsync().ConfigureAwait(false);
@@ -816,11 +823,13 @@ public sealed class ElevationHelper : IElevationHelper
     /// <param name="args">Raw CLI arguments passed to the elevated worker executable.</param>
     /// <param name="actionExecutor">Optional custom executor; defaults to <see cref="WindowsElevatedActionExecutor"/>.</param>
     /// <param name="exceptionRecorder">Optional crash recorder targeting <c>winrack-uac-*.log</c>.</param>
+    /// <param name="expectedTokenDirectory">Optional expected parent directory confining one-time token files.</param>
     /// <returns><c>0</c> on success, <c>2</c> on malformed arguments, or <c>1</c> on session failure.</returns>
     public static int RunElevatedWorkerHost(
         string[]? args,
         IElevatedActionExecutor? actionExecutor = null,
-        GlobalExceptionRecorder? exceptionRecorder = null)
+        GlobalExceptionRecorder? exceptionRecorder = null,
+        string? expectedTokenDirectory = null)
     {
         var recorder = exceptionRecorder ?? new GlobalExceptionRecorder(
             new WinRackPathProvider(),
@@ -834,6 +843,7 @@ public sealed class ElevationHelper : IElevationHelper
                 return 2;
             }
 
+            var effectiveTokenDirectory = expectedTokenDirectory ?? (actionExecutor is null ? Path.GetTempPath() : null);
             var executor = actionExecutor ?? new WindowsElevatedActionExecutor(
                 new CliWrapProcessRunner(new Win32FreshEnvironmentProvider()));
 
@@ -842,7 +852,8 @@ public sealed class ElevationHelper : IElevationHelper
                 parentPid,
                 tokenFilePath,
                 executor,
-                recorder).GetAwaiter().GetResult();
+                recorder,
+                expectedTokenDirectory: effectiveTokenDirectory).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {

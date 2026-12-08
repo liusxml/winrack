@@ -90,29 +90,44 @@ public sealed partial class ElevationProtocolTests
         Assert.Equal(tokenHex, loadedToken);
         Assert.False(File.Exists(tokenPath));
 
-        // Corrupt and missing token files fail with ElevationDenied and are always deleted.
-        var badTokenPath = Path.Combine(tokenDir, "bad.tok");
+        // Corrupt and missing valid-pattern token files fail with ElevationDenied and are always deleted;
+        // arbitrary non-token paths or paths outside expectedDirectory are rejected WITHOUT deleting them.
         Directory.CreateDirectory(tokenDir);
+        var badTokenPath = Path.Combine(tokenDir, $"winrack-uac-{Guid.NewGuid():N}.tok");
         File.WriteAllText(badTokenPath, "not-a-valid-hex-token");
-        var badRead = ElevatedPipeProtocol.ReadAndDeleteOneTimeTokenFile(badTokenPath);
+        var badRead = ElevatedPipeProtocol.ReadAndDeleteOneTimeTokenFile(badTokenPath, tokenDir);
         Assert.True(badRead.TryGetFailure(out var badReadFailure));
         Assert.Equal(WinRackErrorCode.ElevationDenied, badReadFailure.Code);
         Assert.False(File.Exists(badTokenPath));
 
-        var missingRead = ElevatedPipeProtocol.ReadAndDeleteOneTimeTokenFile(badTokenPath);
+        var missingRead = ElevatedPipeProtocol.ReadAndDeleteOneTimeTokenFile(badTokenPath, tokenDir);
         Assert.True(missingRead.TryGetFailure(out var missingFailure));
         Assert.Equal(WinRackErrorCode.ElevationDenied, missingFailure.Code);
+
+        var arbitraryPath = Path.Combine(tokenDir, "arbitrary.txt");
+        File.WriteAllText(arbitraryPath, "keep-me");
+        var arbitraryRead = ElevatedPipeProtocol.ReadAndDeleteOneTimeTokenFile(arbitraryPath, tokenDir);
+        Assert.True(arbitraryRead.TryGetFailure(out var arbitraryFailure));
+        Assert.Equal(WinRackErrorCode.ElevationDenied, arbitraryFailure.Code);
+        Assert.True(File.Exists(arbitraryPath));
+
+        var wrongDirToken = ElevatedPipeProtocol.WriteOneTimeTokenFile(tokenDir, tokenHex);
+        var wrongDirRead = ElevatedPipeProtocol.ReadAndDeleteOneTimeTokenFile(wrongDirToken, Path.Combine(sandbox.RootDirectory, "other-dir"));
+        Assert.True(wrongDirRead.TryGetFailure(out var wrongDirFailure));
+        Assert.Equal(WinRackErrorCode.ElevationDenied, wrongDirFailure.Code);
+        Assert.True(File.Exists(wrongDirToken));
+        ElevatedPipeProtocol.TryDeleteTokenFile(wrongDirToken, tokenDir);
 
         // If another handle prevents exclusive read/delete, ReadAndDeleteOneTimeTokenFile must fail with ElevationDenied.
         var lockedTokenPath = ElevatedPipeProtocol.WriteOneTimeTokenFile(tokenDir, tokenHex);
         using (new FileStream(lockedTokenPath, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            var lockedRead = ElevatedPipeProtocol.ReadAndDeleteOneTimeTokenFile(lockedTokenPath);
+            var lockedRead = ElevatedPipeProtocol.ReadAndDeleteOneTimeTokenFile(lockedTokenPath, tokenDir);
             Assert.True(lockedRead.TryGetFailure(out var lockedFailure));
             Assert.Equal(WinRackErrorCode.ElevationDenied, lockedFailure.Code);
         }
 
-        ElevatedPipeProtocol.TryDeleteTokenFile(lockedTokenPath);
+        ElevatedPipeProtocol.TryDeleteTokenFile(lockedTokenPath, tokenDir);
     }
 
     [Fact]
@@ -628,10 +643,25 @@ public sealed partial class ElevationProtocolTests
                 hostTokenPath,
             };
             var hostTask = Task.Run(
-                () => ElevationHelper.RunElevatedWorkerHost(hostArgs, executor, hostCrashRecorder),
+                () => ElevationHelper.RunElevatedWorkerHost(hostArgs, executor, hostCrashRecorder, tokenDir),
                 TestContext.Current.CancellationToken);
 
-            await hostServer.WaitForConnectionAsync(TestContext.Current.CancellationToken);
+            var connectTask = hostServer.WaitForConnectionAsync(TestContext.Current.CancellationToken);
+            var completedFirst = await Task.WhenAny(
+                connectTask,
+                hostTask,
+                Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            if (completedFirst == hostTask)
+            {
+                Assert.Fail($"Elevated worker host exited prematurely with code {await hostTask}.");
+            }
+
+            if (completedFirst != connectTask)
+            {
+                Assert.Fail("Timed out waiting for elevated worker host pipe connection.");
+            }
+
+            await connectTask;
             Assert.True((await ElevatedPipeProtocol.ReadFrameAsync(
                 hostServer,
                 FoundationJsonContext.Default.ElevatedHandshakeFrame,
@@ -715,7 +745,12 @@ public sealed partial class ElevationProtocolTests
             new ElevatedActionRequest(ElevatedActionKind.AddDefenderExclusion, TargetPath: excludeDir),
             TestContext.Current.CancellationToken)).IsSuccess);
         var recordedProcess = Assert.Single(stubRunner.Requests);
-        Assert.Equal("powershell.exe", recordedProcess.FilePath);
+        var expectedPowerShellPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.System),
+            "WindowsPowerShell",
+            "v1.0",
+            "powershell.exe");
+        Assert.Equal(expectedPowerShellPath, recordedProcess.FilePath);
         Assert.Equal(Path.GetFullPath(excludeDir), recordedProcess.AdditionalEnvironmentVariables!["WINRACK_DEFENDER_EXCLUSION_PATH"]);
 
         stubRunner.NextResult = WinRackResult.Ok(new ProcessExecutionResult(1, string.Empty, "Access token=abc", TimeSpan.FromMilliseconds(5)));
@@ -803,6 +838,15 @@ public sealed partial class ElevationProtocolTests
         Assert.Equal(2, stubHelper.Requests.Count);
         Assert.Equal(new ElevatedActionRequest(ElevatedActionKind.SetDeveloperMode, DeleteValue: true), stubHelper.Requests[0]);
         Assert.Equal(new ElevatedActionRequest(ElevatedActionKind.SetLongPaths, Enabled: false), stubHelper.Requests[1]);
+
+        Assert.True((await journal.RecordSnapshotAsync(
+                ChangeTrigger.CheckupBaseline,
+                "Reject non-dword HKLM",
+                [longPathsEntry with { ValueKind = nameof(RegistryValueKind.String), PreviousContent = "1" }],
+                "hklm-reject-kind",
+                TestContext.Current.CancellationToken))
+            .TryGetFailure(out var preflightKindFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, preflightKindFailure.Code);
 
         Assert.True((await handler.ApplyHklmRollbackAsync(
                 longPathsEntry with { ValueKind = nameof(RegistryValueKind.String), PreviousContent = "1" },

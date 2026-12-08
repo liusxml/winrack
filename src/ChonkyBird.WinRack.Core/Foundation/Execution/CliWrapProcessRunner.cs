@@ -356,16 +356,10 @@ public sealed class CliWrapProcessRunner : IProcessRunner
 
         if (request.AdditionalEnvironmentVariables is { Count: > 0 } extra)
         {
-            if (envOverrides is null)
+            envOverrides ??= CreateCaseInsensitiveDictionary(extra.Count);
+            foreach (var entry in extra)
             {
-                envOverrides = new Dictionary<string, string?>(extra, StringComparer.OrdinalIgnoreCase);
-            }
-            else
-            {
-                foreach (var entry in extra)
-                {
-                    envOverrides[entry.Key] = entry.Value;
-                }
+                envOverrides[entry.Key] = entry.Value;
             }
         }
 
@@ -373,6 +367,9 @@ public sealed class CliWrapProcessRunner : IProcessRunner
             ? command.WithEnvironmentVariables(envOverrides)
             : command;
     }
+
+    private static Dictionary<string, string?> CreateCaseInsensitiveDictionary(int capacity)
+        => new(capacity, StringComparer.OrdinalIgnoreCase);
 
     private static (IReadOnlyList<string> Arguments, string? StdinText) ResolveArgumentsAndStdin(ProcessExecutionRequest request)
     {
@@ -464,7 +461,7 @@ public sealed class CliWrapProcessRunner : IProcessRunner
         }
 
         rewrittenArgs.Add("-Command");
-        rewrittenArgs.Add("& ([scriptblock]::Create([Console]::In.ReadToEnd()))");
+        rewrittenArgs.Add("& ([scriptblock]::Create([System.IO.StreamReader]::new([Console]::OpenStandardInput(), [System.Text.UTF8Encoding]::new($false)).ReadToEnd()))");
 
         return (rewrittenArgs, script);
     }

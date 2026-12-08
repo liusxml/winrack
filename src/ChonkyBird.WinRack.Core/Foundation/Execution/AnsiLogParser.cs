@@ -97,65 +97,24 @@ public static partial class AnsiLogParser
             return [];
         }
 
-        var unixText = input.Replace("\r\n", "\n", StringComparison.Ordinal);
-        var lines = unixText.Split('\n');
-        var result = new List<AnsiTextSegment>();
+        var committedRuns = new List<SegmentRunBuilder>();
+        var currentLineRuns = new List<SegmentRunBuilder>();
         var currentTone = AnsiTextTone.Default;
         var currentBold = false;
-
-        for (var lineIndex = 0; lineIndex < lines.Length; lineIndex++)
-        {
-            if (lineIndex > 0)
-            {
-                AppendSegment(result, "\n", currentTone, currentBold);
-            }
-
-            var line = lines[lineIndex];
-            if (line.Length == 0)
-            {
-                continue;
-            }
-
-            var fragments = line.Split('\r');
-            var activeLineSegments = new List<AnsiTextSegment>();
-
-            foreach (var fragment in fragments)
-            {
-                if (fragment.Length == 0)
-                {
-                    continue;
-                }
-
-                var fragmentSegments = new List<AnsiTextSegment>();
-                ParseFragmentWithSgrState(fragment, fragmentSegments, ref currentTone, ref currentBold);
-                if (fragmentSegments.Count > 0)
-                {
-                    activeLineSegments = fragmentSegments;
-                }
-            }
-
-            foreach (var segment in activeLineSegments)
-            {
-                AppendSegment(result, segment.Text, segment.Tone, segment.IsBold);
-            }
-        }
-
-        return result;
-    }
-
-    private static void ParseFragmentWithSgrState(
-        string fragment,
-        List<AnsiTextSegment> targetSegments,
-        ref AnsiTextTone currentTone,
-        ref bool currentBold)
-    {
+        var pendingCarriageReturn = false;
         var lastIndex = 0;
 
-        foreach (Match match in AllEscapeSequencesRegex().Matches(fragment))
+        foreach (Match match in AllEscapeSequencesRegex().Matches(input))
         {
             if (match.Index > lastIndex)
             {
-                AppendSegment(targetSegments, fragment[lastIndex..match.Index], currentTone, currentBold);
+                AppendVisibleSlice(
+                    input.AsSpan(lastIndex, match.Index - lastIndex),
+                    committedRuns,
+                    currentLineRuns,
+                    currentTone,
+                    currentBold,
+                    ref pendingCarriageReturn);
             }
 
             if (TryParseSgrParameters(match.ValueSpan, out var parameters))
@@ -166,10 +125,154 @@ public static partial class AnsiLogParser
             lastIndex = match.Index + match.Length;
         }
 
-        if (lastIndex < fragment.Length)
+        if (lastIndex < input.Length)
         {
-            AppendSegment(targetSegments, fragment[lastIndex..], currentTone, currentBold);
+            AppendVisibleSlice(
+                input.AsSpan(lastIndex),
+                committedRuns,
+                currentLineRuns,
+                currentTone,
+                currentBold,
+                ref pendingCarriageReturn);
         }
+
+        FlushLineRuns(currentLineRuns, committedRuns);
+
+        if (committedRuns.Count == 0)
+        {
+            return [];
+        }
+
+        var result = new List<AnsiTextSegment>(committedRuns.Count);
+        foreach (var run in committedRuns)
+        {
+            result.Add(new AnsiTextSegment(run.Text.ToString(), run.Tone, run.IsBold));
+        }
+
+        return result;
+    }
+
+    private static void AppendVisibleSlice(
+        ReadOnlySpan<char> slice,
+        List<SegmentRunBuilder> committedRuns,
+        List<SegmentRunBuilder> currentLineRuns,
+        AnsiTextTone currentTone,
+        bool currentBold,
+        ref bool pendingCarriageReturn)
+    {
+        var index = 0;
+        while (index < slice.Length)
+        {
+            var offset = slice[index..].IndexOfAny('\r', '\n');
+            if (offset < 0)
+            {
+                AppendStyledVisibleChunk(slice[index..], currentLineRuns, currentTone, currentBold, ref pendingCarriageReturn);
+                break;
+            }
+
+            if (offset > 0)
+            {
+                AppendStyledVisibleChunk(slice.Slice(index, offset), currentLineRuns, currentTone, currentBold, ref pendingCarriageReturn);
+            }
+
+            var separator = slice[index + offset];
+            if (separator == '\r')
+            {
+                if (index + offset + 1 < slice.Length && slice[index + offset + 1] == '\n')
+                {
+                    CommitLineBreak(currentLineRuns, committedRuns, currentTone, currentBold, ref pendingCarriageReturn);
+                    index += offset + 2;
+                    continue;
+                }
+
+                pendingCarriageReturn = true;
+                index += offset + 1;
+                continue;
+            }
+
+            CommitLineBreak(currentLineRuns, committedRuns, currentTone, currentBold, ref pendingCarriageReturn);
+            index += offset + 1;
+        }
+    }
+
+    private static void AppendStyledVisibleChunk(
+        ReadOnlySpan<char> text,
+        List<SegmentRunBuilder> currentLineRuns,
+        AnsiTextTone tone,
+        bool isBold,
+        ref bool pendingCarriageReturn)
+    {
+        if (text.IsEmpty)
+        {
+            return;
+        }
+
+        if (pendingCarriageReturn)
+        {
+            currentLineRuns.Clear();
+            pendingCarriageReturn = false;
+        }
+
+        AppendRun(currentLineRuns, text, tone, isBold);
+    }
+
+    private static void CommitLineBreak(
+        List<SegmentRunBuilder> currentLineRuns,
+        List<SegmentRunBuilder> committedRuns,
+        AnsiTextTone currentTone,
+        bool currentBold,
+        ref bool pendingCarriageReturn)
+    {
+        FlushLineRuns(currentLineRuns, committedRuns);
+        AppendRun(committedRuns, "\n", currentTone, currentBold);
+        pendingCarriageReturn = false;
+    }
+
+    private static void FlushLineRuns(List<SegmentRunBuilder> currentLineRuns, List<SegmentRunBuilder> committedRuns)
+    {
+        if (currentLineRuns.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var run in currentLineRuns)
+        {
+            if (committedRuns.Count > 0)
+            {
+                var previous = committedRuns[^1];
+                if (previous.Tone == run.Tone && previous.IsBold == run.IsBold)
+                {
+                    previous.Text.Append(run.Text);
+                    continue;
+                }
+            }
+
+            committedRuns.Add(run);
+        }
+
+        currentLineRuns.Clear();
+    }
+
+    private static void AppendRun(List<SegmentRunBuilder> runs, ReadOnlySpan<char> text, AnsiTextTone tone, bool isBold)
+    {
+        if (text.IsEmpty)
+        {
+            return;
+        }
+
+        if (runs.Count > 0)
+        {
+            var previous = runs[^1];
+            if (previous.Tone == tone && previous.IsBold == isBold)
+            {
+                previous.Text.Append(text);
+                return;
+            }
+        }
+
+        var builder = new SegmentRunBuilder(tone, isBold);
+        builder.Text.Append(text);
+        runs.Add(builder);
     }
 
     private static bool TryParseSgrParameters(ReadOnlySpan<char> sequence, out ReadOnlySpan<char> parameters)
@@ -308,26 +411,15 @@ public static partial class AnsiLogParser
         return tokens;
     }
 
-    private static void AppendSegment(List<AnsiTextSegment> segments, string text, AnsiTextTone tone, bool isBold)
-    {
-        if (text.Length == 0)
-        {
-            return;
-        }
-
-        if (segments.Count > 0)
-        {
-            var previous = segments[^1];
-            if (previous.Tone == tone && previous.IsBold == isBold)
-            {
-                segments[^1] = previous with { Text = string.Concat(previous.Text, text) };
-                return;
-            }
-        }
-
-        segments.Add(new AnsiTextSegment(text, tone, isBold));
-    }
-
     [GeneratedRegex(@"\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\)|[ -/]+[0-~]|[@-Z\\-_])", RegexOptions.CultureInvariant)]
     private static partial Regex AllEscapeSequencesRegex();
+
+    private sealed class SegmentRunBuilder(AnsiTextTone tone, bool isBold)
+    {
+        public AnsiTextTone Tone { get; } = tone;
+
+        public bool IsBold { get; } = isBold;
+
+        public StringBuilder Text { get; } = new();
+    }
 }

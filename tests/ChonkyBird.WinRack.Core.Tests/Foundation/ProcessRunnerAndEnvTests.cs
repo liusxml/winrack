@@ -262,7 +262,14 @@ public sealed class ProcessRunnerAndEnvTests
     public async Task CliWrapProcessRunnerUsesStdinFallbackForLongPowerShellCommands()
     {
         var runner = new CliWrapProcessRunner(new Win32FreshEnvironmentProvider());
-        var longScript = $"{new string('#', 8500)}\nif ($true) {{\n  $msg = 'LONG_PS_MULTILINE_OK'\n  Write-Output $msg\n}}";
+        const string expectedUtf8Payload = "LONG_PS_MULTILINE_OK:caf\u00E9-\u6D4B\u8BD5";
+        var longScript =
+            $"{new string('#', 8500)}\n" +
+            "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)\n" +
+            "if ($true) {\n" +
+            $"  $msg = '{expectedUtf8Payload}'\n" +
+            "  [Console]::Out.WriteLine($msg)\n" +
+            "}";
 
         var result = await runner.RunAsync(
             new ProcessExecutionRequest
@@ -277,7 +284,25 @@ public sealed class ProcessRunnerAndEnvTests
 
         Assert.True(result.TryGetSuccess(out var execution));
         Assert.Equal(0, execution.ExitCode);
-        Assert.Equal("LONG_PS_MULTILINE_OK", execution.StandardOutput.Trim());
+        Assert.Equal(expectedUtf8Payload, execution.StandardOutput.Trim());
+
+        // Case-sensitive caller dictionary with colliding case keys must merge safely without ArgumentException.
+        var caseCollidingExtra = new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            ["WINRACK_CASE"] = "first",
+            ["winrack_case"] = "second",
+        };
+        var caseResult = await runner.RunAsync(
+            new ProcessExecutionRequest
+            {
+                FilePath = "powershell.exe",
+                Arguments = ["-NoProfile", "-NonInteractive", "-Command", "[Console]::Out.WriteLine($env:winrack_case)"],
+                UseFreshEnvironment = false,
+                AdditionalEnvironmentVariables = caseCollidingExtra,
+            },
+            TestContext.Current.CancellationToken);
+        Assert.True(caseResult.TryGetSuccess(out var caseExec));
+        Assert.Equal("second", caseExec.StandardOutput.Trim());
 
         // Non-PowerShell executables bypass stdin fallback even when exceeding threshold.
         var nonPs = await runner.RunAsync(
@@ -470,6 +495,8 @@ public sealed class ProcessRunnerAndEnvTests
 
         Assert.Equal("Done", AnsiLogParser.StripAnsi("Done\r\x1B[0m"));
         Assert.Equal("ab", AnsiLogParser.StripAnsi("a\x1B(Bb"));
+        Assert.Equal("beforeafter", AnsiLogParser.StripAnsi("before\u001B]0;one\ntwo\u0007after"));
+        Assert.Equal("beforeafter", Assert.Single(AnsiLogParser.ParseSegments("before\u001B]0;one\ntwo\u0007after")).Text);
     }
 
     [Fact]
