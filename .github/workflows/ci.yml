@@ -67,8 +67,8 @@ jobs:
       - name: Run Core.Tests with Cobertura coverage
         run: dotnet test --project tests/ChonkyBird.WinRack.Core.Tests/ChonkyBird.WinRack.Core.Tests.csproj -c Release --no-build --results-directory TestResults/Core -- --coverage --coverage-output-format cobertura --coverage-output core-coverage.cobertura.xml --hangdump --crashdump
 
-      - name: Run Presentation.Tests
-        run: dotnet test --project tests/ChonkyBird.WinRack.Presentation.Tests/ChonkyBird.WinRack.Presentation.Tests.csproj -c Release --no-build --results-directory TestResults/Presentation -- --hangdump --crashdump
+      - name: Run Presentation.Tests with Cobertura coverage
+        run: dotnet test --project tests/ChonkyBird.WinRack.Presentation.Tests/ChonkyBird.WinRack.Presentation.Tests.csproj -c Release --no-build --results-directory TestResults/Presentation -- --coverage --coverage-output-format cobertura --coverage-output presentation-coverage.cobertura.xml --hangdump --crashdump
 
       - name: Run Cli.Tests with Cobertura coverage
         run: dotnet test --project tests/ChonkyBird.WinRack.Cli.Tests/ChonkyBird.WinRack.Cli.Tests.csproj -c Release --no-build --results-directory TestResults/Cli -- --coverage --coverage-output-format cobertura --coverage-output cli-coverage.cobertura.xml --hangdump --crashdump

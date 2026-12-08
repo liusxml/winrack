@@ -1,0 +1,466 @@
+using System.Collections.ObjectModel;
+using ChonkyBird.WinRack.Core.Foundation.Errors;
+using ChonkyBird.WinRack.Core.Foundation.Paths;
+using ChonkyBird.WinRack.Core.Foundation.Persistence;
+using ChonkyBird.WinRack.Core.Scoop.Execution;
+using ChonkyBird.WinRack.Core.Scoop.Models;
+using ChonkyBird.WinRack.Core.Scoop.Scanner;
+using ChonkyBird.WinRack.Presentation.Localization;
+using ChonkyBird.WinRack.Presentation.Services;
+using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace ChonkyBird.WinRack.Presentation.ViewModels.Apps;
+
+/// <summary>
+/// Filters installed Scoop packages by installation scope.
+/// </summary>
+public enum ScoopScopeFilter
+{
+    /// <summary>
+    /// Display both user and global Scoop packages.
+    /// </summary>
+    All = 0,
+
+    /// <summary>
+    /// Display only user-scoped Scoop packages.
+    /// </summary>
+    User = 1,
+
+    /// <summary>
+    /// Display only global-scoped Scoop packages.
+    /// </summary>
+    Global = 2,
+}
+
+/// <summary>
+/// ViewModel driving the Installed Scoop Apps page, including search/scope filtering,
+/// template-rendered post-install notes, and lifecycle operations via <see cref="TaskDrawerViewModel"/>.
+/// </summary>
+public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposable
+{
+    private readonly ScoopWorkspaceStore _workspaceStore;
+    private readonly IScoopCommandExecutor _commandExecutor;
+    private readonly WinRackSettingsStore _settingsStore;
+    private readonly TaskDrawerViewModel _taskDrawer;
+    private readonly IDialogService _dialogService;
+    private readonly IShellLauncher _shellLauncher;
+    private readonly ErrorCodeLocalizer _errorCodeLocalizer;
+    private readonly IUiDispatcher _uiDispatcher;
+    private readonly bool _isInitializing;
+
+    private IReadOnlyList<ScoopInstalledApp> _allInstalled = [];
+    private bool _disposed;
+
+    /// <summary>
+    /// Initializes a new <see cref="AppsInstalledViewModel"/>.
+    /// </summary>
+    /// <param name="workspaceStore">Cached Scoop workspace state provider.</param>
+    /// <param name="commandExecutor">Scoop CLI executor.</param>
+    /// <param name="settingsStore">Settings persistence store providing <c>customScoopRoot</c>.</param>
+    /// <param name="taskDrawer">Bottom task output drawer ViewModel.</param>
+    /// <param name="dialogService">Confirmation dialog abstraction.</param>
+    /// <param name="shellLauncher">Shell folder and URL launcher.</param>
+    /// <param name="errorCodeLocalizer">Error and localized resource helper.</param>
+    /// <param name="uiDispatcher">UI thread dispatcher.</param>
+    public AppsInstalledViewModel(
+        ScoopWorkspaceStore workspaceStore,
+        IScoopCommandExecutor commandExecutor,
+        WinRackSettingsStore settingsStore,
+        TaskDrawerViewModel taskDrawer,
+        IDialogService dialogService,
+        IShellLauncher shellLauncher,
+        ErrorCodeLocalizer errorCodeLocalizer,
+        IUiDispatcher uiDispatcher)
+    {
+        ArgumentNullException.ThrowIfNull(workspaceStore);
+        ArgumentNullException.ThrowIfNull(commandExecutor);
+        ArgumentNullException.ThrowIfNull(settingsStore);
+        ArgumentNullException.ThrowIfNull(taskDrawer);
+        ArgumentNullException.ThrowIfNull(dialogService);
+        ArgumentNullException.ThrowIfNull(shellLauncher);
+        ArgumentNullException.ThrowIfNull(errorCodeLocalizer);
+        ArgumentNullException.ThrowIfNull(uiDispatcher);
+
+        _workspaceStore = workspaceStore;
+        _commandExecutor = commandExecutor;
+        _settingsStore = settingsStore;
+        _taskDrawer = taskDrawer;
+        _dialogService = dialogService;
+        _shellLauncher = shellLauncher;
+        _errorCodeLocalizer = errorCodeLocalizer;
+        _uiDispatcher = uiDispatcher;
+
+        _isInitializing = true;
+        SearchQuery = string.Empty;
+        ScopeFilter = ScoopScopeFilter.All;
+        SelectedApp = null;
+        IsLoading = false;
+        ErrorBanner = null;
+        HasInvalidCustomScoopRoot = false;
+        _isInitializing = false;
+
+        _workspaceStore.WorkspaceUpdated += OnWorkspaceUpdated;
+        if (_workspaceStore.CurrentSnapshot is { } initialSnapshot)
+        {
+            ApplySnapshot(initialSnapshot);
+        }
+    }
+
+    /// <summary>
+    /// Gets the filtered list of installed Scoop packages bound to the UI list.
+    /// </summary>
+    public ObservableCollection<ScoopInstalledApp> FilteredApps { get; } = [];
+
+    /// <summary>
+    /// Gets the expanded manifest notes lines for <see cref="SelectedApp"/>.
+    /// </summary>
+    public ObservableCollection<string> SelectedAppNotes { get; } = [];
+
+    /// <summary>
+    /// Gets or sets the search query filtering installed app names, descriptions, and buckets.
+    /// </summary>
+    [ObservableProperty]
+    public partial string SearchQuery { get; set; }
+
+    /// <summary>
+    /// Gets or sets the active Scoop installation scope filter.
+    /// </summary>
+    [ObservableProperty]
+    public partial ScoopScopeFilter ScopeFilter { get; set; }
+
+    /// <summary>
+    /// Gets or sets the currently selected installed app in the list.
+    /// </summary>
+    [ObservableProperty]
+    public partial ScoopInstalledApp? SelectedApp { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether a workspace scan is in progress.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsLoading { get; set; }
+
+    /// <summary>
+    /// Gets an error banner message when Scoop root resolution or a command fails.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? ErrorBanner { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether configured <c>customScoopRoot</c> blocked Scoop discovery.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasInvalidCustomScoopRoot { get; set; }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _workspaceStore.WorkspaceUpdated -= OnWorkspaceUpdated;
+    }
+
+    partial void OnSearchQueryChanged(string value)
+    {
+        if (!_isInitializing)
+        {
+            ApplyFilter();
+        }
+    }
+
+    partial void OnScopeFilterChanged(ScoopScopeFilter value)
+    {
+        if (!_isInitializing)
+        {
+            ApplyFilter();
+        }
+    }
+
+    partial void OnSelectedAppChanged(ScoopInstalledApp? value)
+    {
+        if (!_isInitializing)
+        {
+            UpdateSelectedAppNotes(value);
+        }
+    }
+
+    [RelayCommand]
+    private async Task RefreshAsync(CancellationToken cancellationToken = default)
+    {
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            IsLoading = true;
+            ErrorBanner = null;
+        }).ConfigureAwait(false);
+
+        try
+        {
+            var refreshResult = await ScoopCommandTaskRunner.RefreshWorkspaceWithSettingsAsync(
+                _workspaceStore,
+                _settingsStore,
+                forceRefreshCatalog: false,
+                cancellationToken).ConfigureAwait(false);
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                if (refreshResult.TryGetSuccess(out var snapshot))
+                {
+                    ApplySnapshot(snapshot);
+                }
+                else if (refreshResult.TryGetFailure(out var failure))
+                {
+                    ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+                }
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation triggered by navigation or close.
+        }
+        finally
+        {
+            await _uiDispatcher.EnqueueAsync(() => IsLoading = false).ConfigureAwait(false);
+        }
+    }
+
+    [RelayCommand]
+    private Task UpdateAppAsync(ScoopInstalledApp? app, CancellationToken cancellationToken = default)
+    {
+        if (app is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var argsResult = ScoopCommandBuilder.BuildUpdateArgs(app.Name, global: app.Scope == ScoopScope.Global);
+        var title = _errorCodeLocalizer.Localization.FormatOrFallback("Task_UpdateAppTitle", $"Updating {app.Name}", app.Name);
+        return ExecuteValidatedScoopCommandAsync(title, argsResult, refreshAfterSuccess: true, cancellationToken);
+    }
+
+    [RelayCommand]
+    private Task UpdateAllAppsAsync(CancellationToken cancellationToken = default)
+    {
+        var argsResult = ScoopCommandBuilder.BuildUpdateArgs(updateAll: true);
+        var title = _errorCodeLocalizer.Localization.GetStringOrFallback("Task_UpdateAllTitle", "Updating all Scoop apps");
+        return ExecuteValidatedScoopCommandAsync(title, argsResult, refreshAfterSuccess: true, cancellationToken);
+    }
+
+    [RelayCommand]
+    private async Task UninstallAppAsync(ScoopInstalledApp? app, CancellationToken cancellationToken = default)
+    {
+        if (app is null)
+        {
+            return;
+        }
+
+        var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_UninstallConfirm_Title", "Uninstall Scoop package");
+        var confirmMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+            "Dialog_UninstallConfirm_Message",
+            $"Uninstall '{app.Name}' from Scoop?",
+            app.Name);
+
+        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+            .ConfigureAwait(false);
+        if (!confirmed)
+        {
+            return;
+        }
+
+        var argsResult = ScoopCommandBuilder.BuildUninstallArgs(app.Name, global: app.Scope == ScoopScope.Global);
+        var title = _errorCodeLocalizer.Localization.FormatOrFallback("Task_UninstallAppTitle", $"Uninstalling {app.Name}", app.Name);
+        await ExecuteValidatedScoopCommandAsync(title, argsResult, refreshAfterSuccess: true, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    [RelayCommand]
+    private Task HoldAppAsync(ScoopInstalledApp? app, CancellationToken cancellationToken = default)
+    {
+        if (app is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var argsResult = ScoopCommandBuilder.BuildHoldArgs(app.Name, hold: true, global: app.Scope == ScoopScope.Global);
+        var title = _errorCodeLocalizer.Localization.FormatOrFallback("Task_HoldAppTitle", $"Holding {app.Name}", app.Name);
+        return ExecuteValidatedScoopCommandAsync(title, argsResult, refreshAfterSuccess: true, cancellationToken);
+    }
+
+    [RelayCommand]
+    private Task UnholdAppAsync(ScoopInstalledApp? app, CancellationToken cancellationToken = default)
+    {
+        if (app is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var argsResult = ScoopCommandBuilder.BuildHoldArgs(app.Name, hold: false, global: app.Scope == ScoopScope.Global);
+        var title = _errorCodeLocalizer.Localization.FormatOrFallback("Task_UnholdAppTitle", $"Unholding {app.Name}", app.Name);
+        return ExecuteValidatedScoopCommandAsync(title, argsResult, refreshAfterSuccess: true, cancellationToken);
+    }
+
+    [RelayCommand]
+    private void OpenAppDirectory(ScoopInstalledApp? app)
+    {
+        var candidate = app?.CurrentDirectory ?? app?.AppDirectory;
+        if (LocalPathGuard.TryNormalizeLocalPath(candidate, out var safeDirectory))
+        {
+            _shellLauncher.RevealInExplorer(safeDirectory);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenHomepage(ScoopInstalledApp? app)
+        => _shellLauncher.TryOpenExternalHttpUri(app?.Homepage);
+
+    private async Task ExecuteValidatedScoopCommandAsync(
+        string taskTitle,
+        WinRackResult<IReadOnlyList<string>> argsResult,
+        bool refreshAfterSuccess,
+        CancellationToken cancellationToken)
+    {
+        if (!argsResult.TryGetSuccess(out var args))
+        {
+            argsResult.TryGetFailure(out var argsFailure);
+            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(argsFailure))
+                .ConfigureAwait(false);
+            return;
+        }
+
+        await _uiDispatcher.EnqueueAsync(() => ErrorBanner = null).ConfigureAwait(false);
+
+        var outcome = await ScoopCommandTaskRunner.RunWriteAsync(
+            _taskDrawer,
+            _commandExecutor,
+            _settingsStore,
+            taskTitle,
+            args,
+            cancellationToken).ConfigureAwait(false);
+
+        if (outcome.TryGetFailure(out var taskFailure))
+        {
+            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(taskFailure))
+                .ConfigureAwait(false);
+            return;
+        }
+
+        if (refreshAfterSuccess && !_disposed)
+        {
+            var refreshResult = await ScoopCommandTaskRunner.RefreshWorkspaceWithSettingsAsync(
+                _workspaceStore,
+                _settingsStore,
+                forceRefreshCatalog: false,
+                cancellationToken).ConfigureAwait(false);
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                if (refreshResult.TryGetSuccess(out var refreshed))
+                {
+                    ApplySnapshot(refreshed);
+                }
+                else if (refreshResult.TryGetFailure(out var refreshFailure))
+                {
+                    ErrorBanner = _errorCodeLocalizer.FormatFailure(refreshFailure);
+                }
+            }).ConfigureAwait(false);
+        }
+    }
+
+    private void OnWorkspaceUpdated(object? sender, ScoopWorkspaceSnapshot snapshot)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _ = _uiDispatcher.EnqueueAsync(() =>
+        {
+            if (!_disposed)
+            {
+                ApplySnapshot(snapshot);
+            }
+        });
+    }
+
+    private void ApplySnapshot(ScoopWorkspaceSnapshot snapshot)
+    {
+        _allInstalled = snapshot.InstalledApps;
+        if (snapshot.RootResolutionFailure is { } rootFailure)
+        {
+            HasInvalidCustomScoopRoot = true;
+            ErrorBanner = _errorCodeLocalizer.FormatFailure(rootFailure);
+        }
+        else
+        {
+            HasInvalidCustomScoopRoot = false;
+            ErrorBanner = null;
+        }
+
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        var previousSelectedKey = SelectedApp is null ? null : $"{SelectedApp.Scope}:{SelectedApp.Name}";
+        var query = SearchQuery.Trim();
+
+        FilteredApps.Clear();
+        ScoopInstalledApp? restoredSelection = null;
+
+        foreach (var app in _allInstalled)
+        {
+            if (ScopeFilter == ScoopScopeFilter.User && app.Scope != ScoopScope.User)
+            {
+                continue;
+            }
+
+            if (ScopeFilter == ScoopScopeFilter.Global && app.Scope != ScoopScope.Global)
+            {
+                continue;
+            }
+
+            if (query.Length > 0 && !MatchesQuery(app, query))
+            {
+                continue;
+            }
+
+            FilteredApps.Add(app);
+            if (previousSelectedKey is not null &&
+                string.Equals($"{app.Scope}:{app.Name}", previousSelectedKey, StringComparison.OrdinalIgnoreCase))
+            {
+                restoredSelection = app;
+            }
+        }
+
+        SelectedApp = restoredSelection ?? (FilteredApps.Count > 0 ? FilteredApps[0] : null);
+        UpdateSelectedAppNotes(SelectedApp);
+    }
+
+    private void UpdateSelectedAppNotes(ScoopInstalledApp? app)
+    {
+        SelectedAppNotes.Clear();
+        if (app is null || app.Notes.Count == 0)
+        {
+            return;
+        }
+
+        var context = new ScoopNotesContext(
+            app.Name,
+            app.CurrentDirectory ?? app.AppDirectory,
+            app.PersistDirectory,
+            app.Version ?? string.Empty,
+            app.Architecture ?? string.Empty);
+
+        foreach (var expanded in NotesExtractor.Expand(app.Notes, context))
+        {
+            SelectedAppNotes.Add(expanded);
+        }
+    }
+
+    private static bool MatchesQuery(ScoopInstalledApp app, string query)
+        => app.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+           (!string.IsNullOrEmpty(app.Description) && app.Description.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
+           (!string.IsNullOrEmpty(app.Bucket) && app.Bucket.Contains(query, StringComparison.OrdinalIgnoreCase));
+}

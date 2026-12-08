@@ -1,0 +1,425 @@
+using System.Collections.Frozen;
+using System.Globalization;
+using ChonkyBird.WinRack.Core.Foundation.Concurrency;
+using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
+using ChonkyBird.WinRack.Core.Foundation.Elevation;
+using ChonkyBird.WinRack.Core.Foundation.Errors;
+using ChonkyBird.WinRack.Core.Foundation.Localization;
+using ChonkyBird.WinRack.Core.Foundation.Paths;
+using ChonkyBird.WinRack.Core.Foundation.Persistence;
+using ChonkyBird.WinRack.Core.Foundation.Updates;
+using ChonkyBird.WinRack.Core.Scoop.Checkup;
+using ChonkyBird.WinRack.Core.Scoop.Execution;
+using ChonkyBird.WinRack.Core.Scoop.Paths;
+using ChonkyBird.WinRack.Core.Scoop.Scanner;
+using ChonkyBird.WinRack.Presentation.Localization;
+using ChonkyBird.WinRack.Presentation.Services;
+using Microsoft.Extensions.Time.Testing;
+
+namespace ChonkyBird.WinRack.Presentation.Tests.Infrastructure;
+
+public sealed class FakeLocalizationService : ILocalizationService
+{
+    private readonly Dictionary<string, string> _resources = new(StringComparer.Ordinal);
+
+    public WinRackLanguage CurrentLanguage { get; set; } = WinRackLanguage.EnUs;
+
+    public void SetResource(string key, string value)
+        => _resources[key] = value;
+
+    public string GetString(string resourceKey)
+        => _resources.TryGetValue(resourceKey, out var value) ? value : resourceKey;
+
+    public string Format(string resourceKey, params object[] args)
+    {
+        var template = GetString(resourceKey);
+        return string.Equals(template, resourceKey, StringComparison.Ordinal) || args.Length == 0
+            ? template
+            : string.Format(CurrentLanguage.ResolveCulture(), template, args);
+    }
+}
+
+public sealed class FakeNavigationService : INavigationService
+{
+    public AppPageKey CurrentPage { get; private set; } = AppPageKey.Apps;
+
+    public object? CurrentParameter { get; private set; }
+
+    public List<AppNavigationEventArgs> History { get; } = [];
+
+    public event EventHandler<AppNavigationEventArgs>? Navigated;
+
+    public bool NavigateTo(AppPageKey pageKey, object? parameter = null)
+    {
+        CurrentPage = pageKey;
+        CurrentParameter = parameter;
+        var args = new AppNavigationEventArgs(pageKey, parameter);
+        History.Add(args);
+        Navigated?.Invoke(this, args);
+        return true;
+    }
+}
+
+public sealed class FakeDialogService : IDialogService
+{
+    public bool NextConfirmationResult { get; set; } = true;
+
+    public string? NextPickedFolder { get; set; }
+
+    public object? NextCustomResult { get; set; }
+
+    public List<(string Title, string Message)> ConfirmationsShown { get; } = [];
+
+    public Task<bool> ShowConfirmationAsync(
+        string title,
+        string message,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ConfirmationsShown.Add((title, message));
+        return Task.FromResult(NextConfirmationResult);
+    }
+
+    public Task<string?> PickFolderAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(NextPickedFolder);
+    }
+
+    public Task<TResult?> ShowCustomDialogAsync<TResult>(
+        object dialogViewModel,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult((TResult?)NextCustomResult);
+    }
+}
+
+public sealed class InlineUiDispatcher : IUiDispatcher
+{
+    public Task EnqueueAsync(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        action();
+        return Task.CompletedTask;
+    }
+
+    public Task<T> EnqueueAsync<T>(Func<T> func)
+    {
+        ArgumentNullException.ThrowIfNull(func);
+        return Task.FromResult(func());
+    }
+}
+
+public sealed class FakeClipboardService : IClipboardService
+{
+    public string? LastCopiedText { get; private set; }
+
+    public void SetText(string text)
+        => LastCopiedText = text;
+}
+
+public sealed class FakeFilePickerService : IFilePickerService
+{
+    public string? NextFolder { get; set; }
+
+    public string? NextSaveFile { get; set; }
+
+    public Task<string?> PickFolderAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(NextFolder);
+    }
+
+    public Task<string?> PickSaveFileAsync(
+        string suggestedFileName,
+        string fileTypeLabel,
+        string extension,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(NextSaveFile);
+    }
+}
+
+public sealed class FakeShellLauncher : IShellLauncher
+{
+    public List<string> RevealedPaths { get; } = [];
+
+    public List<string> OpenedUrls { get; } = [];
+
+    public void RevealInExplorer(string filePath)
+        => RevealedPaths.Add(filePath);
+
+    public void OpenUrl(string url)
+        => OpenedUrls.Add(url);
+}
+
+public sealed class StubScoopCommandExecutor(
+    Func<IReadOnlyList<string>, ScoopCommandExecutionOptions?, CancellationToken, Task<WinRackResult<ScoopCommandExecutionResult>>> handler)
+    : IScoopCommandExecutor
+{
+    public List<IReadOnlyList<string>> RecordedCommands { get; } = [];
+
+    public async ValueTask<WinRackResult<ScoopCommandExecutionResult>> ExecuteAsync(
+        IReadOnlyList<string> scoopArguments,
+        ScoopCommandExecutionOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        RecordedCommands.Add([.. scoopArguments]);
+        return await handler(scoopArguments, options, cancellationToken).ConfigureAwait(false);
+    }
+}
+
+public sealed class StubCheckupEngine : ICheckupEngine
+{
+    public WinRackResult<CheckupReport> NextRunResult { get; set; } =
+        WinRackResult.Fail<CheckupReport>(WinRackErrorCode.GeneralError, "Stub CheckupEngine report not configured.");
+
+    public WinRackResult NextFixResult { get; set; } = WinRackResult.Ok();
+
+    public WinRackResult NextDismissResult { get; set; } = WinRackResult.Ok();
+
+    public List<bool> IncludeExternalCalls { get; } = [];
+
+    public List<string> AppliedFixes { get; } = [];
+
+    public List<(string RuleId, bool Dismissed)> DismissChanges { get; } = [];
+
+    public ValueTask<WinRackResult<CheckupReport>> RunAsync(
+        bool includeExternalScoopCheckup = false,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IncludeExternalCalls.Add(includeExternalScoopCheckup);
+        return ValueTask.FromResult(NextRunResult);
+    }
+
+    public ValueTask<WinRackResult> ApplyFixAsync(string ruleId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        AppliedFixes.Add(ruleId);
+        return ValueTask.FromResult(NextFixResult);
+    }
+
+    public ValueTask<WinRackResult> SetRuleDismissedAsync(
+        string ruleId,
+        bool dismissed,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        DismissChanges.Add((ruleId, dismissed));
+        return ValueTask.FromResult(NextDismissResult);
+    }
+}
+
+public sealed class StubElevationHelper(
+    Func<ElevatedActionRequest, CancellationToken, ValueTask<WinRackResult<ElevatedActionResponse>>> handler)
+    : IElevationHelper
+{
+    public List<ElevatedActionRequest> Requests { get; } = [];
+
+    public ValueTask<WinRackResult<ElevatedActionResponse>> ExecuteAsync(
+        ElevatedActionRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        Requests.Add(request);
+        return handler(request, cancellationToken);
+    }
+}
+
+public sealed class StubManualUpdateChecker(
+    Func<string, CancellationToken, Task<WinRackResult<UpdateCheckResult>>> handler)
+    : IManualUpdateChecker
+{
+    public List<string> RequestedVersions { get; } = [];
+
+    public Task<WinRackResult<UpdateCheckResult>> CheckForUpdatesAsync(
+        string currentVersion,
+        CancellationToken cancellationToken = default)
+    {
+        RequestedVersions.Add(currentVersion);
+        return handler(currentVersion, cancellationToken);
+    }
+}
+
+public sealed class PresentationSandbox : IDisposable
+{
+    public PresentationSandbox()
+    {
+        RootDirectory = Path.Combine(Path.GetTempPath(), $"winrack-pres-test-{Guid.NewGuid():N}");
+        AppDirectory = Path.Combine(RootDirectory, "app");
+        UserProfileDirectory = Path.Combine(RootDirectory, "profile");
+        DataHomeDirectory = Path.Combine(RootDirectory, "winrack-home");
+        ScoopUserRoot = Path.Combine(RootDirectory, "scoop-user");
+        ScoopGlobalRoot = Path.Combine(RootDirectory, "scoop-global");
+
+        Directory.CreateDirectory(AppDirectory);
+        Directory.CreateDirectory(UserProfileDirectory);
+        Directory.CreateDirectory(DataHomeDirectory);
+
+        TimeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero));
+        PathProvider = new WinRackPathProvider(
+            GetEnvVar,
+            AppDirectory,
+            UserProfileDirectory);
+        PathProvider.EnsureDirectoriesExist();
+
+        LockManager = new FileCrossProcessLockManager(PathProvider, ProcessRole.Gui, TimeProvider);
+        ChangeJournal = new FileChangeJournal(PathProvider, AtomicFileWriter.Default, TimeProvider, lockManager: LockManager);
+        SettingsStore = new WinRackSettingsStore(PathProvider, LockManager, AtomicFileWriter.Default, ChangeJournal, TimeProvider);
+        ScoopPathResolver = new ScoopPathResolver(GetEnvVar, UserProfileDirectory, RootDirectory);
+        CatalogIndexStore = new CatalogIndexStore(PathProvider, timeProvider: TimeProvider);
+        ScoopScanner = new ScoopScanner(ScoopPathResolver, CatalogIndexStore, TimeProvider);
+        WorkspaceStore = new ScoopWorkspaceStore(ScoopScanner);
+    }
+
+    public string RootDirectory { get; }
+
+    public string AppDirectory { get; }
+
+    public string UserProfileDirectory { get; }
+
+    public string DataHomeDirectory { get; }
+
+    public string ScoopUserRoot { get; }
+
+    public string ScoopGlobalRoot { get; }
+
+    public FakeTimeProvider TimeProvider { get; }
+
+    public IWinRackPathProvider PathProvider { get; }
+
+    public ICrossProcessLockManager LockManager { get; }
+
+    public FileChangeJournal ChangeJournal { get; }
+
+    public WinRackSettingsStore SettingsStore { get; }
+
+    public IScoopPathResolver ScoopPathResolver { get; }
+
+    public CatalogIndexStore CatalogIndexStore { get; }
+
+    public ScoopScanner ScoopScanner { get; }
+
+    public ScoopWorkspaceStore WorkspaceStore { get; }
+
+    public async Task SeedScoopWorkspaceAsync(CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(Path.Combine(ScoopUserRoot, "apps", "scoop", "current", "bin"));
+        await File.WriteAllTextAsync(Path.Combine(ScoopUserRoot, "apps", "scoop", "current", "bin", "scoop.ps1"), "exit 0\n", cancellationToken);
+
+        // Seed installed user app 'ripgrep' with parameterized notes and homepage.
+        var rgVerDir = Path.Combine(ScoopUserRoot, "apps", "ripgrep", "14.1.0");
+        var rgCurDir = Path.Combine(ScoopUserRoot, "apps", "ripgrep", "current");
+        Directory.CreateDirectory(rgVerDir);
+        Directory.CreateDirectory(rgCurDir);
+        await File.WriteAllTextAsync(
+            Path.Combine(rgCurDir, "manifest.json"),
+            """
+            {
+              "version": "14.1.0",
+              "description": "Fast regex search tool",
+              "homepage": "https://github.com/BurntSushi/ripgrep",
+              "license": "MIT",
+              "bin": "rg.exe",
+              "notes": [
+                "Installed $app v$version ($architecture) into $dir",
+                "Persist folder: $persist_dir"
+              ]
+            }
+            """,
+            cancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(rgCurDir, "install.json"),
+            """{"bucket":"main","architecture":"64bit","hold":false}""",
+            cancellationToken);
+
+        // Seed installed global app 'git' without notes and with an unsafe URL to test URL validation.
+        var gitVerDir = Path.Combine(ScoopGlobalRoot, "apps", "git", "2.47.0");
+        var gitCurDir = Path.Combine(ScoopGlobalRoot, "apps", "git", "current");
+        Directory.CreateDirectory(gitVerDir);
+        Directory.CreateDirectory(gitCurDir);
+        await File.WriteAllTextAsync(
+            Path.Combine(gitCurDir, "manifest.json"),
+            """
+            {
+              "version": "2.47.0",
+              "description": "Distributed version control",
+              "homepage": "javascript:alert(1)",
+              "license": "GPL-2.0",
+              "bin": "bin/git.exe"
+            }
+            """,
+            cancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(gitCurDir, "install.json"),
+            """{"bucket":"main","architecture":"64bit","hold":true}""",
+            cancellationToken);
+
+        // Seed local bucket 'main' containing ripgrep + openjdk21 (to exercise runtime SDK boundary guard).
+        var mainBucketDir = Path.Combine(ScoopUserRoot, "buckets", "main", "bucket");
+        Directory.CreateDirectory(mainBucketDir);
+        await File.WriteAllTextAsync(
+            Path.Combine(mainBucketDir, "ripgrep.json"),
+            """
+            {
+              "version": "14.1.0",
+              "description": "Fast regex search tool",
+              "homepage": "https://github.com/BurntSushi/ripgrep",
+              "license": "MIT"
+            }
+            """,
+            cancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(mainBucketDir, "openjdk21.json"),
+            """
+            {
+              "version": "21.0.5",
+              "description": "OpenJDK 21 runtime",
+              "homepage": "https://jdk.java.net",
+              "license": "GPL-2.0"
+            }
+            """,
+            cancellationToken);
+    }
+
+    public void Dispose()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            try
+            {
+                if (Directory.Exists(RootDirectory))
+                {
+                    Directory.Delete(RootDirectory, recursive: true);
+                }
+
+                return;
+            }
+            catch (IOException)
+            {
+                Thread.Sleep(25);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return;
+            }
+        }
+    }
+
+    private string? GetEnvVar(string name)
+        => EnvironmentOverrides.TryGetValue(name, out var resolver)
+            ? resolver(this)
+            : null;
+
+    private static readonly FrozenDictionary<string, Func<PresentationSandbox, string>> EnvironmentOverrides =
+        FrozenDictionary.ToFrozenDictionary(
+        [
+            KeyValuePair.Create<string, Func<PresentationSandbox, string>>("WINRACK_ALLOW_CUSTOM_HOME", static _ => "1"),
+            KeyValuePair.Create<string, Func<PresentationSandbox, string>>("WINRACK_HOME", static s => s.DataHomeDirectory),
+            KeyValuePair.Create<string, Func<PresentationSandbox, string>>("SCOOP", static s => s.ScoopUserRoot),
+            KeyValuePair.Create<string, Func<PresentationSandbox, string>>("SCOOP_GLOBAL", static s => s.ScoopGlobalRoot),
+        ],
+        StringComparer.OrdinalIgnoreCase);
+}

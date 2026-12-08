@@ -1,0 +1,423 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Text;
+using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
+using ChonkyBird.WinRack.Core.Foundation.Errors;
+using ChonkyBird.WinRack.Core.Foundation.Execution;
+using ChonkyBird.WinRack.Presentation.Localization;
+using ChonkyBird.WinRack.Presentation.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace ChonkyBird.WinRack.Presentation.ViewModels.Shell;
+
+/// <summary>
+/// Execution lifecycle state displayed by the bottom task output drawer.
+/// </summary>
+public enum TaskExecutionState
+{
+    /// <summary>
+    /// No active or completed task is currently shown.
+    /// </summary>
+    Idle = 0,
+
+    /// <summary>
+    /// A supervised background task is currently executing.
+    /// </summary>
+    Running = 1,
+
+    /// <summary>
+    /// The latest task completed with success.
+    /// </summary>
+    Succeeded = 2,
+
+    /// <summary>
+    /// The latest task terminated with a structured failure.
+    /// </summary>
+    Failed = 3,
+
+    /// <summary>
+    /// The latest task was cancelled by user action or shutdown.
+    /// </summary>
+    Cancelled = 4,
+}
+
+/// <summary>
+/// Single ANSI-stripped, secret-redacted log line shown inside <see cref="TaskDrawerViewModel"/>.
+/// </summary>
+/// <param name="TimestampUtc">Line emission timestamp in UTC.</param>
+/// <param name="Text">Sanitized human-readable message text.</param>
+/// <param name="IsError">Whether the line originated from <c>stderr</c>.</param>
+public sealed record TaskLogEntry(
+    DateTimeOffset TimestampUtc,
+    string Text,
+    bool IsError);
+
+/// <summary>
+/// Manages streaming command execution logs, bounded log retention, user cancellation,
+/// and deterministic shutdown drainage for the desktop bottom task drawer.
+/// </summary>
+public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
+{
+    /// <summary>
+    /// Maximum number of log lines retained in the drawer ring buffer.
+    /// </summary>
+    public const int MaxLogEntries = 500;
+
+    private readonly IUiDispatcher _uiDispatcher;
+    private readonly IClipboardService _clipboardService;
+    private readonly ErrorCodeLocalizer _errorCodeLocalizer;
+    private readonly TimeProvider _timeProvider;
+    private readonly Lock _taskSync = new();
+    private readonly bool _isInitializing;
+
+    private CancellationTokenSource? _activeCts;
+    private Task? _activeTaskExecution;
+    private bool _disposed;
+
+    /// <summary>
+    /// Initializes a new <see cref="TaskDrawerViewModel"/>.
+    /// </summary>
+    /// <param name="uiDispatcher">UI thread dispatcher.</param>
+    /// <param name="clipboardService">Clipboard abstraction for copying redacted logs.</param>
+    /// <param name="errorCodeLocalizer">Error and resource localizer.</param>
+    /// <param name="timeProvider">Optional injectable clock; defaults to <see cref="TimeProvider.System"/>.</param>
+    public TaskDrawerViewModel(
+        IUiDispatcher uiDispatcher,
+        IClipboardService clipboardService,
+        ErrorCodeLocalizer errorCodeLocalizer,
+        TimeProvider? timeProvider = null)
+    {
+        ArgumentNullException.ThrowIfNull(uiDispatcher);
+        ArgumentNullException.ThrowIfNull(clipboardService);
+        ArgumentNullException.ThrowIfNull(errorCodeLocalizer);
+
+        _uiDispatcher = uiDispatcher;
+        _clipboardService = clipboardService;
+        _errorCodeLocalizer = errorCodeLocalizer;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+
+        _isInitializing = true;
+        TaskTitle = string.Empty;
+        StatusMessage = string.Empty;
+        State = TaskExecutionState.Idle;
+        IsRunning = false;
+        IsExpanded = false;
+        LineCount = 0;
+        _isInitializing = false;
+    }
+
+    /// <summary>
+    /// Gets the active or most recent task title.
+    /// </summary>
+    [ObservableProperty]
+    public partial string TaskTitle { get; set; }
+
+    /// <summary>
+    /// Gets the localized status summary of the current or latest task.
+    /// </summary>
+    [ObservableProperty]
+    public partial string StatusMessage { get; set; }
+
+    /// <summary>
+    /// Gets the lifecycle state of the active or latest task.
+    /// </summary>
+    [ObservableProperty]
+    public partial TaskExecutionState State { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether a task is currently running.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsRunning { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the bottom log drawer is expanded.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    /// <summary>
+    /// Gets the count of log entries currently buffered in <see cref="LogEntries"/>.
+    /// </summary>
+    [ObservableProperty]
+    public partial int LineCount { get; set; }
+
+    /// <summary>
+    /// Gets the observable collection of sanitized task log lines.
+    /// </summary>
+    public ObservableCollection<TaskLogEntry> LogEntries { get; } = [];
+
+    /// <summary>
+    /// Runs <paramref name="operation"/> while streaming sanitized stdout/stderr output lines to <see cref="LogEntries"/>.
+    /// Concurrent invocations while a task is already active fail immediately with <see cref="WinRackErrorCode.LockBusy"/>.
+    /// </summary>
+    /// <param name="title">Display title shown in the task drawer header.</param>
+    /// <param name="operation">Asynchronous task body receiving a streaming line handler and linked cancellation token.</param>
+    /// <param name="externalCancellationToken">Caller cancellation token.</param>
+    /// <returns>The task outcome.</returns>
+    public async Task<WinRackResult> RunTaskAsync(
+        string title,
+        Func<Action<ProcessOutputLine>, CancellationToken, Task<WinRackResult>> operation,
+        CancellationToken externalCancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        ArgumentNullException.ThrowIfNull(operation);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        CancellationTokenSource linkedCts;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        lock (_taskSync)
+        {
+            if (_activeTaskExecution is { IsCompleted: false })
+            {
+                return WinRackResult.Fail(
+                    WinRackErrorCode.LockBusy,
+                    _errorCodeLocalizer.GetErrorMessage(WinRackErrorCode.LockBusy));
+            }
+
+            linkedCts = CancellationTokenSource.CreateLinkedTokenSource(externalCancellationToken);
+            _activeCts = linkedCts;
+            _activeTaskExecution = completion.Task;
+        }
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            LogEntries.Clear();
+            LineCount = 0;
+            TaskTitle = title;
+            StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback("TaskDrawer_Running", "Running...");
+            State = TaskExecutionState.Running;
+            IsRunning = true;
+            IsExpanded = true;
+        }).ConfigureAwait(false);
+
+        WinRackResult outcome;
+        try
+        {
+            try
+            {
+                outcome = await operation(OnProcessOutputLine, linkedCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                outcome = WinRackResult.Fail(
+                    WinRackErrorCode.Cancelled,
+                    _errorCodeLocalizer.GetErrorMessage(WinRackErrorCode.Cancelled));
+            }
+            finally
+            {
+                lock (_taskSync)
+                {
+                    if (ReferenceEquals(_activeCts, linkedCts))
+                    {
+                        _activeCts = null;
+                    }
+                }
+
+                linkedCts.Dispose();
+            }
+
+            await FinalizeTaskUiStateAsync(outcome).ConfigureAwait(false);
+            return outcome;
+        }
+        finally
+        {
+            completion.TrySetResult();
+        }
+    }
+
+    /// <summary>
+    /// Cancels any currently running task and waits up to <paramref name="timeout"/> for completion during window close.
+    /// </summary>
+    /// <param name="timeout">Maximum shutdown wait budget (e.g., 300 ms).</param>
+    /// <returns><see langword="true"/> if no active task remains; <see langword="false"/> if shutdown timeout elapsed.</returns>
+    public async Task<bool> CancelAndWaitForShutdownAsync(TimeSpan timeout)
+    {
+        CancellationTokenSource? cts;
+        Task? running;
+        lock (_taskSync)
+        {
+            cts = _activeCts;
+            running = _activeTaskExecution;
+        }
+
+        if (cts is not null)
+        {
+            try
+            {
+                await cts.CancelAsync().ConfigureAwait(false);
+            }
+            catch (ObjectDisposedException)
+            {
+                // Task finished concurrently just before cancellation was requested.
+            }
+        }
+
+        if (running is null || running.IsCompleted)
+        {
+            return true;
+        }
+
+        try
+        {
+            await running.WaitAsync(timeout, CancellationToken.None).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
+        {
+            return running.IsCompleted;
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        CancellationTokenSource? cts;
+        lock (_taskSync)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            cts = _activeCts;
+            _activeCts = null;
+        }
+
+        cts?.Dispose();
+    }
+
+    partial void OnIsRunningChanged(bool value)
+    {
+        if (!_isInitializing)
+        {
+            CancelCurrentTaskCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(IsRunning))]
+    private void CancelCurrentTask()
+    {
+        lock (_taskSync)
+        {
+            if (_disposed || _activeCts is null)
+            {
+                return;
+            }
+
+            try
+            {
+                _activeCts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Operation already completed concurrently.
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleExpanded()
+        => IsExpanded = !IsExpanded;
+
+    [RelayCommand]
+    private void CloseDrawer()
+        => IsExpanded = false;
+
+    [RelayCommand]
+    private void ClearLogs()
+    {
+        LogEntries.Clear();
+        LineCount = 0;
+        if (!IsRunning)
+        {
+            StatusMessage = string.Empty;
+        }
+    }
+
+    [RelayCommand]
+    private void CopyLogs()
+    {
+        if (LogEntries.Count == 0)
+        {
+            return;
+        }
+
+        var builder = new StringBuilder();
+        foreach (var entry in LogEntries)
+        {
+            var stamp = entry.TimestampUtc.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+            builder.Append('[')
+                .Append(stamp)
+                .Append("] ")
+                .AppendLine(entry.Text);
+        }
+
+        _clipboardService.SetText(builder.ToString().TrimEnd());
+    }
+
+    private void OnProcessOutputLine(ProcessOutputLine line)
+    {
+        if (_disposed || line is null)
+        {
+            return;
+        }
+
+        var stripped = AnsiLogParser.StripAnsi(line.Text);
+        var redacted = SensitiveDataRedactor.Redact(stripped);
+        var timestamp = _timeProvider.GetUtcNow();
+        var entry = new TaskLogEntry(timestamp, redacted, line.IsStandardError);
+
+        _ = _uiDispatcher.EnqueueAsync(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            AppendBoundedEntry(entry);
+        });
+    }
+
+    private void AppendBoundedEntry(TaskLogEntry entry)
+    {
+        while (LogEntries.Count >= MaxLogEntries)
+        {
+            LogEntries.RemoveAt(0);
+        }
+
+        LogEntries.Add(entry);
+        LineCount = LogEntries.Count;
+    }
+
+    private Task FinalizeTaskUiStateAsync(WinRackResult outcome)
+        => _uiDispatcher.EnqueueAsync(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            IsRunning = false;
+            if (outcome.IsSuccess)
+            {
+                State = TaskExecutionState.Succeeded;
+                StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback("TaskDrawer_Succeeded", "Completed");
+                return;
+            }
+
+            outcome.TryGetFailure(out var failure);
+            if (failure.Code == WinRackErrorCode.Cancelled)
+            {
+                State = TaskExecutionState.Cancelled;
+                StatusMessage = _errorCodeLocalizer.GetErrorMessage(WinRackErrorCode.Cancelled);
+                return;
+            }
+
+            State = TaskExecutionState.Failed;
+            StatusMessage = _errorCodeLocalizer.FormatFailure(failure);
+        });
+}
