@@ -210,7 +210,7 @@ public sealed class ScoopScanner : IScoopScanner
         else if (resolvedVersion is not null)
         {
             var versionDirCandidate = Path.Combine(appDir, resolvedVersion);
-            if (Directory.Exists(versionDirCandidate))
+            if (LocalPathGuard.IsSafeLocalDirectoryTarget(versionDirCandidate) && Directory.Exists(versionDirCandidate))
             {
                 activeDirectory = versionDirCandidate;
             }

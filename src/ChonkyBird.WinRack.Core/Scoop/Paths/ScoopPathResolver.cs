@@ -50,7 +50,7 @@ public sealed class ScoopPathResolver : IScoopPathResolver
     public WinRackResult<ScoopRootResolution> Resolve(WinRackSettings? settings = null)
     {
         var globalRoot = ResolveGlobalRoot();
-        var globalExists = Directory.Exists(Path.Combine(globalRoot, "apps"));
+        var globalExists = globalRoot is not null && Directory.Exists(Path.Combine(globalRoot, "apps"));
 
         if (!string.IsNullOrWhiteSpace(settings?.CustomScoopRoot))
         {
@@ -181,7 +181,7 @@ public sealed class ScoopPathResolver : IScoopPathResolver
         return null;
     }
 
-    private string ResolveGlobalRoot()
+    private string? ResolveGlobalRoot()
     {
         var envGlobal = _environmentVariableReader("SCOOP_GLOBAL");
         if (LocalPathGuard.TryNormalizeLocalPath(envGlobal, out var safeGlobal))
@@ -194,7 +194,7 @@ public sealed class ScoopPathResolver : IScoopPathResolver
             return defaultGlobal;
         }
 
-        return Path.Combine(_programDataDirectory, "scoop");
+        return null;
     }
 
     private static bool ScoopCoreMarkerExists(string rootDirectory)

@@ -196,23 +196,19 @@ public static class ManifestReader
             }
         }
 
-        if (selectedArchBlock is { } blockForShortcuts && blockForShortcuts.TryGetProperty("shortcuts", out _))
+        if (selectedArchBlock is { } blockForShortcuts)
         {
             ExtractShortcuts(blockForShortcuts, shortcuts);
         }
-        else
-        {
-            ExtractShortcuts(root, shortcuts);
-        }
 
-        if (selectedArchBlock is { } blockForBin && blockForBin.TryGetProperty("bin", out _))
+        ExtractShortcuts(root, shortcuts);
+
+        if (selectedArchBlock is { } blockForBin)
         {
             ExtractBinEntries(blockForBin, binEntries);
         }
-        else
-        {
-            ExtractBinEntries(root, binEntries);
-        }
+
+        ExtractBinEntries(root, binEntries);
 
         return new ScoopManifestData(
             version,
@@ -231,6 +227,7 @@ public static class ManifestReader
         {
             var candidates = new List<string>();
             var pendingDirs = new Queue<(string DirPath, int Depth)>();
+            var truncatedByDepth = false;
             pendingDirs.Enqueue((safeCurrentDir, 0));
 
             while (pendingDirs.TryDequeue(out var current))
@@ -243,6 +240,12 @@ public static class ManifestReader
 
                 if (current.Depth >= MaxExecutableScanDepth)
                 {
+                    if (Directory.EnumerateDirectories(current.DirPath, "*", SearchOption.TopDirectoryOnly)
+                        .Any(static subDir => (File.GetAttributes(subDir) & FileAttributes.ReparsePoint) == 0))
+                    {
+                        truncatedByDepth = true;
+                    }
+
                     continue;
                 }
 
@@ -255,13 +258,13 @@ public static class ManifestReader
 
             candidates.Sort(StringComparer.OrdinalIgnoreCase);
 
-            if (candidates.Count == 1)
+            if (candidates.Count == 1 && !truncatedByDepth)
             {
                 var fullPath = Path.Combine(safeCurrentDir, candidates[0]);
                 return new ScoopPrimaryExecutableResolution(fullPath, candidates, IsAmbiguous: false);
             }
 
-            if (candidates.Count > 1)
+            if (candidates.Count > 1 || (candidates.Count == 1 && truncatedByDepth))
             {
                 return new ScoopPrimaryExecutableResolution(null, candidates, IsAmbiguous: true);
             }

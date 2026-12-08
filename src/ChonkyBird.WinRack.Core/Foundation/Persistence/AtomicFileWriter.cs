@@ -287,7 +287,7 @@ public sealed class AtomicFileWriter
             Path.GetFullPath(path),
             FileMode.Open,
             FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete,
+            FileShare.Read | FileShare.Delete,
             bufferSize: 4096,
             FileOptions.SequentialScan);
 
@@ -300,18 +300,18 @@ public sealed class AtomicFileWriter
         var initialCapacity = stream.CanSeek ? (int)Math.Min(stream.Length, maxBytes) : 4096;
         using var buffer = new MemoryStream(initialCapacity);
         var chunk = new byte[8192];
-        var totalRead = 0;
+        var totalRead = 0L;
 
         while (true)
         {
-            var maxRemaining = maxBytes + 1 - totalRead;
+            var maxRemaining = (long)maxBytes + 1L - totalRead;
             if (maxRemaining <= 0)
             {
                 bytes = [];
                 return false;
             }
 
-            var toRead = Math.Min(chunk.Length, maxRemaining);
+            var toRead = (int)Math.Min(chunk.Length, maxRemaining);
             var read = stream.Read(chunk.AsSpan(0, toRead));
             if (read == 0)
             {
@@ -352,7 +352,7 @@ public sealed class AtomicFileWriter
             Path.GetFullPath(path),
             FileMode.Open,
             FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete,
+            FileShare.Read | FileShare.Delete,
             bufferSize: 4096,
             FileOptions.Asynchronous | FileOptions.SequentialScan);
 
@@ -364,17 +364,17 @@ public sealed class AtomicFileWriter
         var initialCapacity = stream.CanSeek ? (int)Math.Min(stream.Length, maxBytes) : 4096;
         using var buffer = new MemoryStream(initialCapacity);
         var chunk = new byte[8192];
-        var totalRead = 0;
+        var totalRead = 0L;
 
         while (true)
         {
-            var maxRemaining = maxBytes + 1 - totalRead;
+            var maxRemaining = (long)maxBytes + 1L - totalRead;
             if (maxRemaining <= 0)
             {
                 return (false, []);
             }
 
-            var toRead = Math.Min(chunk.Length, maxRemaining);
+            var toRead = (int)Math.Min(chunk.Length, maxRemaining);
             var read = await stream.ReadAsync(chunk.AsMemory(0, toRead), cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {

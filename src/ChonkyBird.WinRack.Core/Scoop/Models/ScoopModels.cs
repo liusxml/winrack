@@ -77,7 +77,7 @@ public sealed record ScoopRootResolution(
     string? UserRoot,
     ScoopRootSource UserRootSource,
     bool UserRootExists,
-    string GlobalRoot,
+    string? GlobalRoot,
     bool GlobalRootExists);
 
 /// <summary>

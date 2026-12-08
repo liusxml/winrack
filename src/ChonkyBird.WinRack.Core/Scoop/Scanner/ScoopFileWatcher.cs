@@ -156,32 +156,15 @@ public sealed class ScoopFileWatcher : IDisposable
     }
 
     private void OnFileSystemEvent(object sender, FileSystemEventArgs e)
-        => HandleRawFilesystemNotification(e.FullPath);
+        => QueueExternalNotification(sender, e.FullPath, useWatchedRoot: false);
 
     private void OnRenamedEvent(object sender, RenamedEventArgs e)
-        => HandleRawFilesystemNotification(e.FullPath);
+        => QueueExternalNotification(sender, e.FullPath, useWatchedRoot: false);
 
     private void OnWatcherError(object sender, ErrorEventArgs e)
-    {
-        string? rootPath;
-        lock (_sync)
-        {
-            if (_disposed || _watcher is null || _watchedRoot is null)
-            {
-                return;
-            }
+        => QueueExternalNotification(sender, fullPath: null, useWatchedRoot: true);
 
-            rootPath = _watchedRoot;
-        }
-
-        // Internal buffer overflow or error drops individual paths; emit a root-level invalidation so callers rescan.
-        QueueExternalNotification(rootPath);
-    }
-
-    private void HandleRawFilesystemNotification(string fullPath)
-        => QueueExternalNotification(fullPath);
-
-    private void QueueExternalNotification(string fullPath)
+    private void QueueExternalNotification(object sender, string? fullPath, bool useWatchedRoot)
     {
         if (Volatile.Read(ref _suppressionCount) > 0)
         {
@@ -190,12 +173,18 @@ public sealed class ScoopFileWatcher : IDisposable
 
         lock (_sync)
         {
-            if (_disposed || _watcher is null)
+            if (_disposed || _watcher is null || !ReferenceEquals(sender, _watcher))
             {
                 return;
             }
 
-            _pendingPath = fullPath;
+            var targetPath = useWatchedRoot ? _watchedRoot : fullPath;
+            if (string.IsNullOrEmpty(targetPath))
+            {
+                return;
+            }
+
+            _pendingPath = targetPath;
             _hasPendingExternalChange = true;
             ArmDebounceTimerLocked();
         }

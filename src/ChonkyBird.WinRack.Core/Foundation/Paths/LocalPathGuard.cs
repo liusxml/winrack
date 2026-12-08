@@ -81,43 +81,60 @@ public static class LocalPathGuard
     }
 
     /// <summary>
-    /// Validates that <paramref name="directoryPath"/> is a safe local directory and, when it is a
-    /// directory reparse point (junction/symlink), that its link target also resolves locally.
+    /// Validates that <paramref name="directoryPath"/> resolves through any local directory reparse chain
+    /// (junctions/symlinks) to an existing local directory without probing non-local targets.
     /// </summary>
     /// <param name="directoryPath">Candidate directory path.</param>
-    /// <returns><see langword="true"/> when the path and any link target stay on local drives; otherwise <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the path and its resolved target chain stay on local drives; otherwise <see langword="false"/>.</returns>
     public static bool IsSafeLocalDirectoryTarget(string? directoryPath)
     {
-        if (!TryNormalizeLocalPath(directoryPath, out var safeDir) || !Directory.Exists(safeDir))
+        if (!TryNormalizeLocalPath(directoryPath, out var current))
         {
             return false;
         }
 
+        const string ntNamespacePrefix = @"\??\";
+        const int maxHops = 16;
+
         try
         {
-            var info = new DirectoryInfo(safeDir);
-            if ((info.Attributes & FileAttributes.ReparsePoint) == 0)
+            for (var hop = 0; hop < maxHops; hop++)
             {
-                return true;
+                var attrs = File.GetAttributes(current);
+                if ((attrs & FileAttributes.Directory) == 0)
+                {
+                    return false;
+                }
+
+                if ((attrs & FileAttributes.ReparsePoint) == 0)
+                {
+                    return true;
+                }
+
+                var rawTarget = new DirectoryInfo(current).LinkTarget;
+                if (string.IsNullOrWhiteSpace(rawTarget))
+                {
+                    return false;
+                }
+
+                var candidate = rawTarget.StartsWith(ntNamespacePrefix, StringComparison.Ordinal)
+                    ? rawTarget[ntNamespacePrefix.Length..]
+                    : rawTarget;
+
+                var parentDir = Path.GetDirectoryName(current.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                var combined = Path.IsPathRooted(candidate) || string.IsNullOrEmpty(parentDir)
+                    ? candidate
+                    : Path.Combine(parentDir, candidate);
+
+                if (!TryNormalizeLocalPath(combined, out var nextSafe))
+                {
+                    return false;
+                }
+
+                current = nextSafe;
             }
 
-            var rawTarget = info.LinkTarget;
-            if (string.IsNullOrWhiteSpace(rawTarget))
-            {
-                return false;
-            }
-
-            const string ntNamespacePrefix = @"\??\";
-            var candidate = rawTarget.StartsWith(ntNamespacePrefix, StringComparison.Ordinal)
-                ? rawTarget[ntNamespacePrefix.Length..]
-                : rawTarget;
-
-            var parentDir = Path.GetDirectoryName(safeDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-            var combined = Path.IsPathRooted(candidate) || string.IsNullOrEmpty(parentDir)
-                ? candidate
-                : Path.Combine(parentDir, candidate);
-
-            return IsSafeLocalPath(combined);
+            return false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {

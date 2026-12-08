@@ -416,18 +416,29 @@ public sealed class ScoopScannerAndIndexTests
         Assert.Equal(2, snapAfterBadManifest.Entries.Count);
         File.Delete(badSurrogateFile);
 
-        // Switching Scoop roots with an identical bucket name & fingerprint never leaks old directory paths/entries.
+        // Switching Scoop roots with a single-bucket cache & identical fingerprint must check directory identity (whole-cache & per-bucket).
+        var root1SingleBucket = BucketFingerprintResolver.Resolve(bucketA)!;
+        var root1SingleSnap = await store.BuildOrRefreshAsync([root1SingleBucket], cancellationToken: TestContext.Current.CancellationToken);
+        var root1AlphaFp = Assert.Single(root1SingleSnap.Buckets).Fingerprint;
+
         var root2BucketA = Path.Combine(sandbox.RootDirectory, "root2", "buckets", "alpha");
         Directory.CreateDirectory(Path.Combine(root2BucketA, "bucket"));
         await File.WriteAllTextAsync(
             Path.Combine(root2BucketA, "bucket", "root2only.json"),
             """{"version":"2.0.0","description":"Root 2 package"}""",
             TestContext.Current.CancellationToken);
-        var root2BucketInfo = BucketFingerprintResolver.Resolve(root2BucketA)! with { Fingerprint = snap1.Buckets[0].Fingerprint };
+        var root2BucketInfo = BucketFingerprintResolver.Resolve(root2BucketA)! with { Fingerprint = root1AlphaFp };
         var root2Snap = await store.BuildOrRefreshAsync([root2BucketInfo], cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Single(root2Snap.Entries);
-        Assert.Equal("root2only", root2Snap.Entries[0].PackageName);
-        Assert.Equal(root2BucketA, root2Snap.Buckets[0].RootDirectory);
+        var root2Entry = Assert.Single(root2Snap.Entries);
+        Assert.Equal("root2only", root2Entry.PackageName);
+        Assert.Equal(root2BucketA, Assert.Single(root2Snap.Buckets).RootDirectory);
+
+        // Switching back via per-bucket reuse path (alpha + changed beta) also scopes by directory.
+        var root1AgainSnap = await store.BuildOrRefreshAsync(
+            [root1SingleBucket, BucketFingerprintResolver.Resolve(bucketB)!],
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(2, root1AgainSnap.Entries.Count);
+        Assert.DoesNotContain(root1AgainSnap.Entries, e => string.Equals(e.PackageName, "root2only", StringComparison.OrdinalIgnoreCase));
 
         // Restore live1 cache cleanly.
         await store.BuildOrRefreshAsync(live1, forceRebuild: true, cancellationToken: TestContext.Current.CancellationToken);
@@ -704,6 +715,38 @@ public sealed class ScoopScannerAndIndexTests
         Assert.NotNull(returnedFromSlow.RootResolutionFailure);
         Assert.NotNull(wsStore.CurrentSnapshot?.RootResolutionFailure);
         Assert.Equal(1, notifiedCount);
+
+        // 6. int.MaxValue bounded read does not overflow, multi-hop local junction chain passes,
+        // and selected arch missing shortcut falls back to top-level shortcut.
+        var sampleFile = Path.Combine(sandbox.RootDirectory, "maxint-read.txt");
+        await File.WriteAllTextAsync(sampleFile, "ok", TestContext.Current.CancellationToken);
+        Assert.True(AtomicFileWriter.TryReadBoundedBytesShared(sampleFile, int.MaxValue, out var maxIntBytes));
+        Assert.Equal("ok", Encoding.UTF8.GetString(maxIntBytes));
+
+        var hopTarget = Path.Combine(sandbox.RootDirectory, "hop-target");
+        var hop1 = Path.Combine(sandbox.RootDirectory, "hop-1");
+        var hop2 = Path.Combine(sandbox.RootDirectory, "hop-2");
+        Directory.CreateDirectory(hopTarget);
+        CreateDirectoryJunction(hop1, hopTarget);
+        CreateDirectoryJunction(hop2, hop1);
+        Assert.True(LocalPathGuard.IsSafeLocalDirectoryTarget(hop2));
+
+        var fallbackShortcutManifest = Path.Combine(archAppDir, "fallback-shortcut.json");
+        await File.WriteAllTextAsync(
+            fallbackShortcutManifest,
+            """
+            {
+              "version": "1.2.4",
+              "shortcuts": [["bin\\app.exe", "Fallback Top-Level"]],
+              "architecture": {
+                "64bit": { "shortcuts": [["bin\\missing64.exe", "Missing64"]] }
+              }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+        var fallbackParsed = ManifestReader.TryReadManifest(fallbackShortcutManifest, "64bit");
+        var fallbackExe = ManifestReader.ResolvePrimaryExecutable(archAppDir, fallbackParsed);
+        Assert.Equal(Path.Combine(archAppDir, "bin", "app.exe"), fallbackExe.PrimaryExecutablePath);
     }
 
     private sealed class ControlledOrderingScanner(

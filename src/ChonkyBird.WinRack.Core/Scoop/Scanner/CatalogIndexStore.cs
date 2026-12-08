@@ -153,8 +153,12 @@ public sealed class CatalogIndexStore
             var (parsedEntries, hadTransientError) = ParseBucketManifests(bucket, cancellationToken);
             updatedEntries.AddRange(parsedEntries);
 
-            // Leave transient-error buckets uncached on disk so a subsequent refresh retries them automatically.
-            bucketsForPersistence.Add(hadTransientError ? bucket with { Fingerprint = string.Empty } : bucket);
+            // Re-verify bucket fingerprint after scanning so mid-scan edits are not cached under stale state.
+            var postScanBucket = hadTransientError ? null : BucketFingerprintResolver.Resolve(bucket.RootDirectory);
+            var fingerprintConfirmed = !hadTransientError &&
+                                       postScanBucket is not null &&
+                                       string.Equals(postScanBucket.Fingerprint, bucket.Fingerprint, StringComparison.Ordinal);
+            bucketsForPersistence.Add(fingerprintConfirmed ? bucket : bucket with { Fingerprint = string.Empty });
         }
 
         var builtAt = _timeProvider.GetUtcNow();
@@ -173,8 +177,15 @@ public sealed class CatalogIndexStore
         if (LocalPathGuard.IsSafeLocalPath(_pathProvider.CatalogIndexFilePath) &&
             TryEncodeBinarySnapshot(snapshotToPersist, out var binaryPayload))
         {
-            await _atomicFileWriter.WriteAllBytesAsync(_pathProvider.CatalogIndexFilePath, binaryPayload, cancellationToken)
-                .ConfigureAwait(false);
+            try
+            {
+                await _atomicFileWriter.WriteAllBytesAsync(_pathProvider.CatalogIndexFilePath, binaryPayload, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                // Best-effort index persistence; return valid in-memory snapshot when cache location is read-only.
+            }
         }
 
         return liveSnapshot;
@@ -513,42 +524,24 @@ public sealed class CatalogIndexStore
         var pool = new List<string>();
         var poolMap = new Dictionary<string, int>(StringComparer.Ordinal);
 
-        int Intern(string? value)
-        {
-            if (value is null)
-            {
-                return -1;
-            }
-
-            if (poolMap.TryGetValue(value, out var existingIndex))
-            {
-                return existingIndex;
-            }
-
-            var index = pool.Count;
-            pool.Add(value);
-            poolMap[value] = index;
-            return index;
-        }
-
         foreach (var bucket in snapshot.Buckets)
         {
-            Intern(bucket.Name);
-            Intern(bucket.RootDirectory);
-            Intern(bucket.ManifestDirectory);
-            Intern(bucket.OriginUrl);
-            Intern(bucket.Fingerprint);
+            InternString(pool, poolMap, bucket.Name);
+            InternString(pool, poolMap, bucket.RootDirectory);
+            InternString(pool, poolMap, bucket.ManifestDirectory);
+            InternString(pool, poolMap, bucket.OriginUrl);
+            InternString(pool, poolMap, bucket.Fingerprint);
         }
 
         foreach (var entry in snapshot.Entries)
         {
-            Intern(entry.BucketName);
-            Intern(entry.PackageName);
-            Intern(entry.Version);
-            Intern(entry.Description);
-            Intern(entry.Homepage);
-            Intern(entry.License);
-            Intern(entry.Architecture);
+            InternString(pool, poolMap, entry.BucketName);
+            InternString(pool, poolMap, entry.PackageName);
+            InternString(pool, poolMap, entry.Version);
+            InternString(pool, poolMap, entry.Description);
+            InternString(pool, poolMap, entry.Homepage);
+            InternString(pool, poolMap, entry.License);
+            InternString(pool, poolMap, entry.Architecture);
         }
 
         if (pool.Count > MaxPoolEntryCount)
@@ -584,11 +577,11 @@ public sealed class CatalogIndexStore
             writer.Write(snapshot.Buckets.Count);
             foreach (var bucket in snapshot.Buckets)
             {
-                writer.Write(Intern(bucket.Name));
-                writer.Write(Intern(bucket.RootDirectory));
-                writer.Write(Intern(bucket.ManifestDirectory));
-                writer.Write(Intern(bucket.OriginUrl));
-                writer.Write(Intern(bucket.Fingerprint));
+                writer.Write(InternString(pool, poolMap, bucket.Name));
+                writer.Write(InternString(pool, poolMap, bucket.RootDirectory));
+                writer.Write(InternString(pool, poolMap, bucket.ManifestDirectory));
+                writer.Write(InternString(pool, poolMap, bucket.OriginUrl));
+                writer.Write(InternString(pool, poolMap, bucket.Fingerprint));
                 writer.Write(bucket.ManifestCount);
                 writer.Write(bucket.LastModifiedUtc.UtcTicks);
                 writer.Write(bucket.IsGitRepository);
@@ -597,13 +590,13 @@ public sealed class CatalogIndexStore
             writer.Write(snapshot.Entries.Count);
             foreach (var entry in snapshot.Entries)
             {
-                writer.Write(Intern(entry.BucketName));
-                writer.Write(Intern(entry.PackageName));
-                writer.Write(Intern(entry.Version));
-                writer.Write(Intern(entry.Description));
-                writer.Write(Intern(entry.Homepage));
-                writer.Write(Intern(entry.License));
-                writer.Write(Intern(entry.Architecture));
+                writer.Write(InternString(pool, poolMap, entry.BucketName));
+                writer.Write(InternString(pool, poolMap, entry.PackageName));
+                writer.Write(InternString(pool, poolMap, entry.Version));
+                writer.Write(InternString(pool, poolMap, entry.Description));
+                writer.Write(InternString(pool, poolMap, entry.Homepage));
+                writer.Write(InternString(pool, poolMap, entry.License));
+                writer.Write(InternString(pool, poolMap, entry.Architecture));
                 writer.Write(entry.HasShortcuts);
             }
 
@@ -620,6 +613,24 @@ public sealed class CatalogIndexStore
         BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(payloadWithoutCrc.Length, 4), crc);
         payload = result;
         return true;
+    }
+
+    private static int InternString(List<string> pool, Dictionary<string, int> poolMap, string? value)
+    {
+        if (value is null)
+        {
+            return -1;
+        }
+
+        if (poolMap.TryGetValue(value, out var existingIndex))
+        {
+            return existingIndex;
+        }
+
+        var index = pool.Count;
+        pool.Add(value);
+        poolMap[value] = index;
+        return index;
     }
 
     private static bool TryDecodeBinarySnapshot(byte[] bytes, out ScoopCatalogSnapshot? snapshot)
