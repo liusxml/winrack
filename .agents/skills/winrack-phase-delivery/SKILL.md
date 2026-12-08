@@ -27,14 +27,19 @@ Execute planned `WinRack` work slices incrementally while keeping `main` releasa
 
 ## 4. Local Verification Gate
 Run from the `WinRack` repository root (pass `rootFolder` as the active workspace root to `rider_mcp` tools when queried):
-1. Check IDE diagnostics via Rider (`get_project_problems` / `post_edit_quality_check`).
-2. Restore packages on a fresh checkout or after dependency changes (retry `dotnet restore` with `BypassSandbox: true` using the same `toolSummary` if `%APPDATA%\NuGet\NuGet.Config` is blocked inside the sandbox), then run the Release x64 build (0 warnings, 0 errors) and verify `src/ChonkyBird.WinRack.App/bin/x64/Release/net11.0-windows10.0.26100.0/resources.pri` exists (and `WinRack.App.pri` does not):
+1. **Fast inner loop**: During active feature coding, build/test only the affected project (and for non-registry suites, compiled MTP `.exe` runners under `bin\Release\net11.0-windows\` can run directly inside the sandbox), plus check Rider diagnostics (`get_project_problems` / `post_edit_quality_check`).
+2. **Primary full gate via Rider `.run/*.run.xml` (recommended when `rider_mcp` is online — injects `DOTNET_CLI_TELEMETRY_OPTOUT=1` and avoids sandbox MTP prompts)**:
+   - Run `Restore Solution` only after a fresh checkout or dependency changes (`Directory.Packages.props` / `.csproj`).
+   - Run `Build Release x64` via `rider_mcp:execute_run_configuration` (expects `exitCode: 0`, 0 warnings / 0 errors with `-tl:off`), and verify `src/ChonkyBird.WinRack.App/bin/x64/Release/net11.0-windows10.0.26100.0/resources.pri` exists (and `WinRack.App.pri` does not).
+   - Run `Test All (Release)` via `execute_run_configuration` (runs all 4 MTP suites cleanly via `dotnet test --solution WinRack.slnx -c Release --no-build --results-directory TestResults`).
+   - Run `Test Core Coverage (Release)` via `execute_run_configuration`, then inspect `TestResults/Core/coverage/core-coverage.cobertura.xml` (gitignored under `TestResults/`) to confirm both overall `ChonkyBird.WinRack.Core` line coverage `>= 80%` and newly added/modified non-generated `Core` classes `>= 80%`.
+3. **CLI fallback (when Rider is offline or outside IDE)**:
    ```powershell
    $env:DOTNET_CLI_TELEMETRY_OPTOUT = "1"
    dotnet restore WinRack.slnx
-   dotnet build WinRack.slnx --no-restore -c Release -p:Platform=x64 -m:1 -nr:false
+   dotnet build WinRack.slnx --no-restore -c Release -p:Platform=x64 -m:1 -nr:false -tl:off
    ```
-3. Run all 4 MTP test projects with `--no-build` (retry with `BypassSandbox: true` using the same `toolSummary` if the Windows sandbox blocks MTP named pipes), placing `--results-directory` and `--coverage-output` under your session `scratch/` directory so `git status` stays clean, and verify `Core` Cobertura line coverage `>= 80%`:
+   Then run all 4 MTP test projects with `--no-build` (retry with `BypassSandbox: true` using the same `toolSummary` if the Windows sandbox blocks MTP named pipes), placing `--results-directory` and `--coverage-output` under your session `scratch/` directory so `git status` stays clean:
    ```powershell
    $env:DOTNET_CLI_TELEMETRY_OPTOUT = "1"
    dotnet test --project tests/ChonkyBird.WinRack.Core.Tests/ChonkyBird.WinRack.Core.Tests.csproj -c Release --no-build --results-directory <scratchDir>/TestResults/Core -- --coverage --coverage-output-format cobertura --coverage-output <scratchDir>/core-coverage.cobertura.xml
@@ -54,7 +59,7 @@ Run from the `WinRack` repository root (pass `rootFolder` as the active workspac
    - **External fork PR policy**: External fork PRs skip the OIDC `sonarqube` job and are exempt from the pre-merge SonarQube gate; once `Build & Test (Windows x64)` and review pass, a repository admin merges via the ruleset's PR-only bypass, and post-merge `main` CI runs full SonarQube analysis.
 
 ## 6. Squash Merge & Branch Cleanup
-NEVER Squash-merge a PR without explicit user approval. After checks are green, all review threads are resolved, and the user approves merging:
+Require explicit user approval before Squash-merging a PR by default — unless the user has explicitly granted standing autonomous approval for consecutive slice/task execution in the active session. In either case, only merge after all required checks are green, all review threads are resolved, and `gh pr view <pr> --json mergeStateStatus,mergeable` reports `CLEAN` / `MERGEABLE`:
 1. Squash-merge and delete the remote branch:
    ```powershell
    gh pr merge <pr> --squash --delete-branch --subject "<type>(<scope>): <imperative summary> (#<pr>)"

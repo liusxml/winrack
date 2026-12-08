@@ -1,0 +1,15 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Build Release x64" type="RunNativeExe" factoryName="Native Executable">
+    <option name="EXE_PATH" value="C:/Program Files/dotnet/dotnet.exe" />
+    <option name="PROGRAM_PARAMETERS" value="build WinRack.slnx --no-restore -c Release -p:Platform=x64 -m:1 -nr:false -tl:off" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="PASS_PARENT_ENVS" value="1" />
+    <envs>
+      <env name="DOTNET_CLI_TELEMETRY_OPTOUT" value="1" />
+    </envs>
+    <option name="ENV_FILE_PATHS" value="" />
+    <option name="REDIRECT_INPUT_PATH" value="" />
+    <option name="MIXED_MODE_DEBUG" value="0" />
+    <method v="2" />
+  </configuration>
+</component>
