@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
+using ChonkyBird.WinRack.Core.Foundation.Localization;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 
 namespace ChonkyBird.WinRack.Core.Foundation.Persistence;
@@ -245,6 +246,41 @@ public sealed class WinRackSettingsStore
     }
 
     /// <summary>
+    /// Persists user preference fields atomically under <see cref="LockDomain.Settings"/> while preserving
+    /// concurrent edits such as dismissed Checkup rules and saved window placement, and recording a
+    /// <see cref="IChangeJournal"/> rollback snapshot.
+    /// </summary>
+    /// <param name="theme">Selected WinRack theme preference.</param>
+    /// <param name="language">Selected WinRack UI language preference.</param>
+    /// <param name="customScoopRoot">Optional custom Scoop root directory override.</param>
+    /// <param name="sourceSummary">Optional snapshot source summary description.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The updated normalized settings document or structured failure.</returns>
+    public ValueTask<WinRackResult<WinRackSettings>> UpdatePreferencesAsync(
+        WinRackTheme theme,
+        WinRackLanguage language,
+        string? customScoopRoot,
+        string? sourceSummary = null,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedCustomRoot = string.IsNullOrWhiteSpace(customScoopRoot)
+            ? null
+            : customScoopRoot.Trim();
+
+        return MutateSettingsUnderLockAsync(
+            "settings.update-preferences",
+            current => current with
+            {
+                Theme = theme,
+                Language = language,
+                CustomScoopRoot = normalizedCustomRoot,
+            },
+            recordSnapshot: true,
+            sourceSummary: sourceSummary ?? "Update WinRack preferences",
+            cancellationToken);
+    }
+
+    /// <summary>
     /// Persists only window placement bounds under <see cref="LockDomain.Settings"/> without writing to <see cref="IChangeJournal"/>.
     /// </summary>
     /// <param name="placement">Window coordinates and maximized flag to save.</param>
@@ -360,6 +396,12 @@ public sealed class WinRackSettingsStore
                         loadFailure.Code,
                         loadFailure.Detail,
                         loadFailure.Parameters);
+                }
+
+                if (loaded.RecoveredFromCorruption)
+                {
+                    // Corrupt payload was backed up; do not embed raw corrupt bytes into ChangeJournal snapshots.
+                    existingBytes = null;
                 }
 
                 currentSettings = loaded.Settings;

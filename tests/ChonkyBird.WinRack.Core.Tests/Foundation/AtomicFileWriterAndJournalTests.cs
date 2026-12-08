@@ -1293,6 +1293,63 @@ public sealed class AtomicFileWriterAndJournalTests
         Assert.Equal(initialA, await File.ReadAllTextAsync(fileA, TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task SettingsStoreUpdatePreferencesPreservesDismissalsAndWindowPlacement()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider(allowCustomHome: true);
+        paths.EnsureDirectoriesExist();
+
+        var lockManager = new FileCrossProcessLockManager(paths, ProcessRole.Gui, sandbox.TimeProvider);
+        var journal = new FileChangeJournal(paths, AtomicFileWriter.Default, sandbox.TimeProvider, lockManager: lockManager);
+        var store = new WinRackSettingsStore(paths, lockManager, AtomicFileWriter.Default, journal, sandbox.TimeProvider);
+
+        var placement = new WindowPlacementRecord(120, 80, 1280, 820, false);
+        Assert.True((await store.SaveWindowPlacementAsync(placement, ct)).IsSuccess);
+        Assert.True((await store.SetCheckupRuleDismissedAsync("baseline.aria2", true, ct)).IsSuccess);
+
+        var customScoop = Path.Combine(sandbox.RootDirectory, "custom-scoop");
+        Directory.CreateDirectory(Path.Combine(customScoop, "apps", "scoop", "current"));
+        var updateResult = await store.UpdatePreferencesAsync(
+            WinRackTheme.Dark,
+            WinRackLanguage.ZhCn,
+            $"  {customScoop}  ",
+            "Update desktop prefs",
+            ct);
+
+        Assert.True(updateResult.TryGetSuccess(out var saved));
+        Assert.Equal(WinRackTheme.Dark, saved.Theme);
+        Assert.Equal(WinRackLanguage.ZhCn, saved.Language);
+        Assert.Equal(customScoop, saved.CustomScoopRoot);
+        Assert.Equal(["baseline.aria2"], saved.DismissedCheckupRuleIds);
+        Assert.Equal(placement, saved.WindowPlacement);
+
+        var snapshotsResult = await journal.ListSnapshotsAsync(ct);
+        Assert.True(snapshotsResult.TryGetSuccess(out var snapshots));
+        Assert.Contains(snapshots, static s => s.SourceSummary == "Update desktop prefs");
+
+        // Recovering corrupt settings.json during UpdatePreferencesAsync backs it up and clears corrupt bytes from snapshot.
+        await File.WriteAllBytesAsync(paths.SettingsFilePath, [0x00, 0x01, 0x7B, 0xFF], ct);
+        sandbox.TimeProvider.Advance(TimeSpan.FromSeconds(1));
+        var recoverUpdate = await store.UpdatePreferencesAsync(
+            WinRackTheme.Light,
+            WinRackLanguage.EnUs,
+            null,
+            "Recover corrupt during prefs save",
+            ct);
+        Assert.True(recoverUpdate.TryGetSuccess(out var recoveredSaved));
+        Assert.Equal(WinRackTheme.Light, recoveredSaved.Theme);
+        Assert.NotEmpty(Directory.GetFiles(paths.DataRoot, "settings.corrupt-*.bak"));
+
+        var postRecoverSnapshotsResult = await journal.ListSnapshotsAsync(ct);
+        Assert.True(postRecoverSnapshotsResult.TryGetSuccess(out var postRecoverSnapshots));
+        var recoverSnapshot = postRecoverSnapshots.Single(static s => s.SourceSummary == "Recover corrupt during prefs save");
+        var recoverEntry = Assert.Single(recoverSnapshot.Entries);
+        Assert.False(recoverEntry.ExistedBefore);
+        Assert.Null(recoverEntry.PreviousContent);
+    }
+
     public sealed class StubHklmRollbackHandler : IHklmRegistryRollbackHandler
     {
         public WinRackErrorCode? FailureToReturn { get; set; }
