@@ -11,4 +11,11 @@
     <PackageReference Include="VYaml" />
     <PackageReference Include="Tomlyn" />
   </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Foundation\Localization\CoreStrings.en-US.resx">
+      <WithCulture>false</WithCulture>
+      <LogicalName>ChonkyBird.WinRack.Core.Foundation.Localization.CoreStrings.resources</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
 </Project>

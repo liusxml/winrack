@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Error_None" xml:space="preserve">
+    <value>Operation completed successfully.</value>
+  </data>
+  <data name="Error_ValidationFailed" xml:space="preserve">
+    <value>Input or state validation failed.</value>
+  </data>
+  <data name="Error_InvalidArguments" xml:space="preserve">
+    <value>Command-line arguments are invalid or incomplete.</value>
+  </data>
+  <data name="Error_InvalidAlias" xml:space="preserve">
+    <value>The shortcut alias format is invalid.</value>
+  </data>
+  <data name="Error_AmbiguousExecutableCandidate" xml:space="preserve">
+    <value>Multiple executable candidates were found; specify one explicitly.</value>
+  </data>
+  <data name="Error_RequiresInteractiveGui" xml:space="preserve">
+    <value>This operation requires the interactive WinRack desktop application.</value>
+  </data>
+  <data name="Error_ElevationDenied" xml:space="preserve">
+    <value>Administrator elevation was cancelled or denied.</value>
+  </data>
+  <data name="Error_SdkManagedByVfox" xml:space="preserve">
+    <value>This runtime SDK is managed through vfox instead of Scoop.</value>
+  </data>
+  <data name="Error_SelfUpdateRequiresExternalShell" xml:space="preserve">
+    <value>Updating WinRack from its own running directory requires an external shell.</value>
+  </data>
+  <data name="Error_LockBusy" xml:space="preserve">
+    <value>Another WinRack process currently holds the required domain lock.</value>
+  </data>
+  <data name="Error_AliasShadowed" xml:space="preserve">
+    <value>The requested alias is shadowed by an existing command on PATH.</value>
+  </data>
+  <data name="Error_ReservedCommandConflict" xml:space="preserve">
+    <value>The requested alias conflicts with a reserved Windows command.</value>
+  </data>
+  <data name="Error_VfoxNotFound" xml:space="preserve">
+    <value>The vfox executable could not be found.</value>
+  </data>
+  <data name="Error_VfoxVersionTooOld" xml:space="preserve">
+    <value>The installed vfox version is older than the minimum required version.</value>
+  </data>
+  <data name="Error_DeveloperModeDisabled" xml:space="preserve">
+    <value>Windows Developer Mode is disabled.</value>
+  </data>
+  <data name="Error_UnsupportedShortcutTarget" xml:space="preserve">
+    <value>The selected shortcut target type is not supported.</value>
+  </data>
+  <data name="Error_ProcessTimeout" xml:space="preserve">
+    <value>The external process timed out before completing.</value>
+  </data>
+  <data name="Error_UnsupportedSchemaVersion" xml:space="preserve">
+    <value>The configuration file uses a newer schema version than this WinRack build supports.</value>
+  </data>
+  <data name="Error_ConfigCorrupted" xml:space="preserve">
+    <value>The configuration file was corrupted and backed up for recovery.</value>
+  </data>
+  <data name="Error_SnapshotConflict" xml:space="preserve">
+    <value>The rollback target was modified externally after the snapshot was taken.</value>
+  </data>
+  <data name="Error_NetworkError" xml:space="preserve">
+    <value>The network request failed or returned an invalid response.</value>
+  </data>
+  <data name="Error_GeneralError" xml:space="preserve">
+    <value>An unexpected error occurred.</value>
+  </data>
+  <data name="Error_Cancelled" xml:space="preserve">
+    <value>The operation was cancelled.</value>
+  </data>
+  <data name="CliUsageHeader" xml:space="preserve">
+    <value>WinRack CLI - Synchronous developer environment &amp; launcher interface</value>
+  </data>
+  <data name="CliUsageCommands" xml:space="preserve">
+    <value>Usage: winrack &lt;command&gt; [--json]&#10;Commands:&#10;  env-check [--json]    Inspect data root, lock directory, and environment status&#10;  --version             Show CLI version&#10;  --help                Show this help message</value>
+  </data>
+  <data name="CliEnvCheckTitle" xml:space="preserve">
+    <value>WinRack Environment Check</value>
+  </data>
+  <data name="CliEnvCheckDataRoot" xml:space="preserve">
+    <value>Data Root</value>
+  </data>
+  <data name="CliEnvCheckMode" xml:space="preserve">
+    <value>Home Mode</value>
+  </data>
+  <data name="CliEnvCheckModePortable" xml:space="preserve">
+    <value>Portable</value>
+  </data>
+  <data name="CliEnvCheckModeCustom" xml:space="preserve">
+    <value>Custom Sandbox (WINRACK_HOME)</value>
+  </data>
+  <data name="CliEnvCheckModeDefault" xml:space="preserve">
+    <value>Default User Profile</value>
+  </data>
+  <data name="CliEnvCheckLocksWritable" xml:space="preserve">
+    <value>Locks Writable</value>
+  </data>
+  <data name="CliEnvCheckLanguage" xml:space="preserve">
+    <value>Effective Language</value>
+  </data>
+  <data name="CliEnvCheckScoop" xml:space="preserve">
+    <value>Scoop Detected</value>
+  </data>
+  <data name="CliEnvCheckVfox" xml:space="preserve">
+    <value>vfox Detected</value>
+  </data>
+  <data name="CliUnknownCommand" xml:space="preserve">
+    <value>Unknown command or invalid arguments: {0}</value>
+  </data>
+  <data name="CliLockHeldBy" xml:space="preserve">
+    <value>Lock held by {0} (PID {1}) for operation '{2}'</value>
+  </data>
+  <data name="CliYes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="CliNo" xml:space="preserve">
+    <value>No</value>
+  </data>
+</root>
