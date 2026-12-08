@@ -360,14 +360,15 @@ public sealed partial class FileChangeJournal : IChangeJournal
                 validationFailure.Parameters);
         }
 
-        ICrossProcessLockLease? settingsLease = null;
-        if (_lockManager is not null && SnapshotTargetsSettings(snapshot.Entries))
+        var lockDomains = GetRollbackLockDomains(snapshot.Entries);
+        ICrossProcessLockLease? domainLease = null;
+        if (_lockManager is not null && lockDomains.Count > 0)
         {
-            var lockResult = await _lockManager.AcquireAsync(
-                LockDomain.Settings,
+            var lockResult = await _lockManager.AcquireManyAsync(
+                lockDomains,
                 "journal.check-conflicts",
                 cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (!lockResult.TryGetSuccess(out settingsLease))
+            if (!lockResult.TryGetSuccess(out domainLease))
             {
                 lockResult.TryGetFailure(out var lockFailure);
                 return WinRackResult.Fail<IReadOnlyList<RollbackConflict>>(
@@ -383,9 +384,9 @@ public sealed partial class FileChangeJournal : IChangeJournal
         }
         finally
         {
-            if (settingsLease is not null)
+            if (domainLease is not null)
             {
-                await settingsLease.DisposeAsync().ConfigureAwait(false);
+                await domainLease.DisposeAsync().ConfigureAwait(false);
             }
         }
     }
@@ -409,14 +410,15 @@ public sealed partial class FileChangeJournal : IChangeJournal
             return validationResult;
         }
 
-        ICrossProcessLockLease? settingsLease = null;
-        if (_lockManager is not null && SnapshotTargetsSettings(snapshot.Entries))
+        var lockDomains = GetRollbackLockDomains(snapshot.Entries);
+        ICrossProcessLockLease? rollbackLease = null;
+        if (_lockManager is not null && lockDomains.Count > 0)
         {
-            var lockResult = await _lockManager.AcquireAsync(
-                LockDomain.Settings,
+            var lockResult = await _lockManager.AcquireManyAsync(
+                lockDomains,
                 "journal.rollback",
                 cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (!lockResult.TryGetSuccess(out settingsLease))
+            if (!lockResult.TryGetSuccess(out rollbackLease))
             {
                 lockResult.TryGetFailure(out var lockFailure);
                 return WinRackResult.Fail(lockFailure.Code, lockFailure.Detail, lockFailure.Parameters);
@@ -485,9 +487,9 @@ public sealed partial class FileChangeJournal : IChangeJournal
         }
         finally
         {
-            if (settingsLease is not null)
+            if (rollbackLease is not null)
             {
-                await settingsLease.DisposeAsync().ConfigureAwait(false);
+                await rollbackLease.DisposeAsync().ConfigureAwait(false);
             }
         }
     }
@@ -718,11 +720,47 @@ public sealed partial class FileChangeJournal : IChangeJournal
         return WinRackResult.Ok<IReadOnlyList<RollbackConflict>>(conflicts);
     }
 
+    private List<LockDomain> GetRollbackLockDomains(IReadOnlyList<ChangeSnapshotEntry> entries)
+    {
+        var domains = new List<LockDomain>(2);
+        if (SnapshotTargetsSettings(entries))
+        {
+            domains.Add(LockDomain.Settings);
+        }
+
+        if (SnapshotTargetsScoopConfig(entries))
+        {
+            domains.Add(LockDomain.Scoop);
+        }
+
+        return domains;
+    }
+
     private bool SnapshotTargetsSettings(IReadOnlyList<ChangeSnapshotEntry> entries)
         => entries.Any(entry =>
             entry.TargetKind is SnapshotTargetKind.JsonFile or SnapshotTargetKind.YamlFile &&
             !string.IsNullOrWhiteSpace(entry.TargetPath) &&
             string.Equals(Path.GetFullPath(entry.TargetPath), _normalizedSettingsPath, StringComparison.OrdinalIgnoreCase));
+
+    private bool SnapshotTargetsScoopConfig(IReadOnlyList<ChangeSnapshotEntry> entries)
+        => entries.Any(entry =>
+        {
+            if (entry.TargetKind != SnapshotTargetKind.JsonFile || string.IsNullOrWhiteSpace(entry.TargetPath))
+            {
+                return false;
+            }
+
+            var fullPath = Path.GetFullPath(entry.TargetPath);
+            if (string.Equals(fullPath, _normalizedSettingsPath, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            var fileName = Path.GetFileName(fullPath);
+            var parentName = Path.GetFileName(Path.GetDirectoryName(fullPath));
+            return string.Equals(fileName, "config.json", StringComparison.OrdinalIgnoreCase) &&
+                   string.Equals(parentName, "scoop", StringComparison.OrdinalIgnoreCase);
+        });
 
     private static bool IsAlreadyAtPreChangeState(ChangeSnapshotEntry entry, string? actualHash)
     {

@@ -5,6 +5,12 @@ using ChonkyBird.WinRack.Core.Foundation.Execution;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Foundation.Updates;
+using ChonkyBird.WinRack.Core.Scoop.Checkup;
+using ChonkyBird.WinRack.Core.Scoop.Checkup.Rules;
+using ChonkyBird.WinRack.Core.Scoop.Config;
+using ChonkyBird.WinRack.Core.Scoop.Execution;
+using ChonkyBird.WinRack.Core.Scoop.Paths;
+using ChonkyBird.WinRack.Core.Scoop.Scanner;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -90,6 +96,82 @@ public static class CoreServiceCollectionExtensions
 
         services.TryAddSingleton<IManualUpdateChecker>(sp => new GitHubReleaseUpdateChecker(
             timeProvider: sp.GetRequiredService<TimeProvider>()));
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers all <c>Core.Scoop</c> path resolution, scanning, execution, configuration,
+    /// and Checkup engine services (requires <see cref="AddWinRackCoreFoundation"/>).
+    /// </summary>
+    /// <param name="services">Target service collection.</param>
+    /// <returns>The updated <see cref="IServiceCollection"/>.</returns>
+    public static IServiceCollection AddWinRackCoreScoop(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.TryAddSingleton<IScoopPathResolver>(_ => new ScoopPathResolver());
+        services.TryAddSingleton(sp => new CatalogIndexStore(
+            sp.GetRequiredService<IWinRackPathProvider>(),
+            sp.GetRequiredService<AtomicFileWriter>(),
+            sp.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton<IScoopScanner>(sp => new ScoopScanner(
+            sp.GetRequiredService<IScoopPathResolver>(),
+            sp.GetRequiredService<CatalogIndexStore>(),
+            sp.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton(sp => new ScoopWorkspaceStore(
+            sp.GetRequiredService<IScoopScanner>()));
+        services.TryAddSingleton(sp => new ScoopFileWatcher(
+            timeProvider: sp.GetRequiredService<TimeProvider>()));
+
+        services.TryAddSingleton<IScoopCommandExecutor>(sp => new ScoopPowerShellAdapter(
+            sp.GetRequiredService<IScoopPathResolver>(),
+            sp.GetRequiredService<IProcessRunner>(),
+            sp.GetRequiredService<ICrossProcessLockManager>(),
+            sp.GetService<ScoopFileWatcher>(),
+            sp.GetService<IAuditLogWriter>(),
+            sp.GetRequiredService<TimeProvider>()));
+
+        services.TryAddSingleton(sp => new ScoopConfigStore(
+            sp.GetRequiredService<IScoopPathResolver>(),
+            sp.GetRequiredService<ICrossProcessLockManager>(),
+            sp.GetRequiredService<AtomicFileWriter>(),
+            sp.GetService<IChangeJournal>(),
+            sp.GetService<ScoopFileWatcher>()));
+
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICheckupRule, BaselineAria2Rule>(sp =>
+            new BaselineAria2Rule(
+                sp.GetRequiredService<IScoopCommandExecutor>(),
+                sp.GetRequiredService<ScoopConfigStore>())));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICheckupRule, BaselineExtractToolsRule>(sp =>
+            new BaselineExtractToolsRule(
+                sp.GetRequiredService<IScoopCommandExecutor>(),
+                sp.GetRequiredService<ScoopConfigStore>())));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICheckupRule, BaselineExtrasBucketRule>(sp =>
+            new BaselineExtrasBucketRule(
+                sp.GetRequiredService<IScoopCommandExecutor>())));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICheckupRule, BaselineLongPathsRule>(sp =>
+            new BaselineLongPathsRule(
+                sp.GetRequiredService<IElevationHelper>(),
+                sp.GetService<IChangeJournal>())));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICheckupRule, BaselineDeveloperModeRule>(sp =>
+            new BaselineDeveloperModeRule(
+                sp.GetRequiredService<IElevationHelper>(),
+                sp.GetService<IChangeJournal>())));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICheckupRule, CoreToolsRule>(_ => new CoreToolsRule()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICheckupRule, DiskHealthRule>(_ => new DiskHealthRule()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICheckupRule, PowerShellVersionRule>(sp =>
+            new PowerShellVersionRule(sp.GetRequiredService<IProcessRunner>())));
+
+        services.TryAddSingleton<ICheckupEngine>(sp => new CheckupEngine(
+            sp.GetServices<ICheckupRule>(),
+            sp.GetRequiredService<IScoopPathResolver>(),
+            sp.GetRequiredService<IScoopScanner>(),
+            sp.GetRequiredService<ScoopConfigStore>(),
+            sp.GetRequiredService<WinRackSettingsStore>(),
+            sp.GetRequiredService<IWinRackPathProvider>(),
+            sp.GetService<IScoopCommandExecutor>(),
+            sp.GetRequiredService<TimeProvider>()));
 
         return services;
     }
