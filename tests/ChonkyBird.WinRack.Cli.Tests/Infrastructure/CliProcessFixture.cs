@@ -44,6 +44,16 @@ public sealed class CliProcessFixture : IDisposable
     public string SandboxRoot { get; }
 
     /// <summary>
+    /// Gets the directory used when running <c>winrack.exe</c> in an isolated portable copy inside <see cref="SandboxRoot"/>.
+    /// </summary>
+    public string PortableAppDirectory => Path.Combine(SandboxRoot, "portable-cli");
+
+    /// <summary>
+    /// Gets the portable data root directory resolved by <see cref="PortableAppDirectory"/>.
+    /// </summary>
+    public string PortableDataRoot => Path.Combine(PortableAppDirectory, "data");
+
+    /// <summary>
     /// Gets the resolved path to the built <c>winrack.exe</c> executable under test.
     /// </summary>
     public string ExecutablePath { get; }
@@ -83,9 +93,13 @@ public sealed class CliProcessFixture : IDisposable
             throw new FileNotFoundException($"Compiled CLI executable was not found at '{ExecutablePath}'.", ExecutablePath);
         }
 
+        var targetExecutable = enableSandboxHome
+            ? ExecutablePath
+            : EnsurePortableExecutableCopy();
+
         var startInfo = new ProcessStartInfo
         {
-            FileName = ExecutablePath,
+            FileName = targetExecutable,
             WorkingDirectory = string.IsNullOrWhiteSpace(workingDirectory) ? SandboxRoot : workingDirectory,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
@@ -198,5 +212,59 @@ public sealed class CliProcessFixture : IDisposable
         {
             // Best-effort cleanup of test temp folder.
         }
+    }
+
+    private string EnsurePortableExecutableCopy()
+    {
+        var portableExecutable = Path.Combine(PortableAppDirectory, "winrack.exe");
+        var portableMarker = Path.Combine(PortableAppDirectory, ".portable");
+        if (File.Exists(portableExecutable) && File.Exists(portableMarker))
+        {
+            return portableExecutable;
+        }
+
+        Directory.CreateDirectory(PortableAppDirectory);
+
+        string[] requiredFiles =
+        [
+            "winrack.exe",
+            "winrack.deps.json",
+            "winrack.runtimeconfig.json",
+        ];
+
+        foreach (var fileName in requiredFiles)
+        {
+            var source = Path.Combine(AppContext.BaseDirectory, fileName);
+            if (File.Exists(source))
+            {
+                File.Copy(source, Path.Combine(PortableAppDirectory, fileName), overwrite: true);
+            }
+        }
+
+        foreach (var dllPath in Directory.EnumerateFiles(AppContext.BaseDirectory, "*.dll", SearchOption.TopDirectoryOnly))
+        {
+            var dest = Path.Combine(PortableAppDirectory, Path.GetFileName(dllPath));
+            File.Copy(dllPath, dest, overwrite: true);
+        }
+
+        string[] satelliteCultures = ["zh-CN", "zh-TW"];
+        foreach (var culture in satelliteCultures)
+        {
+            var sourceDir = Path.Combine(AppContext.BaseDirectory, culture);
+            if (!Directory.Exists(sourceDir))
+            {
+                continue;
+            }
+
+            var destDir = Path.Combine(PortableAppDirectory, culture);
+            Directory.CreateDirectory(destDir);
+            foreach (var satelliteFile in Directory.EnumerateFiles(sourceDir, "*", SearchOption.TopDirectoryOnly))
+            {
+                File.Copy(satelliteFile, Path.Combine(destDir, Path.GetFileName(satelliteFile)), overwrite: true);
+            }
+        }
+
+        File.WriteAllText(portableMarker, string.Empty, s_utf8NoBom);
+        return portableExecutable;
     }
 }

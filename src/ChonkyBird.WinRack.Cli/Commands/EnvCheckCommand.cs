@@ -173,13 +173,14 @@ public sealed class EnvCheckCommand : ICliCommand
         byte[] bytes;
         try
         {
-            var info = new FileInfo(settingsFilePath);
-            if (info.Length > MaxSettingsFileBytes)
+            if (!TryReadBoundedBytesShared(settingsFilePath, MaxSettingsFileBytes, out bytes))
             {
                 return new SettingsProbeResult(WinRackSettings.CreateDefault(), "error");
             }
-
-            bytes = AtomicFileWriter.ReadAllBytesShared(settingsFilePath);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return new SettingsProbeResult(WinRackSettings.CreateDefault(), "default");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -242,6 +243,64 @@ public sealed class EnvCheckCommand : ICliCommand
     }
 
     /// <summary>
+    /// Returns <see langword="true"/> when <paramref name="path"/> resolves to a rooted local drive path
+    /// rather than a UNC share, network drive, device namespace, or relative path.
+    /// </summary>
+    /// <param name="path">Candidate directory or file path.</param>
+    /// <returns><see langword="true"/> if safe to probe on the local host; otherwise <see langword="false"/>.</returns>
+    public static bool IsSafeLocalProbePath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
+        var trimmed = path.Trim().Trim('"').Trim();
+        if (trimmed.Length < 3 ||
+            trimmed.StartsWith(@"\\", StringComparison.Ordinal) ||
+            trimmed.StartsWith("//", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (!char.IsAsciiLetter(trimmed[0]) ||
+            trimmed[1] != ':' ||
+            (trimmed[2] != '\\' && trimmed[2] != '/'))
+        {
+            return false;
+        }
+
+        string fullPath;
+        try
+        {
+            fullPath = Path.GetFullPath(trimmed);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+
+        if (fullPath.Length < 3 ||
+            fullPath.StartsWith(@"\\", StringComparison.Ordinal) ||
+            !char.IsAsciiLetter(fullPath[0]) ||
+            fullPath[1] != ':' ||
+            fullPath[2] != '\\')
+        {
+            return false;
+        }
+
+        try
+        {
+            var drive = new DriveInfo(fullPath[..1]);
+            return drive.DriveType != DriveType.Network;
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Checks cleanly whether <paramref name="locksDirectory"/> (or its nearest existing ancestor) allows file writes
     /// without creating persistent directories or leaving probe files behind.
     /// </summary>
@@ -249,7 +308,7 @@ public sealed class EnvCheckCommand : ICliCommand
     /// <returns><see langword="true"/> when writable; otherwise <see langword="false"/>.</returns>
     public static bool ProbeLocksDirectoryWritable(string locksDirectory)
     {
-        if (string.IsNullOrWhiteSpace(locksDirectory))
+        if (!IsSafeLocalProbePath(locksDirectory))
         {
             return false;
         }
@@ -348,43 +407,95 @@ public sealed class EnvCheckCommand : ICliCommand
         ArgumentNullException.ThrowIfNull(environment);
         ArgumentNullException.ThrowIfNull(settings);
 
-        if (environment.TryGetValue("PATH", out var pathValue) && !string.IsNullOrWhiteSpace(pathValue))
-        {
-            foreach (var entry in EnumeratePathDirectories(pathValue))
-            {
-                var candidate = Path.Combine(entry, "vfox.exe");
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
-            }
-        }
-
-        foreach (var root in EnumerateScoopRootCandidates(environment, settings, userProfile))
-        {
-            var candidate = Path.Combine(root, "shims", "vfox.exe");
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-        }
-
         foreach (var vfoxHome in EnumerateVfoxHomeCandidates(environment, settings))
         {
-            var directCandidate = Path.Combine(vfoxHome, "vfox.exe");
-            if (File.Exists(directCandidate))
+            if (TryFindLocalFile(Path.Combine(vfoxHome, "vfox.exe"), out var directCandidate))
             {
                 return directCandidate;
             }
 
-            var binCandidate = Path.Combine(vfoxHome, "bin", "vfox.exe");
-            if (File.Exists(binCandidate))
+            if (TryFindLocalFile(Path.Combine(vfoxHome, "bin", "vfox.exe"), out var binCandidate))
             {
                 return binCandidate;
             }
         }
 
+        foreach (var root in EnumerateScoopRootCandidates(environment, settings, userProfile))
+        {
+            if (TryFindLocalFile(Path.Combine(root, "apps", "vfox", "current", "vfox.exe"), out var appCandidate))
+            {
+                return appCandidate;
+            }
+
+            if (TryFindLocalFile(Path.Combine(root, "shims", "vfox.exe"), out var shimCandidate))
+            {
+                return shimCandidate;
+            }
+        }
+
+        if (environment.TryGetValue("PATH", out var pathValue) && !string.IsNullOrWhiteSpace(pathValue))
+        {
+            foreach (var entry in EnumeratePathDirectories(pathValue))
+            {
+                if (TryFindLocalFile(Path.Combine(entry, "vfox.exe"), out var pathCandidate))
+                {
+                    return pathCandidate;
+                }
+            }
+        }
+
         return null;
+    }
+
+    private static bool TryReadBoundedBytesShared(string path, int maxBytes, out byte[] bytes)
+    {
+        using var stream = new FileStream(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete,
+            bufferSize: 4096,
+            FileOptions.SequentialScan);
+
+        if (stream.CanSeek && stream.Length > maxBytes)
+        {
+            bytes = [];
+            return false;
+        }
+
+        var initialCapacity = stream.CanSeek ? (int)Math.Min(stream.Length, maxBytes) : 4096;
+        using var buffer = new MemoryStream(initialCapacity);
+        var chunk = new byte[8192];
+        var totalRead = 0;
+
+        while (true)
+        {
+            var maxRemaining = (maxBytes + 1) - totalRead;
+            if (maxRemaining <= 0)
+            {
+                bytes = [];
+                return false;
+            }
+
+            var toRead = Math.Min(chunk.Length, maxRemaining);
+            var read = stream.Read(chunk.AsSpan(0, toRead));
+            if (read == 0)
+            {
+                break;
+            }
+
+            totalRead += read;
+            if (totalRead > maxBytes)
+            {
+                bytes = [];
+                return false;
+            }
+
+            buffer.Write(chunk.AsSpan(0, read));
+        }
+
+        bytes = buffer.ToArray();
+        return true;
     }
 
     private static IReadOnlyDictionary<string, string> ReadEnvironmentSafe()
@@ -413,19 +524,24 @@ public sealed class EnvCheckCommand : ICliCommand
         WinRackSettings settings,
         string? userProfile)
     {
-        if (!string.IsNullOrWhiteSpace(settings.CustomScoopRoot))
+        if (TryNormalizeSafeLocalPath(settings.CustomScoopRoot, out var customScoop))
         {
-            yield return settings.CustomScoopRoot.Trim();
+            yield return customScoop;
         }
 
-        if (environment.TryGetValue("SCOOP", out var envScoop) && !string.IsNullOrWhiteSpace(envScoop))
+        if (environment.TryGetValue("SCOOP", out var envScoop) &&
+            TryNormalizeSafeLocalPath(envScoop, out var safeEnvScoop))
         {
-            yield return envScoop.Trim();
+            yield return safeEnvScoop;
         }
 
         if (!string.IsNullOrWhiteSpace(userProfile))
         {
-            yield return Path.Combine(userProfile.Trim(), "scoop");
+            var profileScoop = Path.Combine(userProfile.Trim(), "scoop");
+            if (TryNormalizeSafeLocalPath(profileScoop, out var safeProfileScoop))
+            {
+                yield return safeProfileScoop;
+            }
         }
     }
 
@@ -433,14 +549,15 @@ public sealed class EnvCheckCommand : ICliCommand
         IReadOnlyDictionary<string, string> environment,
         WinRackSettings settings)
     {
-        if (!string.IsNullOrWhiteSpace(settings.CustomVfoxHome))
+        if (TryNormalizeSafeLocalPath(settings.CustomVfoxHome, out var customVfox))
         {
-            yield return settings.CustomVfoxHome.Trim();
+            yield return customVfox;
         }
 
-        if (environment.TryGetValue("VFOX_HOME", out var envVfox) && !string.IsNullOrWhiteSpace(envVfox))
+        if (environment.TryGetValue("VFOX_HOME", out var envVfox) &&
+            TryNormalizeSafeLocalPath(envVfox, out var safeEnvVfox))
         {
-            yield return envVfox.Trim();
+            yield return safeEnvVfox;
         }
     }
 
@@ -449,27 +566,52 @@ public sealed class EnvCheckCommand : ICliCommand
         var segments = pathValue.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         foreach (var segment in segments)
         {
-            var trimmed = segment.Trim('"');
-            if (!string.IsNullOrWhiteSpace(trimmed))
+            if (TryNormalizeSafeLocalPath(segment, out var safeSegment))
             {
-                yield return trimmed;
+                yield return safeSegment;
             }
         }
     }
 
+    private static bool TryNormalizeSafeLocalPath(string? candidate, out string normalized)
+    {
+        if (!string.IsNullOrWhiteSpace(candidate))
+        {
+            var trimmed = candidate.Trim().Trim('"').Trim();
+            if (IsSafeLocalProbePath(trimmed))
+            {
+                normalized = trimmed;
+                return true;
+            }
+        }
+
+        normalized = string.Empty;
+        return false;
+    }
+
     private static bool TryFindFileInDirectory(string directory, string[] fileNames, out string? foundPath)
     {
-        if (!string.IsNullOrWhiteSpace(directory) && Directory.Exists(directory))
+        if (IsSafeLocalProbePath(directory) && Directory.Exists(directory))
         {
             foreach (var fileName in fileNames)
             {
-                var candidate = Path.Combine(directory, fileName);
-                if (File.Exists(candidate))
+                if (TryFindLocalFile(Path.Combine(directory, fileName), out foundPath))
                 {
-                    foundPath = candidate;
                     return true;
                 }
             }
+        }
+
+        foundPath = null;
+        return false;
+    }
+
+    private static bool TryFindLocalFile(string candidatePath, out string? foundPath)
+    {
+        if (IsSafeLocalProbePath(candidatePath) && File.Exists(candidatePath))
+        {
+            foundPath = candidatePath;
+            return true;
         }
 
         foundPath = null;

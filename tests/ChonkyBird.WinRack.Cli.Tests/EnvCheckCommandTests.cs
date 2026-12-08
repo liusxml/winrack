@@ -78,7 +78,11 @@ public sealed class EnvCheckCommandTests
             CliJsonContext.Default.CliJsonEnvelopeEnvCheckData);
         Assert.NotNull(envelope?.Data);
         Assert.False(envelope.Data.IsCustomHomeActive);
+        Assert.True(envelope.Data.IsPortableMode);
+        Assert.Equal("portable", envelope.Data.HomeMode);
+        Assert.Equal(Path.GetFullPath(fixture.PortableDataRoot), envelope.Data.DataRoot, StringComparer.OrdinalIgnoreCase);
         Assert.NotEqual(Path.GetFullPath(hijackRoot), envelope.Data.DataRoot, StringComparer.OrdinalIgnoreCase);
+        Assert.Empty(Directory.GetFiles(fixture.SandboxRoot, ".winrack-probe-*.tmp", SearchOption.AllDirectories));
     }
 
     [Fact]
@@ -425,6 +429,167 @@ public sealed class EnvCheckCommandTests
         var unknownLangProbe = EnvCheckCommand.InspectSettingsReadOnly(tempSettings);
         Assert.Equal("loaded", unknownLangProbe.Status);
         Assert.Equal(WinRackLanguage.System, unknownLangProbe.Settings.Language);
+    }
+
+    [Fact]
+    public void DetectVfoxExecutablePrioritizesCustomHomeThenScoopThenPath()
+    {
+        using var fixture = new CliProcessFixture();
+        var vfoxHome = Path.Combine(fixture.SandboxRoot, "custom-vfox");
+        var scoopRoot = Path.Combine(fixture.SandboxRoot, "custom-scoop");
+        var pathDir = Path.Combine(fixture.SandboxRoot, "path-bin");
+
+        var vfoxCustomExe = Path.Combine(vfoxHome, "vfox.exe");
+        var vfoxCustomBinExe = Path.Combine(vfoxHome, "bin", "vfox.exe");
+        var scoopAppExe = Path.Combine(scoopRoot, "apps", "vfox", "current", "vfox.exe");
+        var scoopShimExe = Path.Combine(scoopRoot, "shims", "vfox.exe");
+        var pathExe = Path.Combine(pathDir, "vfox.exe");
+
+        Directory.CreateDirectory(Path.Combine(vfoxHome, "bin"));
+        Directory.CreateDirectory(Path.Combine(scoopRoot, "apps", "vfox", "current"));
+        Directory.CreateDirectory(Path.Combine(scoopRoot, "shims"));
+        Directory.CreateDirectory(pathDir);
+
+        File.WriteAllText(vfoxCustomExe, string.Empty);
+        File.WriteAllText(vfoxCustomBinExe, string.Empty);
+        File.WriteAllText(scoopAppExe, string.Empty);
+        File.WriteAllText(scoopShimExe, string.Empty);
+        File.WriteAllText(pathExe, string.Empty);
+
+        var settings = new WinRackSettings
+        {
+            CustomVfoxHome = vfoxHome,
+            CustomScoopRoot = scoopRoot,
+        };
+        var env = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["PATH"] = pathDir,
+        };
+
+        Assert.Equal(vfoxCustomExe, EnvCheckCommand.DetectVfoxExecutable(env, settings, null));
+
+        File.Delete(vfoxCustomExe);
+        Assert.Equal(vfoxCustomBinExe, EnvCheckCommand.DetectVfoxExecutable(env, settings, null));
+
+        File.Delete(vfoxCustomBinExe);
+        Assert.Equal(scoopAppExe, EnvCheckCommand.DetectVfoxExecutable(env, settings, null));
+
+        File.Delete(scoopAppExe);
+        Assert.Equal(scoopShimExe, EnvCheckCommand.DetectVfoxExecutable(env, settings, null));
+
+        File.Delete(scoopShimExe);
+        Assert.Equal(pathExe, EnvCheckCommand.DetectVfoxExecutable(env, settings, null));
+    }
+
+    [Fact]
+    public void EnvCheckRejectsRemoteUncDeviceAndRelativeProbePaths()
+    {
+        using var fixture = new CliProcessFixture();
+        var localScoop = Path.Combine(fixture.SandboxRoot, "local-scoop");
+        Directory.CreateDirectory(Path.Combine(localScoop, "shims"));
+        var localScoopCmd = Path.Combine(localScoop, "shims", "scoop.cmd");
+        File.WriteAllText(localScoopCmd, "@echo off");
+
+        var localVfox = Path.Combine(fixture.SandboxRoot, "local-vfox");
+        Directory.CreateDirectory(localVfox);
+        var localVfoxExe = Path.Combine(localVfox, "vfox.exe");
+        File.WriteAllText(localVfoxExe, string.Empty);
+
+        Assert.False(EnvCheckCommand.IsSafeLocalProbePath(@"\\server\share\scoop"));
+        Assert.False(EnvCheckCommand.IsSafeLocalProbePath("//server/share/vfox"));
+        Assert.False(EnvCheckCommand.IsSafeLocalProbePath(@"\\?\UNC\server\share"));
+        Assert.False(EnvCheckCommand.IsSafeLocalProbePath(@"\\.\pipe\test"));
+        Assert.False(EnvCheckCommand.IsSafeLocalProbePath("scoop"));
+        Assert.False(EnvCheckCommand.IsSafeLocalProbePath("C:relative"));
+        Assert.True(EnvCheckCommand.IsSafeLocalProbePath(localScoop));
+
+        Assert.False(EnvCheckCommand.ProbeLocksDirectoryWritable(@"\\server\share\locks"));
+        Assert.False(EnvCheckCommand.ProbeLocksDirectoryWritable(@"\\.\pipe\locks"));
+        Assert.False(EnvCheckCommand.ProbeLocksDirectoryWritable("relative-locks"));
+
+        var settings = new WinRackSettings
+        {
+            CustomScoopRoot = @"\\server\share\scoop",
+            CustomVfoxHome = @"\\?\UNC\server\share\vfox",
+        };
+        var env = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SCOOP"] = "relative-scoop",
+            ["VFOX_HOME"] = "C:relative-vfox",
+            ["PATH"] = $@"\\server\share\bin;{Path.Combine(localScoop, "shims")};{localVfox}",
+        };
+
+        Assert.Equal(localScoopCmd, EnvCheckCommand.DetectScoopExecutable(env, settings, @"\\server\share\profile"));
+        Assert.Equal(localVfoxExe, EnvCheckCommand.DetectVfoxExecutable(env, settings, @"\\server\share\profile"));
+    }
+
+    [Fact]
+    public async Task InspectSettingsEnforcesByteLimitAndVersionSkipsLockedSettingsFile()
+    {
+        using var fixture = new CliProcessFixture();
+        var paths = new WinRackPathProvider(
+            name => name switch
+            {
+                WinRackPathProvider.AllowCustomHomeVariable => "1",
+                WinRackPathProvider.CustomHomeVariable => fixture.SandboxRoot,
+                _ => null,
+            },
+            fixture.SandboxRoot,
+            fixture.SandboxRoot);
+
+        // Oversized settings (> 2 MiB) returns "error" and default settings cleanly.
+        var oversizedBytes = new byte[(2 * 1024 * 1024) + 128];
+        Array.Fill(oversizedBytes, (byte)' ');
+        await File.WriteAllBytesAsync(paths.SettingsFilePath, oversizedBytes, TestContext.Current.CancellationToken);
+
+        var oversizedProbe = EnvCheckCommand.InspectSettingsReadOnly(paths.SettingsFilePath);
+        Assert.Equal("error", oversizedProbe.Status);
+        Assert.Equal(WinRackLanguage.System, oversizedProbe.Settings.Language);
+
+        // Standalone metadata version requests succeed without reading settings even if exclusively locked.
+        await File.WriteAllTextAsync(
+            paths.SettingsFilePath,
+            """{"schemaVersion":1,"language":"en-US"}""",
+            TestContext.Current.CancellationToken);
+
+        Assert.True(CliCommandRouter.IsMetadataVersionInvocation(["--version"]));
+        Assert.True(CliCommandRouter.IsMetadataVersionInvocation(["-v", "--json"]));
+        Assert.False(CliCommandRouter.IsMetadataVersionInvocation(["--version", "extra"]));
+        Assert.False(CliCommandRouter.IsMetadataVersionInvocation(["--help"]));
+        Assert.False(CliCommandRouter.IsMetadataVersionInvocation(["env-check"]));
+
+        using (var exclusiveLock = new FileStream(
+                   paths.SettingsFilePath,
+                   FileMode.Open,
+                   FileAccess.ReadWrite,
+                   FileShare.None))
+        {
+            await using var jsonProvider = BuildTestServiceProvider(paths, new EnvCheckCommand(paths), out var jsonOut, out var jsonErr);
+            var jsonExit = await Program.RunAsync(
+                ["--version", "--json"],
+                jsonOut,
+                jsonErr,
+                jsonProvider,
+                applyThreadCulture: false,
+                cancellationToken: TestContext.Current.CancellationToken);
+            Assert.Equal(CliExitCodes.Success, jsonExit);
+            Assert.Empty(jsonErr.ToString());
+            var versionEnv = JsonSerializer.Deserialize(jsonOut.ToString().Trim(), CliJsonContext.Default.CliJsonEnvelopeCliVersionData);
+            Assert.NotNull(versionEnv?.Data);
+            Assert.True(versionEnv.Ok);
+
+            await using var humanProvider = BuildTestServiceProvider(paths, new EnvCheckCommand(paths), out var humanOut, out var humanErr);
+            var humanExit = await Program.RunAsync(
+                ["-v"],
+                humanOut,
+                humanErr,
+                humanProvider,
+                applyThreadCulture: false,
+                cancellationToken: TestContext.Current.CancellationToken);
+            Assert.Equal(CliExitCodes.Success, humanExit);
+            Assert.Empty(humanErr.ToString());
+            Assert.Contains("WinRack", humanOut.ToString(), StringComparison.Ordinal);
+        }
     }
 
     private static ServiceProvider BuildTestServiceProvider(

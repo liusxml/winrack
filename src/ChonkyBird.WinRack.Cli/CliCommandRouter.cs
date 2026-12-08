@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -16,7 +17,7 @@ namespace ChonkyBird.WinRack.Cli;
 /// </summary>
 public sealed class CliCommandRouter
 {
-    private readonly Dictionary<string, ICliCommand> _commands;
+    private readonly FrozenDictionary<string, ICliCommand> _commands;
     private readonly GlobalExceptionRecorder _exceptionRecorder;
     private readonly TextWriter _standardOutput;
     private readonly TextWriter _standardError;
@@ -40,12 +41,14 @@ public sealed class CliCommandRouter
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(exceptionRecorder);
 
-        _commands = new Dictionary<string, ICliCommand>(StringComparer.OrdinalIgnoreCase);
+        var commandMap = new Dictionary<string, ICliCommand>(StringComparer.OrdinalIgnoreCase);
         foreach (var command in commands)
         {
             ArgumentNullException.ThrowIfNull(command);
-            _commands[command.Name] = command;
+            commandMap[command.Name] = command;
         }
+
+        _commands = commandMap.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
         _exceptionRecorder = exceptionRecorder;
         _standardOutput = standardOutput ?? Console.Out;
@@ -60,6 +63,38 @@ public sealed class CliCommandRouter
     /// <returns><see langword="true"/> if <c>--json</c> is present; otherwise <see langword="false"/>.</returns>
     public static bool HasJsonFlag(IReadOnlyList<string>? args)
         => args is not null && args.Any(static arg => string.Equals(arg, "--json", StringComparison.Ordinal));
+
+    /// <summary>
+    /// Returns <see langword="true"/> when <paramref name="args"/> represents a metadata-only version request
+    /// (<c>--version</c> or <c>-v</c> with no extra positional arguments).
+    /// </summary>
+    /// <param name="args">Command-line arguments.</param>
+    /// <returns><see langword="true"/> for standalone version requests; otherwise <see langword="false"/>.</returns>
+    public static bool IsMetadataVersionInvocation(IReadOnlyList<string>? args)
+    {
+        if (args is null)
+        {
+            return false;
+        }
+
+        string? commandToken = null;
+        foreach (var arg in args)
+        {
+            if (string.Equals(arg, "--json", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (commandToken is not null)
+            {
+                return false;
+            }
+
+            commandToken = arg;
+        }
+
+        return commandToken is not null && IsVersionToken(commandToken);
+    }
 
     /// <summary>
     /// Resolves the clean semantic product version of the WinRack CLI assembly.

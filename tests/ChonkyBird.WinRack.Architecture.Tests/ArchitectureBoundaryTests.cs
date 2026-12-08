@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Reflection;
 using ArchUnitNET.Domain.Extensions;
 using ArchUnitNET.Fluent;
@@ -21,11 +22,12 @@ public sealed class ArchitectureBoundaryTests
         .LoadAssemblies(CoreAssembly, PresentationAssembly, CliAssembly)
         .Build();
 
-    private static readonly HashSet<string> AllowedCoreConsoleErrorWiringTypes = new(StringComparer.Ordinal)
-    {
-        "ChonkyBird.WinRack.Core.DependencyInjection.CoreServiceCollectionExtensions",
-        "ChonkyBird.WinRack.Core.Foundation.Elevation.ElevationHelper",
-    };
+    private static readonly FrozenSet<string> AllowedCoreConsoleErrorWiringTypes = FrozenSet.ToFrozenSet(
+        [
+            "ChonkyBird.WinRack.Core.DependencyInjection.CoreServiceCollectionExtensions",
+            "ChonkyBird.WinRack.Core.Foundation.Elevation.ElevationHelper",
+        ],
+        StringComparer.Ordinal);
 
     [Fact]
     public void CoreShouldNotReferenceForbiddenAssemblies()

@@ -121,7 +121,11 @@ public static class Program
                 TaskScheduler.UnobservedTaskException += taskHandler;
             }
 
-            resolvedCulture = ApplyStartupCulture(pathProvider, applyThreadCulture);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!CliCommandRouter.IsMetadataVersionInvocation(args))
+            {
+                resolvedCulture = ApplyStartupCulture(pathProvider, applyThreadCulture);
+            }
 
             var router = activeProvider.GetRequiredService<CliCommandRouter>();
             return await router.ExecuteAsync(args, cancellationToken).ConfigureAwait(false);
