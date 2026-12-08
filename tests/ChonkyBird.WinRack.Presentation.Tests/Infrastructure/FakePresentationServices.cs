@@ -20,7 +20,7 @@ namespace ChonkyBird.WinRack.Presentation.Tests.Infrastructure;
 
 public sealed class FakeLocalizationService : ILocalizationService
 {
-    private readonly Dictionary<string, string> _resources = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _resources = [];
 
     public WinRackLanguage CurrentLanguage { get; set; } = WinRackLanguage.EnUs;
 

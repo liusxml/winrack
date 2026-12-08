@@ -116,58 +116,25 @@ public sealed partial class AppsBucketsViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private async Task RefreshAsync(CancellationToken cancellationToken = default)
-    {
-        await _uiDispatcher.EnqueueAsync(() =>
-        {
-            IsLoading = true;
-            ErrorBanner = null;
-        }).ConfigureAwait(false);
-
-        try
-        {
-            var refreshResult = await ScoopCommandTaskRunner.RefreshWorkspaceWithSettingsAsync(
-                _workspaceStore,
-                _settingsStore,
-                forceRefreshCatalog: false,
-                cancellationToken).ConfigureAwait(false);
-            await _uiDispatcher.EnqueueAsync(() =>
-            {
-                if (refreshResult.TryGetSuccess(out var snapshot))
-                {
-                    ApplySnapshot(snapshot);
-                }
-                else if (refreshResult.TryGetFailure(out var failure))
-                {
-                    ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
-                }
-            }).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // Ignore cancellation triggered cleanly by user navigation or close.
-        }
-        finally
-        {
-            await _uiDispatcher.EnqueueAsync(() => IsLoading = false).ConfigureAwait(false);
-        }
-    }
+    private Task RefreshAsync(CancellationToken cancellationToken = default)
+        => ScoopCommandTaskRunner.RefreshAsync(
+            _workspaceStore,
+            _settingsStore,
+            _uiDispatcher,
+            _errorCodeLocalizer,
+            forceRefreshCatalog: false,
+            loading => IsLoading = loading,
+            error => ErrorBanner = error,
+            ApplySnapshot,
+            cancellationToken);
 
     [RelayCommand]
     private async Task AddBucketAsync(CancellationToken cancellationToken = default)
     {
         var argsResult = ScoopCommandBuilder.BuildBucketAddArgs(NewBucketName, NewBucketRemoteUrl);
-        if (!argsResult.TryGetSuccess(out var args))
-        {
-            argsResult.TryGetFailure(out var argsFailure);
-            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(argsFailure))
-                .ConfigureAwait(false);
-            return;
-        }
-
         var bucketDisplay = NewBucketName.Trim();
         var title = _errorCodeLocalizer.Localization.FormatOrFallback("Task_AddBucketTitle", $"Adding bucket {bucketDisplay}", bucketDisplay);
-        var succeeded = await ExecuteBucketCommandAsync(title, args, cancellationToken).ConfigureAwait(false);
+        var succeeded = await ExecuteBucketCommandAsync(title, argsResult, cancellationToken).ConfigureAwait(false);
         if (succeeded)
         {
             await _uiDispatcher.EnqueueAsync(() =>
@@ -182,17 +149,9 @@ public sealed partial class AppsBucketsViewModel : ObservableObject, IDisposable
     private async Task AddKnownBucketAsync(string? bucketName, CancellationToken cancellationToken = default)
     {
         var argsResult = ScoopCommandBuilder.BuildBucketAddArgs(bucketName ?? string.Empty);
-        if (!argsResult.TryGetSuccess(out var args))
-        {
-            argsResult.TryGetFailure(out var argsFailure);
-            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(argsFailure))
-                .ConfigureAwait(false);
-            return;
-        }
-
-        var normalized = bucketName!.Trim();
+        var normalized = (bucketName ?? string.Empty).Trim();
         var title = _errorCodeLocalizer.Localization.FormatOrFallback("Task_AddBucketTitle", $"Adding bucket {normalized}", normalized);
-        await ExecuteBucketCommandAsync(title, args, cancellationToken).ConfigureAwait(false);
+        await ExecuteBucketCommandAsync(title, argsResult, cancellationToken).ConfigureAwait(false);
     }
 
     [RelayCommand]
@@ -217,74 +176,36 @@ public sealed partial class AppsBucketsViewModel : ObservableObject, IDisposable
         }
 
         var argsResult = ScoopCommandBuilder.BuildBucketRemoveArgs(bucket.Name);
-        if (!argsResult.TryGetSuccess(out var args))
-        {
-            argsResult.TryGetFailure(out var argsFailure);
-            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(argsFailure))
-                .ConfigureAwait(false);
-            return;
-        }
-
         var title = _errorCodeLocalizer.Localization.FormatOrFallback("Task_RemoveBucketTitle", $"Removing bucket {bucket.Name}", bucket.Name);
-        await ExecuteBucketCommandAsync(title, args, cancellationToken).ConfigureAwait(false);
+        await ExecuteBucketCommandAsync(title, argsResult, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<bool> ExecuteBucketCommandAsync(
+    private Task<bool> ExecuteBucketCommandAsync(
         string taskTitle,
-        IReadOnlyList<string> args,
+        WinRackResult<IReadOnlyList<string>> argsResult,
         CancellationToken cancellationToken)
-    {
-        await _uiDispatcher.EnqueueAsync(() => ErrorBanner = null).ConfigureAwait(false);
-
-        var outcome = await ScoopCommandTaskRunner.RunWriteAsync(
+        => ScoopCommandTaskRunner.ExecuteWriteAndRefreshAsync(
             _taskDrawer,
             _commandExecutor,
-            _settingsStore,
-            taskTitle,
-            args,
-            cancellationToken).ConfigureAwait(false);
-
-        if (outcome.TryGetFailure(out var cmdFailure))
-        {
-            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(cmdFailure))
-                .ConfigureAwait(false);
-            return false;
-        }
-
-        var refreshResult = await ScoopCommandTaskRunner.RefreshWorkspaceWithSettingsAsync(
             _workspaceStore,
             _settingsStore,
+            _uiDispatcher,
+            _errorCodeLocalizer,
+            taskTitle,
+            argsResult,
+            refreshAfterSuccess: true,
             forceRefreshCatalog: true,
-            cancellationToken).ConfigureAwait(false);
-        await _uiDispatcher.EnqueueAsync(() =>
-        {
-            if (refreshResult.TryGetSuccess(out var refreshed))
-            {
-                ApplySnapshot(refreshed);
-            }
-            else if (refreshResult.TryGetFailure(out var refreshFailure))
-            {
-                ErrorBanner = _errorCodeLocalizer.FormatFailure(refreshFailure);
-            }
-        }).ConfigureAwait(false);
-        return true;
-    }
+            () => _disposed,
+            error => ErrorBanner = error,
+            ApplySnapshot,
+            cancellationToken);
 
     private void OnWorkspaceUpdated(object? sender, ScoopWorkspaceSnapshot snapshot)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _ = _uiDispatcher.EnqueueAsync(() =>
-        {
-            if (!_disposed)
-            {
-                ApplySnapshot(snapshot);
-            }
-        });
-    }
+        => ScoopCommandTaskRunner.DispatchSnapshotIfAlive(
+            _uiDispatcher,
+            () => _disposed,
+            ApplySnapshot,
+            snapshot);
 
     private void ApplySnapshot(ScoopWorkspaceSnapshot snapshot)
     {

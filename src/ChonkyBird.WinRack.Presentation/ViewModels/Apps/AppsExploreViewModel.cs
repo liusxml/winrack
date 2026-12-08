@@ -175,42 +175,17 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private async Task RefreshCatalogAsync(CancellationToken cancellationToken = default)
-    {
-        await _uiDispatcher.EnqueueAsync(() =>
-        {
-            IsLoading = true;
-            ErrorBanner = null;
-        }).ConfigureAwait(false);
-
-        try
-        {
-            var refreshResult = await ScoopCommandTaskRunner.RefreshWorkspaceWithSettingsAsync(
-                _workspaceStore,
-                _settingsStore,
-                forceRefreshCatalog: true,
-                cancellationToken).ConfigureAwait(false);
-            await _uiDispatcher.EnqueueAsync(() =>
-            {
-                if (refreshResult.TryGetSuccess(out var snapshot))
-                {
-                    ApplySnapshot(snapshot);
-                }
-                else if (refreshResult.TryGetFailure(out var failure))
-                {
-                    ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
-                }
-            }).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // Ignore cancellation triggered cleanly by user navigation or close.
-        }
-        finally
-        {
-            await _uiDispatcher.EnqueueAsync(() => IsLoading = false).ConfigureAwait(false);
-        }
-    }
+    private Task RefreshCatalogAsync(CancellationToken cancellationToken = default)
+        => ScoopCommandTaskRunner.RefreshAsync(
+            _workspaceStore,
+            _settingsStore,
+            _uiDispatcher,
+            _errorCodeLocalizer,
+            forceRefreshCatalog: true,
+            loading => IsLoading = loading,
+            error => ErrorBanner = error,
+            ApplySnapshot,
+            cancellationToken);
 
     [RelayCommand]
     private async Task InstallPackageAsync(ScoopCatalogEntry? entry, CancellationToken cancellationToken = default)
@@ -238,48 +213,22 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
         }
 
         var argsResult = ScoopCommandBuilder.BuildInstallArgs(packageSpec);
-        if (!argsResult.TryGetSuccess(out var args))
-        {
-            argsResult.TryGetFailure(out var argsFailure);
-            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(argsFailure))
-                .ConfigureAwait(false);
-            return;
-        }
-
-        await _uiDispatcher.EnqueueAsync(() => ErrorBanner = null).ConfigureAwait(false);
-
         var taskTitle = _errorCodeLocalizer.Localization.FormatOrFallback("Task_InstallAppTitle", $"Installing {packageSpec}", packageSpec);
-        var outcome = await ScoopCommandTaskRunner.RunWriteAsync(
+        await ScoopCommandTaskRunner.ExecuteWriteAndRefreshAsync(
             _taskDrawer,
             _commandExecutor,
-            _settingsStore,
-            taskTitle,
-            args,
-            cancellationToken).ConfigureAwait(false);
-
-        if (outcome.TryGetFailure(out var installFailure))
-        {
-            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(installFailure))
-                .ConfigureAwait(false);
-            return;
-        }
-
-        var refreshResult = await ScoopCommandTaskRunner.RefreshWorkspaceWithSettingsAsync(
             _workspaceStore,
             _settingsStore,
+            _uiDispatcher,
+            _errorCodeLocalizer,
+            taskTitle,
+            argsResult,
+            refreshAfterSuccess: true,
             forceRefreshCatalog: false,
+            () => _disposed,
+            error => ErrorBanner = error,
+            ApplySnapshot,
             cancellationToken).ConfigureAwait(false);
-        await _uiDispatcher.EnqueueAsync(() =>
-        {
-            if (refreshResult.TryGetSuccess(out var refreshed))
-            {
-                ApplySnapshot(refreshed);
-            }
-            else if (refreshResult.TryGetFailure(out var refreshFailure))
-            {
-                ErrorBanner = _errorCodeLocalizer.FormatFailure(refreshFailure);
-            }
-        }).ConfigureAwait(false);
     }
 
     [RelayCommand]
@@ -287,20 +236,11 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
         => _shellLauncher.TryOpenExternalHttpUri(entry?.Homepage);
 
     private void OnWorkspaceUpdated(object? sender, ScoopWorkspaceSnapshot snapshot)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _ = _uiDispatcher.EnqueueAsync(() =>
-        {
-            if (!_disposed)
-            {
-                ApplySnapshot(snapshot);
-            }
-        });
-    }
+        => ScoopCommandTaskRunner.DispatchSnapshotIfAlive(
+            _uiDispatcher,
+            () => _disposed,
+            ApplySnapshot,
+            snapshot);
 
     private void ApplySnapshot(ScoopWorkspaceSnapshot snapshot)
     {

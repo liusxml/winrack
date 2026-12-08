@@ -191,42 +191,17 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     }
 
     [RelayCommand]
-    private async Task RefreshAsync(CancellationToken cancellationToken = default)
-    {
-        await _uiDispatcher.EnqueueAsync(() =>
-        {
-            IsLoading = true;
-            ErrorBanner = null;
-        }).ConfigureAwait(false);
-
-        try
-        {
-            var refreshResult = await ScoopCommandTaskRunner.RefreshWorkspaceWithSettingsAsync(
-                _workspaceStore,
-                _settingsStore,
-                forceRefreshCatalog: false,
-                cancellationToken).ConfigureAwait(false);
-            await _uiDispatcher.EnqueueAsync(() =>
-            {
-                if (refreshResult.TryGetSuccess(out var snapshot))
-                {
-                    ApplySnapshot(snapshot);
-                }
-                else if (refreshResult.TryGetFailure(out var failure))
-                {
-                    ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
-                }
-            }).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // Ignore cancellation triggered by navigation or close.
-        }
-        finally
-        {
-            await _uiDispatcher.EnqueueAsync(() => IsLoading = false).ConfigureAwait(false);
-        }
-    }
+    private Task RefreshAsync(CancellationToken cancellationToken = default)
+        => ScoopCommandTaskRunner.RefreshAsync(
+            _workspaceStore,
+            _settingsStore,
+            _uiDispatcher,
+            _errorCodeLocalizer,
+            forceRefreshCatalog: false,
+            loading => IsLoading = loading,
+            error => ErrorBanner = error,
+            ApplySnapshot,
+            cancellationToken);
 
     [RelayCommand]
     private Task UpdateAppAsync(ScoopInstalledApp? app, CancellationToken cancellationToken = default)
@@ -321,68 +296,28 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         WinRackResult<IReadOnlyList<string>> argsResult,
         bool refreshAfterSuccess,
         CancellationToken cancellationToken)
-    {
-        if (!argsResult.TryGetSuccess(out var args))
-        {
-            argsResult.TryGetFailure(out var argsFailure);
-            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(argsFailure))
-                .ConfigureAwait(false);
-            return;
-        }
-
-        await _uiDispatcher.EnqueueAsync(() => ErrorBanner = null).ConfigureAwait(false);
-
-        var outcome = await ScoopCommandTaskRunner.RunWriteAsync(
+        => _ = await ScoopCommandTaskRunner.ExecuteWriteAndRefreshAsync(
             _taskDrawer,
             _commandExecutor,
+            _workspaceStore,
             _settingsStore,
+            _uiDispatcher,
+            _errorCodeLocalizer,
             taskTitle,
-            args,
+            argsResult,
+            refreshAfterSuccess,
+            forceRefreshCatalog: false,
+            () => _disposed,
+            error => ErrorBanner = error,
+            ApplySnapshot,
             cancellationToken).ConfigureAwait(false);
 
-        if (outcome.TryGetFailure(out var taskFailure))
-        {
-            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(taskFailure))
-                .ConfigureAwait(false);
-            return;
-        }
-
-        if (refreshAfterSuccess && !_disposed)
-        {
-            var refreshResult = await ScoopCommandTaskRunner.RefreshWorkspaceWithSettingsAsync(
-                _workspaceStore,
-                _settingsStore,
-                forceRefreshCatalog: false,
-                cancellationToken).ConfigureAwait(false);
-            await _uiDispatcher.EnqueueAsync(() =>
-            {
-                if (refreshResult.TryGetSuccess(out var refreshed))
-                {
-                    ApplySnapshot(refreshed);
-                }
-                else if (refreshResult.TryGetFailure(out var refreshFailure))
-                {
-                    ErrorBanner = _errorCodeLocalizer.FormatFailure(refreshFailure);
-                }
-            }).ConfigureAwait(false);
-        }
-    }
-
     private void OnWorkspaceUpdated(object? sender, ScoopWorkspaceSnapshot snapshot)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _ = _uiDispatcher.EnqueueAsync(() =>
-        {
-            if (!_disposed)
-            {
-                ApplySnapshot(snapshot);
-            }
-        });
-    }
+        => ScoopCommandTaskRunner.DispatchSnapshotIfAlive(
+            _uiDispatcher,
+            () => _disposed,
+            ApplySnapshot,
+            snapshot);
 
     private void ApplySnapshot(ScoopWorkspaceSnapshot snapshot)
     {

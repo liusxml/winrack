@@ -270,28 +270,28 @@ public sealed class LocalizationAndAppsViewModelTests
         Assert.Single(shellLauncher.OpenedUrls);
 
         installedVm.ScopeFilter = ScoopScopeFilter.Global;
-        Assert.Single(installedVm.FilteredApps);
-        Assert.Equal("git", installedVm.SelectedApp?.Name);
-        installedVm.OpenHomepageCommand.Execute(installedVm.SelectedApp);
+        var globalApp = Assert.Single(installedVm.FilteredApps);
+        Assert.Equal("git", globalApp.Name);
+        installedVm.OpenHomepageCommand.Execute(globalApp);
         Assert.Single(shellLauncher.OpenedUrls); // javascript: URI ignored cleanly.
 
         installedVm.ScopeFilter = ScoopScopeFilter.All;
         installedVm.SearchQuery = "regex";
-        Assert.Single(installedVm.FilteredApps);
+        var filteredApp = Assert.Single(installedVm.FilteredApps);
         installedVm.SearchQuery = string.Empty;
 
-        await installedVm.UpdateAppCommand.ExecuteAsync(installedVm.FilteredApps[0]);
+        await installedVm.UpdateAppCommand.ExecuteAsync(filteredApp);
         await installedVm.UpdateAllAppsCommand.ExecuteAsync(null);
-        await installedVm.HoldAppCommand.ExecuteAsync(installedVm.FilteredApps[0]);
-        await installedVm.UnholdAppCommand.ExecuteAsync(installedVm.FilteredApps[0]);
+        await installedVm.HoldAppCommand.ExecuteAsync(filteredApp);
+        await installedVm.UnholdAppCommand.ExecuteAsync(filteredApp);
 
         dialog.NextConfirmationResult = false;
         var beforeUninstallCount = executor.RecordedCommands.Count;
-        await installedVm.UninstallAppCommand.ExecuteAsync(installedVm.FilteredApps[0]);
+        await installedVm.UninstallAppCommand.ExecuteAsync(filteredApp);
         Assert.Equal(beforeUninstallCount, executor.RecordedCommands.Count);
 
         dialog.NextConfirmationResult = true;
-        await installedVm.UninstallAppCommand.ExecuteAsync(installedVm.FilteredApps[0]);
+        await installedVm.UninstallAppCommand.ExecuteAsync(filteredApp);
         Assert.Contains(executor.RecordedCommands, c => c.Count >= 2 && c[0] == "uninstall");
 
         // Explore VM verifies catalog search, runtime SDK warning dialog, override bypass, and homepage safety.
@@ -319,7 +319,7 @@ public sealed class LocalizationAndAppsViewModelTests
         Assert.Equal(2, shellLauncher.OpenedUrls.Count);
 
         // Buckets VM verifies AddBucket validation, valid add, known bucket add, and remove confirmation.
-        Assert.Single(bucketsVm.Buckets);
+        var initialBucket = Assert.Single(bucketsVm.Buckets);
         bucketsVm.NewBucketName = "extras";
         bucketsVm.NewBucketRemoteUrl = "https://user:secret@github.com/ScoopInstaller/Extras";
         await bucketsVm.AddBucketCommand.ExecuteAsync(null);
@@ -332,9 +332,9 @@ public sealed class LocalizationAndAppsViewModelTests
 
         await bucketsVm.AddKnownBucketCommand.ExecuteAsync("versions");
         dialog.NextConfirmationResult = false;
-        await bucketsVm.RemoveBucketCommand.ExecuteAsync(bucketsVm.Buckets[0]);
+        await bucketsVm.RemoveBucketCommand.ExecuteAsync(initialBucket);
         dialog.NextConfirmationResult = true;
-        await bucketsVm.RemoveBucketCommand.ExecuteAsync(bucketsVm.Buckets[0]);
+        await bucketsVm.RemoveBucketCommand.ExecuteAsync(initialBucket);
         Assert.Contains(executor.RecordedCommands, c => c.SequenceEqual(["bucket", "rm", "main"]));
 
         // Propagate saved customScoopRoot into Scoop command options AND surface error banner when custom root is missing.
@@ -374,6 +374,15 @@ public sealed class LocalizationAndAppsViewModelTests
         Assert.NotNull(installedVm.ErrorBanner);
         Assert.NotNull(exploreVm.ErrorBanner);
         Assert.NotNull(bucketsVm.ErrorBanner);
+
+        // Future schemaVersion settings failure blocks both refresh and write execution cleanly without fallback.
+        await File.WriteAllTextAsync(sandbox.PathProvider.SettingsFilePath, """{"schemaVersion":99}""", ct);
+        await installedVm.RefreshCommand.ExecuteAsync(null);
+        Assert.NotNull(installedVm.ErrorBanner);
+        var blockedCount = executor.RecordedCommands.Count;
+        await installedVm.UpdateAllAppsCommand.ExecuteAsync(null);
+        Assert.Equal(blockedCount, executor.RecordedCommands.Count);
+        Assert.NotNull(installedVm.ErrorBanner);
     }
 
     [Fact]
@@ -555,7 +564,8 @@ public sealed class LocalizationAndAppsViewModelTests
         await vm.SaveSettingsCommand.ExecuteAsync(null);
         Assert.Null(vm.ErrorBanner);
         Assert.True(vm.LanguageRestartNoticeVisible);
-        Assert.Single(vm.Snapshots);
+        var initialSnapshot = Assert.Single(vm.Snapshots);
+        Assert.NotEmpty(initialSnapshot.SnapshotId);
 
         // Save a second snapshot (clearing CustomScoopRoot) and verify logs folder + manual update check.
         vm.ClearCustomScoopRootCommand.Execute(null);
@@ -580,7 +590,7 @@ public sealed class LocalizationAndAppsViewModelTests
             JsonSerializer.Serialize(externalModified, FoundationJsonContext.Default.WinRackSettings),
             ct);
 
-        var latestSnapshot = vm.Snapshots[0];
+        var latestSnapshot = vm.Snapshots.Single(s => s.SnapshotId != initialSnapshot.SnapshotId);
         dialog.NextConfirmationResult = false;
         await vm.RollbackSnapshotCommand.ExecuteAsync(latestSnapshot);
         Assert.Equal(WinRackTheme.Light, vm.SelectedTheme); // Rollback aborted when user declines conflict overwrite.
