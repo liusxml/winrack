@@ -116,8 +116,10 @@ public sealed class LocalizationAndAppsViewModelTests
         Assert.False(drawer.IsExpanded);
         drawer.ToggleExpandedCommand.Execute(null);
         Assert.True(drawer.IsExpanded);
+        Assert.True(drawer.IsVisible);
         drawer.CloseDrawerCommand.Execute(null);
         Assert.False(drawer.IsExpanded);
+        Assert.False(drawer.IsVisible);
 
         // Verify ring cap of 500 entries and failed / cancelled states + shutdown wait.
         var manyResult = await drawer.RunTaskAsync(
@@ -760,7 +762,15 @@ public sealed class LocalizationAndAppsViewModelTests
             dispatcher,
             appVersion: "1.0.0");
 
+        Assert.False(vm.HasLoaded);
+        Assert.False(vm.CanEditSettings);
+        Assert.False(vm.SaveSettingsCommand.CanExecute(null));
+        Assert.False(vm.RollbackSnapshotCommand.CanExecute(null));
+
         await vm.LoadCommand.ExecuteAsync(null);
+        Assert.True(vm.HasLoaded);
+        Assert.True(vm.CanEditSettings);
+        Assert.True(vm.SaveSettingsCommand.CanExecute(null));
         Assert.Equal(sandbox.ScoopUserRoot, vm.ResolvedScoopRoot);
         Assert.False(vm.LanguageRestartNoticeVisible);
 
@@ -859,6 +869,21 @@ public sealed class LocalizationAndAppsViewModelTests
             dispatcher);
         await failingUpdateVm.CheckForUpdatesCommand.ExecuteAsync(null);
         Assert.NotNull(failingUpdateVm.ErrorBanner);
+
+        // Preloaded corrupt recovery result preserves corrupt-settings warning even when disk now has default settings.
+        var recoveredResult = WinRackResult.Ok(new SettingsLoadResult(
+            WinRackSettings.CreateDefault(),
+            RecoveredFromCorruption: true,
+            CorruptBackupPath: Path.Combine(sandbox.PathProvider.DataRoot, "settings.corrupt-startup.bak")));
+        using var recoveredShell = new MainShellViewModel(
+            new FakeNavigationService(),
+            localization,
+            new TaskDrawerViewModel(dispatcher, new FakeClipboardService(), localizer, sandbox.TimeProvider),
+            sandbox.SettingsStore,
+            dispatcher);
+        await recoveredShell.InitializeAsync(recoveredResult, ct);
+        Assert.True(recoveredShell.HasCorruptSettingsWarning);
+        Assert.Contains("settings.corrupt-startup.bak", recoveredShell.StatusBannerMessage, StringComparison.Ordinal);
 
         // Verify DI registration helper resolves all Shell / Apps / Settings ViewModels without coordinator facades.
         var services = new ServiceCollection();
@@ -1013,5 +1038,33 @@ public sealed class LocalizationAndAppsViewModelTests
         Assert.Null(vm.StatusMessage);
         Assert.NotNull(vm.ErrorBanner);
         Assert.Equal(WinRackTheme.Light, vm.SelectedTheme);
+    }
+
+    [Fact]
+    public async Task SettingsViewModelLoadShouldIgnoreUiDispatcherShutdownExceptionInFinally()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        await sandbox.SeedScoopWorkspaceAsync(ct);
+
+        var localizer = new ErrorCodeLocalizer(new FakeLocalizationService());
+        var dispatcher = new FaultingUiDispatcher(static callNumber =>
+            callNumber == 3 ? new InvalidOperationException("Dispatcher shutting down.") : null);
+        var updateChecker = new StubManualUpdateChecker((_, _) => Task.FromResult(
+            WinRackResult.Fail<UpdateCheckResult>(WinRackErrorCode.NetworkError, "unused")));
+
+        var vm = new SettingsViewModel(
+            sandbox.SettingsStore,
+            sandbox.ChangeJournal,
+            updateChecker,
+            sandbox.PathProvider,
+            sandbox.ScoopPathResolver,
+            new FakeDialogService(),
+            new FakeShellLauncher(),
+            localizer,
+            dispatcher);
+
+        await vm.LoadCommand.ExecuteAsync(null);
+        Assert.True(vm.IsBusy);
     }
 }

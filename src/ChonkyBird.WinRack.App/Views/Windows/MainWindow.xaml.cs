@@ -1,9 +1,12 @@
 using ChonkyBird.WinRack.App.Services;
 using ChonkyBird.WinRack.App.Views.Pages;
+using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Scoop.Paths;
 using ChonkyBird.WinRack.Core.Scoop.Scanner;
+using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
+using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -28,10 +31,15 @@ public sealed partial class MainWindow : Window
     private readonly WinRackSettingsStore _settingsStore;
     private readonly IScoopPathResolver _scoopPathResolver;
     private readonly ScoopFileWatcher _scoopFileWatcher;
+    private readonly ScoopWatcherController _watcherController;
+    private readonly IDialogService _dialogService;
+    private readonly SettingsViewModel _settingsViewModel;
+    private readonly ILocalizationService _localizationService;
 
     private OverlappedPresenter? _presenter;
     private RectInt32? _lastNormalBounds;
     private bool _isSyncingNavigation;
+    private bool _isCloseConfirmationOpen;
     private bool _isClosingDrainInProgress;
     private bool _allowClose;
     private bool _unhooked;
@@ -44,24 +52,40 @@ public sealed partial class MainWindow : Window
     /// <param name="settingsStore">Settings persistence store.</param>
     /// <param name="scoopPathResolver">Scoop installation root resolver.</param>
     /// <param name="scoopFileWatcher">Foreground Scoop directory monitor.</param>
+    /// <param name="watcherController">Generational controller for the Scoop file watcher.</param>
+    /// <param name="dialogService">Desktop confirmation dialog service.</param>
+    /// <param name="settingsViewModel">Singleton Settings ViewModel tracking in-flight settings mutations.</param>
+    /// <param name="localizationService">Localized UI string provider.</param>
     public MainWindow(
         MainShellViewModel viewModel,
         NavigationService navigationService,
         WinRackSettingsStore settingsStore,
         IScoopPathResolver scoopPathResolver,
-        ScoopFileWatcher scoopFileWatcher)
+        ScoopFileWatcher scoopFileWatcher,
+        ScoopWatcherController watcherController,
+        IDialogService dialogService,
+        SettingsViewModel settingsViewModel,
+        ILocalizationService localizationService)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         ArgumentNullException.ThrowIfNull(navigationService);
         ArgumentNullException.ThrowIfNull(settingsStore);
         ArgumentNullException.ThrowIfNull(scoopPathResolver);
         ArgumentNullException.ThrowIfNull(scoopFileWatcher);
+        ArgumentNullException.ThrowIfNull(watcherController);
+        ArgumentNullException.ThrowIfNull(dialogService);
+        ArgumentNullException.ThrowIfNull(settingsViewModel);
+        ArgumentNullException.ThrowIfNull(localizationService);
 
         ViewModel = viewModel;
         _navigationService = navigationService;
         _settingsStore = settingsStore;
         _scoopPathResolver = scoopPathResolver;
         _scoopFileWatcher = scoopFileWatcher;
+        _watcherController = watcherController;
+        _dialogService = dialogService;
+        _settingsViewModel = settingsViewModel;
+        _localizationService = localizationService;
 
         InitializeComponent();
         Title = "WinRack";
@@ -87,10 +111,11 @@ public sealed partial class MainWindow : Window
     /// <summary>
     /// Initializes the shell ViewModel, selects the initial destination, and starts Scoop monitoring.
     /// </summary>
+    /// <param name="initialSettingsResult">Optional startup settings result preserving corrupt recovery metadata.</param>
     /// <returns>A task representing asynchronous shell initialization.</returns>
-    public async Task InitializeShellAsync()
+    public async Task InitializeShellAsync(WinRackResult<SettingsLoadResult>? initialSettingsResult = null)
     {
-        await ViewModel.InitializeAsync().ConfigureAwait(true);
+        await ViewModel.InitializeAsync(initialSettingsResult).ConfigureAwait(true);
         if (_allowClose || _isClosingDrainInProgress)
         {
             return;
@@ -105,20 +130,22 @@ public sealed partial class MainWindow : Window
             SyncNavigationSelection(ViewModel.SelectedPage);
         }
 
+        var watcherGen = _watcherController.CaptureGeneration();
         var roots = await Task.Run(async () =>
         {
-            var loaded = await _settingsStore.LoadAsync().ConfigureAwait(false);
+            var loaded = initialSettingsResult ?? await _settingsStore.LoadAsync().ConfigureAwait(false);
             var settings = loaded.TryGetSuccess(out var result) ? result.Settings : null;
             return _scoopPathResolver.Resolve(settings);
         }).ConfigureAwait(true);
 
-        if (!_allowClose &&
-            !_isClosingDrainInProgress &&
-            roots.TryGetSuccess(out var resolved) &&
-            resolved.UserRootExists &&
-            !string.IsNullOrWhiteSpace(resolved.UserRoot))
+        if (!_allowClose && !_isClosingDrainInProgress)
         {
-            _scoopFileWatcher.Start(resolved.UserRoot);
+            var resolvedUserRoot = roots.TryGetSuccess(out var resolved) &&
+                resolved.UserRootExists &&
+                !string.IsNullOrWhiteSpace(resolved.UserRoot)
+                    ? resolved.UserRoot
+                    : null;
+            _watcherController.ApplyRoot(resolvedUserRoot, expectedGeneration: watcherGen);
         }
     }
 
@@ -135,7 +162,7 @@ public sealed partial class MainWindow : Window
             _presenter.PreferredMinimumHeight = minHeight;
         }
 
-        var loaded = _settingsStore.LoadSync();
+        var loaded = Program.InitialSettingsLoadResult ?? _settingsStore.LoadSync();
         if (loaded.TryGetSuccess(out var result) && result.Settings.WindowPlacement is { } saved)
         {
             var requested = new RectInt32(
@@ -199,16 +226,52 @@ public sealed partial class MainWindow : Window
         }
 
         args.Cancel = true;
+        if (_isClosingDrainInProgress || _isCloseConfirmationOpen)
+        {
+            return;
+        }
+
+        var bounds = _lastNormalBounds ?? new RectInt32(sender.Position.X, sender.Position.Y, sender.Size.Width, sender.Size.Height);
+        var isMaximized = _presenter?.State == OverlappedPresenterState.Maximized;
+        var placement = new WindowPlacementRecord(bounds.X, bounds.Y, bounds.Width, bounds.Height, isMaximized);
+        _ = HandleCloseRequestAsync(placement);
+    }
+
+    private async Task HandleCloseRequestAsync(WindowPlacementRecord placement)
+    {
+        var hasActiveBlockingTask = ViewModel.TaskDrawer.IsRunning || _settingsViewModel.IsBusy;
+        if (hasActiveBlockingTask)
+        {
+            _isCloseConfirmationOpen = true;
+            bool confirmed;
+            try
+            {
+                var title = _localizationService.GetStringOrFallback(
+                    "Dialog_CloseActiveTask_Title",
+                    "Operation in progress");
+                var message = _localizationService.GetStringOrFallback(
+                    "Dialog_CloseActiveTask_Message",
+                    "An active install, uninstall, or lock-holding write task is still running. Cancel it and close WinRack anyway?");
+                confirmed = await _dialogService.ShowConfirmationAsync(title, message).ConfigureAwait(true);
+            }
+            finally
+            {
+                _isCloseConfirmationOpen = false;
+            }
+
+            if (!confirmed)
+            {
+                return;
+            }
+        }
+
         if (_isClosingDrainInProgress)
         {
             return;
         }
 
         _isClosingDrainInProgress = true;
-        var bounds = _lastNormalBounds ?? new RectInt32(sender.Position.X, sender.Position.Y, sender.Size.Width, sender.Size.Height);
-        var isMaximized = _presenter?.State == OverlappedPresenterState.Maximized;
-        var placement = new WindowPlacementRecord(bounds.X, bounds.Y, bounds.Width, bounds.Height, isMaximized);
-        _ = DrainAndCloseAsync(placement);
+        await DrainAndCloseAsync(placement).ConfigureAwait(true);
     }
 
     private async Task DrainAndCloseAsync(WindowPlacementRecord placement)
@@ -216,7 +279,7 @@ public sealed partial class MainWindow : Window
         try
         {
             ContentFrame.Content = null;
-            _scoopFileWatcher.Stop();
+            _watcherController.Stop();
 
             using var saveCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
             try

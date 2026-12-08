@@ -98,14 +98,7 @@ internal static class ScoopCommandTaskRunner
         }
         finally
         {
-            try
-            {
-                await uiDispatcher.EnqueueAsync(() => setLoading(false)).ConfigureAwait(false);
-            }
-            catch (InvalidOperationException)
-            {
-                // Ignore UI dispatcher rejection during window teardown.
-            }
+            await uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => setLoading(false)).ConfigureAwait(false);
         }
     }
 

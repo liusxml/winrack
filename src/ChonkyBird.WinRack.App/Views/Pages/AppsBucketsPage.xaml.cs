@@ -11,6 +11,7 @@ namespace ChonkyBird.WinRack.App.Views.Pages;
 /// </summary>
 public sealed partial class AppsBucketsPage : Page, IRefreshablePage
 {
+    private readonly IServiceScope _serviceScope;
     private bool _disposed;
 
     /// <summary>
@@ -18,7 +19,8 @@ public sealed partial class AppsBucketsPage : Page, IRefreshablePage
     /// </summary>
     public AppsBucketsPage()
     {
-        ViewModel = App.CurrentInstance.Services.GetRequiredService<AppsBucketsViewModel>();
+        _serviceScope = App.CurrentInstance.Services.CreateScope();
+        ViewModel = _serviceScope.ServiceProvider.GetRequiredService<AppsBucketsViewModel>();
         InitializeComponent();
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
@@ -30,11 +32,14 @@ public sealed partial class AppsBucketsPage : Page, IRefreshablePage
     public AppsBucketsViewModel ViewModel { get; }
 
     /// <inheritdoc />
-    public Task RefreshAsync() => ViewModel.RefreshCommand.ExecuteAsync(null);
+    public Task RefreshAsync()
+        => ViewModel.RefreshCommand.CanExecute(null)
+            ? ViewModel.RefreshCommand.ExecuteAsync(null)
+            : Task.CompletedTask;
 
     private void OnPageLoaded(object sender, RoutedEventArgs e)
     {
-        if (!_disposed && ViewModel.Buckets.Count == 0)
+        if (!_disposed && ViewModel.Buckets.Count == 0 && ViewModel.RefreshCommand.CanExecute(null))
         {
             _ = ViewModel.RefreshCommand.ExecuteAsync(null);
         }
@@ -48,13 +53,14 @@ public sealed partial class AppsBucketsPage : Page, IRefreshablePage
         {
             _disposed = true;
             ViewModel.RefreshCommand.Cancel();
-            ViewModel.Dispose();
+            _serviceScope.Dispose();
         }
     }
 
     private void OnRemoveBucketClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: ScoopBucketInfo bucket })
+        if (sender is FrameworkElement { Tag: ScoopBucketInfo bucket } &&
+            ViewModel.RemoveBucketCommand.CanExecute(bucket))
         {
             _ = ViewModel.RemoveBucketCommand.ExecuteAsync(bucket);
         }

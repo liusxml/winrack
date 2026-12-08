@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Elevation;
+using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Localization;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
@@ -26,6 +27,11 @@ public static class Program
     /// Gets the initial file/folder path supplied via <c>--add-launch</c> during process startup, if any.
     /// </summary>
     internal static string? InitialAddLaunchTarget { get; private set; }
+
+    /// <summary>
+    /// Gets the initial settings load result captured prior to WinUI startup so corrupt-settings recovery metadata is preserved.
+    /// </summary>
+    internal static WinRackResult<SettingsLoadResult>? InitialSettingsLoadResult { get; private set; }
 
     [STAThread]
     private static int Main(string[] args)
@@ -99,12 +105,16 @@ public static class Program
 
         try
         {
-            if (LocalPathGuard.TryNormalizeLocalPath(tokenFilePath, out var safePath) && File.Exists(safePath))
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var expectedTokenDir = string.IsNullOrWhiteSpace(localAppData)
+                ? Path.GetTempPath()
+                : Path.Combine(localAppData, "Temp");
+            if (!string.IsNullOrWhiteSpace(expectedTokenDir))
             {
-                File.Delete(safePath);
+                ElevatedPipeProtocol.TryDeleteTokenFile(tokenFilePath, expectedTokenDir);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             // Token cleanup is best-effort after RunElevatedWorkerHost has already completed or faulted.
         }
@@ -138,6 +148,7 @@ public static class Program
             var lockManager = new FileCrossProcessLockManager(paths, ProcessRole.Gui);
             var settingsStore = new WinRackSettingsStore(paths, lockManager);
             var loaded = settingsStore.LoadSync();
+            InitialSettingsLoadResult = loaded;
             if (loaded.TryGetSuccess(out var result))
             {
                 language = result.Settings.Language;

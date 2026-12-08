@@ -110,11 +110,24 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Asynchronous completion task.</returns>
-    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    public Task InitializeAsync(CancellationToken cancellationToken = default)
+        => InitializeAsync(preloadedSettingsResult: null, cancellationToken);
+
+    /// <summary>
+    /// Initializes startup settings status using an optional preloaded settings result and opens the default
+    /// <see cref="AppPageKey.Apps"/> landing page.
+    /// </summary>
+    /// <param name="preloadedSettingsResult">Optional preloaded startup settings result preserving corrupt-file recovery metadata.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Asynchronous completion task.</returns>
+    public async Task InitializeAsync(
+        WinRackResult<SettingsLoadResult>? preloadedSettingsResult,
+        CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var settingsResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
+        var settingsResult = preloadedSettingsResult
+            ?? await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
         await _uiDispatcher.EnqueueAsync(() =>
         {
             if (settingsResult.TryGetSuccess(out var loaded))

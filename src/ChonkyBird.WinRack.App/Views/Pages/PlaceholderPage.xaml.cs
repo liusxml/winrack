@@ -1,3 +1,4 @@
+using ChonkyBird.WinRack.App.Services;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
@@ -55,9 +56,20 @@ public sealed partial class PlaceholderPage : Page
 
         var request = e.Parameter as PlaceholderNavigationRequest
             ?? new PlaceholderNavigationRequest("Run", "Phase 2");
+        var phaseKey = request.TargetPhaseLabel switch
+        {
+            "Phase 2" => "Placeholder_Phase_2",
+            "Phase 3" => "Placeholder_Phase_3",
+            "Phase 4" => "Placeholder_Phase_4",
+            _ => string.Empty,
+        };
+        var localizedPhaseLabel = string.IsNullOrEmpty(phaseKey)
+            ? request.TargetPhaseLabel
+            : _localizationService.GetStringOrFallback(phaseKey, request.TargetPhaseLabel);
+
         ViewModel = new PlaceholderPageViewModel(
             request.FeatureDomainKey,
-            request.TargetPhaseLabel,
+            localizedPhaseLabel,
             _localizationService);
 
         DomainGlyph = request.FeatureDomainKey switch

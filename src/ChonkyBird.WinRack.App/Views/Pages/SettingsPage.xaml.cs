@@ -2,7 +2,6 @@ using System.ComponentModel;
 using ChonkyBird.WinRack.App.Services;
 using ChonkyBird.WinRack.Core.Foundation.Localization;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
-using ChonkyBird.WinRack.Core.Scoop.Scanner;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,7 +30,7 @@ public sealed record LanguageOption(WinRackLanguage Value, string Label);
 public sealed partial class SettingsPage : Page, IRefreshablePage
 {
     private readonly ThemeService _themeService;
-    private readonly ScoopFileWatcher _scoopFileWatcher;
+    private readonly ScoopWatcherController _watcherController;
     private bool _isSyncingSelectors;
     private bool _subscribed;
 
@@ -43,7 +42,7 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
         var services = App.CurrentInstance.Services;
         ViewModel = services.GetRequiredService<SettingsViewModel>();
         _themeService = services.GetRequiredService<ThemeService>();
-        _scoopFileWatcher = services.GetRequiredService<ScoopFileWatcher>();
+        _watcherController = services.GetRequiredService<ScoopWatcherController>();
 
         var localization = services.GetRequiredService<ILocalizationService>();
         ThemeOptions =
@@ -84,7 +83,10 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
     public IReadOnlyList<LanguageOption> LanguageOptions { get; }
 
     /// <inheritdoc />
-    public Task RefreshAsync() => ViewModel.LoadCommand.ExecuteAsync(null);
+    public Task RefreshAsync()
+        => ViewModel.LoadCommand.CanExecute(null)
+            ? ViewModel.LoadCommand.ExecuteAsync(null)
+            : Task.CompletedTask;
 
     private void OnPageLoaded(object sender, RoutedEventArgs e)
     {
@@ -94,7 +96,10 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
             _subscribed = true;
         }
 
-        _ = ViewModel.LoadCommand.ExecuteAsync(null);
+        if (ViewModel.LoadCommand.CanExecute(null))
+        {
+            _ = ViewModel.LoadCommand.ExecuteAsync(null);
+        }
     }
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
@@ -125,14 +130,7 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
 
         if (string.Equals(e.PropertyName, nameof(SettingsViewModel.ResolvedScoopRoot), StringComparison.Ordinal))
         {
-            if (!string.IsNullOrWhiteSpace(ViewModel.ResolvedScoopRoot))
-            {
-                _scoopFileWatcher.Start(ViewModel.ResolvedScoopRoot);
-            }
-            else
-            {
-                _scoopFileWatcher.Stop();
-            }
+            _watcherController.ApplyRoot(ViewModel.ResolvedScoopRoot);
         }
     }
 
@@ -164,7 +162,7 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
 
     private void OnThemeSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_isSyncingSelectors || ThemeComboBox.SelectedItem is not ThemeOption option)
+        if (_isSyncingSelectors || !ViewModel.HasLoaded || ThemeComboBox.SelectedItem is not ThemeOption option)
         {
             return;
         }
@@ -175,7 +173,7 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
 
     private void OnLanguageSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_isSyncingSelectors || LanguageComboBox.SelectedItem is not LanguageOption option)
+        if (_isSyncingSelectors || !ViewModel.HasLoaded || LanguageComboBox.SelectedItem is not LanguageOption option)
         {
             return;
         }
@@ -185,7 +183,8 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
 
     private void OnRollbackSnapshotClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: ChangeSnapshot snapshot })
+        if (sender is FrameworkElement { Tag: ChangeSnapshot snapshot } &&
+            ViewModel.RollbackSnapshotCommand.CanExecute(snapshot))
         {
             _ = ViewModel.RollbackSnapshotCommand.ExecuteAsync(snapshot);
         }

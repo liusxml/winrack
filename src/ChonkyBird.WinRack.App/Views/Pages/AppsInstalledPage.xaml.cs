@@ -20,6 +20,7 @@ public sealed record ScopeFilterOption(ScoopScopeFilter Value, string Label);
 /// </summary>
 public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefreshablePage
 {
+    private readonly IServiceScope _serviceScope;
     private bool _isSyncingScope;
     private bool _disposed;
 
@@ -28,7 +29,8 @@ public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefresha
     /// </summary>
     public AppsInstalledPage()
     {
-        var services = App.CurrentInstance.Services;
+        _serviceScope = App.CurrentInstance.Services.CreateScope();
+        var services = _serviceScope.ServiceProvider;
         ViewModel = services.GetRequiredService<AppsInstalledViewModel>();
 
         var localization = services.GetRequiredService<ILocalizationService>();
@@ -59,11 +61,14 @@ public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefresha
     public void FocusSearchBox() => SearchBox.Focus(FocusState.Programmatic);
 
     /// <inheritdoc />
-    public Task RefreshAsync() => ViewModel.RefreshCommand.ExecuteAsync(null);
+    public Task RefreshAsync()
+        => ViewModel.RefreshCommand.CanExecute(null)
+            ? ViewModel.RefreshCommand.ExecuteAsync(null)
+            : Task.CompletedTask;
 
     private void OnPageLoaded(object sender, RoutedEventArgs e)
     {
-        if (!_disposed && ViewModel.FilteredApps.Count == 0)
+        if (!_disposed && ViewModel.FilteredApps.Count == 0 && ViewModel.RefreshCommand.CanExecute(null))
         {
             _ = ViewModel.RefreshCommand.ExecuteAsync(null);
         }
@@ -77,7 +82,7 @@ public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefresha
         {
             _disposed = true;
             ViewModel.RefreshCommand.Cancel();
-            ViewModel.Dispose();
+            _serviceScope.Dispose();
         }
     }
 
@@ -106,7 +111,8 @@ public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefresha
 
     private void OnRowUpdateClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: ScoopInstalledApp app })
+        if (sender is FrameworkElement { Tag: ScoopInstalledApp app } &&
+            ViewModel.UpdateAppCommand.CanExecute(app))
         {
             _ = ViewModel.UpdateAppCommand.ExecuteAsync(app);
         }

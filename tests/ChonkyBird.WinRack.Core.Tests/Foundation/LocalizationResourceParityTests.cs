@@ -22,6 +22,7 @@ public sealed partial class LocalizationResourceParityTests
     ];
 
     private static readonly string[] ExpectedPlaceholderDomains = ["AiCli", "Run", "Sdks"];
+    private static readonly int[] ExpectedPlaceholderPhases = [2, 3, 4];
 
     [GeneratedRegex(@"x:Uid=""(?<uid>[A-Za-z0-9_]+)""", RegexOptions.CultureInvariant)]
     private static partial Regex XamlUidRegex();
@@ -127,6 +128,11 @@ public sealed partial class LocalizationResourceParityTests
         {
             Assert.True(baseline.ContainsKey($"Placeholder_{domain}_Title"), $"Missing Placeholder_{domain}_Title key.");
             Assert.True(baseline.ContainsKey($"Placeholder_{domain}_Description"), $"Missing Placeholder_{domain}_Description key.");
+        }
+
+        foreach (var phaseNumber in ExpectedPlaceholderPhases)
+        {
+            Assert.True(baseline.ContainsKey($"Placeholder_Phase_{phaseNumber}"), $"Missing Placeholder_Phase_{phaseNumber} key.");
         }
     }
 

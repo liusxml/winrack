@@ -92,6 +92,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         UpdateStatusMessage = null;
         StatusMessage = null;
         ErrorBanner = null;
+        HasLoaded = false;
         IsBusy = false;
         _isInitializing = false;
     }
@@ -194,6 +195,42 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
+    /// <summary>
+    /// Gets a value indicating whether persisted settings have finished loading at least once.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasLoaded { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether settings controls may edit and save preferences.
+    /// </summary>
+    public bool CanEditSettings => HasLoaded && !IsBusy;
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        if (!_isInitializing)
+        {
+            NotifyEditableCommandStates();
+        }
+    }
+
+    partial void OnHasLoadedChanged(bool value)
+    {
+        if (!_isInitializing)
+        {
+            NotifyEditableCommandStates();
+        }
+    }
+
+    private void NotifyEditableCommandStates()
+    {
+        OnPropertyChanged(nameof(CanEditSettings));
+        SaveSettingsCommand.NotifyCanExecuteChanged();
+        BrowseCustomScoopRootCommand.NotifyCanExecuteChanged();
+        ClearCustomScoopRootCommand.NotifyCanExecuteChanged();
+        RollbackSnapshotCommand.NotifyCanExecuteChanged();
+    }
+
     partial void OnSelectedLanguageChanged(WinRackLanguage value)
     {
         if (_isInitializing)
@@ -240,18 +277,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         finally
         {
-            try
-            {
-                await _uiDispatcher.EnqueueAsync(() => IsBusy = false).ConfigureAwait(false);
-            }
-            catch (InvalidOperationException)
-            {
-                // Ignore UI dispatcher rejection during window teardown.
-            }
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsBusy = false).ConfigureAwait(false);
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditSettings))]
     private async Task SaveSettingsAsync(CancellationToken cancellationToken = default)
     {
         var normalizedCustomRoot = string.IsNullOrWhiteSpace(CustomScoopRoot)
@@ -308,18 +338,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         finally
         {
-            try
-            {
-                await _uiDispatcher.EnqueueAsync(() => IsBusy = false).ConfigureAwait(false);
-            }
-            catch (InvalidOperationException)
-            {
-                // Ignore UI dispatcher rejection during window teardown.
-            }
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsBusy = false).ConfigureAwait(false);
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditSettings))]
     private async Task BrowseCustomScoopRootAsync(CancellationToken cancellationToken = default)
     {
         var picked = await _dialogService.PickFolderAsync(cancellationToken).ConfigureAwait(false);
@@ -335,7 +358,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }).ConfigureAwait(false);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditSettings))]
     private void ClearCustomScoopRoot()
     {
         CustomScoopRoot = null;
@@ -389,14 +412,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         finally
         {
-            try
-            {
-                await _uiDispatcher.EnqueueAsync(() => IsBusy = false).ConfigureAwait(false);
-            }
-            catch (InvalidOperationException)
-            {
-                // Ignore UI dispatcher rejection during window teardown.
-            }
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsBusy = false).ConfigureAwait(false);
         }
     }
 
@@ -411,7 +427,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         await _uiDispatcher.EnqueueAsync(() => ApplySnapshotsResult(snapshotsResult)).ConfigureAwait(false);
     }
 
-    [RelayCommand]
+    private bool CanRollbackSnapshot(ChangeSnapshot? snapshot)
+        => CanEditSettings && snapshot is not null;
+
+    [RelayCommand(CanExecute = nameof(CanRollbackSnapshot))]
     private async Task RollbackSnapshotAsync(ChangeSnapshot? snapshot, CancellationToken cancellationToken = default)
     {
         if (snapshot is null)
@@ -509,19 +528,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         finally
         {
-            try
-            {
-                await _uiDispatcher.EnqueueAsync(() => IsBusy = false).ConfigureAwait(false);
-            }
-            catch (InvalidOperationException)
-            {
-                // Ignore UI dispatcher rejection during window teardown.
-            }
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsBusy = false).ConfigureAwait(false);
         }
     }
 
     private void ApplyLoadedSettings(WinRackSettings settings)
     {
+        HasLoaded = true;
         _startupLanguage ??= settings.Language;
         SelectedTheme = settings.Theme;
         SelectedLanguage = settings.Language;

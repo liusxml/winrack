@@ -77,15 +77,16 @@ public sealed partial class App : Application
         var themeService = _services.GetRequiredService<ThemeService>();
         themeService.Attach(window);
 
-        var settingsResult = _services.GetRequiredService<WinRackSettingsStore>().LoadSync();
-        var initialTheme = settingsResult.TryGetSuccess(out var loaded)
+        var initialSettingsResult = Program.InitialSettingsLoadResult
+            ?? _services.GetRequiredService<WinRackSettingsStore>().LoadSync();
+        var initialTheme = initialSettingsResult.TryGetSuccess(out var loaded)
             ? loaded.Settings.Theme
             : WinRackTheme.System;
         themeService.ApplyTheme(initialTheme);
 
         window.Closed += OnMainWindowClosed;
         window.Activate();
-        _ = window.InitializeShellAsync();
+        _ = window.InitializeShellAsync(initialSettingsResult);
     }
 
     /// <summary>
@@ -138,6 +139,7 @@ public sealed partial class App : Application
 
         services.TryAddSingleton<ThemeService>();
         services.TryAddSingleton<LogBatchDispatcher>();
+        services.TryAddSingleton<ScoopWatcherController>();
 
         services.AddWinRackPresentation();
         services.TryAddSingleton<MainWindow>();

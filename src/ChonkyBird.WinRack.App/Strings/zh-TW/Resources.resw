@@ -201,6 +201,12 @@
   <data name="Dialog_CheckupElevation_Title" xml:space="preserve">
     <value>需要系統管理員權限</value>
   </data>
+  <data name="Dialog_CloseActiveTask_Message" xml:space="preserve">
+    <value>仍有安裝、解除安裝或持鎖寫入工作正在執行。確定要取消工作並關閉 WinRack 嗎？</value>
+  </data>
+  <data name="Dialog_CloseActiveTask_Title" xml:space="preserve">
+    <value>工作正在進行</value>
+  </data>
   <data name="Dialog_DefenderExclusion_Message" xml:space="preserve">
     <value>是否將「{0}」加入 Windows Defender 即時排除清單？之後下載或解壓縮到此資料夾的檔案將不會觸發即時掃描。</value>
   </data>
@@ -273,6 +279,15 @@
   <data name="Placeholder_BadgeFormat" xml:space="preserve">
     <value>預定於 {0} 推出</value>
   </data>
+  <data name="Placeholder_Phase_2" xml:space="preserve">
+    <value>第 2 階段</value>
+  </data>
+  <data name="Placeholder_Phase_3" xml:space="preserve">
+    <value>第 3 階段</value>
+  </data>
+  <data name="Placeholder_Phase_4" xml:space="preserve">
+    <value>第 4 階段</value>
+  </data>
   <data name="Placeholder_Run_Description" xml:space="preserve">
     <value>Win+R 快速啟動捷徑管理、圖示擷取與傳統檔案總管右鍵選單功能將於第 2 階段推出。</value>
   </data>
@@ -311,6 +326,18 @@
   </data>
   <data name="Settings_Theme_System" xml:space="preserve">
     <value>跟隨系統</value>
+  </data>
+  <data name="Settings_Trigger_CheckupBaseline" xml:space="preserve">
+    <value>基線體檢修復</value>
+  </data>
+  <data name="Settings_Trigger_LauncherRegistry" xml:space="preserve">
+    <value>啟動器登錄檔</value>
+  </data>
+  <data name="Settings_Trigger_Settings" xml:space="preserve">
+    <value>應用程式設定</value>
+  </data>
+  <data name="Settings_Trigger_VfoxConfig" xml:space="preserve">
+    <value>vfox 組態</value>
   </data>
   <data name="Settings_UpdateAvailable" xml:space="preserve">
     <value>發現新版本：v{0}（目前版本：v{1}）。</value>

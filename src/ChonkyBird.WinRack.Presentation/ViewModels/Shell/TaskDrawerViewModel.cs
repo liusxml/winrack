@@ -103,6 +103,7 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
         State = TaskExecutionState.Idle;
         IsRunning = false;
         IsExpanded = false;
+        IsVisible = false;
         LineCount = 0;
         _isInitializing = false;
     }
@@ -136,6 +137,12 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty]
     public partial bool IsExpanded { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the drawer header bar is currently shown.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsVisible { get; set; }
 
     /// <summary>
     /// Gets the count of log entries currently buffered in <see cref="LogEntries"/>.
@@ -193,6 +200,7 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
                 StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback("TaskDrawer_Running", "Running...");
                 State = TaskExecutionState.Running;
                 IsRunning = true;
+                IsVisible = true;
                 IsExpanded = true;
             }).ConfigureAwait(false);
 
@@ -380,7 +388,13 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void CloseDrawer()
-        => IsExpanded = false;
+    {
+        IsExpanded = false;
+        if (!IsRunning)
+        {
+            IsVisible = false;
+        }
+    }
 
     [RelayCommand]
     private void ClearLogs()

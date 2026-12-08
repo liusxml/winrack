@@ -181,14 +181,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
         }
         finally
         {
-            try
-            {
-                await _uiDispatcher.EnqueueAsync(() => IsRunningCheckup = false).ConfigureAwait(false);
-            }
-            catch (InvalidOperationException)
-            {
-                // Ignore UI dispatcher rejection during window teardown.
-            }
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsRunningCheckup = false).ConfigureAwait(false);
         }
     }
 

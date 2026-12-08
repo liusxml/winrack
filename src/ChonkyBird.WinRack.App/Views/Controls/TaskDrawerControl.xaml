@@ -9,7 +9,7 @@
     Background="{ThemeResource WinRackDrawerBackgroundBrush}"
     BorderBrush="{ThemeResource WinRackCardBorderBrush}"
     BorderThickness="0,1,0,0"
-    Visibility="{x:Bind views:ViewBindHelpers.IsDrawerVisible(ViewModel.State, ViewModel.IsExpanded), Mode=OneWay}">
+    Visibility="{x:Bind views:ViewBindHelpers.IsDrawerVisible(ViewModel.IsVisible, ViewModel.IsRunning, ViewModel.IsExpanded), Mode=OneWay}">
     <Grid Padding="16,8" RowSpacing="8">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />

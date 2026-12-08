@@ -1,8 +1,11 @@
+using ChonkyBird.WinRack.App.Services;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Foundation.Updates;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Models;
+using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 
 namespace ChonkyBird.WinRack.App.Views;
@@ -81,13 +84,14 @@ public static class ViewBindHelpers
     public static bool Negate(bool value) => !value;
 
     /// <summary>
-    /// Determines whether the task drawer bar should be displayed for the given state and expansion flag.
+    /// Determines whether the task drawer bar should be displayed for the given state flags.
     /// </summary>
-    /// <param name="state">Active task execution state.</param>
+    /// <param name="isVisible">Explicit drawer bar visibility flag.</param>
+    /// <param name="isRunning">Whether a task is actively running.</param>
     /// <param name="isExpanded">Whether the drawer log panel is expanded.</param>
-    /// <returns><see cref="Visibility.Visible"/> when expanded or non-idle; otherwise <see cref="Visibility.Collapsed"/>.</returns>
-    public static Visibility IsDrawerVisible(TaskExecutionState state, bool isExpanded)
-        => isExpanded || state != TaskExecutionState.Idle ? Visibility.Visible : Visibility.Collapsed;
+    /// <returns><see cref="Visibility.Visible"/> when visible, running, or expanded; otherwise <see cref="Visibility.Collapsed"/>.</returns>
+    public static Visibility IsDrawerVisible(bool isVisible, bool isRunning, bool isExpanded)
+        => isVisible || isRunning || isExpanded ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
     /// Formats a task log entry into a timestamped single-line display string.
@@ -162,12 +166,17 @@ public static class ViewBindHelpers
            && severity != CheckupSeverity.PolicyLocked;
 
     /// <summary>
-    /// Returns a concise display tag for a Scoop installation scope.
+    /// Returns a localized display label for a Scoop installation scope.
     /// </summary>
     /// <param name="scope">Scoop package scope.</param>
-    /// <returns><c>Global</c> or <c>User</c>.</returns>
+    /// <returns>Localized <c>Global</c> or <c>User</c> label.</returns>
     public static string FormatScopeTag(ScoopScope scope)
-        => scope == ScoopScope.Global ? "Global" : "User";
+    {
+        var localization = TryGetLocalizationService();
+        return scope == ScoopScope.Global
+            ? localization?.GetStringOrFallback("AppsInstalled_Scope_Global", "Global") ?? "Global"
+            : localization?.GetStringOrFallback("AppsInstalled_Scope_User", "User") ?? "User";
+    }
 
     /// <summary>
     /// Formats snapshot creation timestamp, trigger domain, and entry count for display.
@@ -177,7 +186,7 @@ public static class ViewBindHelpers
     public static string FormatSnapshotMetadata(ChangeSnapshot? snapshot)
         => snapshot is null
             ? string.Empty
-            : $"{snapshot.CreatedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm} · {snapshot.Trigger} · {snapshot.Entries.Count}";
+            : FormatSnapshotSummary(snapshot.CreatedAtUtc, snapshot.Trigger, snapshot.Entries.Count);
 
     /// <summary>
     /// Formats snapshot creation timestamp, trigger domain, and entry count for display.
@@ -187,7 +196,23 @@ public static class ViewBindHelpers
     /// <param name="entryCount">Number of captured snapshot entries.</param>
     /// <returns>Concise single-line metadata summary.</returns>
     public static string FormatSnapshotSummary(DateTimeOffset createdAtUtc, ChangeTrigger trigger, int entryCount)
-        => $"{createdAtUtc.ToLocalTime():yyyy-MM-dd HH:mm} · {trigger} · {entryCount}";
+        => $"{createdAtUtc.ToLocalTime():yyyy-MM-dd HH:mm} · {FormatChangeTrigger(trigger)} · {entryCount}";
+
+    private static string FormatChangeTrigger(ChangeTrigger trigger)
+    {
+        var localization = TryGetLocalizationService();
+        return trigger switch
+        {
+            ChangeTrigger.CheckupBaseline => localization?.GetStringOrFallback("Settings_Trigger_CheckupBaseline", "Checkup Baseline") ?? "Checkup Baseline",
+            ChangeTrigger.Settings => localization?.GetStringOrFallback("Settings_Trigger_Settings", "Settings") ?? "Settings",
+            ChangeTrigger.VfoxConfig => localization?.GetStringOrFallback("Settings_Trigger_VfoxConfig", "vfox Config") ?? "vfox Config",
+            ChangeTrigger.LauncherRegistry => localization?.GetStringOrFallback("Settings_Trigger_LauncherRegistry", "Launcher Registry") ?? "Launcher Registry",
+            _ => trigger.ToString(),
+        };
+    }
+
+    private static ILocalizationService? TryGetLocalizationService()
+        => (Application.Current as App)?.Services.GetService<ILocalizationService>();
 
     /// <summary>
     /// Determines whether the manual update check result permits opening a newer release link.

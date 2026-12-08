@@ -11,6 +11,7 @@ namespace ChonkyBird.WinRack.App.Views.Pages;
 /// </summary>
 public sealed partial class AppsExplorePage : Page, ISearchablePage, IRefreshablePage
 {
+    private readonly IServiceScope _serviceScope;
     private bool _disposed;
 
     /// <summary>
@@ -18,7 +19,8 @@ public sealed partial class AppsExplorePage : Page, ISearchablePage, IRefreshabl
     /// </summary>
     public AppsExplorePage()
     {
-        ViewModel = App.CurrentInstance.Services.GetRequiredService<AppsExploreViewModel>();
+        _serviceScope = App.CurrentInstance.Services.CreateScope();
+        ViewModel = _serviceScope.ServiceProvider.GetRequiredService<AppsExploreViewModel>();
         InitializeComponent();
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
@@ -33,11 +35,14 @@ public sealed partial class AppsExplorePage : Page, ISearchablePage, IRefreshabl
     public void FocusSearchBox() => SearchBox.Focus(FocusState.Programmatic);
 
     /// <inheritdoc />
-    public Task RefreshAsync() => ViewModel.RefreshCatalogCommand.ExecuteAsync(null);
+    public Task RefreshAsync()
+        => ViewModel.RefreshCatalogCommand.CanExecute(null)
+            ? ViewModel.RefreshCatalogCommand.ExecuteAsync(null)
+            : Task.CompletedTask;
 
     private void OnPageLoaded(object sender, RoutedEventArgs e)
     {
-        if (!_disposed && ViewModel.SearchResults.Count == 0)
+        if (!_disposed && ViewModel.SearchResults.Count == 0 && ViewModel.RefreshCatalogCommand.CanExecute(null))
         {
             _ = ViewModel.RefreshCatalogCommand.ExecuteAsync(null);
         }
@@ -51,7 +56,7 @@ public sealed partial class AppsExplorePage : Page, ISearchablePage, IRefreshabl
         {
             _disposed = true;
             ViewModel.RefreshCatalogCommand.Cancel();
-            ViewModel.Dispose();
+            _serviceScope.Dispose();
         }
     }
 
@@ -60,7 +65,8 @@ public sealed partial class AppsExplorePage : Page, ISearchablePage, IRefreshabl
 
     private void OnInstallClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: ScoopCatalogEntry entry })
+        if (sender is FrameworkElement { Tag: ScoopCatalogEntry entry } &&
+            ViewModel.InstallPackageCommand.CanExecute(entry))
         {
             _ = ViewModel.InstallPackageCommand.ExecuteAsync(entry);
         }
@@ -68,7 +74,8 @@ public sealed partial class AppsExplorePage : Page, ISearchablePage, IRefreshabl
 
     private void OnHomepageClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: ScoopCatalogEntry entry })
+        if (sender is FrameworkElement { Tag: ScoopCatalogEntry entry } &&
+            ViewModel.OpenHomepageCommand.CanExecute(entry))
         {
             ViewModel.OpenHomepageCommand.Execute(entry);
         }

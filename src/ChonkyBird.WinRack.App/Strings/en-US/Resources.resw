@@ -201,6 +201,12 @@
   <data name="Dialog_CheckupElevation_Title" xml:space="preserve">
     <value>Administrator elevation required</value>
   </data>
+  <data name="Dialog_CloseActiveTask_Message" xml:space="preserve">
+    <value>An active install, uninstall, or lock-holding write task is still running. Cancel it and close WinRack anyway?</value>
+  </data>
+  <data name="Dialog_CloseActiveTask_Title" xml:space="preserve">
+    <value>Operation in progress</value>
+  </data>
   <data name="Dialog_DefenderExclusion_Message" xml:space="preserve">
     <value>Add "{0}" to Windows Defender real-time exclusions? Files downloaded into this folder will not be scanned automatically.</value>
   </data>
@@ -273,6 +279,15 @@
   <data name="Placeholder_BadgeFormat" xml:space="preserve">
     <value>Planned for {0}</value>
   </data>
+  <data name="Placeholder_Phase_2" xml:space="preserve">
+    <value>Phase 2</value>
+  </data>
+  <data name="Placeholder_Phase_3" xml:space="preserve">
+    <value>Phase 3</value>
+  </data>
+  <data name="Placeholder_Phase_4" xml:space="preserve">
+    <value>Phase 4</value>
+  </data>
   <data name="Placeholder_Run_Description" xml:space="preserve">
     <value>Curated Win+R command launcher, icon picker, and classic Explorer context menu settings will arrive in Phase 2.</value>
   </data>
@@ -311,6 +326,18 @@
   </data>
   <data name="Settings_Theme_System" xml:space="preserve">
     <value>Follow Windows</value>
+  </data>
+  <data name="Settings_Trigger_CheckupBaseline" xml:space="preserve">
+    <value>Checkup Baseline</value>
+  </data>
+  <data name="Settings_Trigger_LauncherRegistry" xml:space="preserve">
+    <value>Launcher Registry</value>
+  </data>
+  <data name="Settings_Trigger_Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Settings_Trigger_VfoxConfig" xml:space="preserve">
+    <value>vfox Config</value>
   </data>
   <data name="Settings_UpdateAvailable" xml:space="preserve">
     <value>New release available: v{0} (current: v{1}).</value>
