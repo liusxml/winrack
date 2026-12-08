@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
+using ChonkyBird.WinRack.Core.Foundation.Elevation;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Localization;
 using ChonkyBird.WinRack.Core.Foundation.Updates;
@@ -30,4 +31,8 @@ namespace ChonkyBird.WinRack.Core.Foundation.Persistence;
 [JsonSerializable(typeof(ChangeSnapshotEntry))]
 [JsonSerializable(typeof(ChangeSnapshot))]
 [JsonSerializable(typeof(RollbackConflict))]
+[JsonSerializable(typeof(ElevatedActionKind))]
+[JsonSerializable(typeof(ElevatedHandshakeFrame))]
+[JsonSerializable(typeof(ElevatedActionRequest))]
+[JsonSerializable(typeof(ElevatedActionResponse))]
 public partial class FoundationJsonContext : JsonSerializerContext;
