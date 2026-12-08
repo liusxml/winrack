@@ -44,13 +44,7 @@ public static partial class SensitiveDataRedactor
         var result = UrlCredentialsRegex().Replace(input, "$1://***:***@");
         result = ProxyCredentialsRegex().Replace(result, "***:***@$3");
         result = AuthorizationHeaderRegex().Replace(result, "$1 ***");
-        result = JsonStringPropertyRegex().Replace(result, static match =>
-        {
-            var rawKey = match.Groups["key"].Value;
-            return TryDecodeJsonString(rawKey, out var decodedKey) && s_secretKeyNames.Contains(decodedKey)
-                ? $"\"{rawKey}\":\"***\""
-                : match.Value;
-        });
+        result = RedactJsonSecretProperties(result);
         result = KeyValueSecretRegex().Replace(result, "$1$2***");
         result = GitHubTokenRegex().Replace(result, RedactedPlaceholder);
         return result;
@@ -116,6 +110,48 @@ public static partial class SensitiveDataRedactor
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex JsonStringPropertyRegex();
 
+    private static string RedactJsonSecretProperties(string input)
+    {
+        StringBuilder? builder = null;
+        var copiedUntil = 0;
+        var searchIndex = 0;
+        var regex = JsonStringPropertyRegex();
+
+        while (searchIndex < input.Length)
+        {
+            var match = regex.Match(input, searchIndex);
+            if (!match.Success)
+            {
+                break;
+            }
+
+            var rawKey = match.Groups["key"].Value;
+            if (TryDecodeJsonString(rawKey, out var decodedKey) && s_secretKeyNames.Contains(decodedKey))
+            {
+                builder ??= new StringBuilder(input.Length);
+                builder.Append(input, copiedUntil, match.Index - copiedUntil);
+                builder.Append('"');
+                builder.Append(rawKey);
+                builder.Append("\":\"***\"");
+                copiedUntil = match.Index + match.Length;
+                searchIndex = copiedUntil;
+            }
+            else
+            {
+                // Advance only past the opening quote so malformed/mixed text cannot hide a later secret key.
+                searchIndex = match.Index + 1;
+            }
+        }
+
+        if (builder is null)
+        {
+            return input;
+        }
+
+        builder.Append(input, copiedUntil, input.Length - copiedUntil);
+        return builder.ToString();
+    }
+
     private static bool TryDecodeJsonString(string rawInner, out string decoded)
     {
         if (!rawInner.Contains('\\', StringComparison.Ordinal))
@@ -137,6 +173,10 @@ public static partial class SensitiveDataRedactor
         catch (JsonException)
         {
             // Ignore malformed JSON escape sequences and keep the original text unmodified.
+        }
+        catch (InvalidOperationException)
+        {
+            // Ignore unpaired UTF-16 surrogate escapes rejected by Utf8JsonReader.GetString().
         }
 
         decoded = string.Empty;

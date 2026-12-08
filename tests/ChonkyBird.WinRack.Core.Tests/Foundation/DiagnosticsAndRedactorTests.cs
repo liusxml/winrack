@@ -23,6 +23,8 @@ public sealed partial class DiagnosticsAndRedactorTests
             "Authorization: Basic dXNlcjpwYXNz " +
             "Authorization: Basic YTpi " +
             "{\"tokenHex\":\"deadbeef00112233\",\"password\":\"escaped\\\"Secret123\",\"\\u0070assword\":\"unicodeKeySecret\"} " +
+            "{\"message\":\"Failed to parse \"password\":\"mixedMalformedSecret\"} " +
+            "{\"\\uD800\":\"x\",\"password\":\"afterBadSurrogateSecret\"} " +
             "token=\"quoted secret value\" " +
             "api_key='single quoted secret' " +
             "api_key=key_secret_98765 " +
@@ -41,6 +43,8 @@ public sealed partial class DiagnosticsAndRedactorTests
         Assert.DoesNotContain("deadbeef00112233", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("Secret123", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("unicodeKeySecret", redacted, StringComparison.Ordinal);
+        Assert.DoesNotContain("mixedMalformedSecret", redacted, StringComparison.Ordinal);
+        Assert.DoesNotContain("afterBadSurrogateSecret", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("quoted secret value", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("single quoted secret", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("key_secret_98765", redacted, StringComparison.Ordinal);
@@ -52,6 +56,7 @@ public sealed partial class DiagnosticsAndRedactorTests
         Assert.Contains("Authorization: Basic ***", redacted, StringComparison.Ordinal);
         Assert.Contains("\"password\":\"***\"", redacted, StringComparison.Ordinal);
         Assert.Contains("\"\\u0070assword\":\"***\"", redacted, StringComparison.Ordinal);
+        Assert.Contains("\"\\uD800\":\"x\"", redacted, StringComparison.Ordinal);
         Assert.Contains("https://winrack.chonkybird.com/docs", redacted, StringComparison.Ordinal);
         Assert.Null(SensitiveDataRedactor.Redact(null));
     }
