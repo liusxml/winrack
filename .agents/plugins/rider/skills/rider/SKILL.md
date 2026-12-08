@@ -33,7 +33,12 @@ Official reference: [JetBrains Rider MCP Server](https://www.jetbrains.com/help/
 - Prefer `rename_refactoring`, `extract_method`, `extract_interface`, `move_type_to_namespace`, `safe_delete`, and `reformat_file` for semantic refactoring and formatting so edits respect `.editorconfig` and update all solution usages; use Antigravity's native `read_file`/`edit_file`/`write_file` and `run_command` for regular file, text-search, and shell operations (overlapping Rider file/search/terminal tools and unused Database/Unity/Unreal/CMake toolsets are disabled in local `mcp_config.json`).
 
 ### Solution Build, Tests & Run Configurations
-- Use `get_solution_projects`, `build_solution_start` / `build_solution_state`, `findTests`, and `test_run_start` / `test_run_state` to build `WinRack.slnx` and run xUnit v3 tests inside Rider.
+- Prefer the shared `.run/*.run.xml` configurations via `execute_run_configuration` for Release builds, multi-project test gates, and coverage collection (all set `DOTNET_CLI_TELEMETRY_OPTOUT=1` and run cleanly outside the Windows sandbox without shell permission prompts):
+  - `Restore Solution`: `dotnet restore WinRack.slnx`
+  - `Build Release x64`: `dotnet build WinRack.slnx --no-restore -c Release -p:Platform=x64 -m:1 -nr:false -tl:off`
+  - `Test All (Release)`: `dotnet test --solution WinRack.slnx -c Release --no-build --results-directory TestResults`
+  - `Test Core Coverage (Release)`: runs `ChonkyBird.WinRack.Core.Tests` with Cobertura output at `TestResults/Core/coverage/core-coverage.cobertura.xml` (inside gitignored `TestResults/`).
+- You can also use `get_solution_projects`, `build_solution_start` / `build_solution_state`, `findTests`, and `test_run_start` / `test_run_state` to build `WinRack.slnx` and run xUnit v3 tests inside Rider's IDE runner.
 - For launching the WinUI 3 app from Rider (`get_run_configurations` / `execute_run_configuration`), use the Unpackaged launch profile or a `.NET Executable` configuration pointing to `WinRack.App.exe`, since default builds use `WindowsPackageType=None` and do not produce `.build.appxrecipe`.
 
 ### VCS Operations
