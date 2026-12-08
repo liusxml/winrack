@@ -297,7 +297,8 @@ public sealed class WinRackSettingsStore
             current => current with { WindowPlacement = placement },
             recordSnapshot: false,
             sourceSummary: null,
-            cancellationToken);
+            cancellationToken,
+            skipIfPlacementUnchanged: true);
     }
 
     /// <summary>
@@ -345,7 +346,8 @@ public sealed class WinRackSettingsStore
         Func<WinRackSettings, WinRackSettings> mutator,
         bool recordSnapshot,
         string? sourceSummary,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool skipIfPlacementUnchanged = false)
     {
         var lockResult = await _lockManager.AcquireAsync(
             LockDomain.Settings,
@@ -412,6 +414,13 @@ public sealed class WinRackSettingsStore
             }
 
             var updated = NormalizeSettings(mutator(currentSettings));
+            if (skipIfPlacementUnchanged &&
+                existingBytes is not null &&
+                Equals(currentSettings.WindowPlacement, updated.WindowPlacement))
+            {
+                return WinRackResult.Ok(currentSettings);
+            }
+
             var serializedBytes = JsonSerializer.SerializeToUtf8Bytes(updated, IndentedJsonContext.WinRackSettings);
             if (serializedBytes.Length > MaxSettingsFileBytes)
             {

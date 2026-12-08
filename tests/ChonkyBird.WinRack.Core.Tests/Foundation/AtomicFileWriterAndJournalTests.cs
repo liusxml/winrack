@@ -1350,6 +1350,41 @@ public sealed class AtomicFileWriterAndJournalTests
         Assert.Null(recoverEntry.PreviousContent);
     }
 
+    [Fact]
+    public async Task SaveWindowPlacementAsyncSkipsWriteWhenPersistedPlacementIsUnchangedAndRewritesAfterChange()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider(allowCustomHome: true);
+        paths.EnsureDirectoriesExist();
+
+        var lockManager = new FileCrossProcessLockManager(paths, ProcessRole.Gui, sandbox.TimeProvider);
+        var store = new WinRackSettingsStore(paths, lockManager, AtomicFileWriter.Default, timeProvider: sandbox.TimeProvider);
+
+        var placementA = new WindowPlacementRecord(40, 60, 1200, 760, false);
+        Assert.True((await store.SaveWindowPlacementAsync(placementA, ct)).IsSuccess);
+        Assert.True(File.Exists(paths.SettingsFilePath));
+
+        var bytesAfterFirstWrite = await File.ReadAllBytesAsync(paths.SettingsFilePath, ct);
+        Assert.True((await store.SaveWindowPlacementAsync(placementA, ct)).IsSuccess);
+        var bytesAfterNoOpWrite = await File.ReadAllBytesAsync(paths.SettingsFilePath, ct);
+        Assert.Equal(bytesAfterFirstWrite, bytesAfterNoOpWrite);
+
+        var placementB = new WindowPlacementRecord(120, 100, 1440, 900, true);
+        Assert.True((await store.SaveWindowPlacementAsync(placementB, ct)).IsSuccess);
+
+        var loadedAfterChange = await store.LoadAsync(ct);
+        Assert.True(loadedAfterChange.TryGetSuccess(out var updated));
+        Assert.Equal(placementB, updated.Settings.WindowPlacement);
+
+        // Rewriting placementA after external change (e.g. rollback back to placementA) updates again cleanly.
+        await File.WriteAllBytesAsync(paths.SettingsFilePath, bytesAfterFirstWrite, ct);
+        Assert.True((await store.SaveWindowPlacementAsync(placementB, ct)).IsSuccess);
+        var loadedAfterRevert = await store.LoadAsync(ct);
+        Assert.True(loadedAfterRevert.TryGetSuccess(out var reverted));
+        Assert.Equal(placementB, reverted.Settings.WindowPlacement);
+    }
+
     public sealed class StubHklmRollbackHandler : IHklmRegistryRollbackHandler
     {
         public WinRackErrorCode? FailureToReturn { get; set; }

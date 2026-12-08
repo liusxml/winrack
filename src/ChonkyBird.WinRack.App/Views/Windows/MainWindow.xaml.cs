@@ -36,7 +36,6 @@ public sealed partial class MainWindow : Window
 
     private OverlappedPresenter? _presenter;
     private RectInt32? _lastNormalBounds;
-    private WindowPlacementRecord? _lastSavedPlacement;
     private bool _isSyncingNavigation;
     private bool _isCloseConfirmationOpen;
     private bool _isClosingDrainInProgress;
@@ -160,7 +159,6 @@ public sealed partial class MainWindow : Window
         var loaded = Program.InitialSettingsLoadResult ?? _settingsStore.LoadSync();
         if (loaded.TryGetSuccess(out var result) && result.Settings.WindowPlacement is { } saved)
         {
-            _lastSavedPlacement = saved;
             var requested = new RectInt32(
                 saved.X,
                 saved.Y,
@@ -276,22 +274,7 @@ public sealed partial class MainWindow : Window
         {
             ContentFrame.Content = null;
             _watcherController.Stop();
-
-            if (!Equals(placement, _lastSavedPlacement))
-            {
-                using var saveCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
-                try
-                {
-                    await Task.Run(
-                        async () => await _settingsStore.SaveWindowPlacementAsync(placement, saveCts.Token).ConfigureAwait(false),
-                        saveCts.Token).ConfigureAwait(true);
-                    _lastSavedPlacement = placement;
-                }
-                catch (OperationCanceledException)
-                {
-                    // Window closure must never hang beyond the shutdown budget.
-                }
-            }
+            await SaveWindowPlacementBoundedAsync(placement).ConfigureAwait(true);
 
             try
             {
@@ -306,6 +289,37 @@ public sealed partial class MainWindow : Window
         {
             _allowClose = true;
             Close();
+        }
+    }
+
+    private async Task SaveWindowPlacementBoundedAsync(WindowPlacementRecord placement)
+    {
+        var saveCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
+        var saveTask = Task.Run(async () =>
+        {
+            try
+            {
+                await _settingsStore.SaveWindowPlacementAsync(placement, saveCts.Token).ConfigureAwait(false);
+            }
+            finally
+            {
+                saveCts.Dispose();
+            }
+        });
+
+        _ = saveTask.ContinueWith(
+            static t => _ = t.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+
+        try
+        {
+            await saveTask.WaitAsync(TimeSpan.FromMilliseconds(250)).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
+        {
+            // Abandon the bounded placement write cleanly so slow storage cannot stall window closure.
         }
     }
 
