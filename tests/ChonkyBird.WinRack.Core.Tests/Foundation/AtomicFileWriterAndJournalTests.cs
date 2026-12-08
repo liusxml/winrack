@@ -1146,15 +1146,16 @@ public sealed class AtomicFileWriterAndJournalTests
         var probeFile = Assert.Single(Directory.GetFiles(paths.SnapshotsDirectory, "*-size-probe01.json", SearchOption.TopDirectoryOnly));
         var baseByteCount = new FileInfo(probeFile).Length;
 
-        // Adding (8 MiB - baseByteCount - 10) chars to PreviousContent keeps raw JSON 9 bytes below 8 MiB,
-        // while reserving the 64-char PostChangeHash placeholder (+62 bytes) pushes it above 8 MiB.
-        var paddingLength = (8 * 1024 * 1024) - (int)baseByteCount - 9;
+        // Adding paddingLength - 1 chars to PreviousContent keeps raw JSON below 8 MiB for both null and "",
+        // while reserving the 64-char PostChangeHash placeholder pushes both serialized snapshots above 8 MiB.
+        var paddingLength = (8 * 1024 * 1024) - (int)baseByteCount - 20;
         var nearLimitContent = new string('x', paddingLength);
+        Assert.True(baseByteCount + nearLimitContent.Length - 1 <= 8 * 1024 * 1024);
         sandbox.TimeProvider.Advance(TimeSpan.FromSeconds(1));
 
         var rejected = await journal.RecordSnapshotAsync(
             ChangeTrigger.Settings,
-            "Oversized after reserve",
+            "Sizing probe snapshot",
             [
                 new ChangeSnapshotEntry(
                     SnapshotTargetKind.JsonFile,
@@ -1174,7 +1175,7 @@ public sealed class AtomicFileWriterAndJournalTests
 
         var rejectedEmptyPostHash = await journal.RecordSnapshotAsync(
             ChangeTrigger.Settings,
-            "Oversized after empty hash reserve",
+            "Sizing probe snapshot",
             [
                 new ChangeSnapshotEntry(
                     SnapshotTargetKind.JsonFile,
