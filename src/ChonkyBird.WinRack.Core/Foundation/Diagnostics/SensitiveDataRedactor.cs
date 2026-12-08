@@ -125,7 +125,8 @@ public static partial class SensitiveDataRedactor
                 break;
             }
 
-            var rawKey = match.Groups["key"].Value;
+            var keyGroup = match.Groups["key"];
+            var rawKey = keyGroup.Value;
             if (TryDecodeJsonString(rawKey, out var decodedKey) && s_secretKeyNames.Contains(decodedKey))
             {
                 builder ??= new StringBuilder(input.Length);
@@ -138,8 +139,8 @@ public static partial class SensitiveDataRedactor
             }
             else
             {
-                // Advance only past the opening quote so malformed/mixed text cannot hide a later secret key.
-                searchIndex = match.Index + 1;
+                // Advance past the matched key and its closing quote so escaped keys are scanned once without hiding trailing malformed properties.
+                searchIndex = keyGroup.Index + keyGroup.Length + 1;
             }
         }
 

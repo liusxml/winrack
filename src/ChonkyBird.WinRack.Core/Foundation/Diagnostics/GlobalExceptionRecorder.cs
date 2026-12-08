@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 
 namespace ChonkyBird.WinRack.Core.Foundation.Diagnostics;
@@ -127,7 +128,16 @@ public sealed class GlobalExceptionRecorder
             CultureInfo.InvariantCulture,
             $"{nowUtc:yyyy-MM-ddTHH:mm:ss.fffZ} [CRIT] [{context}] [Role={_role}] [PID={Environment.ProcessId}] {formattedException}");
 
-        return SensitiveDataRedactor.Redact(raw);
+        try
+        {
+            return SensitiveDataRedactor.Redact(raw);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"{nowUtc:yyyy-MM-ddTHH:mm:ss.fffZ} [CRIT] [{context}] [Role={_role}] [PID={Environment.ProcessId}] {exceptionType}: <redaction timed out>");
+        }
     }
 
     private bool TryAppendPrimary(string filePath, byte[] payloadBytes)
