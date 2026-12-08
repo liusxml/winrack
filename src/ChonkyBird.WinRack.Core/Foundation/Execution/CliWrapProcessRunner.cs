@@ -5,16 +5,17 @@ using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Interop;
 using CliWrap;
-using CliWrap.EventStream;
 
 namespace ChonkyBird.WinRack.Core.Foundation.Execution;
 
 /// <summary>
-/// Executes child processes via <c>CliWrap</c> with Win32 Job Object process-tree cleanup,
-/// closed <c>stdin</c> by default, bounded output capture, and long PowerShell <c>stdin</c> fallback.
+/// Executes child processes via <c>CliWrap</c> with bounded chunked stream decoding, Win32 Job Object
+/// process-tree cleanup, closed <c>stdin</c> by default, and multiline PowerShell <c>stdin</c> fallback.
 /// </summary>
 public sealed class CliWrapProcessRunner : IProcessRunner
 {
+    private const int StreamReadBufferBytes = 4_096;
+    private const int MaxStreamingLineChars = 16 * 1024;
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
     private readonly IFreshEnvironmentProvider _freshEnvironmentProvider;
@@ -55,14 +56,7 @@ public sealed class CliWrapProcessRunner : IProcessRunner
                 "Process execution was cancelled before launch.");
         }
 
-        var (effectiveArguments, effectiveStdinText) = ResolveArgumentsAndStdin(request);
-        var command = BuildCliWrapCommand(request, effectiveArguments, effectiveStdinText);
-
-        var stdoutEncoding = request.StandardOutputEncoding ?? Utf8NoBom;
-        var stderrEncoding = request.StandardErrorEncoding ?? Utf8NoBom;
-
         var startTimestamp = Stopwatch.GetTimestamp();
-        using var jobObject = new Win32JobObject();
         using var timeoutCts = request.Timeout is { } timeout
             ? new CancellationTokenSource(timeout, _timeProvider)
             : null;
@@ -70,47 +64,57 @@ public sealed class CliWrapProcessRunner : IProcessRunner
             ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token)
             : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 
-        using var jobTerminationRegistration = linkedCts.Token.Register(() => jobObject.Terminate(1));
-
+        var outputSync = new Lock();
+        var captureState = new OutputCaptureState(request.MaxCapturedOutputChars);
         var stdoutBuilder = new StringBuilder();
         var stderrBuilder = new StringBuilder();
-        var remainingBudget = request.MaxCapturedOutputChars;
-        var outputTruncated = false;
 
         try
         {
-            var exitCode = 0;
+            var (effectiveArguments, effectiveStdinText) = ResolveArgumentsAndStdin(request);
+            var stdoutTarget = PipeTarget.Create((stream, ct) => ReadPipeStreamAsync(
+                stream,
+                request.StandardOutputEncoding ?? Utf8NoBom,
+                isStandardError: false,
+                stdoutBuilder,
+                outputSync,
+                request.OnOutputLine,
+                captureState,
+                ct));
+            var stderrTarget = PipeTarget.Create((stream, ct) => ReadPipeStreamAsync(
+                stream,
+                request.StandardErrorEncoding ?? Utf8NoBom,
+                isStandardError: true,
+                stderrBuilder,
+                outputSync,
+                request.OnOutputLine,
+                captureState,
+                ct));
 
-            await foreach (var cmdEvent in command
-                .ListenAsync(stdoutEncoding, stderrEncoding, linkedCts.Token, CancellationToken.None)
-                .ConfigureAwait(false))
+            var command = BuildCliWrapCommand(request, effectiveArguments, effectiveStdinText)
+                .WithStandardOutputPipe(stdoutTarget)
+                .WithStandardErrorPipe(stderrTarget);
+
+            using var jobObject = new Win32JobObject();
+            var commandTask = command.ExecuteAsync(linkedCts.Token, CancellationToken.None);
+            var childProcessId = commandTask.ProcessId;
+            var assignedToJob = jobObject.TryAssignProcess(childProcessId);
+
+            using var jobTerminationRegistration = linkedCts.Token.Register(() =>
             {
-                switch (cmdEvent)
+                if (!jobObject.Terminate(1) || !assignedToJob)
                 {
-                    case StartedCommandEvent started:
-                        jobObject.TryAssignProcess(started.ProcessId);
-                        if (linkedCts.IsCancellationRequested)
-                        {
-                            jobObject.Terminate(1);
-                        }
-
-                        break;
-
-                    case StandardOutputCommandEvent stdOut:
-                        request.OnOutputLine?.Invoke(new ProcessOutputLine(stdOut.Text, IsStandardError: false));
-                        AppendBoundedLine(stdoutBuilder, stdOut.Text, ref remainingBudget, ref outputTruncated);
-                        break;
-
-                    case StandardErrorCommandEvent stdErr:
-                        request.OnOutputLine?.Invoke(new ProcessOutputLine(stdErr.Text, IsStandardError: true));
-                        AppendBoundedLine(stderrBuilder, stdErr.Text, ref remainingBudget, ref outputTruncated);
-                        break;
-
-                    case ExitedCommandEvent exited:
-                        exitCode = exited.ExitCode;
-                        break;
+                    TryKillProcessTreeById(childProcessId);
                 }
+            });
+
+            if (linkedCts.IsCancellationRequested && (!jobObject.Terminate(1) || !assignedToJob))
+            {
+                TryKillProcessTreeById(childProcessId);
             }
+
+            var commandResult = await commandTask.ConfigureAwait(false);
+            var exitCode = commandResult.ExitCode;
 
             if (cancellationToken.IsCancellationRequested)
             {
@@ -122,12 +126,15 @@ public sealed class CliWrapProcessRunner : IProcessRunner
                 return BuildTimeoutFailure(request.Timeout!.Value);
             }
 
-            return WinRackResult.Ok(new ProcessExecutionResult(
-                exitCode,
-                stdoutBuilder.ToString(),
-                stderrBuilder.ToString(),
-                Stopwatch.GetElapsedTime(startTimestamp),
-                outputTruncated));
+            lock (outputSync)
+            {
+                return WinRackResult.Ok(new ProcessExecutionResult(
+                    exitCode,
+                    stdoutBuilder.ToString(),
+                    stderrBuilder.ToString(),
+                    Stopwatch.GetElapsedTime(startTimestamp),
+                    captureState.OutputTruncated));
+            }
         }
         catch (OperationCanceledException)
         {
@@ -148,6 +155,177 @@ public sealed class CliWrapProcessRunner : IProcessRunner
             return WinRackResult.Fail<ProcessExecutionResult>(
                 WinRackErrorCode.GeneralError,
                 SensitiveDataRedactor.Redact(ex.Message));
+        }
+    }
+
+    private static async Task ReadPipeStreamAsync(
+        Stream stream,
+        Encoding encoding,
+        bool isStandardError,
+        StringBuilder targetBuilder,
+        Lock outputSync,
+        Action<ProcessOutputLine>? onOutputLine,
+        OutputCaptureState captureState,
+        CancellationToken cancellationToken)
+    {
+        var byteBuffer = new byte[StreamReadBufferBytes];
+        var decoder = encoding.GetDecoder();
+        var charBuffer = new char[encoding.GetMaxCharCount(StreamReadBufferBytes) + 4];
+        var partialLine = new StringBuilder();
+        var lineOverflowed = false;
+
+        while (true)
+        {
+            var bytesRead = await stream.ReadAsync(byteBuffer, cancellationToken).ConfigureAwait(false);
+            if (bytesRead == 0)
+            {
+                var flushedCount = decoder.GetChars([], 0, 0, charBuffer, 0, flush: true);
+                if (flushedCount > 0)
+                {
+                    ConsumeDecodedChars(
+                        charBuffer.AsSpan(0, flushedCount),
+                        partialLine,
+                        ref lineOverflowed,
+                        isStandardError,
+                        targetBuilder,
+                        outputSync,
+                        onOutputLine,
+                        captureState);
+                }
+
+                if (partialLine.Length > 0 && !lineOverflowed)
+                {
+                    EmitLine(partialLine.ToString(), isStandardError, targetBuilder, outputSync, onOutputLine, captureState);
+                }
+
+                break;
+            }
+
+            var charsRead = decoder.GetChars(byteBuffer, 0, bytesRead, charBuffer, 0, flush: false);
+            if (charsRead > 0)
+            {
+                ConsumeDecodedChars(
+                    charBuffer.AsSpan(0, charsRead),
+                    partialLine,
+                    ref lineOverflowed,
+                    isStandardError,
+                    targetBuilder,
+                    outputSync,
+                    onOutputLine,
+                    captureState);
+            }
+        }
+    }
+
+    private static void ConsumeDecodedChars(
+        ReadOnlySpan<char> chars,
+        StringBuilder partialLine,
+        ref bool lineOverflowed,
+        bool isStandardError,
+        StringBuilder targetBuilder,
+        Lock outputSync,
+        Action<ProcessOutputLine>? onOutputLine,
+        OutputCaptureState captureState)
+    {
+        var index = 0;
+        while (index < chars.Length)
+        {
+            if (lineOverflowed)
+            {
+                var nextNewline = chars[index..].IndexOf('\n');
+                if (nextNewline < 0)
+                {
+                    captureState.MarkTruncated();
+                    return;
+                }
+
+                lineOverflowed = false;
+                index += nextNewline + 1;
+                continue;
+            }
+
+            var remaining = chars[index..];
+            var newlineOffset = remaining.IndexOf('\n');
+            if (newlineOffset >= 0)
+            {
+                var sliceBeforeNewline = remaining[..newlineOffset];
+                var appendCount = Math.Min(sliceBeforeNewline.Length, MaxStreamingLineChars - partialLine.Length);
+                partialLine.Append(sliceBeforeNewline[..appendCount]);
+
+                if (partialLine.Length > 0 && partialLine[^1] == '\r')
+                {
+                    partialLine.Length--;
+                }
+
+                if (appendCount < sliceBeforeNewline.Length)
+                {
+                    captureState.MarkTruncated();
+                }
+
+                var completedLine = partialLine.ToString();
+                partialLine.Clear();
+                EmitLine(completedLine, isStandardError, targetBuilder, outputSync, onOutputLine, captureState);
+                index += newlineOffset + 1;
+                continue;
+            }
+
+            var room = MaxStreamingLineChars - partialLine.Length;
+            if (remaining.Length <= room)
+            {
+                partialLine.Append(remaining);
+                return;
+            }
+
+            partialLine.Append(remaining[..room]);
+            var overflowLine = partialLine.ToString();
+            partialLine.Clear();
+            lineOverflowed = true;
+            captureState.MarkTruncated();
+            EmitLine(overflowLine, isStandardError, targetBuilder, outputSync, onOutputLine, captureState);
+            index += room;
+        }
+    }
+
+    private static void EmitLine(
+        string line,
+        bool isStandardError,
+        StringBuilder targetBuilder,
+        Lock outputSync,
+        Action<ProcessOutputLine>? onOutputLine,
+        OutputCaptureState captureState)
+    {
+        lock (outputSync)
+        {
+            onOutputLine?.Invoke(new ProcessOutputLine(line, isStandardError));
+            var remainingBudget = captureState.RemainingBudget;
+            var truncated = captureState.OutputTruncated;
+            AppendBoundedLine(targetBuilder, line, ref remainingBudget, ref truncated);
+            captureState.RemainingBudget = remainingBudget;
+            if (truncated)
+            {
+                captureState.MarkTruncated();
+            }
+        }
+    }
+
+    private static void TryKillProcessTreeById(int processId)
+    {
+        if (processId <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
+        {
+            // Process already exited before tree cleanup ran.
         }
     }
 
@@ -178,10 +356,16 @@ public sealed class CliWrapProcessRunner : IProcessRunner
 
         if (request.AdditionalEnvironmentVariables is { Count: > 0 } extra)
         {
-            envOverrides ??= new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            foreach (var entry in extra)
+            if (envOverrides is null)
             {
-                envOverrides[entry.Key] = entry.Value;
+                envOverrides = new Dictionary<string, string?>(extra, StringComparer.OrdinalIgnoreCase);
+            }
+            else
+            {
+                foreach (var entry in extra)
+                {
+                    envOverrides[entry.Key] = entry.Value;
+                }
             }
         }
 
@@ -280,9 +464,9 @@ public sealed class CliWrapProcessRunner : IProcessRunner
         }
 
         rewrittenArgs.Add("-Command");
-        rewrittenArgs.Add("-");
+        rewrittenArgs.Add("& ([scriptblock]::Create([Console]::In.ReadToEnd()))");
 
-        return (rewrittenArgs, $"{script}\r\n");
+        return (rewrittenArgs, script);
     }
 
     private static WinRackFailure? ValidateRequest(ProcessExecutionRequest request)
@@ -356,4 +540,15 @@ public sealed class CliWrapProcessRunner : IProcessRunner
         => WinRackResult.Fail<ProcessExecutionResult>(
             WinRackErrorCode.Cancelled,
             "Process execution was cancelled.");
+
+    private sealed class OutputCaptureState(int initialBudget)
+    {
+        private int _outputTruncated;
+
+        public int RemainingBudget { get; set; } = initialBudget;
+
+        public bool OutputTruncated => Volatile.Read(ref _outputTruncated) != 0;
+
+        public void MarkTruncated() => Interlocked.Exchange(ref _outputTruncated, 1);
+    }
 }

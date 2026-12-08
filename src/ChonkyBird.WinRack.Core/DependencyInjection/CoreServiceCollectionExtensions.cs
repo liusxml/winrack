@@ -85,7 +85,8 @@ public static class CoreServiceCollectionExtensions
         services.TryAddSingleton(sp => new GlobalExceptionRecorder(
             sp.GetRequiredService<IWinRackPathProvider>(),
             processRole,
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            fallbackErrorWriter: Console.Error));
 
         services.TryAddSingleton<IManualUpdateChecker>(sp => new GitHubReleaseUpdateChecker(
             timeProvider: sp.GetRequiredService<TimeProvider>()));

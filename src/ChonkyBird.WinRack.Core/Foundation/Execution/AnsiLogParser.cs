@@ -68,8 +68,19 @@ public static partial class AnsiLogParser
             return string.Empty;
         }
 
-        var normalized = NormalizeCarriageReturnOverwrites(input);
-        return AllEscapeSequencesRegex().Replace(normalized, string.Empty);
+        var segments = ParseSegments(input);
+        if (segments.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var builder = new StringBuilder();
+        foreach (var segment in segments)
+        {
+            builder.Append(segment.Text);
+        }
+
+        return builder.ToString();
     }
 
     /// <summary>
@@ -86,17 +97,65 @@ public static partial class AnsiLogParser
             return [];
         }
 
-        var normalized = NormalizeCarriageReturnOverwrites(input);
-        var segments = new List<AnsiTextSegment>();
+        var unixText = input.Replace("\r\n", "\n", StringComparison.Ordinal);
+        var lines = unixText.Split('\n');
+        var result = new List<AnsiTextSegment>();
         var currentTone = AnsiTextTone.Default;
         var currentBold = false;
+
+        for (var lineIndex = 0; lineIndex < lines.Length; lineIndex++)
+        {
+            if (lineIndex > 0)
+            {
+                AppendSegment(result, "\n", currentTone, currentBold);
+            }
+
+            var line = lines[lineIndex];
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            var fragments = line.Split('\r');
+            var activeLineSegments = new List<AnsiTextSegment>();
+
+            foreach (var fragment in fragments)
+            {
+                if (fragment.Length == 0)
+                {
+                    continue;
+                }
+
+                var fragmentSegments = new List<AnsiTextSegment>();
+                ParseFragmentWithSgrState(fragment, fragmentSegments, ref currentTone, ref currentBold);
+                if (fragmentSegments.Count > 0)
+                {
+                    activeLineSegments = fragmentSegments;
+                }
+            }
+
+            foreach (var segment in activeLineSegments)
+            {
+                AppendSegment(result, segment.Text, segment.Tone, segment.IsBold);
+            }
+        }
+
+        return result;
+    }
+
+    private static void ParseFragmentWithSgrState(
+        string fragment,
+        List<AnsiTextSegment> targetSegments,
+        ref AnsiTextTone currentTone,
+        ref bool currentBold)
+    {
         var lastIndex = 0;
 
-        foreach (Match match in AllEscapeSequencesRegex().Matches(normalized))
+        foreach (Match match in AllEscapeSequencesRegex().Matches(fragment))
         {
             if (match.Index > lastIndex)
             {
-                AppendSegment(segments, normalized[lastIndex..match.Index], currentTone, currentBold);
+                AppendSegment(targetSegments, fragment[lastIndex..match.Index], currentTone, currentBold);
             }
 
             if (TryParseSgrParameters(match.ValueSpan, out var parameters))
@@ -107,59 +166,10 @@ public static partial class AnsiLogParser
             lastIndex = match.Index + match.Length;
         }
 
-        if (lastIndex < normalized.Length)
+        if (lastIndex < fragment.Length)
         {
-            AppendSegment(segments, normalized[lastIndex..], currentTone, currentBold);
+            AppendSegment(targetSegments, fragment[lastIndex..], currentTone, currentBold);
         }
-
-        return segments;
-    }
-
-    private static string NormalizeCarriageReturnOverwrites(string input)
-    {
-        if (!input.Contains('\r', StringComparison.Ordinal))
-        {
-            return input;
-        }
-
-        var unixLines = input.Replace("\r\n", "\n", StringComparison.Ordinal);
-        if (!unixLines.Contains('\r', StringComparison.Ordinal))
-        {
-            return unixLines;
-        }
-
-        var lines = unixLines.Split('\n');
-        var builder = new StringBuilder(unixLines.Length);
-
-        for (var i = 0; i < lines.Length; i++)
-        {
-            if (i > 0)
-            {
-                builder.Append('\n');
-            }
-
-            var line = lines[i];
-            if (!line.Contains('\r', StringComparison.Ordinal))
-            {
-                builder.Append(line);
-                continue;
-            }
-
-            var parts = line.Split('\r');
-            var latestNonEmpty = string.Empty;
-            for (var p = parts.Length - 1; p >= 0; p--)
-            {
-                if (parts[p].Length > 0)
-                {
-                    latestNonEmpty = parts[p];
-                    break;
-                }
-            }
-
-            builder.Append(latestNonEmpty);
-        }
-
-        return builder.ToString();
     }
 
     private static bool TryParseSgrParameters(ReadOnlySpan<char> sequence, out ReadOnlySpan<char> parameters)
@@ -318,6 +328,6 @@ public static partial class AnsiLogParser
         segments.Add(new AnsiTextSegment(text, tone, isBold));
     }
 
-    [GeneratedRegex(@"\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\)|[@-Z\\-_])", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\)|[ -/]+[0-~]|[@-Z\\-_])", RegexOptions.CultureInvariant)]
     private static partial Regex AllEscapeSequencesRegex();
 }

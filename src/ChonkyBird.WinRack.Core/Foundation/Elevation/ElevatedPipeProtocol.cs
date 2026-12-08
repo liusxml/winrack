@@ -197,6 +197,25 @@ public static class ElevatedPipeProtocol
     }
 
     /// <summary>
+    /// Creates an asynchronous client pipe requesting only <see cref="PipeAccessRights.ReadWrite"/> and
+    /// <see cref="PipeAccessRights.Synchronize"/> so Over-The-Shoulder administrators match the server ACE.
+    /// </summary>
+    /// <param name="pipeName">Target pipe instance name.</param>
+    /// <returns>Configured <see cref="NamedPipeClientStream"/>.</returns>
+    public static NamedPipeClientStream CreateClientPipe(string pipeName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pipeName);
+
+        return new NamedPipeClientStream(
+            ".",
+            pipeName,
+            PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize,
+            PipeOptions.Asynchronous,
+            TokenImpersonationLevel.None,
+            HandleInheritability.None);
+    }
+
+    /// <summary>
     /// Creates a one-time <c>.tok</c> file atomically with restricted ACLs directly upon creation and flushes to disk.
     /// </summary>
     /// <param name="directory">Directory in which the token file is created.</param>
@@ -215,22 +234,31 @@ public static class ElevatedPipeProtocol
         var fileInfo = new FileInfo(tokenPath);
         var security = CreateRestrictedFileSecurity();
 
-        using var stream = fileInfo.Create(
-            FileMode.CreateNew,
-            FileSystemRights.FullControl,
-            FileShare.None,
-            4096,
-            FileOptions.None,
-            security);
-        var bytes = Utf8NoBom.GetBytes(tokenHex);
-        stream.Write(bytes);
-        stream.Flush(flushToDisk: true);
-
-        return tokenPath;
+        var fileCreated = false;
+        try
+        {
+            using var stream = fileInfo.Create(
+                FileMode.CreateNew,
+                FileSystemRights.FullControl,
+                FileShare.None,
+                4096,
+                FileOptions.None,
+                security);
+            fileCreated = true;
+            var bytes = Utf8NoBom.GetBytes(tokenHex);
+            stream.Write(bytes);
+            stream.Flush(flushToDisk: true);
+            return tokenPath;
+        }
+        catch when (fileCreated)
+        {
+            TryDeleteTokenFile(tokenPath);
+            throw;
+        }
     }
 
     /// <summary>
-    /// Reads a one-time <c>.tok</c> file and guarantees immediate deletion in a <see langword="finally"/> block.
+    /// Reads a one-time <c>.tok</c> file exclusively and deletes it cleanly before returning success.
     /// </summary>
     /// <param name="tokenFilePath">Full path to the <c>.tok</c> file.</param>
     /// <returns>Trimmed token string or a structured error.</returns>
@@ -240,15 +268,20 @@ public static class ElevatedPipeProtocol
 
         try
         {
-            var info = new FileInfo(tokenFilePath);
-            if (!info.Exists || info.Length == 0 || info.Length > MaxTokenFileBytes)
+            byte[] bytes;
+            using (var stream = new FileStream(tokenFilePath, FileMode.Open, FileAccess.Read, FileShare.None))
             {
-                return WinRackResult.Fail<string>(
-                    WinRackErrorCode.ElevationDenied,
-                    "Elevation token file is missing, empty, or exceeds size bounds.");
+                if (stream.Length <= 0 || stream.Length > MaxTokenFileBytes)
+                {
+                    return WinRackResult.Fail<string>(
+                        WinRackErrorCode.ElevationDenied,
+                        "Elevation token file is missing, empty, or exceeds size bounds.");
+                }
+
+                bytes = new byte[checked((int)stream.Length)];
+                stream.ReadExactly(bytes);
             }
 
-            var bytes = File.ReadAllBytes(tokenFilePath);
             var token = Utf8NoBom.GetString(bytes).Trim();
             if (!FixedTimeEqualsTokenHex(token, token))
             {
@@ -257,6 +290,7 @@ public static class ElevatedPipeProtocol
                     "Elevation token file contents failed validation.");
             }
 
+            File.Delete(tokenFilePath);
             return WinRackResult.Ok(token);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException)

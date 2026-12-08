@@ -241,13 +241,28 @@ public sealed class ProcessRunnerAndEnvTests
             TestContext.Current.CancellationToken);
         Assert.True(boundaryTruncResult.TryGetSuccess(out var boundaryTrunc));
         Assert.True(boundaryTrunc.OutputTruncated);
+
+        // Huge single-line output without newlines must be bounded strictly below MaxStreamingLineChars and MaxCapturedOutputChars.
+        var noNewlineHugeResult = await runner.RunAsync(
+            new ProcessExecutionRequest
+            {
+                FilePath = "powershell.exe",
+                Arguments = ["-NoProfile", "-NonInteractive", "-Command", "[Console]::Out.Write(('x' * 40000))"],
+                MaxCapturedOutputChars = 64,
+                UseFreshEnvironment = false,
+            },
+            TestContext.Current.CancellationToken);
+        Assert.True(noNewlineHugeResult.TryGetSuccess(out var noNewlineHuge));
+        Assert.Equal(0, noNewlineHuge.ExitCode);
+        Assert.True(noNewlineHuge.OutputTruncated);
+        Assert.InRange(noNewlineHuge.StandardOutput.Length, 1, 64);
     }
 
     [Fact]
     public async Task CliWrapProcessRunnerUsesStdinFallbackForLongPowerShellCommands()
     {
         var runner = new CliWrapProcessRunner(new Win32FreshEnvironmentProvider());
-        var longScript = $"{new string('#', 8500)}\nWrite-Output 'LONG_PS_OK'";
+        var longScript = $"{new string('#', 8500)}\nif ($true) {{\n  $msg = 'LONG_PS_MULTILINE_OK'\n  Write-Output $msg\n}}";
 
         var result = await runner.RunAsync(
             new ProcessExecutionRequest
@@ -262,7 +277,7 @@ public sealed class ProcessRunnerAndEnvTests
 
         Assert.True(result.TryGetSuccess(out var execution));
         Assert.Equal(0, execution.ExitCode);
-        Assert.Equal("LONG_PS_OK", execution.StandardOutput.Trim());
+        Assert.Equal("LONG_PS_MULTILINE_OK", execution.StandardOutput.Trim());
 
         // Non-PowerShell executables bypass stdin fallback even when exceeding threshold.
         var nonPs = await runner.RunAsync(
@@ -446,6 +461,15 @@ public sealed class ProcessRunnerAndEnvTests
         Assert.Contains(segments, s => s.Text == "bold " && s.Tone == AnsiTextTone.Info && s.IsBold);
         Assert.Contains(segments, s => s.Text == "plain x256 xrgb " && s.Tone == AnsiTextTone.Info && !s.IsBold);
         Assert.Contains(segments, s => s.Text == "purple reset tail" && s.Tone == AnsiTextTone.Default && !s.IsBold);
+
+        // SGR state must persist across \r progress overwrites, control-only trailing \r preserves text, and ESC(B is stripped.
+        var overwriteSegments = AnsiLogParser.ParseSegments("\x1B[31mworking\rfailed");
+        var overwriteSegment = Assert.Single(overwriteSegments);
+        Assert.Equal("failed", overwriteSegment.Text);
+        Assert.Equal(AnsiTextTone.Error, overwriteSegment.Tone);
+
+        Assert.Equal("Done", AnsiLogParser.StripAnsi("Done\r\x1B[0m"));
+        Assert.Equal("ab", AnsiLogParser.StripAnsi("a\x1B(Bb"));
     }
 
     [Fact]

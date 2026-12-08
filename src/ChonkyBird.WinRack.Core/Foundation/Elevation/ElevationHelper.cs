@@ -3,10 +3,12 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO.Pipes;
 using System.Security;
+using System.Text;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Execution;
 using ChonkyBird.WinRack.Core.Foundation.Interop;
+using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using Microsoft.Win32;
 
@@ -162,20 +164,28 @@ public sealed class WindowsElevatedActionExecutor : IElevatedActionExecutor
 
     private readonly IProcessRunner _processRunner;
     private readonly Action<string, string, int> _hklmDwordWriter;
+    private readonly Action<string, string> _hklmValueDeleter;
+    private readonly Func<string, bool>? _defenderTargetValidator;
 
     /// <summary>
     /// Initializes a new <see cref="WindowsElevatedActionExecutor"/>.
     /// </summary>
     /// <param name="processRunner">Process runner used for <c>Add-MpPreference</c> execution.</param>
     /// <param name="hklmDwordWriter">Optional test hook overriding <c>HKLM</c> Registry <c>DWord</c> writes.</param>
+    /// <param name="hklmValueDeleter">Optional test hook overriding <c>HKLM</c> Registry value deletions.</param>
+    /// <param name="defenderTargetValidator">Optional validator restricting Defender exclusions to a confirmed Scoop root.</param>
     public WindowsElevatedActionExecutor(
         IProcessRunner processRunner,
-        Action<string, string, int>? hklmDwordWriter = null)
+        Action<string, string, int>? hklmDwordWriter = null,
+        Action<string, string>? hklmValueDeleter = null,
+        Func<string, bool>? defenderTargetValidator = null)
     {
         ArgumentNullException.ThrowIfNull(processRunner);
 
         _processRunner = processRunner;
         _hklmDwordWriter = hklmDwordWriter ?? WriteHklmDword;
+        _hklmValueDeleter = hklmValueDeleter ?? DeleteHklmValue;
+        _defenderTargetValidator = defenderTargetValidator;
     }
 
     /// <inheritdoc />
@@ -185,7 +195,7 @@ public sealed class WindowsElevatedActionExecutor : IElevatedActionExecutor
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var validationFailure = ElevationHelper.ValidateRequest(request);
+        var validationFailure = ElevationHelper.ValidateRequest(request, _defenderTargetValidator);
         if (validationFailure is not null)
         {
             return WinRackResult.Fail(validationFailure.Value.Code, validationFailure.Value.Detail);
@@ -194,10 +204,14 @@ public sealed class WindowsElevatedActionExecutor : IElevatedActionExecutor
         switch (request.Kind)
         {
             case ElevatedActionKind.SetLongPaths:
-                return TryWriteDword(FileSystemSubKey, "LongPathsEnabled", request.Enabled == true ? 1 : 0);
+                return request.DeleteValue
+                    ? TryExecuteHklmMutation(() => _hklmValueDeleter(FileSystemSubKey, "LongPathsEnabled"))
+                    : TryExecuteHklmMutation(() => _hklmDwordWriter(FileSystemSubKey, "LongPathsEnabled", request.Enabled == true ? 1 : 0));
 
             case ElevatedActionKind.SetDeveloperMode:
-                return TryWriteDword(AppModelUnlockSubKey, "AllowDevelopmentWithoutDevLicense", request.Enabled == true ? 1 : 0);
+                return request.DeleteValue
+                    ? TryExecuteHklmMutation(() => _hklmValueDeleter(AppModelUnlockSubKey, "AllowDevelopmentWithoutDevLicense"))
+                    : TryExecuteHklmMutation(() => _hklmDwordWriter(AppModelUnlockSubKey, "AllowDevelopmentWithoutDevLicense", request.Enabled == true ? 1 : 0));
 
             case ElevatedActionKind.AddDefenderExclusion:
                 var fullPath = Path.GetFullPath(request.TargetPath!);
@@ -212,6 +226,7 @@ public sealed class WindowsElevatedActionExecutor : IElevatedActionExecutor
                             "-Command",
                             "Add-MpPreference -ExclusionPath $env:WINRACK_DEFENDER_EXCLUSION_PATH",
                         ],
+                        Timeout = ProcessExecutionRequest.DefaultShortProbeTimeout,
                         UseFreshEnvironment = true,
                         AdditionalEnvironmentVariables = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
                         {
@@ -243,11 +258,11 @@ public sealed class WindowsElevatedActionExecutor : IElevatedActionExecutor
         }
     }
 
-    private WinRackResult TryWriteDword(string subKey, string valueName, int value)
+    private static WinRackResult TryExecuteHklmMutation(Action mutation)
     {
         try
         {
-            _hklmDwordWriter(subKey, valueName, value);
+            mutation();
             return WinRackResult.Ok();
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or SecurityException or IOException)
@@ -265,6 +280,12 @@ public sealed class WindowsElevatedActionExecutor : IElevatedActionExecutor
             ?? throw new IOException($"Failed to open or create HKLM\\{subKey}.");
         key.SetValue(valueName, value, RegistryValueKind.DWord);
     }
+
+    private static void DeleteHklmValue(string subKey, string valueName)
+    {
+        using var key = Registry.LocalMachine.OpenSubKey(subKey, writable: true);
+        key?.DeleteValue(valueName, throwOnMissingValue: false);
+    }
 }
 
 /// <summary>
@@ -272,11 +293,23 @@ public sealed class WindowsElevatedActionExecutor : IElevatedActionExecutor
 /// </summary>
 public sealed class ElevationHelper : IElevationHelper
 {
+    private const int MaxWorkerDetailUtf8Bytes = 16_384;
+    private static readonly TimeSpan WorkerExecutionHeadroom = TimeSpan.FromSeconds(5);
+    private static readonly Environment.SpecialFolder[] BlockedSystemFolders =
+    [
+        Environment.SpecialFolder.Windows,
+        Environment.SpecialFolder.System,
+        Environment.SpecialFolder.ProgramFiles,
+        Environment.SpecialFolder.ProgramFilesX86,
+        Environment.SpecialFolder.CommonApplicationData,
+    ];
+
     private readonly IElevatedWorkerLauncher _workerLauncher;
     private readonly TimeProvider _timeProvider;
     private readonly TimeSpan _ioTimeout;
     private readonly string? _workerExecutablePath;
     private readonly string _tokenDirectory;
+    private readonly Func<string, bool>? _defenderTargetValidator;
 
     /// <summary>
     /// Initializes a new <see cref="ElevationHelper"/>.
@@ -286,12 +319,14 @@ public sealed class ElevationHelper : IElevationHelper
     /// <param name="ioTimeout">Optional pipe connect/frame timeout; defaults to <see cref="ElevatedPipeProtocol.DefaultIoTimeout"/>.</param>
     /// <param name="workerExecutablePath">Optional override for the worker executable path; defaults to <see cref="Environment.ProcessPath"/>.</param>
     /// <param name="tokenDirectory">Optional directory for <c>.tok</c> files; defaults to <see cref="Path.GetTempPath"/>.</param>
+    /// <param name="defenderTargetValidator">Optional validator restricting Defender exclusions to a confirmed Scoop root.</param>
     public ElevationHelper(
         IElevatedWorkerLauncher? workerLauncher = null,
         TimeProvider? timeProvider = null,
         TimeSpan? ioTimeout = null,
         string? workerExecutablePath = null,
-        string? tokenDirectory = null)
+        string? tokenDirectory = null,
+        Func<string, bool>? defenderTargetValidator = null)
     {
         var effectiveTimeout = ioTimeout ?? ElevatedPipeProtocol.DefaultIoTimeout;
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(effectiveTimeout, TimeSpan.Zero);
@@ -303,14 +338,18 @@ public sealed class ElevationHelper : IElevationHelper
         _tokenDirectory = string.IsNullOrWhiteSpace(tokenDirectory)
             ? Path.GetTempPath()
             : Path.GetFullPath(tokenDirectory);
+        _defenderTargetValidator = defenderTargetValidator;
     }
 
     /// <summary>
     /// Performs strict pre-flight validation on an <see cref="ElevatedActionRequest"/> prior to invoking UAC or executing changes.
     /// </summary>
     /// <param name="request">Candidate action request.</param>
+    /// <param name="defenderTargetValidator">Optional validator restricting Defender exclusions to a confirmed Scoop root.</param>
     /// <returns><see langword="null"/> when valid; otherwise a <see cref="WinRackFailure"/> with <see cref="WinRackErrorCode.ValidationFailed"/>.</returns>
-    public static WinRackFailure? ValidateRequest(ElevatedActionRequest request)
+    public static WinRackFailure? ValidateRequest(
+        ElevatedActionRequest request,
+        Func<string, bool>? defenderTargetValidator = null)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -321,12 +360,24 @@ public sealed class ElevationHelper : IElevationHelper
 
         if (request.Kind is ElevatedActionKind.SetLongPaths or ElevatedActionKind.SetDeveloperMode)
         {
+            if (request.DeleteValue)
+            {
+                return request.Enabled.HasValue
+                    ? new WinRackFailure(WinRackErrorCode.ValidationFailed, $"Action '{request.Kind}' deletion cannot specify an Enabled flag.")
+                    : null;
+            }
+
             if (!request.Enabled.HasValue)
             {
                 return new WinRackFailure(WinRackErrorCode.ValidationFailed, $"Action '{request.Kind}' requires an Enabled flag.");
             }
 
             return null;
+        }
+
+        if (request.DeleteValue)
+        {
+            return new WinRackFailure(WinRackErrorCode.ValidationFailed, "Defender exclusion does not support DeleteValue.");
         }
 
         if (string.IsNullOrWhiteSpace(request.TargetPath))
@@ -360,6 +411,13 @@ public sealed class ElevationHelper : IElevationHelper
             return new WinRackFailure(WinRackErrorCode.ValidationFailed, "Defender exclusion cannot target a drive root.");
         }
 
+        if (IsProtectedSystemDirectory(fullPath))
+        {
+            return new WinRackFailure(
+                WinRackErrorCode.ValidationFailed,
+                "Defender exclusion cannot target protected operating-system directories.");
+        }
+
         if (!Directory.Exists(fullPath))
         {
             return new WinRackFailure(
@@ -367,7 +425,40 @@ public sealed class ElevationHelper : IElevationHelper
                 $"Defender exclusion target directory '{fullPath}' does not exist.");
         }
 
+        if (defenderTargetValidator is not null && !defenderTargetValidator(fullPath))
+        {
+            return new WinRackFailure(
+                WinRackErrorCode.ValidationFailed,
+                $"Defender exclusion target '{fullPath}' was rejected by the Scoop root policy.");
+        }
+
         return null;
+    }
+
+    private static bool IsProtectedSystemDirectory(string normalizedFullPath)
+    {
+        foreach (var folder in BlockedSystemFolders)
+        {
+            var rawFolder = Environment.GetFolderPath(folder);
+            if (string.IsNullOrWhiteSpace(rawFolder))
+            {
+                continue;
+            }
+
+            var normalizedBlocked = Path.GetFullPath(rawFolder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (string.Equals(normalizedFullPath, normalizedBlocked, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (folder == Environment.SpecialFolder.Windows &&
+                normalizedFullPath.StartsWith(normalizedBlocked + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <inheritdoc />
@@ -377,7 +468,7 @@ public sealed class ElevationHelper : IElevationHelper
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var validationFailure = ValidateRequest(request);
+        var validationFailure = ValidateRequest(request, _defenderTargetValidator);
         if (validationFailure is not null)
         {
             return WinRackResult.Fail<ElevatedActionResponse>(validationFailure.Value.Code, validationFailure.Value.Detail);
@@ -391,6 +482,13 @@ public sealed class ElevationHelper : IElevationHelper
                 "Unable to resolve WinRack worker executable path.");
         }
 
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return WinRackResult.Fail<ElevatedActionResponse>(
+                WinRackErrorCode.Cancelled,
+                "Elevation request was cancelled prior to launch.");
+        }
+
         var tokenHex = ElevatedPipeProtocol.GenerateOneTimeTokenHex();
         var pipeName = $"winrack-uac-{Guid.NewGuid():N}";
         string? tokenFilePath = null;
@@ -399,6 +497,13 @@ public sealed class ElevationHelper : IElevationHelper
         {
             tokenFilePath = ElevatedPipeProtocol.WriteOneTimeTokenFile(_tokenDirectory, tokenHex);
             await using var serverPipe = ElevatedPipeProtocol.CreateServerPipe(pipeName);
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return WinRackResult.Fail<ElevatedActionResponse>(
+                    WinRackErrorCode.Cancelled,
+                    "Elevation request was cancelled prior to UAC launch.");
+            }
 
             var launchResult = _workerLauncher.LaunchWorker(new ElevatedWorkerLaunchParameters(
                 workerExe,
@@ -477,10 +582,14 @@ public sealed class ElevationHelper : IElevationHelper
                     sendFailure.Parameters);
             }
 
+            var responseTimeout = _ioTimeout < TimeSpan.FromHours(1)
+                ? _ioTimeout + WorkerExecutionHeadroom
+                : _ioTimeout;
+
             return await ElevatedPipeProtocol.ReadFrameAsync(
                 serverPipe,
                 FoundationJsonContext.Default.ElevatedActionResponse,
-                _ioTimeout,
+                responseTimeout,
                 _timeProvider,
                 cancellationToken).ConfigureAwait(false);
         }
@@ -508,6 +617,7 @@ public sealed class ElevationHelper : IElevationHelper
     /// <param name="exceptionRecorder">Optional exception recorder targeting <c>winrack-uac-*.log</c>.</param>
     /// <param name="ioTimeout">Optional I/O timeout; defaults to <see cref="ElevatedPipeProtocol.DefaultIoTimeout"/>.</param>
     /// <param name="timeProvider">Optional time provider; defaults to <see cref="TimeProvider.System"/>.</param>
+    /// <param name="defenderTargetValidator">Optional validator restricting Defender exclusions to a confirmed Scoop root.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns><c>0</c> if the action executed successfully; <c>1</c> otherwise.</returns>
     public static async Task<int> RunWorkerSessionAsync(
@@ -518,6 +628,7 @@ public sealed class ElevationHelper : IElevationHelper
         GlobalExceptionRecorder? exceptionRecorder = null,
         TimeSpan? ioTimeout = null,
         TimeProvider? timeProvider = null,
+        Func<string, bool>? defenderTargetValidator = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pipeName);
@@ -537,7 +648,7 @@ public sealed class ElevationHelper : IElevationHelper
                 return 1;
             }
 
-            clientPipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            clientPipe = ElevatedPipeProtocol.CreateClientPipe(pipeName);
             using var connectTimeoutCts = new CancellationTokenSource(effectiveTimeout, effectiveTimeProvider);
             using var linkedConnectCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, connectTimeoutCts.Token);
 
@@ -573,13 +684,13 @@ public sealed class ElevationHelper : IElevationHelper
             }
 
             ElevatedActionResponse response;
-            var validationFailure = ValidateRequest(request);
+            var validationFailure = ValidateRequest(request, defenderTargetValidator);
             if (validationFailure is not null)
             {
                 response = new ElevatedActionResponse(
                     Success: false,
                     ErrorCode: validationFailure.Value.Code,
-                    Detail: validationFailure.Value.Detail);
+                    Detail: TruncateResponseDetail(validationFailure.Value.Detail));
             }
             else
             {
@@ -594,7 +705,7 @@ public sealed class ElevationHelper : IElevationHelper
                     response = new ElevatedActionResponse(
                         Success: false,
                         ErrorCode: failure.Code,
-                        Detail: failure.Detail);
+                        Detail: TruncateResponseDetail(failure.Detail));
                 }
             }
 
@@ -628,6 +739,118 @@ public sealed class ElevationHelper : IElevationHelper
         }
     }
 
+    /// <summary>
+    /// Determines whether the application command line requests headless <c>--elevated-worker</c> execution.
+    /// </summary>
+    /// <param name="args">Command-line arguments passed to <c>Main</c>.</param>
+    /// <returns><see langword="true"/> when <c>--elevated-worker</c> is present; otherwise <see langword="false"/>.</returns>
+    public static bool IsElevatedWorkerInvocation(string[]? args)
+        => args is not null && Array.Exists(args, static arg => string.Equals(arg, "--elevated-worker", StringComparison.Ordinal));
+
+    /// <summary>
+    /// Parses CLI arguments for the headless <c>--elevated-worker</c> entry point.
+    /// </summary>
+    /// <param name="args">Process arguments.</param>
+    /// <param name="pipeName">Parsed named pipe instance name.</param>
+    /// <param name="parentPid">Parsed positive parent process ID.</param>
+    /// <param name="tokenFilePath">Parsed restricted <c>.tok</c> file path.</param>
+    /// <returns><see langword="true"/> if all required parameters parsed cleanly; otherwise <see langword="false"/>.</returns>
+    public static bool TryParseElevatedWorkerArguments(
+        string[]? args,
+        out string pipeName,
+        out int parentPid,
+        out string tokenFilePath)
+    {
+        pipeName = string.Empty;
+        parentPid = 0;
+        tokenFilePath = string.Empty;
+
+        if (args is null || args.Length == 0)
+        {
+            return false;
+        }
+
+        var hasWorkerFlag = false;
+        var i = 0;
+        while (i < args.Length)
+        {
+            var token = args[i];
+            if (string.Equals(token, "--elevated-worker", StringComparison.Ordinal))
+            {
+                hasWorkerFlag = true;
+                i++;
+            }
+            else if (string.Equals(token, "--pipe", StringComparison.Ordinal) && i + 1 < args.Length)
+            {
+                pipeName = args[i + 1];
+                i += 2;
+            }
+            else if (string.Equals(token, "--parent-pid", StringComparison.Ordinal) &&
+                     i + 1 < args.Length &&
+                     int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var parsedPid) &&
+                     parsedPid > 0)
+            {
+                parentPid = parsedPid;
+                i += 2;
+            }
+            else if (string.Equals(token, "--token-file", StringComparison.Ordinal) && i + 1 < args.Length)
+            {
+                tokenFilePath = args[i + 1];
+                i += 2;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        return hasWorkerFlag &&
+            !string.IsNullOrWhiteSpace(pipeName) &&
+            parentPid > 0 &&
+            !string.IsNullOrWhiteSpace(tokenFilePath);
+    }
+
+    /// <summary>
+    /// Executes the headless <c>--elevated-worker</c> entry point before WinUI starts and returns its exit code.
+    /// </summary>
+    /// <param name="args">Raw CLI arguments passed to the elevated worker executable.</param>
+    /// <param name="actionExecutor">Optional custom executor; defaults to <see cref="WindowsElevatedActionExecutor"/>.</param>
+    /// <param name="exceptionRecorder">Optional crash recorder targeting <c>winrack-uac-*.log</c>.</param>
+    /// <returns><c>0</c> on success, <c>2</c> on malformed arguments, or <c>1</c> on session failure.</returns>
+    public static int RunElevatedWorkerHost(
+        string[]? args,
+        IElevatedActionExecutor? actionExecutor = null,
+        GlobalExceptionRecorder? exceptionRecorder = null)
+    {
+        var recorder = exceptionRecorder ?? new GlobalExceptionRecorder(
+            new WinRackPathProvider(),
+            ProcessRole.Uac,
+            fallbackErrorWriter: Console.Error);
+
+        try
+        {
+            if (!TryParseElevatedWorkerArguments(args, out var pipeName, out var parentPid, out var tokenFilePath))
+            {
+                return 2;
+            }
+
+            var executor = actionExecutor ?? new WindowsElevatedActionExecutor(
+                new CliWrapProcessRunner(new Win32FreshEnvironmentProvider()));
+
+            return RunWorkerSessionAsync(
+                pipeName,
+                parentPid,
+                tokenFilePath,
+                executor,
+                recorder).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            recorder.RecordException(ex, "ElevatedWorker.Main");
+            return 1;
+        }
+    }
+
     private string? ResolveWorkerExecutablePath()
     {
         if (!string.IsNullOrWhiteSpace(_workerExecutablePath))
@@ -636,6 +859,36 @@ public sealed class ElevationHelper : IElevationHelper
         }
 
         return Environment.ProcessPath;
+    }
+
+    private static string? TruncateResponseDetail(string? detail)
+    {
+        if (string.IsNullOrEmpty(detail))
+        {
+            return detail;
+        }
+
+        var redacted = SensitiveDataRedactor.Redact(detail);
+        var byteCount = Encoding.UTF8.GetByteCount(redacted);
+        if (byteCount <= MaxWorkerDetailUtf8Bytes)
+        {
+            return redacted;
+        }
+
+        var charLength = Math.Min(redacted.Length, MaxWorkerDetailUtf8Bytes);
+        while (charLength > 0 && Encoding.UTF8.GetByteCount(redacted.AsSpan(0, charLength)) > MaxWorkerDetailUtf8Bytes)
+        {
+            var overflowBytes = Encoding.UTF8.GetByteCount(redacted.AsSpan(0, charLength)) - MaxWorkerDetailUtf8Bytes;
+            var stepBack = Math.Max(1, overflowBytes / 3);
+            charLength = Math.Max(0, charLength - stepBack);
+        }
+
+        if (charLength > 0 && char.IsHighSurrogate(redacted[charLength - 1]))
+        {
+            charLength--;
+        }
+
+        return redacted[..charLength];
     }
 
     private static async Task TrySendWorkerErrorResponseAsync(
@@ -651,7 +904,7 @@ public sealed class ElevationHelper : IElevationHelper
                 new ElevatedActionResponse(
                     Success: false,
                     ErrorCode: WinRackErrorCode.GeneralError,
-                    Detail: SensitiveDataRedactor.Redact(exception.Message)),
+                    Detail: TruncateResponseDetail(exception.Message)),
                 FoundationJsonContext.Default.ElevatedActionResponse,
                 timeout,
                 timeProvider,
@@ -747,13 +1000,26 @@ public sealed class ElevatedHklmRegistryRollbackHandler : IHklmRegistryRollbackH
                 $"HKLM target '{subKey}\\{entry.ValueName}' is not in the UAC rollback allowlist.");
         }
 
-        bool enabled;
+        var kind = string.Equals(entry.ValueName, "LongPathsEnabled", StringComparison.OrdinalIgnoreCase)
+            ? ElevatedActionKind.SetLongPaths
+            : ElevatedActionKind.SetDeveloperMode;
+
         if (!entry.ExistedBefore)
         {
-            enabled = false;
+            return WinRackResult.Ok(new ElevatedActionRequest(kind, DeleteValue: true));
         }
-        else if (int.TryParse(entry.PreviousContent, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numericValue) &&
-                 numericValue is 0 or 1)
+
+        if (!string.IsNullOrEmpty(entry.ValueKind) &&
+            !string.Equals(entry.ValueKind, nameof(RegistryValueKind.DWord), StringComparison.OrdinalIgnoreCase))
+        {
+            return WinRackResult.Fail<ElevatedActionRequest>(
+                WinRackErrorCode.ValidationFailed,
+                $"HKLM rollback value kind '{entry.ValueKind}' is unsupported; only DWord values can be restored.");
+        }
+
+        bool enabled;
+        if (int.TryParse(entry.PreviousContent, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numericValue) &&
+            numericValue is 0 or 1)
         {
             enabled = numericValue == 1;
         }
@@ -763,10 +1029,6 @@ public sealed class ElevatedHklmRegistryRollbackHandler : IHklmRegistryRollbackH
                 WinRackErrorCode.ValidationFailed,
                 $"HKLM rollback value '{entry.PreviousContent}' must be 0 or 1.");
         }
-
-        var kind = string.Equals(entry.ValueName, "LongPathsEnabled", StringComparison.OrdinalIgnoreCase)
-            ? ElevatedActionKind.SetLongPaths
-            : ElevatedActionKind.SetDeveloperMode;
 
         return WinRackResult.Ok(new ElevatedActionRequest(kind, Enabled: enabled));
     }

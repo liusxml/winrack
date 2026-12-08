@@ -41,10 +41,12 @@ public sealed record ElevatedHandshakeFrame(string TokenHex, int WorkerPid);
 /// <param name="Kind">Allowlisted elevated operation kind.</param>
 /// <param name="Enabled">Desired boolean state for switch actions (<see cref="ElevatedActionKind.SetLongPaths"/> and <see cref="ElevatedActionKind.SetDeveloperMode"/>).</param>
 /// <param name="TargetPath">Validated directory path for <see cref="ElevatedActionKind.AddDefenderExclusion"/>.</param>
+/// <param name="DeleteValue">When <see langword="true"/>, deletes the target allowlisted <c>HKLM</c> switch value when it did not exist prior to modification.</param>
 public sealed record ElevatedActionRequest(
-    ElevatedActionKind Kind,
+    [property: JsonRequired] ElevatedActionKind Kind,
     bool? Enabled = null,
-    string? TargetPath = null);
+    string? TargetPath = null,
+    bool DeleteValue = false);
 
 /// <summary>
 /// Result frame returned by the elevated worker upon completing or rejecting an action.

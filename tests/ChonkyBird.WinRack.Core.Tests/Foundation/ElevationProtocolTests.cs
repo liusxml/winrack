@@ -102,6 +102,17 @@ public sealed partial class ElevationProtocolTests
         var missingRead = ElevatedPipeProtocol.ReadAndDeleteOneTimeTokenFile(badTokenPath);
         Assert.True(missingRead.TryGetFailure(out var missingFailure));
         Assert.Equal(WinRackErrorCode.ElevationDenied, missingFailure.Code);
+
+        // If another handle prevents exclusive read/delete, ReadAndDeleteOneTimeTokenFile must fail with ElevationDenied.
+        var lockedTokenPath = ElevatedPipeProtocol.WriteOneTimeTokenFile(tokenDir, tokenHex);
+        using (new FileStream(lockedTokenPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var lockedRead = ElevatedPipeProtocol.ReadAndDeleteOneTimeTokenFile(lockedTokenPath);
+            Assert.True(lockedRead.TryGetFailure(out var lockedFailure));
+            Assert.Equal(WinRackErrorCode.ElevationDenied, lockedFailure.Code);
+        }
+
+        ElevatedPipeProtocol.TryDeleteTokenFile(lockedTokenPath);
     }
 
     [Fact]
@@ -167,6 +178,21 @@ public sealed partial class ElevationProtocolTests
             cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(corruptRead.TryGetFailure(out var corruptFailure));
         Assert.Equal(WinRackErrorCode.ConfigCorrupted, corruptFailure.Code);
+
+        // Omitting required "kind" field fails JSON deserialization with ConfigCorrupted.
+        using var missingKindStream = new MemoryStream();
+        var missingKindBytes = "{\"enabled\":true}"u8.ToArray();
+        var missingKindHeader = new byte[4];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(missingKindHeader, missingKindBytes.Length);
+        await missingKindStream.WriteAsync(missingKindHeader, TestContext.Current.CancellationToken);
+        await missingKindStream.WriteAsync(missingKindBytes, TestContext.Current.CancellationToken);
+        missingKindStream.Position = 0;
+        Assert.True((await ElevatedPipeProtocol.ReadFrameAsync(
+                missingKindStream,
+                FoundationJsonContext.Default.ElevatedActionRequest,
+                cancellationToken: TestContext.Current.CancellationToken))
+            .TryGetFailure(out var missingKindFailure));
+        Assert.Equal(WinRackErrorCode.ConfigCorrupted, missingKindFailure.Code);
 
         // Literal "null" JSON payload returns ConfigCorrupted.
         using var nullJsonStream = new MemoryStream();
@@ -528,19 +554,119 @@ public sealed partial class ElevationProtocolTests
         Assert.True(execDeniedResult.TryGetSuccess(out var execDeniedResponse));
         Assert.False(execDeniedResponse.Success);
         Assert.Equal(WinRackErrorCode.ElevationDenied, execDeniedResponse.ErrorCode);
+
+        // Pre-cancelled caller must return Cancelled immediately without invoking UAC launcher.
+        var launchInvoked = false;
+        using var preCancelledUac = new CancellationTokenSource();
+        await preCancelledUac.CancelAsync();
+        var noLaunchHelper = new ElevationHelper(
+            new DelegateElevatedWorkerLauncher(_ =>
+            {
+                launchInvoked = true;
+                return WinRackResult.Ok(Environment.ProcessId);
+            }),
+            TimeProvider.System,
+            workerExecutablePath: @"C:\dummy\WinRack.App.exe",
+            tokenDirectory: tokenDir);
+        Assert.True((await noLaunchHelper.ExecuteAsync(
+                new ElevatedActionRequest(ElevatedActionKind.SetLongPaths, Enabled: true),
+                preCancelledUac.Token))
+            .TryGetFailure(out var preCancelledFailure));
+        Assert.Equal(WinRackErrorCode.Cancelled, preCancelledFailure.Code);
+        Assert.False(launchInvoked);
+
+        // Worker failure detail > 64 KB is capped cleanly into a valid response frame.
+        var hugeFailureExecutor = new StubElevatedActionExecutor
+        {
+            NextResult = WinRackResult.Fail(WinRackErrorCode.GeneralError, new string('x', 80_000)),
+        };
+        Task<int>? cappedWorkerTask = null;
+        var cappedHelper = new ElevationHelper(
+            new DelegateElevatedWorkerLauncher(parameters =>
+            {
+                cappedWorkerTask = ElevationHelper.RunWorkerSessionAsync(
+                    parameters.PipeName,
+                    parameters.ParentProcessId,
+                    parameters.TokenFilePath,
+                    hugeFailureExecutor,
+                    ioTimeout: TimeSpan.FromSeconds(5),
+                    cancellationToken: TestContext.Current.CancellationToken);
+                return WinRackResult.Ok(Environment.ProcessId);
+            }),
+            TimeProvider.System,
+            ioTimeout: TimeSpan.FromSeconds(5),
+            workerExecutablePath: @"C:\dummy\WinRack.App.exe",
+            tokenDirectory: tokenDir);
+        Assert.True((await cappedHelper.ExecuteAsync(
+                new ElevatedActionRequest(ElevatedActionKind.SetLongPaths, Enabled: true),
+                TestContext.Current.CancellationToken))
+            .TryGetSuccess(out var cappedResponse));
+        Assert.Equal(1, await cappedWorkerTask!);
+        Assert.False(cappedResponse.Success);
+        Assert.NotNull(cappedResponse.Detail);
+        Assert.InRange(cappedResponse.Detail.Length, 1, 16_384);
+
+        // Headless worker host helpers validate CLI args and run worker sessions without WinUI.
+        var hostCrashRecorder = new GlobalExceptionRecorder(sandbox.CreatePathProvider(), ProcessRole.Uac, sandbox.TimeProvider);
+        Assert.False(ElevationHelper.IsElevatedWorkerInvocation(["--normal-launch"]));
+        Assert.True(ElevationHelper.IsElevatedWorkerInvocation(["--elevated-worker", "--pipe", "p"]));
+        Assert.False(ElevationHelper.TryParseElevatedWorkerArguments(["--pipe", "p"], out _, out _, out _));
+        Assert.Equal(2, ElevationHelper.RunElevatedWorkerHost(["--elevated-worker", "--bad-flag"], executor, hostCrashRecorder));
+
+        var hostLoopPipe = $"winrack-uac-host-{Guid.NewGuid():N}";
+        var hostTokenPath = ElevatedPipeProtocol.WriteOneTimeTokenFile(tokenDir, ElevatedPipeProtocol.GenerateOneTimeTokenHex());
+        await using (var hostServer = ElevatedPipeProtocol.CreateServerPipe(hostLoopPipe))
+        {
+            var hostArgs = new[]
+            {
+                "--elevated-worker",
+                "--pipe",
+                hostLoopPipe,
+                "--parent-pid",
+                Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                "--token-file",
+                hostTokenPath,
+            };
+            var hostTask = Task.Run(
+                () => ElevationHelper.RunElevatedWorkerHost(hostArgs, executor, hostCrashRecorder),
+                TestContext.Current.CancellationToken);
+
+            await hostServer.WaitForConnectionAsync(TestContext.Current.CancellationToken);
+            Assert.True((await ElevatedPipeProtocol.ReadFrameAsync(
+                hostServer,
+                FoundationJsonContext.Default.ElevatedHandshakeFrame,
+                cancellationToken: TestContext.Current.CancellationToken)).IsSuccess);
+            Assert.True((await ElevatedPipeProtocol.WriteFrameAsync(
+                hostServer,
+                new ElevatedActionRequest(ElevatedActionKind.SetLongPaths, Enabled: true),
+                FoundationJsonContext.Default.ElevatedActionRequest,
+                cancellationToken: TestContext.Current.CancellationToken)).IsSuccess);
+            Assert.True((await ElevatedPipeProtocol.ReadFrameAsync(
+                hostServer,
+                FoundationJsonContext.Default.ElevatedActionResponse,
+                cancellationToken: TestContext.Current.CancellationToken)).TryGetSuccess(out var hostReply));
+            Assert.True(hostReply.Success);
+            Assert.Equal(0, await hostTask);
+        }
     }
 
     [Fact]
     public async Task ElevationValidationLauncherHelpersAndExecutorBehaveAsSpecified()
     {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var missingPath = Path.Combine(sandbox.RootDirectory, "does-not-exist-winrack");
+
         Assert.NotNull(ElevationHelper.ValidateRequest(new ElevatedActionRequest((ElevatedActionKind)99)));
         Assert.NotNull(ElevationHelper.ValidateRequest(new ElevatedActionRequest(ElevatedActionKind.SetLongPaths)));
+        Assert.NotNull(ElevationHelper.ValidateRequest(new ElevatedActionRequest(ElevatedActionKind.SetLongPaths, Enabled: true, DeleteValue: true)));
+        Assert.NotNull(ElevationHelper.ValidateRequest(new ElevatedActionRequest(ElevatedActionKind.AddDefenderExclusion, DeleteValue: true)));
         Assert.NotNull(ElevationHelper.ValidateRequest(new ElevatedActionRequest(ElevatedActionKind.AddDefenderExclusion)));
         Assert.NotNull(ElevationHelper.ValidateRequest(new ElevatedActionRequest(ElevatedActionKind.AddDefenderExclusion, TargetPath: "relative/dir")));
         Assert.NotNull(ElevationHelper.ValidateRequest(new ElevatedActionRequest(ElevatedActionKind.AddDefenderExclusion, TargetPath: @"\\server\share\dir")));
         Assert.NotNull(ElevationHelper.ValidateRequest(new ElevatedActionRequest(ElevatedActionKind.AddDefenderExclusion, TargetPath: "C:\\bad\0path")));
         Assert.NotNull(ElevationHelper.ValidateRequest(new ElevatedActionRequest(ElevatedActionKind.AddDefenderExclusion, TargetPath: @"C:\")));
-        Assert.NotNull(ElevationHelper.ValidateRequest(new ElevatedActionRequest(ElevatedActionKind.AddDefenderExclusion, TargetPath: @"Z:\does-not-exist-winrack")));
+        Assert.NotNull(ElevationHelper.ValidateRequest(new ElevatedActionRequest(ElevatedActionKind.AddDefenderExclusion, TargetPath: Environment.SystemDirectory)));
+        Assert.NotNull(ElevationHelper.ValidateRequest(new ElevatedActionRequest(ElevatedActionKind.AddDefenderExclusion, TargetPath: missingPath)));
 
         Assert.Throws<ArgumentException>(() => ShellExecuteElevatedWorkerLauncher.BuildStartInfo(
             new ElevatedWorkerLaunchParameters(" ", "pipe", 1, "tok")));
@@ -561,19 +687,30 @@ public sealed partial class ElevationProtocolTests
         Assert.Equal(WinRackErrorCode.GeneralError, accessFailure.Code);
 
         var writtenRegistry = new List<(string SubKey, string Name, int Value)>();
+        var deletedRegistry = new List<(string SubKey, string Name)>();
         var stubRunner = new StubProcessRunner();
         var executor = new WindowsElevatedActionExecutor(
             stubRunner,
-            (subKey, name, value) => writtenRegistry.Add((subKey, name, value)));
+            (subKey, name, value) => writtenRegistry.Add((subKey, name, value)),
+            (subKey, name) => deletedRegistry.Add((subKey, name)));
 
         Assert.True((await executor.ExecuteActionAsync(new ElevatedActionRequest(ElevatedActionKind.SetLongPaths, Enabled: true), TestContext.Current.CancellationToken)).IsSuccess);
         Assert.True((await executor.ExecuteActionAsync(new ElevatedActionRequest(ElevatedActionKind.SetDeveloperMode, Enabled: false), TestContext.Current.CancellationToken)).IsSuccess);
+        Assert.True((await executor.ExecuteActionAsync(new ElevatedActionRequest(ElevatedActionKind.SetDeveloperMode, DeleteValue: true), TestContext.Current.CancellationToken)).IsSuccess);
         Assert.Equal((@"SYSTEM\CurrentControlSet\Control\FileSystem", "LongPathsEnabled", 1), writtenRegistry[0]);
         Assert.Equal((@"SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock", "AllowDevelopmentWithoutDevLicense", 0), writtenRegistry[1]);
+        Assert.Equal((@"SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock", "AllowDevelopmentWithoutDevLicense"), Assert.Single(deletedRegistry));
 
-        using var sandbox = new IsolatedWinRackSandbox();
         var excludeDir = Path.Combine(sandbox.RootDirectory, "scoop");
         Directory.CreateDirectory(excludeDir);
+        var scopedExecutor = new WindowsElevatedActionExecutor(
+            stubRunner,
+            defenderTargetValidator: path => string.Equals(path, excludeDir, StringComparison.OrdinalIgnoreCase));
+        Assert.True((await scopedExecutor.ExecuteActionAsync(
+                new ElevatedActionRequest(ElevatedActionKind.AddDefenderExclusion, TargetPath: sandbox.RootDirectory),
+                TestContext.Current.CancellationToken))
+            .TryGetFailure(out var rejectedScopeFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, rejectedScopeFailure.Code);
         Assert.True((await executor.ExecuteActionAsync(
             new ElevatedActionRequest(ElevatedActionKind.AddDefenderExclusion, TargetPath: excludeDir),
             TestContext.Current.CancellationToken)).IsSuccess);
@@ -664,8 +801,14 @@ public sealed partial class ElevationProtocolTests
         var rollback = await journal.RollbackAsync("hklm-rollback", forceOnConflict: true, TestContext.Current.CancellationToken);
         Assert.True(rollback.IsSuccess);
         Assert.Equal(2, stubHelper.Requests.Count);
-        Assert.Equal(new ElevatedActionRequest(ElevatedActionKind.SetDeveloperMode, Enabled: false), stubHelper.Requests[0]);
+        Assert.Equal(new ElevatedActionRequest(ElevatedActionKind.SetDeveloperMode, DeleteValue: true), stubHelper.Requests[0]);
         Assert.Equal(new ElevatedActionRequest(ElevatedActionKind.SetLongPaths, Enabled: false), stubHelper.Requests[1]);
+
+        Assert.True((await handler.ApplyHklmRollbackAsync(
+                longPathsEntry with { ValueKind = nameof(RegistryValueKind.String), PreviousContent = "1" },
+                TestContext.Current.CancellationToken))
+            .TryGetFailure(out var nonDwordFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, nonDwordFailure.Code);
 
         var badKeyRollback = await handler.ApplyHklmRollbackAsync(
             longPathsEntry with { RegistryKey = @"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run" },
