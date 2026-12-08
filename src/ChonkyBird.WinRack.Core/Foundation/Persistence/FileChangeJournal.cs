@@ -595,6 +595,16 @@ public sealed partial class FileChangeJournal : IChangeJournal
                         $"Unsupported registry value kind '{entry.ValueKind}'.");
                 }
 
+                if (hive == RegistryHive.LocalMachine &&
+                    (parsedKind != RegistryValueKind.DWord ||
+                     !int.TryParse(entry.PreviousContent, NumberStyles.Integer, CultureInfo.InvariantCulture, out var hklmValue) ||
+                     hklmValue is not (0 or 1)))
+                {
+                    return WinRackResult.Fail(
+                        WinRackErrorCode.ValidationFailed,
+                        $"HKLM rollback target '{subKey}\\{entry.ValueName}' requires DWord value 0 or 1.");
+                }
+
                 if (!TryDeserializeRegistryValue(parsedKind, entry.PreviousContent, out _))
                 {
                     return WinRackResult.Fail(

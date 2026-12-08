@@ -1,3 +1,4 @@
+using ChonkyBird.WinRack.Core.Foundation.Elevation;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using WinRT;
@@ -5,13 +6,18 @@ using WinRT;
 namespace ChonkyBird.WinRack.App;
 
 /// <summary>
-/// Entry point for the WinRack desktop application.
+/// Entry point for the WinRack desktop application and elevated UAC worker host.
 /// </summary>
 public static class Program
 {
     [STAThread]
-    private static void Main()
+    private static int Main(string[] args)
     {
+        if (ElevationHelper.IsElevatedWorkerInvocation(args))
+        {
+            return ElevationHelper.RunElevatedWorkerHost(args);
+        }
+
         ComWrappersSupport.InitializeComWrappers();
         Application.Start(static _ =>
         {
@@ -20,5 +26,7 @@ public static class Program
             var app = new App();
             GC.KeepAlive(app);
         });
+
+        return 0;
     }
 }
