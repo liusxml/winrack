@@ -32,14 +32,19 @@ public sealed class DiskHealthRule : ICheckupRule
     public const long MinimumFreeSpaceBytes = 2L * 1024 * 1024 * 1024;
 
     private readonly Func<string, VolumeHealthSnapshot?> _volumeProbe;
+    private readonly Func<string, string?> _volumeRootResolver;
 
     /// <summary>
     /// Initializes a new <see cref="DiskHealthRule"/>.
     /// </summary>
     /// <param name="volumeProbe">Optional injectable volume inspector defaulting to <see cref="DriveInfo"/>.</param>
-    public DiskHealthRule(Func<string, VolumeHealthSnapshot?>? volumeProbe = null)
+    /// <param name="volumeRootResolver">Optional injectable volume root resolver defaulting to junction-aware drive root resolution.</param>
+    public DiskHealthRule(
+        Func<string, VolumeHealthSnapshot?>? volumeProbe = null,
+        Func<string, string?>? volumeRootResolver = null)
     {
         _volumeProbe = volumeProbe ?? ProbeLocalDrive;
+        _volumeRootResolver = volumeRootResolver ?? ResolveContainingVolumeRoot;
     }
 
     /// <inheritdoc />
@@ -71,7 +76,7 @@ public sealed class DiskHealthRule : ICheckupRule
                 continue;
             }
 
-            var root = ResolveContainingVolumeRoot(safePath);
+            var root = _volumeRootResolver(safePath);
             if (string.IsNullOrWhiteSpace(root) || !checkedRoots.Add(root))
             {
                 continue;

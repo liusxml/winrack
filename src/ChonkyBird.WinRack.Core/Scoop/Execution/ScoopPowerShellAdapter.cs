@@ -162,8 +162,9 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
                 "At least one Scoop argument token is required.");
         }
 
+        string[] argsSnapshot = [.. scoopArguments];
         var effectiveOptions = options ?? new ScoopCommandExecutionOptions();
-        var isWriteOperation = effectiveOptions.IsWriteOperation || !IsKnownReadOnlyCommand(scoopArguments);
+        var isWriteOperation = effectiveOptions.IsWriteOperation || !IsKnownReadOnlyCommand(argsSnapshot);
 
         var rootResult = _pathResolver.Resolve(effectiveOptions.Settings);
         if (!rootResult.TryGetSuccess(out var roots))
@@ -176,7 +177,7 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
         }
 
         var env = BuildChildEnvironment(roots, _pathResolver.GetScoopConfigFilePath(), effectiveOptions.AdditionalEnvironmentVariables);
-        if (IsSelfUpdateBlocked(scoopArguments, roots, env, _currentExecutablePath))
+        if (IsSelfUpdateBlocked(argsSnapshot, roots, env, _currentExecutablePath))
         {
             return WinRackResult.Fail<ScoopCommandExecutionResult>(
                 WinRackErrorCode.SelfUpdateRequiresExternalShell,
@@ -199,7 +200,7 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
                 "Unable to locate a local PowerShell executable (pwsh.exe or powershell.exe).");
         }
 
-        var psArgsResult = ScoopCommandBuilder.BuildPowerShellFileArguments(scriptPath, scoopArguments);
+        var psArgsResult = ScoopCommandBuilder.BuildPowerShellFileArguments(scriptPath, argsSnapshot);
         if (!psArgsResult.TryGetSuccess(out var psArgs))
         {
             psArgsResult.TryGetFailure(out var argsFailure);
@@ -214,7 +215,7 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
         {
             var lockResult = await _lockManager.AcquireAsync(
                 LockDomain.Scoop,
-                $"scoop.{scoopArguments[0]}",
+                $"scoop.{argsSnapshot[0]}",
                 cancellationToken: cancellationToken).ConfigureAwait(false);
             if (!lockResult.TryGetSuccess(out lease))
             {
@@ -251,7 +252,7 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
         if (!runResult.TryGetSuccess(out var processResult))
         {
             runResult.TryGetFailure(out var runFailure);
-            await RecordAuditBestEffortAsync(isWriteOperation, scoopArguments, AuditOutcome.Failed, runFailure.Code, runFailure.Detail)
+            await RecordAuditBestEffortAsync(isWriteOperation, argsSnapshot, AuditOutcome.Failed, runFailure.Code, runFailure.Detail)
                 .ConfigureAwait(false);
             await DrainWatcherNotificationsIfActiveAsync(suppressionScope).ConfigureAwait(false);
             return WinRackResult.Fail<ScoopCommandExecutionResult>(
@@ -269,7 +270,7 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
 
         await RecordAuditBestEffortAsync(
             isWriteOperation,
-            scoopArguments,
+            argsSnapshot,
             commandResult.ExitCode == 0 ? AuditOutcome.Success : AuditOutcome.Failed,
             commandResult.ExitCode == 0 ? WinRackErrorCode.None : WinRackErrorCode.GeneralError,
             commandResult.ExitCode == 0 ? null : $"ExitCode={commandResult.ExitCode}").ConfigureAwait(false);
@@ -430,9 +431,9 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
         return WinRackResult.Ok(completed);
     }
 
-    private static bool IsKnownReadOnlyCommand(IReadOnlyList<string> scoopArguments)
+    private static bool IsKnownReadOnlyCommand(string[] scoopArguments)
     {
-        if (scoopArguments.Count == 0)
+        if (scoopArguments.Length == 0)
         {
             return false;
         }
@@ -444,7 +445,7 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
         }
 
         return string.Equals(verb, "bucket", StringComparison.OrdinalIgnoreCase) &&
-               scoopArguments.Count >= 2 &&
+               scoopArguments.Length >= 2 &&
                string.Equals(scoopArguments[1], "list", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -467,7 +468,8 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
             foreach (var pair in overrides)
             {
                 if (string.Equals(pair.Key, "SCOOP", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(pair.Key, "SCOOP_GLOBAL", StringComparison.OrdinalIgnoreCase))
+                    string.Equals(pair.Key, "SCOOP_GLOBAL", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(pair.Key, "XDG_CONFIG_HOME", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
@@ -490,7 +492,7 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
     }
 
     private static bool IsSelfUpdateBlocked(
-        IReadOnlyList<string> scoopArguments,
+        string[] scoopArguments,
         ScoopRootResolution roots,
         Dictionary<string, string?> effectiveEnv,
         string? currentExecutablePath)
@@ -510,15 +512,15 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
                IsUnderManagedWinRackDir(safeCurrentExe, envGlobal);
     }
 
-    private static bool TargetsWinRackSelfUpdate(IReadOnlyList<string> scoopArguments)
+    private static bool TargetsWinRackSelfUpdate(string[] scoopArguments)
     {
-        if (scoopArguments.Count < 2 ||
+        if (scoopArguments.Length < 2 ||
             !string.Equals(scoopArguments[0], "update", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
 
-        for (var i = 1; i < scoopArguments.Count; i++)
+        for (var i = 1; i < scoopArguments.Length; i++)
         {
             var token = scoopArguments[i];
             if (string.IsNullOrWhiteSpace(token))
@@ -560,24 +562,24 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
         return safeCurrentExe.StartsWith(winrackAppDir, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string BuildSanitizedAuditTarget(IReadOnlyList<string> scoopArguments)
+    private static string BuildSanitizedAuditTarget(string[] scoopArguments)
     {
-        if (scoopArguments.Count <= 1)
+        if (scoopArguments.Length <= 1)
         {
             return scoopArguments[0];
         }
 
         var verb = scoopArguments[0];
         if (string.Equals(verb, "bucket", StringComparison.OrdinalIgnoreCase) &&
-            scoopArguments.Count >= 3 &&
+            scoopArguments.Length >= 3 &&
             string.Equals(scoopArguments[1], "add", StringComparison.OrdinalIgnoreCase))
         {
             // Never log remote URLs (which may include signed tokens or credentials) for bucket add operations.
             return SensitiveDataRedactor.Redact($"add {scoopArguments[2]}");
         }
 
-        var sanitizedTokens = new string[scoopArguments.Count - 1];
-        for (var i = 1; i < scoopArguments.Count; i++)
+        var sanitizedTokens = new string[scoopArguments.Length - 1];
+        for (var i = 1; i < scoopArguments.Length; i++)
         {
             var token = scoopArguments[i];
             if (Uri.TryCreate(token, UriKind.Absolute, out var uri) && !uri.IsFile)
@@ -600,7 +602,7 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
 
     private async Task RecordAuditBestEffortAsync(
         bool isWriteOperation,
-        IReadOnlyList<string> scoopArguments,
+        string[] scoopArguments,
         AuditOutcome outcome,
         WinRackErrorCode errorCode,
         string? detail)

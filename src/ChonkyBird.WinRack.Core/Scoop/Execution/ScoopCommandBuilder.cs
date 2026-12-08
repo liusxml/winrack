@@ -260,11 +260,14 @@ public static partial class ScoopCommandBuilder
                 trimmedUrl.Any(static c => char.IsWhiteSpace(c) || char.IsControl(c)) ||
                 !Uri.TryCreate(trimmedUrl, UriKind.Absolute, out var uri) ||
                 (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) &&
-                 !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
+                 !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)) ||
+                !string.IsNullOrEmpty(uri.UserInfo) ||
+                !string.IsNullOrEmpty(uri.Query) ||
+                !string.IsNullOrEmpty(uri.Fragment))
             {
                 return WinRackResult.Fail<IReadOnlyList<string>>(
                     WinRackErrorCode.ValidationFailed,
-                    "Bucket remote URL must be a valid HTTP or HTTPS URI.");
+                    "Bucket remote URL must be a clean HTTP or HTTPS URI without embedded credentials, query parameters, or fragments.");
             }
 
             args.Add(uri.AbsoluteUri);

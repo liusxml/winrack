@@ -63,6 +63,12 @@ internal static class CheckupRuleHelpers
             normalized = normalized[..^4];
         }
 
+        if (normalized.StartsWith("git@github.com:", StringComparison.OrdinalIgnoreCase))
+        {
+            var repoPath = normalized["git@github.com:".Length..].Trim('/');
+            return string.Equals(repoPath, "ScoopInstaller/Extras", StringComparison.OrdinalIgnoreCase);
+        }
+
         return Uri.TryCreate(normalized, UriKind.Absolute, out var uri) &&
                string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase) &&
                string.Equals(uri.AbsolutePath.TrimEnd('/'), "/ScoopInstaller/Extras", StringComparison.OrdinalIgnoreCase);

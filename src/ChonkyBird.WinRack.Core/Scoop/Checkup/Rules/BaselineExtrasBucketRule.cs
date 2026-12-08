@@ -85,7 +85,7 @@ public sealed class BaselineExtrasBucketRule : ICheckupRule
             RuleId,
             Category,
             "Scoop Extras Bucket",
-            $"A bucket named 'extras' exists, but its Git origin ('{extrasBucket.OriginUrl ?? "none"}') does not match ScoopInstaller/Extras.",
+            $"A bucket named 'extras' exists, but its Git origin ('{SensitiveDataRedactor.Redact(extrasBucket.OriginUrl ?? "none")}') does not match ScoopInstaller/Extras.",
             CheckupSeverity.Warning,
             RequiresElevation,
             CanAutoFix: false,
@@ -115,7 +115,7 @@ public sealed class BaselineExtrasBucketRule : ICheckupRule
 
             return WinRackResult.Fail(
                 WinRackErrorCode.ValidationFailed,
-                $"Existing 'extras' bucket points to non-official origin '{extrasBucket.OriginUrl ?? "none"}'; remove or migrate it manually.");
+                $"Existing 'extras' bucket points to non-official origin '{SensitiveDataRedactor.Redact(extrasBucket.OriginUrl ?? "none")}'; remove or migrate it manually.");
         }
 
         var argsResult = ScoopCommandBuilder.BuildBucketAddArgs("extras");

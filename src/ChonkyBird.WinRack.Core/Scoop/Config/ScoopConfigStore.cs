@@ -153,6 +153,8 @@ public sealed class ScoopConfigStore
         PropertyNameCaseInsensitive = false,
     };
 
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
     private readonly IScoopPathResolver _pathResolver;
     private readonly ICrossProcessLockManager _lockManager;
     private readonly AtomicFileWriter _atomicFileWriter;
@@ -436,6 +438,7 @@ public sealed class ScoopConfigStore
                 return WinRackResult.Fail(WinRackErrorCode.ConfigCorrupted, "Scoop config.json is empty.");
             }
 
+            _ = StrictUtf8.GetCharCount(stripped.Span);
             var node = JsonNode.Parse(stripped.Span, NodeOptions, LenientDocumentOptions);
             if (node is not JsonObject obj)
             {
@@ -445,7 +448,7 @@ public sealed class ScoopConfigStore
             jsonObject = obj;
             return WinRackResult.Ok();
         }
-        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or DecoderFallbackException)
         {
             return WinRackResult.Fail(WinRackErrorCode.ConfigCorrupted, $"Malformed Scoop config.json: {ex.Message}");
         }
