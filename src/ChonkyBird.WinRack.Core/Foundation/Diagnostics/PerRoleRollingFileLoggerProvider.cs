@@ -22,7 +22,7 @@ public sealed class PerRoleRollingFileLoggerProvider : ILoggerProvider
 
     private static readonly UTF8Encoding s_utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
-    private readonly Lock _sync = new();
+    private readonly Lock _roleSync;
     private readonly IWinRackPathProvider _pathProvider;
     private readonly ProcessRole _role;
     private readonly string _roleToken;
@@ -31,11 +31,8 @@ public sealed class PerRoleRollingFileLoggerProvider : ILoggerProvider
     private readonly long _maxFileSizeBytes;
     private readonly int _retentionDays;
 
-    private DateOnly _activeDate;
-    private string? _activeFilePath;
-    private FileStream? _stream;
-    private StreamWriter? _writer;
-    private long _currentFileBytes;
+    private DateOnly? _lastPruneDate;
+    private string? _lastWrittenPath;
     private bool _disposed;
 
     /// <summary>
@@ -62,6 +59,7 @@ public sealed class PerRoleRollingFileLoggerProvider : ILoggerProvider
         _pathProvider = pathProvider;
         _role = role;
         _roleToken = role.ToFileToken();
+        _roleSync = LogWriteCoordinator.GetRoleLock(_pathProvider.LogsDirectory, role);
         _timeProvider = timeProvider ?? TimeProvider.System;
         _minLevel = minLevel;
         _maxFileSizeBytes = maxFileSizeBytes;
@@ -81,11 +79,17 @@ public sealed class PerRoleRollingFileLoggerProvider : ILoggerProvider
     /// <returns>The full path to the active rolling log file.</returns>
     public string GetActiveLogFilePath()
     {
-        lock (_sync)
+        lock (_roleSync)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            EnsureWriterForTimestamp(_timeProvider.GetUtcNow(), additionalBytes: 0);
-            return _activeFilePath!;
+            var nowUtc = _timeProvider.GetUtcNow();
+            var date = DateOnly.FromDateTime(nowUtc.UtcDateTime);
+            Directory.CreateDirectory(_pathProvider.LogsDirectory);
+            EnsurePruned(date);
+
+            var active = SelectCandidatePath(date, requiredAdditionalBytes: 0);
+            _lastWrittenPath = active;
+            return active;
         }
     }
 
@@ -95,30 +99,35 @@ public sealed class PerRoleRollingFileLoggerProvider : ILoggerProvider
     /// <param name="flushToDisk">Whether to flush OS file buffers immediately.</param>
     public void Flush(bool flushToDisk = false)
     {
-        lock (_sync)
+        lock (_roleSync)
         {
-            if (_disposed || _writer is null || _stream is null)
+            if (_disposed || !flushToDisk || string.IsNullOrEmpty(_lastWrittenPath) || !File.Exists(_lastWrittenPath))
             {
                 return;
             }
 
-            _writer.Flush();
-            _stream.Flush(flushToDisk);
+            try
+            {
+                using var stream = LogWriteCoordinator.OpenExclusiveAppend(_lastWrittenPath);
+                stream.Flush(flushToDisk: true);
+            }
+            catch (IOException)
+            {
+                // Best-effort explicit disk flush.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Best-effort explicit disk flush.
+            }
         }
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
-        lock (_sync)
+        lock (_roleSync)
         {
-            if (_disposed)
-            {
-                return;
-            }
-
             _disposed = true;
-            CloseCurrentWriter(flushToDisk: true);
         }
     }
 
@@ -151,88 +160,66 @@ public sealed class PerRoleRollingFileLoggerProvider : ILoggerProvider
 
         if (!string.IsNullOrEmpty(sanitizedException))
         {
-            sb.AppendLine();
+            sb.Append('\n');
             sb.Append(sanitizedException);
         }
 
-        var line = sb.ToString();
-        var lineBytes = s_utf8NoBom.GetByteCount(line) + s_utf8NoBom.GetByteCount(Environment.NewLine);
+        sb.Append('\n');
+        var payloadBytes = s_utf8NoBom.GetBytes(sb.ToString());
+        var date = DateOnly.FromDateTime(nowUtc.UtcDateTime);
 
-        lock (_sync)
+        lock (_roleSync)
         {
             if (_disposed)
             {
                 return;
             }
 
-            EnsureWriterForTimestamp(nowUtc, lineBytes);
-            _writer!.WriteLine(line);
-            _writer.Flush();
-            _currentFileBytes += lineBytes;
-        }
-    }
+            Directory.CreateDirectory(_pathProvider.LogsDirectory);
+            EnsurePruned(date);
 
-    private void EnsureWriterForTimestamp(DateTimeOffset nowUtc, int additionalBytes)
-    {
-        var date = DateOnly.FromDateTime(nowUtc.UtcDateTime);
-
-        if (_writer is not null && date == _activeDate)
-        {
-            if (additionalBytes <= 0 || _currentFileBytes == 0 || _currentFileBytes + additionalBytes <= _maxFileSizeBytes)
+            var sequence = 0;
+            while (true)
             {
+                var candidate = sequence == 0
+                    ? BuildDailyBasePath(_pathProvider.LogsDirectory, _role, date)
+                    : BuildSequencedPath(date, sequence);
+
+                using var stream = LogWriteCoordinator.OpenExclusiveAppend(candidate);
+                if (stream.Length > 0 && stream.Length + payloadBytes.Length > _maxFileSizeBytes)
+                {
+                    sequence++;
+                    continue;
+                }
+
+                LogWriteCoordinator.AppendLine(stream, payloadBytes, flushToDisk: false);
+                _lastWrittenPath = candidate;
                 return;
             }
-
-            var nextSequence = FindNextAvailableSequence(date, startIndex: 1, additionalBytes);
-            OpenLogFile(BuildSequencedPath(date, nextSequence));
-            return;
         }
-
-        CloseCurrentWriter(flushToDisk: false);
-        Directory.CreateDirectory(_pathProvider.LogsDirectory);
-        _activeDate = date;
-        PruneExpiredLogs(date);
-
-        var selectedPath = SelectPathForDate(date, additionalBytes);
-        OpenLogFile(selectedPath);
     }
 
-    private string SelectPathForDate(DateOnly date, int additionalBytes)
+    private string SelectCandidatePath(DateOnly date, int requiredAdditionalBytes)
     {
-        var basePath = BuildDailyBasePath(_pathProvider.LogsDirectory, _role, date);
-        if (!File.Exists(basePath))
-        {
-            return basePath;
-        }
-
-        var baseSize = new FileInfo(basePath).Length;
-        if (baseSize == 0 || baseSize + additionalBytes <= _maxFileSizeBytes)
-        {
-            return basePath;
-        }
-
-        var nextSequence = FindNextAvailableSequence(date, startIndex: 1, additionalBytes);
-        return BuildSequencedPath(date, nextSequence);
-    }
-
-    private int FindNextAvailableSequence(DateOnly date, int startIndex, int additionalBytes)
-    {
-        var index = startIndex;
+        var sequence = 0;
         while (true)
         {
-            var candidate = BuildSequencedPath(date, index);
+            var candidate = sequence == 0
+                ? BuildDailyBasePath(_pathProvider.LogsDirectory, _role, date)
+                : BuildSequencedPath(date, sequence);
+
             if (!File.Exists(candidate))
             {
-                return index;
+                return candidate;
             }
 
             var size = new FileInfo(candidate).Length;
-            if (size == 0 || size + additionalBytes <= _maxFileSizeBytes)
+            if (size == 0 || size + requiredAdditionalBytes <= _maxFileSizeBytes)
             {
-                return index;
+                return candidate;
             }
 
-            index++;
+            sequence++;
         }
     }
 
@@ -243,60 +230,14 @@ public sealed class PerRoleRollingFileLoggerProvider : ILoggerProvider
         return Path.Combine(_pathProvider.LogsDirectory, $"winrack-{_roleToken}-{stamp}-{suffix}.log");
     }
 
-    private void OpenLogFile(string filePath)
+    private void EnsurePruned(DateOnly currentDate)
     {
-        CloseCurrentWriter(flushToDisk: false);
-
-        _stream = new FileStream(filePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-        _writer = new StreamWriter(_stream, s_utf8NoBom, bufferSize: 4096, leaveOpen: true)
+        if (_lastPruneDate == currentDate)
         {
-            NewLine = "\n",
-        };
-        _activeFilePath = filePath;
-        _currentFileBytes = _stream.Length;
-    }
-
-    private void CloseCurrentWriter(bool flushToDisk)
-    {
-        if (_writer is not null)
-        {
-            try
-            {
-                _writer.Flush();
-                _writer.Dispose();
-            }
-            catch (IOException)
-            {
-                // Best-effort cleanup on close.
-            }
-
-            _writer = null;
+            return;
         }
 
-        if (_stream is not null)
-        {
-            try
-            {
-                if (flushToDisk)
-                {
-                    _stream.Flush(flushToDisk: true);
-                }
-
-                _stream.Dispose();
-            }
-            catch (IOException)
-            {
-                // Best-effort cleanup on close.
-            }
-
-            _stream = null;
-        }
-
-        _currentFileBytes = 0;
-    }
-
-    private void PruneExpiredLogs(DateOnly currentDate)
-    {
+        _lastPruneDate = currentDate;
         if (!Directory.Exists(_pathProvider.LogsDirectory))
         {
             return;

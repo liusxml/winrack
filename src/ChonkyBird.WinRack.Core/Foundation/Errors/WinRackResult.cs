@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 
 namespace ChonkyBird.WinRack.Core.Foundation.Errors;
 
@@ -91,28 +93,75 @@ public union WinRackResult(WinRackSuccess, WinRackFailure)
 /// Discriminated union representing either a typed success payload or a <see cref="WinRackFailure"/>.
 /// </summary>
 /// <typeparam name="T">The success payload type.</typeparam>
-public union WinRackResult<T>(T, WinRackFailure)
+[Union]
+public readonly struct WinRackResult<T> : IUnion, IEquatable<WinRackResult<T>>
 {
-    /// <summary>
-    /// Gets a value indicating whether the result contains a typed success payload.
-    /// </summary>
-    public bool IsSuccess => Value is not WinRackFailure && Value is T;
+    private readonly byte _tag;
+    private readonly T? _value;
+    private readonly WinRackFailure _failure;
 
     /// <summary>
-    /// Gets a value indicating whether the result contains a <see cref="WinRackFailure"/>.
+    /// Initializes a successful <see cref="WinRackResult{T}"/> carrying the specified value.
     /// </summary>
-    public bool IsFailure => Value is WinRackFailure;
+    /// <param name="value">The success payload value (which may be <see langword="null"/> for nullable types).</param>
+    public WinRackResult(T value)
+    {
+        _tag = 1;
+        _value = value;
+        _failure = default;
+    }
 
     /// <summary>
-    /// Attempts to extract the typed payload when the outcome succeeded.
+    /// Initializes a failed <see cref="WinRackResult{T}"/> carrying the specified failure.
+    /// </summary>
+    /// <param name="failure">The failure value.</param>
+    public WinRackResult(WinRackFailure failure)
+    {
+        _tag = 2;
+        _value = default;
+        _failure = failure;
+    }
+
+    /// <summary>
+    /// Gets the boxed active case value (<typeparamref name="T"/> or <see cref="WinRackFailure"/>), or <see langword="null"/>.
+    /// </summary>
+    public object? Value => _tag switch
+    {
+        1 => _value,
+        2 => _failure,
+        _ => null,
+    };
+
+    /// <summary>
+    /// Gets a value indicating whether the result holds a non-null case value.
+    /// </summary>
+    public bool HasValue => _tag switch
+    {
+        1 => _value is not null,
+        2 => true,
+        _ => false,
+    };
+
+    /// <summary>
+    /// Gets a value indicating whether the result represents a successful outcome (including valid <see langword="null"/> payloads).
+    /// </summary>
+    public bool IsSuccess => _tag == 1;
+
+    /// <summary>
+    /// Gets a value indicating whether the result represents a <see cref="WinRackFailure"/>.
+    /// </summary>
+    public bool IsFailure => _tag == 2;
+
+    /// <summary>
+    /// Attempts to extract the typed payload when the outcome succeeded (including valid <see langword="null"/> payloads).
     /// </summary>
     /// <param name="value">When this method returns <see langword="true"/>, contains the payload value.</param>
     /// <returns><see langword="true"/> if the result succeeded; otherwise, <see langword="false"/>.</returns>
-    public bool TryGetValue([MaybeNullWhen(false)] out T value)
+    public bool TryGetSuccess([MaybeNullWhen(false)] out T value)
     {
-        if (Value is not WinRackFailure && Value is T typed)
+        if (_tag == 1)
         {
-            value = typed;
+            value = _value!;
             return true;
         }
 
@@ -121,19 +170,82 @@ public union WinRackResult<T>(T, WinRackFailure)
     }
 
     /// <summary>
-    /// Attempts to extract the failure details when the outcome failed.
+    /// Extracts a non-null typed success payload for C# union pattern matching.
+    /// </summary>
+    /// <param name="value">When this method returns <see langword="true"/>, contains the non-null payload value.</param>
+    /// <returns><see langword="true"/> if the result succeeded and its payload is non-null; otherwise, <see langword="false"/>.</returns>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public bool TryGetValue([MaybeNullWhen(false)] out T value)
+    {
+        if (_tag == 1 && _value is not null)
+        {
+            value = _value;
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
+    /// <summary>
+    /// Extracts a failure value for C# union pattern matching.
     /// </summary>
     /// <param name="failure">When this method returns <see langword="true"/>, contains the failure value.</param>
     /// <returns><see langword="true"/> if the result represents a failure; otherwise, <see langword="false"/>.</returns>
-    public bool TryGetFailure(out WinRackFailure failure)
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public bool TryGetValue(out WinRackFailure failure)
     {
-        if (Value is WinRackFailure matched)
+        if (_tag == 2)
         {
-            failure = matched;
+            failure = _failure;
             return true;
         }
 
         failure = default;
         return false;
     }
+
+    /// <summary>
+    /// Attempts to extract the failure details when the outcome failed.
+    /// </summary>
+    /// <param name="failure">When this method returns <see langword="true"/>, contains the failure value.</param>
+    /// <returns><see langword="true"/> if the result represents a failure; otherwise, <see langword="false"/>.</returns>
+    public bool TryGetFailure(out WinRackFailure failure) => TryGetValue(out failure);
+
+    /// <inheritdoc />
+    public bool Equals(WinRackResult<T> other)
+    {
+        if (_tag != other._tag)
+        {
+            return false;
+        }
+
+        return _tag switch
+        {
+            1 => EqualityComparer<T?>.Default.Equals(_value, other._value),
+            2 => _failure.Equals(other._failure),
+            _ => true,
+        };
+    }
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is WinRackResult<T> other && Equals(other);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => _tag switch
+    {
+        1 => HashCode.Combine(_tag, _value),
+        2 => HashCode.Combine(_tag, _failure),
+        _ => 0,
+    };
+
+    /// <summary>
+    /// Compares two <see cref="WinRackResult{T}"/> instances for equality.
+    /// </summary>
+    public static bool operator ==(WinRackResult<T> left, WinRackResult<T> right) => left.Equals(right);
+
+    /// <summary>
+    /// Compares two <see cref="WinRackResult{T}"/> instances for inequality.
+    /// </summary>
+    public static bool operator !=(WinRackResult<T> left, WinRackResult<T> right) => !left.Equals(right);
 }

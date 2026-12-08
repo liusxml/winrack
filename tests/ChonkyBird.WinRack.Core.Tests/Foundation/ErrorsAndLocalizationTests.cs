@@ -55,13 +55,13 @@ public sealed class ErrorsAndLocalizationTests
 
         Assert.True(success.IsSuccess);
         Assert.False(success.IsFailure);
-        Assert.True(success.TryGetValue(out var payload));
+        Assert.True(success.TryGetSuccess(out var payload));
         Assert.Equal(42, payload);
         Assert.False(success.TryGetFailure(out _));
 
         Assert.False(failure.IsSuccess);
         Assert.True(failure.IsFailure);
-        Assert.False(failure.TryGetValue(out _));
+        Assert.False(failure.TryGetSuccess(out _));
         Assert.True(failure.TryGetFailure(out var failureInfo));
         Assert.Equal(WinRackErrorCode.InvalidArguments, failureInfo.Code);
         Assert.Equal("--alias", failureInfo.Parameters?["flag"]);
@@ -72,6 +72,43 @@ public sealed class ErrorsAndLocalizationTests
             WinRackFailure error => error.Code.ToCodeString(),
         };
         Assert.Equal("42", rendered);
+
+        var nullableStringOk = WinRackResult.Ok<string?>(null);
+        Assert.True(nullableStringOk.IsSuccess);
+        Assert.False(nullableStringOk.IsFailure);
+        Assert.False(nullableStringOk.HasValue);
+        Assert.True(nullableStringOk.TryGetSuccess(out var nullStr));
+        Assert.Null(nullStr);
+        Assert.True(nullableStringOk is null);
+        Assert.False(nullableStringOk is string);
+
+        var nullableIntOk = WinRackResult.Ok<int?>(null);
+        Assert.True(nullableIntOk.IsSuccess);
+        Assert.False(nullableIntOk.IsFailure);
+        Assert.True(nullableIntOk.TryGetSuccess(out var nullInt));
+        Assert.Null(nullInt);
+        Assert.True(nullableIntOk is null);
+        Assert.False(nullableIntOk is int);
+
+        var failureAsPayload = WinRackResult.Ok<object>(new WinRackFailure(WinRackErrorCode.GeneralError, "payload"));
+        Assert.True(failureAsPayload.IsSuccess);
+        Assert.False(failureAsPayload.IsFailure);
+        Assert.True(failureAsPayload.HasValue);
+        Assert.False(failureAsPayload.TryGetFailure(out _));
+        Assert.True(failureAsPayload.TryGetSuccess(out var rawPayload) && rawPayload is WinRackFailure);
+        Assert.False(failureAsPayload is WinRackFailure);
+        Assert.True(failureAsPayload is object payloadObj && payloadObj is WinRackFailure);
+
+        WinRackResult<string> defaultResult = default;
+        Assert.False(defaultResult.IsSuccess);
+        Assert.False(defaultResult.IsFailure);
+        Assert.False(defaultResult.TryGetSuccess(out _));
+        Assert.False(defaultResult.TryGetFailure(out _));
+        Assert.True(defaultResult is null);
+        Assert.False(defaultResult is string);
+        Assert.False(defaultResult is WinRackFailure);
+        Assert.NotEqual(nullableStringOk, WinRackResult.Ok<string?>("value"));
+        Assert.Equal(WinRackResult.Ok(42), success);
     }
 
     [Fact]
@@ -183,6 +220,9 @@ public sealed class ErrorsAndLocalizationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => ((LockDomain)99).ToFileToken());
         var defaultProvider = new WinRackPathProvider();
         Assert.False(string.IsNullOrWhiteSpace(defaultProvider.DataRoot));
+
+        var systemResolved = WinRackLanguage.System.ResolveCulture();
+        Assert.True(systemResolved.Name is "en-US" or "zh-CN" or "zh-TW");
     }
 
     [Fact]
@@ -232,8 +272,9 @@ public sealed class ErrorsAndLocalizationTests
     {
         using var sandbox = new IsolatedWinRackSandbox();
         var provider = sandbox.CreatePathProvider(allowCustomHome: false);
-        provider.EnsureDirectoriesExist();
+        var ensureResult = provider.EnsureDirectoriesExist();
 
+        Assert.True(ensureResult.IsSuccess);
         Assert.True(Directory.Exists(provider.DataRoot));
         Assert.True(Directory.Exists(provider.LocksDirectory));
         Assert.True(Directory.Exists(provider.SnapshotsDirectory));
@@ -242,6 +283,15 @@ public sealed class ErrorsAndLocalizationTests
         Assert.True(Directory.Exists(provider.AuditDirectory));
         Assert.True(Directory.Exists(provider.RunDirectory));
         Assert.EndsWith("shortcuts.json", provider.ShortcutsFilePath, StringComparison.Ordinal);
+
+        using var blockedSandbox = new IsolatedWinRackSandbox();
+        var blockedProvider = blockedSandbox.CreatePathProvider(allowCustomHome: true);
+        Directory.CreateDirectory(blockedProvider.DataRoot);
+        File.WriteAllText(blockedProvider.LocksDirectory, "file-blocking-locks-directory");
+
+        var blockedResult = blockedProvider.EnsureDirectoriesExist();
+        Assert.True(blockedResult.TryGetFailure(out var failure));
+        Assert.Equal(WinRackErrorCode.GeneralError, failure.Code);
     }
 
     private static string FindRepositoryRoot()

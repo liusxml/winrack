@@ -1,4 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
 
 namespace ChonkyBird.WinRack.Core.Foundation.Localization;
@@ -37,7 +39,7 @@ public enum WinRackLanguage
 /// <summary>
 /// Provides resolution and parsing helpers for <see cref="WinRackLanguage"/>.
 /// </summary>
-public static class WinRackLanguageExtensions
+public static partial class WinRackLanguageExtensions
 {
     /// <summary>
     /// Resolves the effective <see cref="CultureInfo"/> for the specified language preference.
@@ -56,7 +58,7 @@ public static class WinRackLanguageExtensions
             case WinRackLanguage.ZhTw:
                 return CultureInfo.GetCultureInfo("zh-TW");
             case WinRackLanguage.System:
-                var effective = systemUiCulture ?? CultureInfo.InstalledUICulture;
+                var effective = systemUiCulture ?? GetUserDisplayCulture();
                 var name = effective.Name;
                 if (name.StartsWith("zh-TW", StringComparison.OrdinalIgnoreCase)
                     || name.StartsWith("zh-HK", StringComparison.OrdinalIgnoreCase)
@@ -125,5 +127,37 @@ public static class WinRackLanguageExtensions
 
         language = WinRackLanguage.System;
         return false;
+    }
+
+    private static CultureInfo GetUserDisplayCulture()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                var langId = NativeMethods.GetUserDefaultUILanguage();
+                if (langId != 0)
+                {
+                    return CultureInfo.GetCultureInfo(langId);
+                }
+            }
+            catch (CultureNotFoundException)
+            {
+                // Fall back to InstalledUICulture when Windows reports a custom/unmapped LANGID.
+            }
+        }
+
+        return CultureInfo.InstalledUICulture;
+    }
+
+    private static partial class NativeMethods
+    {
+        [SuppressMessage(
+            "ApiDesign",
+            "RS0030:Do not use banned APIs",
+            Justification = "LibraryImportGenerator lowers [LibraryImport] to a generated DllImportAttribute stub in LibraryImports.g.cs.")]
+        [LibraryImport("kernel32.dll")]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static partial ushort GetUserDefaultUILanguage();
     }
 }

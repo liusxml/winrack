@@ -82,19 +82,19 @@ public static partial class SensitiveDataRedactor
     private static partial Regex ProxyCredentialsRegex();
 
     [GeneratedRegex(
-        @"\b(Bearer|Basic)\s+([A-Za-z0-9\-._~+/=]{6,})",
+        @"\b(Bearer|Basic)\s+([A-Za-z0-9\-._~+/=]+)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex AuthorizationHeaderRegex();
 
     [GeneratedRegex(
-        @"""(token|tokenHex|password|passwd|pwd|secret|api_key|apikey|access_token|proxy_password)""\s*:\s*""([^""]*)""",
+        @"""(token|tokenHex|password|passwd|pwd|secret|api_key|apikey|access_token|proxy_password)""\s*:\s*""(?>[^""\\]+|\\.)*""",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex JsonSecretFieldRegex();
 
     [GeneratedRegex(
-        @"\b(token|tokenHex|password|passwd|pwd|secret|api_key|apikey|access_token|proxy_password)\s*([=:])\s*([^\s""',;}\]]+)",
+        @"\b(token|tokenHex|password|passwd|pwd|secret|api_key|apikey|access_token|proxy_password)\s*([=:])\s*(?:""(?>[^""\\]+|\\.)*""|'(?>[^'\\]+|\\.)*'|[^\s""',;}\]]+)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex KeyValueSecretRegex();

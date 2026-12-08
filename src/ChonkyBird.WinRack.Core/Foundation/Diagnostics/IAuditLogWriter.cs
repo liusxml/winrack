@@ -1,3 +1,5 @@
+using ChonkyBird.WinRack.Core.Foundation.Errors;
+
 namespace ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 
 /// <summary>
@@ -10,14 +12,14 @@ public interface IAuditLogWriter
     /// </summary>
     /// <param name="entry">The audit entry to write.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A task representing the asynchronous write operation.</returns>
-    Task WriteAsync(AuditLogEntry entry, CancellationToken cancellationToken = default);
+    /// <returns>A <see cref="WinRackResult"/> indicating write success or structured failure.</returns>
+    Task<WinRackResult> WriteAsync(AuditLogEntry entry, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Reads and merges audit entries across all role shards in descending timestamp order.
     /// </summary>
     /// <param name="limit">Optional maximum number of entries to return.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Merged audit entries ordered newest first.</returns>
-    Task<IReadOnlyList<AuditLogEntry>> ReadMergedAsync(int? limit = null, CancellationToken cancellationToken = default);
+    /// <returns>A <see cref="WinRackResult{T}"/> containing merged audit entries ordered newest first.</returns>
+    Task<WinRackResult<IReadOnlyList<AuditLogEntry>>> ReadMergedAsync(int? limit = null, CancellationToken cancellationToken = default);
 }

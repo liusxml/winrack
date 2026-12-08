@@ -1,4 +1,5 @@
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
+using ChonkyBird.WinRack.Core.Foundation.Errors;
 
 namespace ChonkyBird.WinRack.Core.Foundation.Paths;
 
@@ -77,5 +78,6 @@ public interface IWinRackPathProvider
     /// <summary>
     /// Ensures the data root and all managed subdirectories exist on disk.
     /// </summary>
-    void EnsureDirectoriesExist();
+    /// <returns>A <see cref="WinRackResult"/> indicating success or structured I/O failure.</returns>
+    WinRackResult EnsureDirectoriesExist();
 }

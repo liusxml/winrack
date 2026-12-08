@@ -61,7 +61,7 @@ public sealed class GitHubReleaseUpdateChecker : IManualUpdateChecker, IDisposab
             var handler = new SocketsHttpHandler
             {
                 UseCookies = false,
-                AllowAutoRedirect = true,
+                AllowAutoRedirect = false,
             };
             _httpClient = new HttpClient(handler, disposeHandler: true);
         }
@@ -160,6 +160,10 @@ public sealed class GitHubReleaseUpdateChecker : IManualUpdateChecker, IDisposab
                 "Update check timed out.");
         }
         catch (HttpRequestException ex)
+        {
+            return WinRackResult.Fail<UpdateCheckResult>(WinRackErrorCode.NetworkError, ex.Message);
+        }
+        catch (IOException ex)
         {
             return WinRackResult.Fail<UpdateCheckResult>(WinRackErrorCode.NetworkError, ex.Message);
         }

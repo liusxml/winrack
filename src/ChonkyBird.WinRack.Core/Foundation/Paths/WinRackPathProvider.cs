@@ -1,4 +1,5 @@
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
+using ChonkyBird.WinRack.Core.Foundation.Errors;
 
 namespace ChonkyBird.WinRack.Core.Foundation.Paths;
 
@@ -120,14 +121,30 @@ public sealed class WinRackPathProvider : IWinRackPathProvider
     }
 
     /// <inheritdoc />
-    public void EnsureDirectoriesExist()
+    public WinRackResult EnsureDirectoriesExist()
     {
-        Directory.CreateDirectory(DataRoot);
-        Directory.CreateDirectory(LocksDirectory);
-        Directory.CreateDirectory(SnapshotsDirectory);
-        Directory.CreateDirectory(CacheDirectory);
-        Directory.CreateDirectory(LogsDirectory);
-        Directory.CreateDirectory(AuditDirectory);
-        Directory.CreateDirectory(RunDirectory);
+        try
+        {
+            Directory.CreateDirectory(DataRoot);
+            Directory.CreateDirectory(LocksDirectory);
+            Directory.CreateDirectory(SnapshotsDirectory);
+            Directory.CreateDirectory(CacheDirectory);
+            Directory.CreateDirectory(LogsDirectory);
+            Directory.CreateDirectory(AuditDirectory);
+            Directory.CreateDirectory(RunDirectory);
+            return WinRackResult.Ok();
+        }
+        catch (IOException ex)
+        {
+            return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+        }
+        catch (NotSupportedException ex)
+        {
+            return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+        }
     }
 }

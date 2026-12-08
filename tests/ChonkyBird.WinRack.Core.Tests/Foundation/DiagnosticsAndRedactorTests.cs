@@ -21,7 +21,10 @@ public sealed partial class DiagnosticsAndRedactorTests
             "bare=bob:pass123@proxy.local:8080 " +
             "Authorization: Bearer abcdef1234567890 " +
             "Authorization: Basic dXNlcjpwYXNz " +
-            "{\"tokenHex\":\"deadbeef00112233\",\"password\":\"hiddenPwd\"} " +
+            "Authorization: Basic YTpi " +
+            "{\"tokenHex\":\"deadbeef00112233\",\"password\":\"escaped\\\"Secret123\"} " +
+            "token=\"quoted secret value\" " +
+            "api_key='single quoted secret' " +
             "api_key=key_secret_98765 " +
             "ghp_123456789012345678901234567890 " +
             "github_pat_123456789012345678901234567890 " +
@@ -34,14 +37,19 @@ public sealed partial class DiagnosticsAndRedactorTests
         Assert.DoesNotContain("bob:pass123", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("abcdef1234567890", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("dXNlcjpwYXNz", redacted, StringComparison.Ordinal);
+        Assert.DoesNotContain("YTpi", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("deadbeef00112233", redacted, StringComparison.Ordinal);
-        Assert.DoesNotContain("hiddenPwd", redacted, StringComparison.Ordinal);
+        Assert.DoesNotContain("Secret123", redacted, StringComparison.Ordinal);
+        Assert.DoesNotContain("quoted secret value", redacted, StringComparison.Ordinal);
+        Assert.DoesNotContain("single quoted secret", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("key_secret_98765", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("ghp_123456", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("github_pat_123456", redacted, StringComparison.Ordinal);
 
         Assert.Contains("http://***:***@127.0.0.1:7890", redacted, StringComparison.Ordinal);
         Assert.Contains("***:***@proxy.local:8080", redacted, StringComparison.Ordinal);
+        Assert.Contains("Authorization: Basic ***", redacted, StringComparison.Ordinal);
+        Assert.Contains("\"password\":\"***\"", redacted, StringComparison.Ordinal);
         Assert.Contains("https://winrack.chonkybird.com/docs", redacted, StringComparison.Ordinal);
         Assert.Null(SensitiveDataRedactor.Redact(null));
     }
@@ -95,9 +103,26 @@ public sealed partial class DiagnosticsAndRedactorTests
             Assert.Contains("winrack-gui-", guiProvider.GetActiveLogFilePath(), StringComparison.Ordinal);
         }
 
+        using (var secondCliProvider = new PerRoleRollingFileLoggerProvider(
+            pathProvider,
+            ProcessRole.Cli,
+            sandbox.TimeProvider,
+            maxFileSizeBytes: 180,
+            retentionDays: 7))
+        {
+            var secondLogger = secondCliProvider.CreateLogger("WinRack.Second");
+            LogInfoText(secondLogger, "Coordinated append entry");
+            var recorder = new GlobalExceptionRecorder(pathProvider, ProcessRole.Cli, sandbox.TimeProvider, sandbox.FallbackTempDirectory);
+            Assert.NotNull(recorder.RecordException(new InvalidOperationException("crash during open logger"), "Cli.Concurrent"));
+            LogInfoText(secondLogger, "Post-crash coordinated append");
+        }
+
         var dayOneFiles = Directory.GetFiles(pathProvider.LogsDirectory, "winrack-cli-20261208*.log");
         Assert.True(dayOneFiles.Length >= 2);
         var combinedContent = string.Join('\n', dayOneFiles.Select(File.ReadAllText));
+        Assert.Contains("Coordinated append entry", combinedContent, StringComparison.Ordinal);
+        Assert.Contains("Post-crash coordinated append", combinedContent, StringComparison.Ordinal);
+        Assert.Contains("Cli.Concurrent", combinedContent, StringComparison.Ordinal);
         Assert.DoesNotContain("Should be filtered", combinedContent, StringComparison.Ordinal);
         Assert.DoesNotContain("p123word", combinedContent, StringComparison.Ordinal);
         Assert.DoesNotContain("topsecretvalue", combinedContent, StringComparison.Ordinal);
@@ -128,9 +153,12 @@ public sealed partial class DiagnosticsAndRedactorTests
         var pathProvider = sandbox.CreatePathProvider(allowCustomHome: true);
 
         using var guiWriter = new JsonlAuditLogWriter(pathProvider, ProcessRole.Gui, sandbox.TimeProvider);
-        Assert.Empty(await guiWriter.ReadMergedAsync(cancellationToken: ct));
+        var emptyRead = await guiWriter.ReadMergedAsync(cancellationToken: ct);
+        Assert.True(emptyRead.TryGetSuccess(out var emptyEntries));
+        Assert.Empty(emptyEntries);
 
         using var cliWriter = new JsonlAuditLogWriter(pathProvider, ProcessRole.Cli, sandbox.TimeProvider);
+        using var cliWriterPeer = new JsonlAuditLogWriter(pathProvider, ProcessRole.Cli, sandbox.TimeProvider);
         using var uacWriter = new JsonlAuditLogWriter(pathProvider, ProcessRole.Uac, sandbox.TimeProvider);
 
         foreach (var role in Enum.GetValues<ProcessRole>())
@@ -146,10 +174,12 @@ public sealed partial class DiagnosticsAndRedactorTests
         }
 
         var t0 = sandbox.TimeProvider.GetUtcNow();
-        await Task.WhenAll(
+        var writeResults = await Task.WhenAll(
             guiWriter.WriteAsync(new AuditLogEntry(t0, ProcessRole.Gui, "settings.save", "http://user:pw@proxy", AuditOutcome.Success, WinRackErrorCode.None, "token=abc123"), ct),
             cliWriter.WriteAsync(new AuditLogEntry(t0.AddSeconds(5), ProcessRole.Cli, "env-check", "sandbox", AuditOutcome.Success, WinRackErrorCode.None), ct),
+            cliWriterPeer.WriteAsync(new AuditLogEntry(t0.AddSeconds(7), ProcessRole.Cli, "env-check-peer", "sandbox", AuditOutcome.Success, WinRackErrorCode.None), ct),
             uacWriter.WriteAsync(new AuditLogEntry(t0.AddSeconds(10), ProcessRole.Uac, "baseline.longpaths", "HKLM", AuditOutcome.Rejected, WinRackErrorCode.ElevationDenied), ct));
+        Assert.All(writeResults, r => Assert.True(r.IsSuccess));
 
         Assert.True(File.Exists(Path.Combine(pathProvider.AuditDirectory, "audit-gui-202612.jsonl")));
         Assert.True(File.Exists(Path.Combine(pathProvider.AuditDirectory, "audit-cli-202612.jsonl")));
@@ -159,18 +189,44 @@ public sealed partial class DiagnosticsAndRedactorTests
         Assert.DoesNotContain("user:pw", guiRaw, StringComparison.Ordinal);
         Assert.DoesNotContain("abc123", guiRaw, StringComparison.Ordinal);
 
-        await File.AppendAllTextAsync(Path.Combine(pathProvider.AuditDirectory, "audit-cli-202612.jsonl"), "{truncated_partial_json\n", ct);
+        await File.AppendAllTextAsync(Path.Combine(pathProvider.AuditDirectory, "audit-cli-202612.jsonl"), "{truncated_without_newline", ct);
+        var postInterruptedWrite = await cliWriter.WriteAsync(
+            new AuditLogEntry(t0.AddSeconds(12), ProcessRole.Cli, "post-interrupted", "recovery", AuditOutcome.Success, WinRackErrorCode.None),
+            ct);
+        Assert.True(postInterruptedWrite.IsSuccess);
 
-        var merged = await guiWriter.ReadMergedAsync(limit: 2, ct);
-        Assert.Equal(2, merged.Count);
-        Assert.Equal(ProcessRole.Uac, merged[0].Role);
-        Assert.Equal(ProcessRole.Cli, merged[1].Role);
+        var mergedResult = await guiWriter.ReadMergedAsync(limit: 3, ct);
+        Assert.True(mergedResult.TryGetSuccess(out var merged));
+        Assert.Equal(3, merged.Count);
+        Assert.Equal("post-interrupted", merged[0].Operation);
+        Assert.Equal(ProcessRole.Uac, merged[1].Role);
+        Assert.Equal("env-check-peer", merged[2].Operation);
 
         sandbox.TimeProvider.Advance(TimeSpan.FromDays(400));
-        await guiWriter.WriteAsync(new AuditLogEntry(sandbox.TimeProvider.GetUtcNow(), ProcessRole.Gui, "cleanup", "old-shards", AuditOutcome.Success, WinRackErrorCode.None), ct);
+        var backdatedWrite = await guiWriter.WriteAsync(
+            new AuditLogEntry(t0, ProcessRole.Gui, "stale", "ignored", AuditOutcome.Success, WinRackErrorCode.None),
+            ct);
+        Assert.True(backdatedWrite.TryGetFailure(out var backdatedFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, backdatedFailure.Code);
+
+        var cleanupWrite = await guiWriter.WriteAsync(
+            new AuditLogEntry(sandbox.TimeProvider.GetUtcNow(), ProcessRole.Gui, "cleanup", "old-shards", AuditOutcome.Success, WinRackErrorCode.None),
+            ct);
+        Assert.True(cleanupWrite.IsSuccess);
 
         Assert.False(File.Exists(Path.Combine(pathProvider.AuditDirectory, "audit-gui-202612.jsonl")));
         Assert.True(File.Exists(Path.Combine(pathProvider.AuditDirectory, "audit-gui-202801.jsonl")));
+
+        using var blockedSandbox = new IsolatedWinRackSandbox();
+        var blockedPaths = blockedSandbox.CreatePathProvider(allowCustomHome: true);
+        Directory.CreateDirectory(blockedPaths.DataRoot);
+        await File.WriteAllTextAsync(blockedPaths.AuditDirectory, "file-blocking-audit-dir", ct);
+        using var blockedWriter = new JsonlAuditLogWriter(blockedPaths, ProcessRole.Cli, blockedSandbox.TimeProvider);
+        var blockedResult = await blockedWriter.WriteAsync(
+            new AuditLogEntry(blockedSandbox.TimeProvider.GetUtcNow(), ProcessRole.Cli, "blocked", "target", AuditOutcome.Failed, WinRackErrorCode.GeneralError),
+            ct);
+        Assert.True(blockedResult.TryGetFailure(out var ioFailure));
+        Assert.Equal(WinRackErrorCode.GeneralError, ioFailure.Code);
     }
 
     [Fact]
@@ -190,6 +246,12 @@ public sealed partial class DiagnosticsAndRedactorTests
         var primaryContent = File.ReadAllText(writtenPrimary);
         Assert.DoesNotContain("mySecret1", primaryContent, StringComparison.Ordinal);
         Assert.Contains("secret=***", primaryContent, StringComparison.Ordinal);
+
+        var throwingFormatted = primaryRecorder.RecordException(new ThrowingToStringException("token=safeFallbackSecret"), "App.ThrowingToString");
+        Assert.NotNull(throwingFormatted);
+        var throwingContent = File.ReadAllText(throwingFormatted);
+        Assert.Contains("ThrowingToStringException", throwingContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("safeFallbackSecret", throwingContent, StringComparison.Ordinal);
 
         using var tempSandbox = new IsolatedWinRackSandbox();
         var blockedPrimaryPaths = tempSandbox.CreatePathProvider(allowCustomHome: true);
@@ -258,7 +320,7 @@ public sealed partial class DiagnosticsAndRedactorTests
         var result = await checker.CheckForUpdatesAsync("1.0.0", ct);
 
         Assert.True(result.IsSuccess);
-        Assert.True(result.TryGetValue(out var update));
+        Assert.True(result.TryGetSuccess(out var update));
         Assert.True(update.IsUpdateAvailable);
         Assert.Equal("1.0.0", update.CurrentVersion);
         Assert.Equal("1.4.0", update.LatestVersion);
@@ -293,19 +355,19 @@ public sealed partial class DiagnosticsAndRedactorTests
         using var checker = new GitHubReleaseUpdateChecker(handler, timeProvider: sandbox.TimeProvider);
 
         var same = await checker.CheckForUpdatesAsync("1.4.0", ct);
-        Assert.True(same.TryGetValue(out var sameInfo));
+        Assert.True(same.TryGetSuccess(out var sameInfo));
         Assert.False(sameInfo.IsUpdateAvailable);
 
         var twoPart = await checker.CheckForUpdatesAsync("1.4", ct);
-        Assert.True(twoPart.TryGetValue(out var twoPartInfo));
+        Assert.True(twoPart.TryGetSuccess(out var twoPartInfo));
         Assert.False(twoPartInfo.IsUpdateAvailable);
 
         var newerLocal = await checker.CheckForUpdatesAsync("2.0.0", ct);
-        Assert.True(newerLocal.TryGetValue(out var newerInfo));
+        Assert.True(newerLocal.TryGetSuccess(out var newerInfo));
         Assert.False(newerInfo.IsUpdateAvailable);
 
         var preToStable = await checker.CheckForUpdatesAsync("1.4.0-rc.1", ct);
-        Assert.True(preToStable.TryGetValue(out var preInfo));
+        Assert.True(preToStable.TryGetSuccess(out var preInfo));
         Assert.True(preInfo.IsUpdateAvailable);
 
         using var preHandler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
@@ -317,11 +379,11 @@ public sealed partial class DiagnosticsAndRedactorTests
         });
         using var preChecker = new GitHubReleaseUpdateChecker(preHandler, timeProvider: sandbox.TimeProvider);
         var preCompare1 = await preChecker.CheckForUpdatesAsync("1.5.0-alpha.1", ct);
-        Assert.True(preCompare1.TryGetValue(out var cmp1) && cmp1.IsUpdateAvailable);
+        Assert.True(preCompare1.TryGetSuccess(out var cmp1) && cmp1.IsUpdateAvailable);
         var preCompare2 = await preChecker.CheckForUpdatesAsync("1.5.0-1", ct);
-        Assert.True(preCompare2.TryGetValue(out var cmp2) && cmp2.IsUpdateAvailable);
+        Assert.True(preCompare2.TryGetSuccess(out var cmp2) && cmp2.IsUpdateAvailable);
         var preCompare3 = await preChecker.CheckForUpdatesAsync("1.5.0", ct);
-        Assert.True(preCompare3.TryGetValue(out var cmp3) && !cmp3.IsUpdateAvailable);
+        Assert.True(preCompare3.TryGetSuccess(out var cmp3) && !cmp3.IsUpdateAvailable);
     }
 
     [Fact]
@@ -362,12 +424,16 @@ public sealed partial class DiagnosticsAndRedactorTests
                 Content = new StringContent("""{"tag_name":"v1.5.0","html_url":"ftp://example.com/file","prerelease":false,"draft":false}""", Encoding.UTF8, "application/json"),
             },
             () => throw new HttpRequestException("Simulated network error"),
+            () => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new FailingStreamHttpContent(),
+            },
         ]);
 
         using (var errorHandler = new StubHttpMessageHandler(_ => payloads.Dequeue()()))
         using (var checker = new GitHubReleaseUpdateChecker(errorHandler, timeProvider: sandbox.TimeProvider))
         {
-            for (var i = 0; i < 7; i++)
+            for (var i = 0; i < 8; i++)
             {
                 var res = await checker.CheckForUpdatesAsync("1.0.0", ct);
                 Assert.True(res.TryGetFailure(out var failure));
@@ -375,14 +441,23 @@ public sealed partial class DiagnosticsAndRedactorTests
             }
         }
 
-        using var timeoutHandler = new StubHttpMessageHandler(_ =>
+        var handlerEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var timeoutHandler = new StubHttpMessageHandler(async (_, token) =>
         {
-            sandbox.TimeProvider.Advance(TimeSpan.FromSeconds(11));
-            throw new TaskCanceledException("Simulated timeout");
+            handlerEntered.TrySetResult();
+            var pending = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+            await using var registration = token.Register(() => pending.TrySetCanceled(token));
+            return await pending.Task;
         });
         using (var timeoutChecker = new GitHubReleaseUpdateChecker(timeoutHandler, timeProvider: sandbox.TimeProvider))
         {
-            var timeoutRes = await timeoutChecker.CheckForUpdatesAsync("1.0.0", ct);
+            var checkTask = timeoutChecker.CheckForUpdatesAsync("1.0.0", ct);
+            await handlerEntered.Task;
+            sandbox.TimeProvider.Advance(TimeSpan.FromSeconds(9));
+            Assert.False(checkTask.IsCompleted);
+
+            sandbox.TimeProvider.Advance(TimeSpan.FromSeconds(2));
+            var timeoutRes = await checkTask;
             Assert.True(timeoutRes.TryGetFailure(out var timeoutFailure));
             Assert.Equal(WinRackErrorCode.NetworkError, timeoutFailure.Code);
         }
@@ -416,12 +491,77 @@ public sealed partial class DiagnosticsAndRedactorTests
     [LoggerMessage(EventId = 6, Level = LogLevel.Critical, Message = "{Message}")]
     private static partial void LogCriticalText(ILogger logger, string message);
 
-    private sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    private sealed class StubHttpMessageHandler : HttpMessageHandler
     {
+        private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _responder;
+
+        public StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder)
+        {
+            _responder = (request, _) => Task.FromResult(responder(request));
+        }
+
+        public StubHttpMessageHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder)
+        {
+            _responder = responder;
+        }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult(responder(request));
+            return _responder(request, cancellationToken);
         }
+    }
+
+    public sealed class ThrowingToStringException : Exception
+    {
+        public ThrowingToStringException()
+        {
+        }
+
+        public ThrowingToStringException(string message)
+            : base(message)
+        {
+        }
+
+        public ThrowingToStringException(string message, Exception innerException)
+            : base(message, innerException)
+        {
+        }
+
+        public override string ToString() => ThrowBrokenFormatter();
+
+        private static string ThrowBrokenFormatter() => throw new InvalidOperationException("Broken ToString formatter");
+    }
+
+    private sealed class FailingStreamHttpContent : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) => Task.CompletedTask;
+
+        protected override Task<Stream> CreateContentReadStreamAsync() => Task.FromResult<Stream>(new FailingReadStream());
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+    }
+
+    private sealed class FailingReadStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => 0;
+        public override long Position { get => 0; set => throw new NotSupportedException(); }
+        public override void Flush()
+        {
+            // No-op for read-only test stream.
+        }
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("Simulated stream read failure");
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => ValueTask.FromException<int>(new IOException("Simulated stream read failure"));
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

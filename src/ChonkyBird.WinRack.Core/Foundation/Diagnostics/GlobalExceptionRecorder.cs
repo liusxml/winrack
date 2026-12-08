@@ -13,6 +13,7 @@ public sealed class GlobalExceptionRecorder
 
     private readonly IWinRackPathProvider _pathProvider;
     private readonly ProcessRole _role;
+    private readonly Lock _roleSync;
     private readonly TimeProvider _timeProvider;
     private readonly string _fallbackTempDirectory;
     private readonly TextWriter? _fallbackErrorWriter;
@@ -36,6 +37,7 @@ public sealed class GlobalExceptionRecorder
 
         _pathProvider = pathProvider;
         _role = role;
+        _roleSync = LogWriteCoordinator.GetRoleLock(_pathProvider.LogsDirectory, role);
         _timeProvider = timeProvider ?? TimeProvider.System;
         _fallbackTempDirectory = string.IsNullOrWhiteSpace(fallbackTempDirectory)
             ? Path.GetTempPath()
@@ -55,14 +57,15 @@ public sealed class GlobalExceptionRecorder
         ArgumentException.ThrowIfNullOrWhiteSpace(context);
 
         var nowUtc = _timeProvider.GetUtcNow();
-        var payload = BuildRedactedPayload(nowUtc, exception, context);
+        var payload = BuildSafeRedactedPayload(nowUtc, exception, context);
+        var payloadBytes = s_utf8NoBom.GetBytes(payload + "\n");
 
         var primaryPath = PerRoleRollingFileLoggerProvider.BuildDailyBasePath(
             _pathProvider.LogsDirectory,
             _role,
             DateOnly.FromDateTime(nowUtc.UtcDateTime));
 
-        if (TryAppendAndFlush(_pathProvider.LogsDirectory, primaryPath, payload))
+        if (TryAppendPrimary(primaryPath, payloadBytes))
         {
             return primaryPath;
         }
@@ -70,7 +73,7 @@ public sealed class GlobalExceptionRecorder
         var stamp = nowUtc.ToString("yyyyMMddTHHmmssfffZ", CultureInfo.InvariantCulture);
         var fallbackFile = Path.Combine(_fallbackTempDirectory, $"winrack-crash-{_role.ToFileToken()}-{stamp}.log");
 
-        if (TryAppendAndFlush(_fallbackTempDirectory, fallbackFile, payload))
+        if (TryAppendToFile(_fallbackTempDirectory, fallbackFile, payloadBytes))
         {
             return fallbackFile;
         }
@@ -95,28 +98,53 @@ public sealed class GlobalExceptionRecorder
         return null;
     }
 
-    private string BuildRedactedPayload(DateTimeOffset nowUtc, Exception exception, string context)
+    private string BuildSafeRedactedPayload(DateTimeOffset nowUtc, Exception exception, string context)
     {
+        var exceptionType = exception.GetType().FullName ?? nameof(Exception);
+        string formattedException;
+        try
+        {
+            formattedException = exception.ToString();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not AccessViolationException)
+        {
+            string? messageFallback = null;
+            try
+            {
+                messageFallback = exception.Message;
+            }
+            catch (Exception innerEx) when (innerEx is not OutOfMemoryException and not AccessViolationException)
+            {
+                messageFallback = null;
+            }
+
+            formattedException = string.IsNullOrWhiteSpace(messageFallback)
+                ? string.Create(CultureInfo.InvariantCulture, $"{exceptionType}: <exception formatting failed: {ex.GetType().Name}>")
+                : string.Create(CultureInfo.InvariantCulture, $"{exceptionType}: {messageFallback}");
+        }
+
         var raw = string.Create(
             CultureInfo.InvariantCulture,
-            $"{nowUtc:yyyy-MM-ddTHH:mm:ss.fffZ} [CRIT] [{context}] [Role={_role}] [PID={Environment.ProcessId}] {exception}");
+            $"{nowUtc:yyyy-MM-ddTHH:mm:ss.fffZ} [CRIT] [{context}] [Role={_role}] [PID={Environment.ProcessId}] {formattedException}");
 
         return SensitiveDataRedactor.Redact(raw);
     }
 
-    private static bool TryAppendAndFlush(string directory, string filePath, string payload)
+    private bool TryAppendPrimary(string filePath, byte[] payloadBytes)
+    {
+        lock (_roleSync)
+        {
+            return TryAppendToFile(_pathProvider.LogsDirectory, filePath, payloadBytes);
+        }
+    }
+
+    private static bool TryAppendToFile(string directory, string filePath, byte[] payloadBytes)
     {
         try
         {
             Directory.CreateDirectory(directory);
-            using var stream = new FileStream(filePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-            using var writer = new StreamWriter(stream, s_utf8NoBom, bufferSize: 4096, leaveOpen: true)
-            {
-                NewLine = "\n",
-            };
-            writer.WriteLine(payload);
-            writer.Flush();
-            stream.Flush(flushToDisk: true);
+            using var stream = LogWriteCoordinator.OpenExclusiveAppend(filePath);
+            LogWriteCoordinator.AppendLine(stream, payloadBytes, flushToDisk: true);
             return true;
         }
         catch (IOException)

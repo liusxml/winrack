@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 
@@ -17,8 +19,8 @@ public sealed class JsonlAuditLogWriter : IAuditLogWriter, IDisposable
     public const int DefaultRetentionMonths = 12;
 
     private static readonly UTF8Encoding s_utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> s_fileGates = new(StringComparer.OrdinalIgnoreCase);
 
-    private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly IWinRackPathProvider _pathProvider;
     private readonly ProcessRole _role;
     private readonly string _roleToken;
@@ -50,13 +52,25 @@ public sealed class JsonlAuditLogWriter : IAuditLogWriter, IDisposable
     }
 
     /// <inheritdoc />
-    public async Task WriteAsync(AuditLogEntry entry, CancellationToken cancellationToken = default)
+    public async Task<WinRackResult> WriteAsync(AuditLogEntry entry, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        var nowUtc = _timeProvider.GetUtcNow();
+        var shardMonth = entry.TimestampUtc == default ? nowUtc : entry.TimestampUtc;
+        var currentTotalMonths = (nowUtc.UtcDateTime.Year * 12) + nowUtc.UtcDateTime.Month;
+        var shardTotalMonths = (shardMonth.UtcDateTime.Year * 12) + shardMonth.UtcDateTime.Month;
+        if (currentTotalMonths - shardTotalMonths >= _retentionMonths)
+        {
+            return WinRackResult.Fail(
+                WinRackErrorCode.ValidationFailed,
+                "Audit entry timestamp precedes the configured retention window.");
+        }
+
         var redactedEntry = entry with
         {
+            TimestampUtc = shardMonth,
             Role = _role,
             Operation = SensitiveDataRedactor.Redact(entry.Operation),
             Target = SensitiveDataRedactor.Redact(entry.Target),
@@ -64,95 +78,186 @@ public sealed class JsonlAuditLogWriter : IAuditLogWriter, IDisposable
         };
 
         var jsonLine = JsonSerializer.Serialize(redactedEntry, FoundationJsonContext.Default.AuditLogEntry);
-        var nowUtc = _timeProvider.GetUtcNow();
-        var shardMonth = redactedEntry.TimestampUtc == default ? nowUtc : redactedEntry.TimestampUtc;
+        var lineBytes = s_utf8NoBom.GetBytes(jsonLine + "\n");
         var monthStamp = shardMonth.ToString("yyyyMM", CultureInfo.InvariantCulture);
-        var fileName = $"audit-{_roleToken}-{monthStamp}.jsonl";
-        var filePath = Path.Combine(_pathProvider.AuditDirectory, fileName);
+        var filePath = Path.GetFullPath(Path.Combine(_pathProvider.AuditDirectory, $"audit-{_roleToken}-{monthStamp}.jsonl"));
+        var fileGate = s_fileGates.GetOrAdd(filePath, static _ => new SemaphoreSlim(1, 1));
 
-        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await fileGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return WinRackResult.Fail(WinRackErrorCode.Cancelled, "Audit write was cancelled.");
+        }
+
         try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             Directory.CreateDirectory(_pathProvider.AuditDirectory);
             PruneExpiredShards(nowUtc);
 
-            await using var stream = new FileStream(filePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-            await using var writer = new StreamWriter(stream, s_utf8NoBom, bufferSize: 4096, leaveOpen: true)
-            {
-                NewLine = "\n",
-            };
-
-            await writer.WriteLineAsync(jsonLine.AsMemory(), cancellationToken).ConfigureAwait(false);
-            await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
-            stream.Flush(flushToDisk: true);
+            await using var stream = await OpenExclusiveAppendAsync(filePath, cancellationToken).ConfigureAwait(false);
+            await AppendWithNewlineBoundaryAsync(stream, lineBytes, cancellationToken).ConfigureAwait(false);
+            return WinRackResult.Ok();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return WinRackResult.Fail(WinRackErrorCode.Cancelled, "Audit write was cancelled.");
+        }
+        catch (IOException ex)
+        {
+            return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+        }
+        catch (NotSupportedException ex)
+        {
+            return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
         }
         finally
         {
-            _writeGate.Release();
+            fileGate.Release();
         }
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<AuditLogEntry>> ReadMergedAsync(int? limit = null, CancellationToken cancellationToken = default)
+    public async Task<WinRackResult<IReadOnlyList<AuditLogEntry>>> ReadMergedAsync(
+        int? limit = null,
+        CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (!Directory.Exists(_pathProvider.AuditDirectory))
+        try
         {
-            return [];
-        }
-
-        var entries = new List<AuditLogEntry>();
-        foreach (var filePath in Directory.EnumerateFiles(_pathProvider.AuditDirectory, "audit-*.jsonl"))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            await using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var reader = new StreamReader(stream, s_utf8NoBom);
-
-            while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+            if (!Directory.Exists(_pathProvider.AuditDirectory))
             {
-                if (string.IsNullOrWhiteSpace(line))
-                {
-                    continue;
-                }
+                return WinRackResult.Ok<IReadOnlyList<AuditLogEntry>>([]);
+            }
+
+            var entries = new List<AuditLogEntry>();
+            foreach (var filePath in Directory.EnumerateFiles(_pathProvider.AuditDirectory, "audit-*.jsonl"))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
 
                 try
                 {
-                    var parsed = JsonSerializer.Deserialize(line, FoundationJsonContext.Default.AuditLogEntry);
-                    if (parsed is not null)
+                    await using var stream = new FileStream(
+                        filePath,
+                        FileMode.Open,
+                        FileAccess.Read,
+                        FileShare.ReadWrite | FileShare.Delete);
+                    using var reader = new StreamReader(stream, s_utf8NoBom);
+
+                    while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
                     {
-                        entries.Add(parsed);
+                        if (string.IsNullOrWhiteSpace(line))
+                        {
+                            continue;
+                        }
+
+                        try
+                        {
+                            var parsed = JsonSerializer.Deserialize(line, FoundationJsonContext.Default.AuditLogEntry);
+                            if (parsed is not null)
+                            {
+                                entries.Add(parsed);
+                            }
+                        }
+                        catch (JsonException)
+                        {
+                            // Tolerate partially flushed lines during concurrent readers.
+                        }
                     }
                 }
-                catch (JsonException)
+                catch (FileNotFoundException)
                 {
-                    // Tolerate partially flushed lines during concurrent readers.
+                    // Skip shards deleted/pruned between enumeration and open.
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    // Skip if directory disappeared between enumeration and open.
                 }
             }
+
+            entries.Sort(static (left, right) => right.TimestampUtc.CompareTo(left.TimestampUtc));
+
+            IReadOnlyList<AuditLogEntry> result = limit is > 0 && entries.Count > limit.Value
+                ? entries.Slice(0, limit.Value)
+                : entries;
+
+            return WinRackResult.Ok(result);
         }
-
-        entries.Sort(static (left, right) => right.TimestampUtc.CompareTo(left.TimestampUtc));
-
-        if (limit is > 0 && entries.Count > limit.Value)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return entries.Slice(0, limit.Value);
+            return WinRackResult.Fail<IReadOnlyList<AuditLogEntry>>(WinRackErrorCode.Cancelled, "Audit read was cancelled.");
         }
-
-        return entries;
+        catch (IOException ex)
+        {
+            return WinRackResult.Fail<IReadOnlyList<AuditLogEntry>>(WinRackErrorCode.GeneralError, ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return WinRackResult.Fail<IReadOnlyList<AuditLogEntry>>(WinRackErrorCode.GeneralError, ex.Message);
+        }
+        catch (NotSupportedException ex)
+        {
+            return WinRackResult.Fail<IReadOnlyList<AuditLogEntry>>(WinRackErrorCode.GeneralError, ex.Message);
+        }
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
-        if (_disposed)
+        _disposed = true;
+    }
+
+    private async Task<FileStream> OpenExclusiveAppendAsync(string filePath, CancellationToken cancellationToken)
+    {
+        const int maxAttempts = 25;
+        for (var attempt = 1; attempt < maxAttempts; attempt++)
         {
-            return;
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                return LogWriteCoordinator.CreateExclusiveAppendStream(filePath);
+            }
+            catch (IOException)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(10), _timeProvider, cancellationToken).ConfigureAwait(false);
+            }
         }
 
-        _disposed = true;
-        _writeGate.Dispose();
+        cancellationToken.ThrowIfCancellationRequested();
+        return LogWriteCoordinator.CreateExclusiveAppendStream(filePath);
+    }
+
+    private static async Task AppendWithNewlineBoundaryAsync(
+        FileStream stream,
+        byte[] lineBytes,
+        CancellationToken cancellationToken)
+    {
+        if (stream.Length > 0)
+        {
+            stream.Seek(-1, SeekOrigin.End);
+            var lastByte = stream.ReadByte();
+            stream.Seek(0, SeekOrigin.End);
+            if (lastByte != '\n')
+            {
+                stream.WriteByte((byte)'\n');
+            }
+        }
+        else
+        {
+            stream.Seek(0, SeekOrigin.End);
+        }
+
+        await stream.WriteAsync(lineBytes, cancellationToken).ConfigureAwait(false);
+        await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        stream.Flush(flushToDisk: true);
     }
 
     private void PruneExpiredShards(DateTimeOffset nowUtc)
