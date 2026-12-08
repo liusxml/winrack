@@ -30,7 +30,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IUiDispatcher _uiDispatcher;
     private readonly bool _isInitializing;
 
-    private WinRackSettings _loadedSettings = WinRackSettings.CreateDefault();
     private WinRackLanguage? _startupLanguage;
 
     /// <summary>
@@ -246,7 +245,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             ? null
             : CustomScoopRoot.Trim();
 
-        var candidate = _loadedSettings with
+        var candidate = new WinRackSettings
         {
             Theme = SelectedTheme,
             Language = SelectedLanguage,
@@ -271,9 +270,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         try
         {
-            var saveResult = await _settingsStore.SaveAsync(
-                candidate,
-                recordSnapshot: true,
+            var saveResult = await _settingsStore.UpdatePreferencesAsync(
+                SelectedTheme,
+                SelectedLanguage,
+                normalizedCustomRoot,
                 sourceSummary: "Update WinRack desktop preferences",
                 cancellationToken).ConfigureAwait(false);
             var snapshotsResult = await _changeJournal.ListSnapshotsAsync(cancellationToken).ConfigureAwait(false);
@@ -452,16 +452,20 @@ public sealed partial class SettingsViewModel : ObservableObject
 
             await _uiDispatcher.EnqueueAsync(() =>
             {
+                ApplySnapshotsResult(snapshotsResult);
                 if (reloadedResult.TryGetSuccess(out var reloaded))
                 {
                     ApplyLoadedSettings(reloaded.Settings);
+                    StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+                        "Settings_RollbackSucceeded",
+                        $"Restored snapshot '{snapshot.SourceSummary}'.",
+                        snapshot.SourceSummary);
                 }
-
-                ApplySnapshotsResult(snapshotsResult);
-                StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
-                    "Settings_RollbackSucceeded",
-                    $"Restored snapshot '{snapshot.SourceSummary}'.",
-                    snapshot.SourceSummary);
+                else if (reloadedResult.TryGetFailure(out var reloadFailure))
+                {
+                    StatusMessage = null;
+                    ErrorBanner = _errorCodeLocalizer.FormatFailure(reloadFailure);
+                }
             }).ConfigureAwait(false);
         }
         finally
@@ -472,7 +476,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private void ApplyLoadedSettings(WinRackSettings settings)
     {
-        _loadedSettings = settings;
         _startupLanguage ??= settings.Language;
         SelectedTheme = settings.Theme;
         SelectedLanguage = settings.Language;

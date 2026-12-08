@@ -1,13 +1,20 @@
 using ChonkyBird.WinRack.Core.Foundation.Errors;
+using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Scoop.Execution;
 using ChonkyBird.WinRack.Core.Scoop.Models;
+using ChonkyBird.WinRack.Core.Scoop.Paths;
 using ChonkyBird.WinRack.Core.Scoop.Scanner;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 
 namespace ChonkyBird.WinRack.Presentation.ViewModels.Apps;
+
+internal sealed record ScoopRootExpectation(
+    IScoopPathResolver PathResolver,
+    ScoopScope TargetScope,
+    string ExpectedRoot);
 
 internal static class ScoopCommandTaskRunner
 {
@@ -71,7 +78,10 @@ internal static class ScoopCommandTaskRunner
             {
                 if (refreshResult.TryGetSuccess(out var snapshot))
                 {
-                    applySnapshot(snapshot);
+                    if (ReferenceEquals(snapshot, workspaceStore.CurrentSnapshot))
+                    {
+                        applySnapshot(snapshot);
+                    }
                 }
                 else if (refreshResult.TryGetFailure(out var failure))
                 {
@@ -103,7 +113,8 @@ internal static class ScoopCommandTaskRunner
         Func<bool> isDisposed,
         Action<string?> setError,
         Action<ScoopWorkspaceSnapshot> applySnapshot,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ScoopRootExpectation? rootExpectation = null)
     {
         if (!argsResult.TryGetSuccess(out var args))
         {
@@ -113,40 +124,111 @@ internal static class ScoopCommandTaskRunner
             return false;
         }
 
+        return await ExecuteWriteSequenceAndRefreshAsync(
+            taskDrawer,
+            commandExecutor,
+            workspaceStore,
+            settingsStore,
+            uiDispatcher,
+            errorCodeLocalizer,
+            taskTitle,
+            [args],
+            refreshAfterSuccess,
+            forceRefreshCatalog,
+            isDisposed,
+            setError,
+            applySnapshot,
+            cancellationToken,
+            rootExpectation).ConfigureAwait(false);
+    }
+
+    public static async Task<bool> ExecuteWriteSequenceAndRefreshAsync(
+        TaskDrawerViewModel taskDrawer,
+        IScoopCommandExecutor commandExecutor,
+        ScoopWorkspaceStore workspaceStore,
+        WinRackSettingsStore settingsStore,
+        IUiDispatcher uiDispatcher,
+        ErrorCodeLocalizer errorCodeLocalizer,
+        string taskTitle,
+        IReadOnlyList<IReadOnlyList<string>> commandSequence,
+        bool refreshAfterSuccess,
+        bool forceRefreshCatalog,
+        Func<bool> isDisposed,
+        Action<string?> setError,
+        Action<ScoopWorkspaceSnapshot> applySnapshot,
+        CancellationToken cancellationToken,
+        ScoopRootExpectation? rootExpectation = null)
+    {
         await uiDispatcher.EnqueueAsync(() => setError(null)).ConfigureAwait(false);
 
-        var outcome = await RunWriteAsync(
+        var rootMismatchDetected = false;
+        var outcome = await RunWriteSequenceAsync(
             taskDrawer,
             commandExecutor,
             settingsStore,
             taskTitle,
-            args,
+            commandSequence,
+            rootExpectation,
+            () => rootMismatchDetected = true,
             cancellationToken).ConfigureAwait(false);
+
         if (outcome.TryGetFailure(out var taskFailure))
         {
-            await uiDispatcher.EnqueueAsync(() => setError(errorCodeLocalizer.FormatFailure(taskFailure)))
-                .ConfigureAwait(false);
+            if (rootMismatchDetected)
+            {
+                await TryRefreshAfterRootMismatchAsync(
+                    workspaceStore,
+                    settingsStore,
+                    uiDispatcher,
+                    isDisposed,
+                    applySnapshot,
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            await uiDispatcher.EnqueueAsync(() =>
+            {
+                if (!isDisposed())
+                {
+                    setError(errorCodeLocalizer.FormatFailure(taskFailure));
+                }
+            }).ConfigureAwait(false);
             return false;
         }
 
-        if (refreshAfterSuccess && !isDisposed())
+        if (refreshAfterSuccess)
         {
-            var refreshResult = await RefreshWorkspaceWithSettingsAsync(
-                workspaceStore,
-                settingsStore,
-                forceRefreshCatalog,
-                cancellationToken).ConfigureAwait(false);
-            await uiDispatcher.EnqueueAsync(() =>
+            try
             {
-                if (refreshResult.TryGetSuccess(out var refreshed))
+                var refreshResult = await RefreshWorkspaceWithSettingsAsync(
+                    workspaceStore,
+                    settingsStore,
+                    forceRefreshCatalog,
+                    cancellationToken).ConfigureAwait(false);
+
+                await uiDispatcher.EnqueueAsync(() =>
                 {
-                    applySnapshot(refreshed);
-                }
-                else if (refreshResult.TryGetFailure(out var refreshFailure))
-                {
-                    setError(errorCodeLocalizer.FormatFailure(refreshFailure));
-                }
-            }).ConfigureAwait(false);
+                    if (isDisposed())
+                    {
+                        return;
+                    }
+
+                    if (refreshResult.TryGetSuccess(out var refreshed))
+                    {
+                        if (ReferenceEquals(refreshed, workspaceStore.CurrentSnapshot))
+                        {
+                            applySnapshot(refreshed);
+                        }
+                    }
+                    else if (refreshResult.TryGetFailure(out var refreshFailure))
+                    {
+                        setError(errorCodeLocalizer.FormatFailure(refreshFailure));
+                    }
+                }).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // Preserve success return for an already-completed write if the follow-up refresh is cancelled.
+            }
         }
 
         return true;
@@ -179,6 +261,25 @@ internal static class ScoopCommandTaskRunner
         string title,
         IReadOnlyList<string> args,
         CancellationToken cancellationToken)
+        => RunWriteSequenceAsync(
+            taskDrawer,
+            commandExecutor,
+            settingsStore,
+            title,
+            [args],
+            rootExpectation: null,
+            onRootMismatch: null,
+            cancellationToken);
+
+    private static Task<WinRackResult> RunWriteSequenceAsync(
+        TaskDrawerViewModel taskDrawer,
+        IScoopCommandExecutor commandExecutor,
+        WinRackSettingsStore settingsStore,
+        string title,
+        IReadOnlyList<IReadOnlyList<string>> commandSequence,
+        ScoopRootExpectation? rootExpectation,
+        Action? onRootMismatch,
+        CancellationToken cancellationToken)
         => taskDrawer.RunTaskAsync(
             title,
             async (onLine, ct) =>
@@ -190,24 +291,116 @@ internal static class ScoopCommandTaskRunner
                     return WinRackResult.Fail(settingsFailure.Code, settingsFailure.Detail, settingsFailure.Parameters);
                 }
 
-                var execResult = await commandExecutor.ExecuteAsync(
-                    args,
-                    new ScoopCommandExecutionOptions
-                    {
-                        IsWriteOperation = true,
-                        Settings = settings,
-                        OnOutputLine = onLine,
-                    },
-                    ct).ConfigureAwait(false);
-                if (!execResult.TryGetSuccess(out var completed))
+                if (!TryValidateExpectedRoot(rootExpectation, settings, out var rootFailure, out var mismatchDetected))
                 {
-                    execResult.TryGetFailure(out var failure);
-                    return WinRackResult.Fail(failure.Code, failure.Detail, failure.Parameters);
+                    if (mismatchDetected)
+                    {
+                        onRootMismatch?.Invoke();
+                    }
+
+                    return WinRackResult.Fail(
+                        rootFailure.Code,
+                        rootFailure.Detail,
+                        rootFailure.Parameters);
                 }
 
-                return completed.ExitCode == 0
-                    ? WinRackResult.Ok()
-                    : WinRackResult.Fail(WinRackErrorCode.GeneralError, $"ExitCode={completed.ExitCode}");
+                foreach (var args in commandSequence)
+                {
+                    var execResult = await commandExecutor.ExecuteAsync(
+                        args,
+                        new ScoopCommandExecutionOptions
+                        {
+                            IsWriteOperation = true,
+                            Settings = settings,
+                            OnOutputLine = onLine,
+                        },
+                        ct).ConfigureAwait(false);
+                    if (!execResult.TryGetSuccess(out var completed))
+                    {
+                        execResult.TryGetFailure(out var failure);
+                        return WinRackResult.Fail(failure.Code, failure.Detail, failure.Parameters);
+                    }
+
+                    if (completed.ExitCode != 0)
+                    {
+                        return WinRackResult.Fail(WinRackErrorCode.GeneralError, $"ExitCode={completed.ExitCode}");
+                    }
+                }
+
+                return WinRackResult.Ok();
             },
             cancellationToken);
+
+    private static bool TryValidateExpectedRoot(
+        ScoopRootExpectation? rootExpectation,
+        WinRackSettings settings,
+        out WinRackFailure failure,
+        out bool mismatchDetected)
+    {
+        failure = default;
+        mismatchDetected = false;
+        if (rootExpectation is null)
+        {
+            return true;
+        }
+
+        var rootResult = rootExpectation.PathResolver.Resolve(settings);
+        if (!rootResult.TryGetSuccess(out var roots))
+        {
+            rootResult.TryGetFailure(out var rootFailure);
+            failure = rootFailure;
+            return false;
+        }
+
+        var currentRaw = rootExpectation.TargetScope == ScoopScope.Global
+            ? roots.GlobalRoot
+            : roots.UserRoot;
+
+        if (LocalPathGuard.TryNormalizeLocalPath(currentRaw, out var normalizedCurrent) &&
+            LocalPathGuard.TryNormalizeLocalPath(rootExpectation.ExpectedRoot, out var normalizedExpected) &&
+            string.Equals(normalizedCurrent, normalizedExpected, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        mismatchDetected = true;
+        failure = new WinRackFailure(
+            WinRackErrorCode.ValidationFailed,
+            "The active Scoop root changed after this view was loaded. Refresh and retry the operation.");
+        return false;
+    }
+
+    private static async Task TryRefreshAfterRootMismatchAsync(
+        ScoopWorkspaceStore workspaceStore,
+        WinRackSettingsStore settingsStore,
+        IUiDispatcher uiDispatcher,
+        Func<bool> isDisposed,
+        Action<ScoopWorkspaceSnapshot> applySnapshot,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var refreshResult = await RefreshWorkspaceWithSettingsAsync(
+                workspaceStore,
+                settingsStore,
+                forceRefreshCatalog: false,
+                cancellationToken).ConfigureAwait(false);
+            if (!refreshResult.TryGetSuccess(out var refreshed))
+            {
+                return;
+            }
+
+            await uiDispatcher.EnqueueAsync(() =>
+            {
+                if (!isDisposed() && ReferenceEquals(refreshed, workspaceStore.CurrentSnapshot))
+                {
+                    applySnapshot(refreshed);
+                }
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation while synchronizing the UI after a stale-root rejection.
+        }
+    }
 }

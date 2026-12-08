@@ -163,13 +163,14 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         ArgumentNullException.ThrowIfNull(operation);
-        ObjectDisposedException.ThrowIf(_disposed, this);
 
         CancellationTokenSource linkedCts;
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         lock (_taskSync)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
             if (_activeTaskExecution is { IsCompleted: false })
             {
                 return WinRackResult.Fail(
@@ -182,20 +183,20 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
             _activeTaskExecution = completion.Task;
         }
 
-        await _uiDispatcher.EnqueueAsync(() =>
-        {
-            LogEntries.Clear();
-            LineCount = 0;
-            TaskTitle = title;
-            StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback("TaskDrawer_Running", "Running...");
-            State = TaskExecutionState.Running;
-            IsRunning = true;
-            IsExpanded = true;
-        }).ConfigureAwait(false);
-
-        WinRackResult outcome;
         try
         {
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                LogEntries.Clear();
+                LineCount = 0;
+                TaskTitle = title;
+                StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback("TaskDrawer_Running", "Running...");
+                State = TaskExecutionState.Running;
+                IsRunning = true;
+                IsExpanded = true;
+            }).ConfigureAwait(false);
+
+            WinRackResult outcome;
             try
             {
                 outcome = await operation(OnProcessOutputLine, linkedCts.Token).ConfigureAwait(false);
@@ -206,24 +207,31 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
                     WinRackErrorCode.Cancelled,
                     _errorCodeLocalizer.GetErrorMessage(WinRackErrorCode.Cancelled));
             }
-            finally
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                lock (_taskSync)
+                var failureOutcome = WinRackResult.Fail(
+                    WinRackErrorCode.GeneralError,
+                    SensitiveDataRedactor.Redact(ex.Message));
+                ReleaseActiveCts(linkedCts);
+                try
                 {
-                    if (ReferenceEquals(_activeCts, linkedCts))
-                    {
-                        _activeCts = null;
-                    }
+                    await FinalizeTaskUiStateAsync(failureOutcome).ConfigureAwait(false);
+                }
+                catch (Exception finalizeEx) when (finalizeEx is InvalidOperationException or ObjectDisposedException or OperationCanceledException)
+                {
+                    // Preserve the original task exception if the UI dispatcher rejects finalization.
                 }
 
-                linkedCts.Dispose();
+                throw;
             }
 
+            ReleaseActiveCts(linkedCts);
             await FinalizeTaskUiStateAsync(outcome).ConfigureAwait(false);
             return outcome;
         }
         finally
         {
+            ReleaseActiveCts(linkedCts);
             completion.TrySetResult();
         }
     }
@@ -235,6 +243,9 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
     /// <returns><see langword="true"/> if no active task remains; <see langword="false"/> if shutdown timeout elapsed.</returns>
     public async Task<bool> CancelAndWaitForShutdownAsync(TimeSpan timeout)
     {
+        var budget = timeout < TimeSpan.Zero ? TimeSpan.Zero : timeout;
+        var startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+
         CancellationTokenSource? cts;
         Task? running;
         lock (_taskSync)
@@ -245,13 +256,37 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
 
         if (cts is not null)
         {
+            Task cancelTask;
             try
             {
-                await cts.CancelAsync().ConfigureAwait(false);
+                cancelTask = cts.CancelAsync();
             }
             catch (ObjectDisposedException)
             {
                 // Task finished concurrently just before cancellation was requested.
+                cancelTask = Task.CompletedTask;
+            }
+
+            if (!cancelTask.IsCompleted)
+            {
+                _ = cancelTask.ContinueWith(
+                    static t => _ = t.Exception,
+                    CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+
+                var remainingCancelBudget = GetRemainingBudget(startedAt, budget);
+                if (remainingCancelBudget > TimeSpan.Zero)
+                {
+                    try
+                    {
+                        await cancelTask.WaitAsync(remainingCancelBudget, CancellationToken.None).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (ex is TimeoutException or OperationCanceledException or ObjectDisposedException)
+                    {
+                        // Continue with any remaining shutdown wait budget.
+                    }
+                }
             }
         }
 
@@ -260,9 +295,15 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
             return true;
         }
 
+        var remainingWaitBudget = GetRemainingBudget(startedAt, budget);
+        if (remainingWaitBudget <= TimeSpan.Zero)
+        {
+            return running.IsCompleted;
+        }
+
         try
         {
-            await running.WaitAsync(timeout, CancellationToken.None).ConfigureAwait(false);
+            await running.WaitAsync(remainingWaitBudget, CancellationToken.None).ConfigureAwait(false);
             return true;
         }
         catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
@@ -420,4 +461,28 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
             State = TaskExecutionState.Failed;
             StatusMessage = _errorCodeLocalizer.FormatFailure(failure);
         });
+
+    private void ReleaseActiveCts(CancellationTokenSource linkedCts)
+    {
+        var shouldDispose = false;
+        lock (_taskSync)
+        {
+            if (ReferenceEquals(_activeCts, linkedCts))
+            {
+                _activeCts = null;
+                shouldDispose = true;
+            }
+        }
+
+        if (shouldDispose)
+        {
+            linkedCts.Dispose();
+        }
+    }
+
+    private static TimeSpan GetRemainingBudget(long startedAt, TimeSpan budget)
+    {
+        var remaining = budget - System.Diagnostics.Stopwatch.GetElapsedTime(startedAt);
+        return remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
+    }
 }

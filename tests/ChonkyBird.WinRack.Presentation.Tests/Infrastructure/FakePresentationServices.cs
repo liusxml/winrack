@@ -1,9 +1,9 @@
 using System.Collections.Frozen;
-using System.Globalization;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Elevation;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
+using ChonkyBird.WinRack.Core.Foundation.Execution;
 using ChonkyBird.WinRack.Core.Foundation.Localization;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
@@ -41,6 +41,8 @@ public sealed class FakeLocalizationService : ILocalizationService
 
 public sealed class FakeNavigationService : INavigationService
 {
+    public bool NextNavigateResult { get; set; } = true;
+
     public AppPageKey CurrentPage { get; private set; } = AppPageKey.Apps;
 
     public object? CurrentParameter { get; private set; }
@@ -51,6 +53,11 @@ public sealed class FakeNavigationService : INavigationService
 
     public bool NavigateTo(AppPageKey pageKey, object? parameter = null)
     {
+        if (!NextNavigateResult)
+        {
+            return false;
+        }
+
         CurrentPage = pageKey;
         CurrentParameter = parameter;
         var args = new AppNavigationEventArgs(pageKey, parameter);
@@ -111,6 +118,36 @@ public sealed class InlineUiDispatcher : IUiDispatcher
     }
 }
 
+public sealed class FaultingUiDispatcher(Func<int, Exception?> faultFactory) : IUiDispatcher
+{
+    private int _callCount;
+
+    public Task EnqueueAsync(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        var callNumber = Interlocked.Increment(ref _callCount);
+        if (faultFactory(callNumber) is { } ex)
+        {
+            return Task.FromException(ex);
+        }
+
+        action();
+        return Task.CompletedTask;
+    }
+
+    public Task<T> EnqueueAsync<T>(Func<T> func)
+    {
+        ArgumentNullException.ThrowIfNull(func);
+        var callNumber = Interlocked.Increment(ref _callCount);
+        if (faultFactory(callNumber) is { } ex)
+        {
+            return Task.FromException<T>(ex);
+        }
+
+        return Task.FromResult(func());
+    }
+}
+
 public sealed class FakeClipboardService : IClipboardService
 {
     public string? LastCopiedText { get; private set; }
@@ -153,22 +190,6 @@ public sealed class FakeShellLauncher : IShellLauncher
 
     public void OpenUrl(string url)
         => OpenedUrls.Add(url);
-}
-
-public sealed class StubScoopCommandExecutor(
-    Func<IReadOnlyList<string>, ScoopCommandExecutionOptions?, CancellationToken, Task<WinRackResult<ScoopCommandExecutionResult>>> handler)
-    : IScoopCommandExecutor
-{
-    public List<IReadOnlyList<string>> RecordedCommands { get; } = [];
-
-    public async ValueTask<WinRackResult<ScoopCommandExecutionResult>> ExecuteAsync(
-        IReadOnlyList<string> scoopArguments,
-        ScoopCommandExecutionOptions? options = null,
-        CancellationToken cancellationToken = default)
-    {
-        RecordedCommands.Add([.. scoopArguments]);
-        return await handler(scoopArguments, options, cancellationToken).ConfigureAwait(false);
-    }
 }
 
 public sealed class StubCheckupEngine : ICheckupEngine
@@ -253,6 +274,7 @@ public sealed class PresentationSandbox : IDisposable
         DataHomeDirectory = Path.Combine(RootDirectory, "winrack-home");
         ScoopUserRoot = Path.Combine(RootDirectory, "scoop-user");
         ScoopGlobalRoot = Path.Combine(RootDirectory, "scoop-global");
+        CommandCaptureFilePath = Path.Combine(RootDirectory, "scoop-commands.log");
 
         Directory.CreateDirectory(AppDirectory);
         Directory.CreateDirectory(UserProfileDirectory);
@@ -272,6 +294,13 @@ public sealed class PresentationSandbox : IDisposable
         CatalogIndexStore = new CatalogIndexStore(PathProvider, timeProvider: TimeProvider);
         ScoopScanner = new ScoopScanner(ScoopPathResolver, CatalogIndexStore, TimeProvider);
         WorkspaceStore = new ScoopWorkspaceStore(ScoopScanner);
+        ProcessRunner = new CliWrapProcessRunner(new Win32FreshEnvironmentProvider(), TimeProvider);
+        ScoopCommandExecutor = new ScoopPowerShellAdapter(
+            ScoopPathResolver,
+            ProcessRunner,
+            LockManager,
+            timeProvider: TimeProvider,
+            currentExecutablePath: Path.Combine(AppDirectory, "WinRack.App.exe"));
     }
 
     public string RootDirectory { get; }
@@ -285,6 +314,8 @@ public sealed class PresentationSandbox : IDisposable
     public string ScoopUserRoot { get; }
 
     public string ScoopGlobalRoot { get; }
+
+    public string CommandCaptureFilePath { get; }
 
     public FakeTimeProvider TimeProvider { get; }
 
@@ -304,10 +335,13 @@ public sealed class PresentationSandbox : IDisposable
 
     public ScoopWorkspaceStore WorkspaceStore { get; }
 
+    public IProcessRunner ProcessRunner { get; }
+
+    public IScoopCommandExecutor ScoopCommandExecutor { get; }
+
     public async Task SeedScoopWorkspaceAsync(CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(Path.Combine(ScoopUserRoot, "apps", "scoop", "current", "bin"));
-        await File.WriteAllTextAsync(Path.Combine(ScoopUserRoot, "apps", "scoop", "current", "bin", "scoop.ps1"), "exit 0\n", cancellationToken);
+        await WriteMockScoopScriptAsync(ScoopUserRoot, cancellationToken);
 
         // Seed installed user app 'ripgrep' with parameterized notes and homepage.
         var rgVerDir = Path.Combine(ScoopUserRoot, "apps", "ripgrep", "14.1.0");
@@ -382,6 +416,39 @@ public sealed class PresentationSandbox : IDisposable
             }
             """,
             cancellationToken);
+    }
+
+    public async Task<string> CreateAlternateScoopRootAsync(string folderName, CancellationToken cancellationToken)
+    {
+        var altRoot = Path.Combine(RootDirectory, folderName);
+        await WriteMockScoopScriptAsync(altRoot, cancellationToken);
+        return altRoot;
+    }
+
+    public IReadOnlyList<string> ReadCapturedScoopCommands()
+        => File.Exists(CommandCaptureFilePath)
+            ? File.ReadAllLines(CommandCaptureFilePath)
+                .Where(static line => !string.IsNullOrWhiteSpace(line))
+                .ToArray()
+            : [];
+
+    private Task WriteMockScoopScriptAsync(string scoopRoot, CancellationToken cancellationToken)
+    {
+        var binDir = Path.Combine(scoopRoot, "apps", "scoop", "current", "bin");
+        Directory.CreateDirectory(binDir);
+        var escapedCapturePath = CommandCaptureFilePath.Replace("'", "''", StringComparison.Ordinal);
+        var script = $$"""
+            param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Rest)
+            $line = "$env:SCOOP|" + ($Rest -join ' ') + [Environment]::NewLine
+            [System.IO.File]::AppendAllText('{{escapedCapturePath}}', $line)
+            Write-Output ("Running " + ($Rest -join ' '))
+            if ($Rest -contains 'failpkg') {
+                [Console]::Error.WriteLine("boom")
+                exit 2
+            }
+            exit 0
+            """;
+        return File.WriteAllTextAsync(Path.Combine(binDir, "scoop.ps1"), script, cancellationToken);
     }
 
     public void Dispose()

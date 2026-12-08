@@ -4,6 +4,7 @@ using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Scoop.Execution;
 using ChonkyBird.WinRack.Core.Scoop.Models;
+using ChonkyBird.WinRack.Core.Scoop.Paths;
 using ChonkyBird.WinRack.Core.Scoop.Scanner;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
@@ -43,6 +44,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     private readonly ScoopWorkspaceStore _workspaceStore;
     private readonly IScoopCommandExecutor _commandExecutor;
     private readonly WinRackSettingsStore _settingsStore;
+    private readonly IScoopPathResolver _scoopPathResolver;
     private readonly TaskDrawerViewModel _taskDrawer;
     private readonly IDialogService _dialogService;
     private readonly IShellLauncher _shellLauncher;
@@ -51,6 +53,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     private readonly bool _isInitializing;
 
     private IReadOnlyList<ScoopInstalledApp> _allInstalled = [];
+    private ScoopRootResolution? _snapshotRoots;
     private bool _disposed;
 
     /// <summary>
@@ -59,6 +62,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     /// <param name="workspaceStore">Cached Scoop workspace state provider.</param>
     /// <param name="commandExecutor">Scoop CLI executor.</param>
     /// <param name="settingsStore">Settings persistence store providing <c>customScoopRoot</c>.</param>
+    /// <param name="scoopPathResolver">Scoop root path resolver verifying active target identity.</param>
     /// <param name="taskDrawer">Bottom task output drawer ViewModel.</param>
     /// <param name="dialogService">Confirmation dialog abstraction.</param>
     /// <param name="shellLauncher">Shell folder and URL launcher.</param>
@@ -68,6 +72,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         ScoopWorkspaceStore workspaceStore,
         IScoopCommandExecutor commandExecutor,
         WinRackSettingsStore settingsStore,
+        IScoopPathResolver scoopPathResolver,
         TaskDrawerViewModel taskDrawer,
         IDialogService dialogService,
         IShellLauncher shellLauncher,
@@ -77,6 +82,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         ArgumentNullException.ThrowIfNull(workspaceStore);
         ArgumentNullException.ThrowIfNull(commandExecutor);
         ArgumentNullException.ThrowIfNull(settingsStore);
+        ArgumentNullException.ThrowIfNull(scoopPathResolver);
         ArgumentNullException.ThrowIfNull(taskDrawer);
         ArgumentNullException.ThrowIfNull(dialogService);
         ArgumentNullException.ThrowIfNull(shellLauncher);
@@ -86,6 +92,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         _workspaceStore = workspaceStore;
         _commandExecutor = commandExecutor;
         _settingsStore = settingsStore;
+        _scoopPathResolver = scoopPathResolver;
         _taskDrawer = taskDrawer;
         _dialogService = dialogService;
         _shellLauncher = shellLauncher;
@@ -213,15 +220,60 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
 
         var argsResult = ScoopCommandBuilder.BuildUpdateArgs(app.Name, global: app.Scope == ScoopScope.Global);
         var title = _errorCodeLocalizer.Localization.FormatOrFallback("Task_UpdateAppTitle", $"Updating {app.Name}", app.Name);
-        return ExecuteValidatedScoopCommandAsync(title, argsResult, refreshAfterSuccess: true, cancellationToken);
+        return ExecuteValidatedScoopCommandAsync(
+            title,
+            argsResult,
+            refreshAfterSuccess: true,
+            BuildRootExpectation(app.Scope),
+            cancellationToken);
     }
 
     [RelayCommand]
-    private Task UpdateAllAppsAsync(CancellationToken cancellationToken = default)
+    private async Task UpdateAllAppsAsync(CancellationToken cancellationToken = default)
     {
-        var argsResult = ScoopCommandBuilder.BuildUpdateArgs(updateAll: true);
+        var hasNonBrokenGlobalApps = _allInstalled.Any(static app => app.Scope == ScoopScope.Global && !app.IsBroken);
+        List<WinRackResult<IReadOnlyList<string>>> argResults = ScopeFilter switch
+        {
+            ScoopScopeFilter.Global => [ScoopCommandBuilder.BuildUpdateArgs(updateAll: true, global: true)],
+            ScoopScopeFilter.User => [ScoopCommandBuilder.BuildUpdateArgs(updateAll: true, global: false)],
+            _ when hasNonBrokenGlobalApps =>
+            [
+                ScoopCommandBuilder.BuildUpdateArgs(updateAll: true, global: false),
+                ScoopCommandBuilder.BuildUpdateArgs(updateAll: true, global: true),
+            ],
+            _ => [ScoopCommandBuilder.BuildUpdateArgs(updateAll: true, global: false)],
+        };
+
+        var commands = new List<IReadOnlyList<string>>(argResults.Count);
+        foreach (var argResult in argResults)
+        {
+            if (!argResult.TryGetSuccess(out var args))
+            {
+                argResult.TryGetFailure(out var argsFailure);
+                await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(argsFailure))
+                    .ConfigureAwait(false);
+                return;
+            }
+
+            commands.Add(args);
+        }
+
         var title = _errorCodeLocalizer.Localization.GetStringOrFallback("Task_UpdateAllTitle", "Updating all Scoop apps");
-        return ExecuteValidatedScoopCommandAsync(title, argsResult, refreshAfterSuccess: true, cancellationToken);
+        _ = await ScoopCommandTaskRunner.ExecuteWriteSequenceAndRefreshAsync(
+            _taskDrawer,
+            _commandExecutor,
+            _workspaceStore,
+            _settingsStore,
+            _uiDispatcher,
+            _errorCodeLocalizer,
+            title,
+            commands,
+            refreshAfterSuccess: true,
+            forceRefreshCatalog: false,
+            () => _disposed,
+            error => ErrorBanner = error,
+            ApplySnapshot,
+            cancellationToken).ConfigureAwait(false);
     }
 
     [RelayCommand]
@@ -247,8 +299,12 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
 
         var argsResult = ScoopCommandBuilder.BuildUninstallArgs(app.Name, global: app.Scope == ScoopScope.Global);
         var title = _errorCodeLocalizer.Localization.FormatOrFallback("Task_UninstallAppTitle", $"Uninstalling {app.Name}", app.Name);
-        await ExecuteValidatedScoopCommandAsync(title, argsResult, refreshAfterSuccess: true, cancellationToken)
-            .ConfigureAwait(false);
+        await ExecuteValidatedScoopCommandAsync(
+            title,
+            argsResult,
+            refreshAfterSuccess: true,
+            BuildRootExpectation(app.Scope),
+            cancellationToken).ConfigureAwait(false);
     }
 
     [RelayCommand]
@@ -261,7 +317,12 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
 
         var argsResult = ScoopCommandBuilder.BuildHoldArgs(app.Name, hold: true, global: app.Scope == ScoopScope.Global);
         var title = _errorCodeLocalizer.Localization.FormatOrFallback("Task_HoldAppTitle", $"Holding {app.Name}", app.Name);
-        return ExecuteValidatedScoopCommandAsync(title, argsResult, refreshAfterSuccess: true, cancellationToken);
+        return ExecuteValidatedScoopCommandAsync(
+            title,
+            argsResult,
+            refreshAfterSuccess: true,
+            BuildRootExpectation(app.Scope),
+            cancellationToken);
     }
 
     [RelayCommand]
@@ -274,7 +335,12 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
 
         var argsResult = ScoopCommandBuilder.BuildHoldArgs(app.Name, hold: false, global: app.Scope == ScoopScope.Global);
         var title = _errorCodeLocalizer.Localization.FormatOrFallback("Task_UnholdAppTitle", $"Unholding {app.Name}", app.Name);
-        return ExecuteValidatedScoopCommandAsync(title, argsResult, refreshAfterSuccess: true, cancellationToken);
+        return ExecuteValidatedScoopCommandAsync(
+            title,
+            argsResult,
+            refreshAfterSuccess: true,
+            BuildRootExpectation(app.Scope),
+            cancellationToken);
     }
 
     [RelayCommand]
@@ -291,10 +357,22 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     private void OpenHomepage(ScoopInstalledApp? app)
         => _shellLauncher.TryOpenExternalHttpUri(app?.Homepage);
 
+    private ScoopRootExpectation? BuildRootExpectation(ScoopScope scope)
+    {
+        var expectedRoot = scope == ScoopScope.Global
+            ? _snapshotRoots?.GlobalRoot
+            : _snapshotRoots?.UserRoot;
+
+        return string.IsNullOrWhiteSpace(expectedRoot)
+            ? null
+            : new ScoopRootExpectation(_scoopPathResolver, scope, expectedRoot);
+    }
+
     private async Task ExecuteValidatedScoopCommandAsync(
         string taskTitle,
         WinRackResult<IReadOnlyList<string>> argsResult,
         bool refreshAfterSuccess,
+        ScoopRootExpectation? rootExpectation,
         CancellationToken cancellationToken)
         => _ = await ScoopCommandTaskRunner.ExecuteWriteAndRefreshAsync(
             _taskDrawer,
@@ -310,7 +388,8 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
             () => _disposed,
             error => ErrorBanner = error,
             ApplySnapshot,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            rootExpectation).ConfigureAwait(false);
 
     private void OnWorkspaceUpdated(object? sender, ScoopWorkspaceSnapshot snapshot)
         => ScoopCommandTaskRunner.DispatchSnapshotIfAlive(
@@ -321,6 +400,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
 
     private void ApplySnapshot(ScoopWorkspaceSnapshot snapshot)
     {
+        _snapshotRoots = snapshot.Roots;
         _allInstalled = snapshot.InstalledApps;
         if (snapshot.RootResolutionFailure is { } rootFailure)
         {

@@ -5,6 +5,7 @@ using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Execution;
+using ChonkyBird.WinRack.Core.Scoop.Paths;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
@@ -22,13 +23,12 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
     private readonly ICheckupEngine _checkupEngine;
     private readonly IScoopCommandExecutor _commandExecutor;
     private readonly WinRackSettingsStore _settingsStore;
+    private readonly IScoopPathResolver _scoopPathResolver;
     private readonly IElevationHelper _elevationHelper;
     private readonly TaskDrawerViewModel _taskDrawer;
     private readonly IDialogService _dialogService;
     private readonly ErrorCodeLocalizer _errorCodeLocalizer;
     private readonly IUiDispatcher _uiDispatcher;
-
-    private CheckupReport? _latestReport;
 
     /// <summary>
     /// Initializes a new <see cref="AppsMaintenanceViewModel"/>.
@@ -36,6 +36,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
     /// <param name="checkupEngine">Unified CheckupEngine service.</param>
     /// <param name="commandExecutor">Scoop CLI executor for cleanup actions.</param>
     /// <param name="settingsStore">Settings persistence store providing <c>customScoopRoot</c>.</param>
+    /// <param name="scoopPathResolver">Scoop root path resolver for live Defender exclusion targeting.</param>
     /// <param name="elevationHelper">Restricted-ACL UAC elevation service for manual Defender exclusion.</param>
     /// <param name="taskDrawer">Bottom task output drawer ViewModel.</param>
     /// <param name="dialogService">Confirmation dialog abstraction.</param>
@@ -45,6 +46,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
         ICheckupEngine checkupEngine,
         IScoopCommandExecutor commandExecutor,
         WinRackSettingsStore settingsStore,
+        IScoopPathResolver scoopPathResolver,
         IElevationHelper elevationHelper,
         TaskDrawerViewModel taskDrawer,
         IDialogService dialogService,
@@ -54,6 +56,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(checkupEngine);
         ArgumentNullException.ThrowIfNull(commandExecutor);
         ArgumentNullException.ThrowIfNull(settingsStore);
+        ArgumentNullException.ThrowIfNull(scoopPathResolver);
         ArgumentNullException.ThrowIfNull(elevationHelper);
         ArgumentNullException.ThrowIfNull(taskDrawer);
         ArgumentNullException.ThrowIfNull(dialogService);
@@ -63,6 +66,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
         _checkupEngine = checkupEngine;
         _commandExecutor = commandExecutor;
         _settingsStore = settingsStore;
+        _scoopPathResolver = scoopPathResolver;
         _elevationHelper = elevationHelper;
         _taskDrawer = taskDrawer;
         _dialogService = dialogService;
@@ -284,13 +288,26 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
     [RelayCommand]
     private async Task AddDefenderExclusionAsync(CancellationToken cancellationToken = default)
     {
-        if (_latestReport is null)
+        var settingsResult = await ScoopCommandTaskRunner.LoadActiveSettingsAsync(_settingsStore, cancellationToken)
+            .ConfigureAwait(false);
+        if (!settingsResult.TryGetSuccess(out var settings))
         {
-            await RunCheckupAsync(cancellationToken).ConfigureAwait(false);
+            settingsResult.TryGetFailure(out var settingsFailure);
+            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(settingsFailure))
+                .ConfigureAwait(false);
+            return;
         }
 
-        var scoopRoot = _latestReport?.Context.Roots?.UserRoot;
-        if (!LocalPathGuard.TryNormalizeLocalPath(scoopRoot, out var safeRoot))
+        var rootResult = _scoopPathResolver.Resolve(settings);
+        if (!rootResult.TryGetSuccess(out var roots))
+        {
+            rootResult.TryGetFailure(out var rootFailure);
+            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(rootFailure))
+                .ConfigureAwait(false);
+            return;
+        }
+
+        if (!roots.UserRootExists || !LocalPathGuard.TryNormalizeLocalPath(roots.UserRoot, out var safeRoot))
         {
             await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.Localization.GetStringOrFallback(
                 "Maintenance_DefenderNoScoopRoot",
@@ -346,7 +363,6 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
 
     private void ApplyReport(CheckupReport report)
     {
-        _latestReport = report;
         BaselineItems.Clear();
         SystemHealthItems.Clear();
         ExternalNotices.Clear();

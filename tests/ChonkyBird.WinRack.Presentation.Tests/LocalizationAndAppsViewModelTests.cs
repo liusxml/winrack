@@ -162,6 +162,79 @@ public sealed class LocalizationAndAppsViewModelTests
     }
 
     [Fact]
+    public async Task TaskDrawerViewModelRecoversFromInitialDispatchFaultOperationThrowAndSlowCancelShutdown()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        var localization = new FakeLocalizationService();
+        var localizer = new ErrorCodeLocalizer(localization);
+        var clipboard = new FakeClipboardService();
+
+        var faultingDispatcher = new FaultingUiDispatcher(call => call == 1
+            ? new InvalidOperationException("UI queue rejected initial dispatch")
+            : null);
+        using var faultDrawer = new TaskDrawerViewModel(faultingDispatcher, clipboard, localizer, sandbox.TimeProvider);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => faultDrawer.RunTaskAsync(
+            "Initial Dispatch Fault",
+            (_, _) => Task.FromResult(WinRackResult.Ok()),
+            ct));
+
+        // Slot must be released after initial UI dispatch failure so subsequent tasks execute cleanly.
+        var recoveredResult = await faultDrawer.RunTaskAsync(
+            "Recovered Task",
+            (_, _) => Task.FromResult(WinRackResult.Ok()),
+            ct);
+        Assert.True(recoveredResult.IsSuccess);
+        Assert.False(faultDrawer.IsRunning);
+
+        var inlineDispatcher = new InlineUiDispatcher();
+        using var drawer = new TaskDrawerViewModel(inlineDispatcher, clipboard, localizer, sandbox.TimeProvider);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => drawer.RunTaskAsync(
+            "Exploding Task",
+            (_, _) => throw new InvalidOperationException("Failed with https://alice:topsecret99@mirror.local"),
+            ct));
+
+        Assert.False(drawer.IsRunning);
+        Assert.Equal(TaskExecutionState.Failed, drawer.State);
+        Assert.DoesNotContain("topsecret99", drawer.StatusMessage, StringComparison.Ordinal);
+
+        // Slow cancellation callback must stay bounded within CancelAndWaitForShutdownAsync timeout budget.
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseSlowTask = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cancelCallbackStarted = new ManualResetEventSlim(false);
+        using var releaseCancelCallback = new ManualResetEventSlim(false);
+        var slowTask = drawer.RunTaskAsync(
+            "Slow Cancel Callback Task",
+            async (_, taskCt) =>
+            {
+                using var registration = taskCt.Register(() =>
+                {
+                    cancelCallbackStarted.Set();
+                    releaseCancelCallback.Wait(CancellationToken.None);
+                });
+                started.TrySetResult();
+                await releaseSlowTask.Task;
+                return WinRackResult.Ok();
+            },
+            ct);
+
+        await started.Task.WaitAsync(ct);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var drained = await drawer.CancelAndWaitForShutdownAsync(TimeSpan.FromMilliseconds(60));
+        sw.Stop();
+        Assert.False(drained);
+        Assert.True(sw.Elapsed < TimeSpan.FromMilliseconds(900), $"Shutdown wait took {sw.ElapsedMilliseconds} ms.");
+        Assert.True(cancelCallbackStarted.Wait(TimeSpan.FromSeconds(2), ct));
+
+        releaseCancelCallback.Set();
+        releaseSlowTask.TrySetResult();
+        _ = await slowTask;
+        Assert.False(drawer.IsRunning);
+    }
+
+    [Fact]
     public async Task MainShellAndPlaceholderViewModelsHandleNavigationPlaceholdersEscAndCorruptSettings()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -224,6 +297,35 @@ public sealed class LocalizationAndAppsViewModelTests
     }
 
     [Fact]
+    public void MainShellViewModelRestoresSelectedPageWhenNavigationFails()
+    {
+        using var sandbox = new PresentationSandbox();
+        var localization = new FakeLocalizationService();
+        var localizer = new ErrorCodeLocalizer(localization);
+        var navigation = new FakeNavigationService();
+        var dispatcher = new InlineUiDispatcher();
+        var clipboard = new FakeClipboardService();
+        using var drawer = new TaskDrawerViewModel(dispatcher, clipboard, localizer, sandbox.TimeProvider);
+
+        using var shell = new MainShellViewModel(
+            navigation,
+            localization,
+            drawer,
+            sandbox.SettingsStore,
+            dispatcher);
+
+        shell.NavigateToCommand.Execute(AppPageKey.Settings);
+        Assert.Equal(AppPageKey.Settings, shell.SelectedPage);
+        Assert.Equal(AppPageKey.Settings, navigation.CurrentPage);
+
+        navigation.NextNavigateResult = false;
+        shell.SelectedPage = AppPageKey.Apps;
+
+        Assert.Equal(AppPageKey.Settings, navigation.CurrentPage);
+        Assert.Equal(AppPageKey.Settings, shell.SelectedPage);
+    }
+
+    [Fact]
     public async Task AppsViewModelsCoordinateRealWorkspaceScanningCommandsRuntimeGuardsAndDefenderExclusion()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -237,21 +339,9 @@ public sealed class LocalizationAndAppsViewModelTests
         var dispatcher = new InlineUiDispatcher();
         var clipboard = new FakeClipboardService();
         using var drawer = new TaskDrawerViewModel(dispatcher, clipboard, localizer, sandbox.TimeProvider);
+        var executor = sandbox.ScoopCommandExecutor;
 
-        var observedSettings = new List<WinRackSettings?>();
-        var executor = new StubScoopCommandExecutor((args, options, _) =>
-        {
-            observedSettings.Add(options?.Settings);
-            options?.OnOutputLine?.Invoke(new ProcessOutputLine($"Running {string.Join(' ', args)}", IsStandardError: false));
-            if (args.Contains("failpkg", StringComparer.OrdinalIgnoreCase))
-            {
-                return Task.FromResult(WinRackResult.Ok(new ScoopCommandExecutionResult(2, string.Empty, "boom", TimeSpan.FromMilliseconds(5))));
-            }
-
-            return Task.FromResult(WinRackResult.Ok(new ScoopCommandExecutionResult(0, "ok", string.Empty, TimeSpan.FromMilliseconds(5))));
-        });
-
-        using var installedVm = new AppsInstalledViewModel(sandbox.WorkspaceStore, executor, sandbox.SettingsStore, drawer, dialog, shellLauncher, localizer, dispatcher);
+        using var installedVm = new AppsInstalledViewModel(sandbox.WorkspaceStore, executor, sandbox.SettingsStore, sandbox.ScoopPathResolver, drawer, dialog, shellLauncher, localizer, dispatcher);
         using var exploreVm = new AppsExploreViewModel(sandbox.WorkspaceStore, executor, sandbox.SettingsStore, drawer, dialog, shellLauncher, localizer, dispatcher);
         using var bucketsVm = new AppsBucketsViewModel(sandbox.WorkspaceStore, executor, sandbox.SettingsStore, drawer, dialog, localizer, dispatcher);
 
@@ -275,6 +365,9 @@ public sealed class LocalizationAndAppsViewModelTests
         installedVm.OpenHomepageCommand.Execute(globalApp);
         Assert.Single(shellLauncher.OpenedUrls); // javascript: URI ignored cleanly.
 
+        await installedVm.UpdateAllAppsCommand.ExecuteAsync(null);
+        Assert.Contains(sandbox.ReadCapturedScoopCommands(), c => c == $"{sandbox.ScoopUserRoot}|update * --global");
+
         installedVm.ScopeFilter = ScoopScopeFilter.All;
         installedVm.SearchQuery = "regex";
         var filteredApp = Assert.Single(installedVm.FilteredApps);
@@ -282,17 +375,21 @@ public sealed class LocalizationAndAppsViewModelTests
 
         await installedVm.UpdateAppCommand.ExecuteAsync(filteredApp);
         await installedVm.UpdateAllAppsCommand.ExecuteAsync(null);
+        var postUpdateAllCommands = sandbox.ReadCapturedScoopCommands();
+        Assert.Contains(postUpdateAllCommands, c => c == $"{sandbox.ScoopUserRoot}|update *");
+        Assert.Contains(postUpdateAllCommands, c => c == $"{sandbox.ScoopUserRoot}|update * --global");
+
         await installedVm.HoldAppCommand.ExecuteAsync(filteredApp);
         await installedVm.UnholdAppCommand.ExecuteAsync(filteredApp);
 
         dialog.NextConfirmationResult = false;
-        var beforeUninstallCount = executor.RecordedCommands.Count;
+        var beforeUninstallCount = sandbox.ReadCapturedScoopCommands().Count;
         await installedVm.UninstallAppCommand.ExecuteAsync(filteredApp);
-        Assert.Equal(beforeUninstallCount, executor.RecordedCommands.Count);
+        Assert.Equal(beforeUninstallCount, sandbox.ReadCapturedScoopCommands().Count);
 
         dialog.NextConfirmationResult = true;
         await installedVm.UninstallAppCommand.ExecuteAsync(filteredApp);
-        Assert.Contains(executor.RecordedCommands, c => c.Count >= 2 && c[0] == "uninstall");
+        Assert.Contains(sandbox.ReadCapturedScoopCommands(), c => c == $"{sandbox.ScoopUserRoot}|uninstall ripgrep");
 
         // Explore VM verifies catalog search, runtime SDK warning dialog, override bypass, and homepage safety.
         await exploreVm.RefreshCatalogCommand.ExecuteAsync(null);
@@ -304,13 +401,13 @@ public sealed class LocalizationAndAppsViewModelTests
 
         var openjdk = exploreVm.SearchResults.Single(e => e.PackageName == "openjdk21");
         dialog.NextConfirmationResult = false;
-        var beforeRuntimeInstallCount = executor.RecordedCommands.Count;
+        var beforeRuntimeInstallCount = sandbox.ReadCapturedScoopCommands().Count;
         await exploreVm.InstallPackageCommand.ExecuteAsync(openjdk);
-        Assert.Equal(beforeRuntimeInstallCount, executor.RecordedCommands.Count);
+        Assert.Equal(beforeRuntimeInstallCount, sandbox.ReadCapturedScoopCommands().Count);
 
         exploreVm.AllowRuntimePackageOverride = true;
         await exploreVm.InstallPackageCommand.ExecuteAsync(openjdk);
-        Assert.Contains(executor.RecordedCommands, c => c.SequenceEqual(["install", "main/openjdk21"]));
+        Assert.Contains(sandbox.ReadCapturedScoopCommands(), c => c == $"{sandbox.ScoopUserRoot}|install main/openjdk21");
 
         exploreVm.SearchQuery = "regex";
         exploreVm.SelectedBucketFilter = "main";
@@ -335,15 +432,29 @@ public sealed class LocalizationAndAppsViewModelTests
         await bucketsVm.RemoveBucketCommand.ExecuteAsync(initialBucket);
         dialog.NextConfirmationResult = true;
         await bucketsVm.RemoveBucketCommand.ExecuteAsync(initialBucket);
-        Assert.Contains(executor.RecordedCommands, c => c.SequenceEqual(["bucket", "rm", "main"]));
+        Assert.Contains(sandbox.ReadCapturedScoopCommands(), c => c == $"{sandbox.ScoopUserRoot}|bucket rm main");
 
-        // Propagate saved customScoopRoot into Scoop command options AND surface error banner when custom root is missing.
+        // Verify real customScoopRoot propagation and non-zero Scoop exit handling.
+        var alternateScoopRoot = await sandbox.CreateAlternateScoopRootAsync("scoop-alt", ct);
+        await sandbox.SettingsStore.SaveAsync(
+            new WinRackSettings { CustomScoopRoot = alternateScoopRoot },
+            recordSnapshot: false,
+            cancellationToken: ct);
+
+        // Stale row scanned under ScoopUserRoot must NOT execute against alternateScoopRoot and refreshes UI cleanly.
+        var beforeStaleUninstallCount = sandbox.ReadCapturedScoopCommands().Count;
+        await installedVm.UninstallAppCommand.ExecuteAsync(filteredApp);
+        Assert.Equal(beforeStaleUninstallCount, sandbox.ReadCapturedScoopCommands().Count);
+        Assert.NotNull(installedVm.ErrorBanner);
+
+        await installedVm.UpdateAllAppsCommand.ExecuteAsync(null);
+        Assert.Contains(sandbox.ReadCapturedScoopCommands(), c => c == $"{alternateScoopRoot}|update *");
+
         await sandbox.SettingsStore.SaveAsync(
             new WinRackSettings { CustomScoopRoot = sandbox.ScoopUserRoot },
             recordSnapshot: false,
             cancellationToken: ct);
-        await installedVm.UpdateAllAppsCommand.ExecuteAsync(null);
-        Assert.Equal(sandbox.ScoopUserRoot, observedSettings[^1]?.CustomScoopRoot);
+        await installedVm.RefreshCommand.ExecuteAsync(null);
 
         await installedVm.UpdateAppCommand.ExecuteAsync(new ScoopInstalledApp(
             "failpkg",
@@ -362,6 +473,7 @@ public sealed class LocalizationAndAppsViewModelTests
             false,
             null));
         Assert.NotNull(installedVm.ErrorBanner);
+        Assert.Contains(drawer.LogEntries, static e => e.IsError && e.Text.Contains("boom", StringComparison.Ordinal));
 
         await sandbox.SettingsStore.SaveAsync(
             new WinRackSettings { CustomScoopRoot = Path.Combine(sandbox.RootDirectory, "missing-scoop") },
@@ -379,9 +491,9 @@ public sealed class LocalizationAndAppsViewModelTests
         await File.WriteAllTextAsync(sandbox.PathProvider.SettingsFilePath, """{"schemaVersion":99}""", ct);
         await installedVm.RefreshCommand.ExecuteAsync(null);
         Assert.NotNull(installedVm.ErrorBanner);
-        var blockedCount = executor.RecordedCommands.Count;
+        var blockedCount = sandbox.ReadCapturedScoopCommands().Count;
         await installedVm.UpdateAllAppsCommand.ExecuteAsync(null);
-        Assert.Equal(blockedCount, executor.RecordedCommands.Count);
+        Assert.Equal(blockedCount, sandbox.ReadCapturedScoopCommands().Count);
         Assert.NotNull(installedVm.ErrorBanner);
     }
 
@@ -438,12 +550,11 @@ public sealed class LocalizationAndAppsViewModelTests
         var checkupEngine = new StubCheckupEngine { NextRunResult = WinRackResult.Ok(report) };
         var elevationHelper = new StubElevationHelper((req, _) => ValueTask.FromResult(
             WinRackResult.Ok(new ElevatedActionResponse(Success: true))));
-        var executor = new StubScoopCommandExecutor((_, _, _) => Task.FromResult(
-            WinRackResult.Ok(new ScoopCommandExecutionResult(0, "cleaned", string.Empty, TimeSpan.FromMilliseconds(5)))));
+        var executor = sandbox.ScoopCommandExecutor;
 
-        var vm = new AppsMaintenanceViewModel(checkupEngine, executor, sandbox.SettingsStore, elevationHelper, drawer, dialog, localizer, dispatcher);
+        var vm = new AppsMaintenanceViewModel(checkupEngine, executor, sandbox.SettingsStore, sandbox.ScoopPathResolver, elevationHelper, drawer, dialog, localizer, dispatcher);
 
-        // Standalone manual Defender exclusion triggers checkup first if null, shows confirmation, and invokes UAC allowlist.
+        // Standalone manual Defender exclusion resolves live Scoop root, shows confirmation, and invokes UAC allowlist.
         dialog.NextConfirmationResult = false;
         await vm.AddDefenderExclusionCommand.ExecuteAsync(null);
         Assert.Empty(elevationHelper.Requests);
@@ -455,19 +566,31 @@ public sealed class LocalizationAndAppsViewModelTests
         Assert.Equal(sandbox.ScoopUserRoot, exclusionReq.TargetPath);
         Assert.Null(vm.ErrorBanner);
 
+        // Run checkup, then change customScoopRoot: Defender exclusion must target updated root without stale report cache.
+        await vm.RunCheckupCommand.ExecuteAsync(null);
+        var altScoopRoot = await sandbox.CreateAlternateScoopRootAsync("scoop-defender-alt", ct);
+        await sandbox.SettingsStore.SaveAsync(
+            new WinRackSettings { CustomScoopRoot = altScoopRoot },
+            recordSnapshot: false,
+            cancellationToken: ct);
+        await vm.AddDefenderExclusionCommand.ExecuteAsync(null);
+        Assert.Equal(2, elevationHelper.Requests.Count);
+        Assert.Equal(altScoopRoot, elevationHelper.Requests[^1].TargetPath);
+        await sandbox.SettingsStore.SaveAsync(new WinRackSettings(), recordSnapshot: false, cancellationToken: ct);
+
         // Baseline fix with UAC prompt.
         var longPathItem = Assert.Single(vm.BaselineItems);
         Assert.Equal("Windows Long Paths", longPathItem.Title);
         await vm.ApplyRuleFixCommand.ExecuteAsync(longPathItem);
         Assert.Contains("baseline.long-paths", checkupEngine.AppliedFixes);
 
-        // Baseline dismissal toggle + cleanup.
+        // Baseline dismissal toggle + real Scoop cleanup command.
         await vm.ToggleDismissRuleCommand.ExecuteAsync(longPathItem);
         Assert.Contains(("baseline.long-paths", true), checkupEngine.DismissChanges);
 
         vm.IncludeExternalScoopCheckup = true;
         await vm.CleanupScoopCommand.ExecuteAsync(true);
-        Assert.Contains(executor.RecordedCommands, c => c.SequenceEqual(["cleanup", "*", "--cache"]));
+        Assert.Contains(sandbox.ReadCapturedScoopCommands(), c => c == $"{sandbox.ScoopUserRoot}|cleanup * --cache");
         Assert.Contains(true, checkupEngine.IncludeExternalCalls);
 
         // Error branches: failed fix, failed dismiss, missing Scoop root on Defender exclusion, and failed Elevation response.
@@ -484,24 +607,21 @@ public sealed class LocalizationAndAppsViewModelTests
         // Non-success elevation response (Success=false).
         elevationHelper = new StubElevationHelper((_, _) => ValueTask.FromResult(
             WinRackResult.Ok(new ElevatedActionResponse(Success: false, WinRackErrorCode.GeneralError, "defender err"))));
-        var failedResponseVm = new AppsMaintenanceViewModel(checkupEngine, executor, sandbox.SettingsStore, elevationHelper, drawer, dialog, localizer, dispatcher);
+        var failedResponseVm = new AppsMaintenanceViewModel(checkupEngine, executor, sandbox.SettingsStore, sandbox.ScoopPathResolver, elevationHelper, drawer, dialog, localizer, dispatcher);
         await failedResponseVm.AddDefenderExclusionCommand.ExecuteAsync(null);
         Assert.NotNull(failedResponseVm.ErrorBanner);
 
-        // Denied / failed UAC elevation surfaces structured error banner cleanly, and missing Scoop root blocks exclusion.
+        // Denied / failed UAC elevation surfaces structured error banner cleanly, and missing/uninstalled Scoop root blocks exclusion.
         elevationHelper = new StubElevationHelper((_, _) => ValueTask.FromResult(
             WinRackResult.Fail<ElevatedActionResponse>(WinRackErrorCode.ElevationDenied, "UAC cancelled")));
-        var deniedVm = new AppsMaintenanceViewModel(checkupEngine, executor, sandbox.SettingsStore, elevationHelper, drawer, dialog, localizer, dispatcher);
+        var deniedVm = new AppsMaintenanceViewModel(checkupEngine, executor, sandbox.SettingsStore, sandbox.ScoopPathResolver, elevationHelper, drawer, dialog, localizer, dispatcher);
         await deniedVm.AddDefenderExclusionCommand.ExecuteAsync(null);
         Assert.NotNull(deniedVm.ErrorBanner);
 
-        checkupEngine.NextRunResult = WinRackResult.Ok(report with
-        {
-            Context = context with { Roots = new ScoopRootResolution(null, ScoopRootSource.None, false, null, false) },
-        });
-        await deniedVm.RunCheckupCommand.ExecuteAsync(null);
-        await deniedVm.AddDefenderExclusionCommand.ExecuteAsync(null);
-        Assert.NotNull(deniedVm.ErrorBanner);
+        var uninstalledResolver = new ScoopPathResolver(_ => null, sandbox.RootDirectory, sandbox.RootDirectory);
+        var missingRootVm = new AppsMaintenanceViewModel(checkupEngine, executor, sandbox.SettingsStore, uninstalledResolver, elevationHelper, drawer, dialog, localizer, dispatcher);
+        await missingRootVm.AddDefenderExclusionCommand.ExecuteAsync(null);
+        Assert.NotNull(missingRootVm.ErrorBanner);
 
         checkupEngine.NextRunResult = WinRackResult.Fail<CheckupReport>(WinRackErrorCode.GeneralError, "checkup failed");
         await deniedVm.RunCheckupCommand.ExecuteAsync(null);
@@ -649,8 +769,7 @@ public sealed class LocalizationAndAppsViewModelTests
         services.AddSingleton(sandbox.SettingsStore);
         services.AddSingleton(sandbox.ScoopPathResolver);
         services.AddSingleton(sandbox.WorkspaceStore);
-        services.AddSingleton<IScoopCommandExecutor>(new StubScoopCommandExecutor((_, _, _) =>
-            Task.FromResult(WinRackResult.Ok(new ScoopCommandExecutionResult(0, string.Empty, string.Empty, TimeSpan.Zero)))));
+        services.AddSingleton(sandbox.ScoopCommandExecutor);
         services.AddSingleton<ICheckupEngine>(new StubCheckupEngine());
         services.AddSingleton<IElevationHelper>(new StubElevationHelper((_, _) =>
             ValueTask.FromResult(WinRackResult.Ok(new ElevatedActionResponse(true)))));
@@ -671,5 +790,78 @@ public sealed class LocalizationAndAppsViewModelTests
         Assert.NotNull(provider.GetRequiredService<AppsBucketsViewModel>());
         Assert.NotNull(provider.GetRequiredService<AppsMaintenanceViewModel>());
         Assert.NotNull(provider.GetRequiredService<SettingsViewModel>());
+    }
+
+    [Fact]
+    public async Task SettingsViewModelPreservesDismissedRulesOnSaveAndSurfacesReloadFailureAfterRollback()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        await sandbox.SeedScoopWorkspaceAsync(ct);
+
+        var localization = new FakeLocalizationService();
+        var localizer = new ErrorCodeLocalizer(localization);
+        var dialog = new FakeDialogService { NextConfirmationResult = true };
+        var shellLauncher = new FakeShellLauncher();
+        var dispatcher = new InlineUiDispatcher();
+        var updateChecker = new StubManualUpdateChecker((_, _) => Task.FromResult(
+            WinRackResult.Fail<UpdateCheckResult>(WinRackErrorCode.NetworkError, "unused")));
+
+        var vm = new SettingsViewModel(
+            sandbox.SettingsStore,
+            sandbox.ChangeJournal,
+            updateChecker,
+            sandbox.PathProvider,
+            sandbox.ScoopPathResolver,
+            dialog,
+            shellLauncher,
+            localizer,
+            dispatcher);
+
+        await vm.LoadCommand.ExecuteAsync(null);
+
+        // Concurrent dismissal recorded outside SettingsViewModel must survive preference saves.
+        Assert.True((await sandbox.SettingsStore.SetCheckupRuleDismissedAsync("baseline.aria2", true, ct)).IsSuccess);
+        vm.SelectedTheme = WinRackTheme.Dark;
+        vm.SelectedLanguage = WinRackLanguage.ZhTw;
+        await vm.SaveSettingsCommand.ExecuteAsync(null);
+
+        var reloaded = await sandbox.SettingsStore.LoadAsync(ct);
+        Assert.True(reloaded.TryGetSuccess(out var loadedAfterSave));
+        Assert.Equal(WinRackTheme.Dark, loadedAfterSave.Settings.Theme);
+        Assert.Equal(WinRackLanguage.ZhTw, loadedAfterSave.Settings.Language);
+        Assert.Contains("baseline.aria2", loadedAfterSave.Settings.DismissedCheckupRuleIds);
+
+        // Rollback restoring an unsupported schemaVersion surfaces reload failure instead of claiming success.
+        const string futureJson = """{"schemaVersion":99}""";
+        const string validJson = """{"schemaVersion":1,"theme":"light"}""";
+        sandbox.TimeProvider.Advance(TimeSpan.FromSeconds(1));
+        Assert.True((await sandbox.ChangeJournal.RecordSnapshotAsync(
+            ChangeTrigger.Settings,
+            "Future schema backup",
+            [
+                new ChangeSnapshotEntry(
+                    SnapshotTargetKind.JsonFile,
+                    sandbox.PathProvider.SettingsFilePath,
+                    RegistryKey: null,
+                    ValueName: null,
+                    ValueKind: null,
+                    ExistedBefore: true,
+                    PreviousContent: futureJson,
+                    PreviousHash: FileChangeJournal.ComputeSha256Hex(futureJson),
+                    PostChangeHash: FileChangeJournal.ComputeSha256Hex(validJson)),
+            ],
+            "snap-future",
+            ct)).IsSuccess);
+
+        await File.WriteAllTextAsync(sandbox.PathProvider.SettingsFilePath, validJson, ct);
+        Assert.True((await sandbox.ChangeJournal.FinalizePostChangeStateAsync("snap-future", ct)).IsSuccess);
+        await vm.RefreshSnapshotsCommand.ExecuteAsync(null);
+
+        var futureSnapshot = vm.Snapshots.Single(static s => s.SnapshotId == "snap-future");
+        await vm.RollbackSnapshotCommand.ExecuteAsync(futureSnapshot);
+
+        Assert.Null(vm.StatusMessage);
+        Assert.NotNull(vm.ErrorBanner);
     }
 }

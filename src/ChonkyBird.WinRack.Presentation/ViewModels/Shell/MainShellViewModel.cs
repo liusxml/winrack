@@ -174,19 +174,13 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (PlaceholderRoutes.TryGetValue(pageKey, out var placeholderRequest))
-        {
-            _syncingSelection = true;
-            SelectedPage = pageKey;
-            _syncingSelection = false;
-            _navigationService.NavigateTo(AppPageKey.Placeholder, placeholderRequest);
-            return;
-        }
+        var navigated = PlaceholderRoutes.TryGetValue(pageKey, out var placeholderRequest)
+            ? _navigationService.NavigateTo(AppPageKey.Placeholder, placeholderRequest)
+            : _navigationService.NavigateTo(pageKey);
 
-        _syncingSelection = true;
-        SelectedPage = pageKey;
-        _syncingSelection = false;
-        _navigationService.NavigateTo(pageKey);
+        SetSelectedPageWithoutNavigation(navigated
+            ? pageKey
+            : ResolveSelectedPage(_navigationService.CurrentPage, _navigationService.CurrentParameter));
     }
 
     [RelayCommand]
@@ -212,16 +206,25 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var targetSelection = e.PageKey;
-        if (e.PageKey == AppPageKey.Placeholder &&
-            e.Parameter is PlaceholderNavigationRequest request &&
+        SetSelectedPageWithoutNavigation(ResolveSelectedPage(e.PageKey, e.Parameter));
+    }
+
+    private static AppPageKey ResolveSelectedPage(AppPageKey pageKey, object? parameter)
+    {
+        if (pageKey == AppPageKey.Placeholder &&
+            parameter is PlaceholderNavigationRequest request &&
             PlaceholderDomainPages.TryGetValue(request.FeatureDomainKey, out var mappedPage))
         {
-            targetSelection = mappedPage;
+            return mappedPage;
         }
 
+        return pageKey;
+    }
+
+    private void SetSelectedPageWithoutNavigation(AppPageKey pageKey)
+    {
         _syncingSelection = true;
-        SelectedPage = targetSelection;
+        SelectedPage = pageKey;
         _syncingSelection = false;
     }
 }
