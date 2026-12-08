@@ -1171,6 +1171,27 @@ public sealed class AtomicFileWriterAndJournalTests
         Assert.True(rejected.TryGetFailure(out var sizeFailure));
         Assert.Equal(WinRackErrorCode.ValidationFailed, sizeFailure.Code);
         Assert.Empty(Directory.GetFiles(paths.SnapshotsDirectory, "*-size-reject1.json", SearchOption.TopDirectoryOnly));
+
+        var rejectedEmptyPostHash = await journal.RecordSnapshotAsync(
+            ChangeTrigger.Settings,
+            "Oversized after empty hash reserve",
+            [
+                new ChangeSnapshotEntry(
+                    SnapshotTargetKind.JsonFile,
+                    targetPath,
+                    null,
+                    null,
+                    null,
+                    ExistedBefore: true,
+                    PreviousContent: nearLimitContent,
+                    PreviousHash: FileChangeJournal.ComputeSha256Hex(nearLimitContent),
+                    PostChangeHash: string.Empty),
+            ],
+            "size-reject2",
+            TestContext.Current.CancellationToken);
+        Assert.True(rejectedEmptyPostHash.TryGetFailure(out var emptySizeFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, emptySizeFailure.Code);
+        Assert.Empty(Directory.GetFiles(paths.SnapshotsDirectory, "*-size-reject2.json", SearchOption.TopDirectoryOnly));
     }
 
     [Fact]
@@ -1208,6 +1229,13 @@ public sealed class AtomicFileWriterAndJournalTests
         Assert.True(forcedRollback.TryGetFailure(out var failure));
         Assert.Equal(WinRackErrorCode.UnsupportedSchemaVersion, failure.Code);
         Assert.Equal(schemaV2, await File.ReadAllTextAsync(paths.SettingsFilePath, TestContext.Current.CancellationToken));
+
+        var oversizedSettingsLength = (2 * 1024 * 1024) + 128;
+        await File.WriteAllTextAsync(paths.SettingsFilePath, new string(' ', oversizedSettingsLength), TestContext.Current.CancellationToken);
+        var forcedOversizedRollback = await journal.RollbackAsync("v1-settings", forceOnConflict: true, TestContext.Current.CancellationToken);
+        Assert.True(forcedOversizedRollback.TryGetFailure(out var oversizedFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, oversizedFailure.Code);
+        Assert.Equal(oversizedSettingsLength, new FileInfo(paths.SettingsFilePath).Length);
     }
 
     [Fact]

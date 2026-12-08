@@ -534,7 +534,7 @@ public sealed class WinRackSettingsStore
             var info = new FileInfo(settingsPath);
             if (info.Length > MaxSettingsFileBytes)
             {
-                return WinRackResult.Ok();
+                return BuildOversizedSettingsFailure(info.Length);
             }
 
             var bytes = AtomicFileWriter.ReadAllBytesShared(settingsPath);

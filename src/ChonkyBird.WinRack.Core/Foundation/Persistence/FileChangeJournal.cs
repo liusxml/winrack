@@ -609,7 +609,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
 
     private static ChangeSnapshot? BuildSizingSnapshot(ChangeSnapshot snapshot)
     {
-        if (!snapshot.Entries.Any(entry => entry.PostChangeHash is null))
+        if (!snapshot.Entries.Any(entry => string.IsNullOrEmpty(entry.PostChangeHash)))
         {
             return null;
         }
@@ -618,7 +618,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
         for (var i = 0; i < snapshot.Entries.Count; i++)
         {
             var entry = snapshot.Entries[i];
-            sizedEntries[i] = entry.PostChangeHash is null
+            sizedEntries[i] = string.IsNullOrEmpty(entry.PostChangeHash)
                 ? entry with { PostChangeHash = ReservedPostChangeHashPlaceholder }
                 : entry;
         }
