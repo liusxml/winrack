@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+  x:Class="ChonkyBird.WinRack.App.Views.Pages.AppsPage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Background="Transparent">
+  <Grid Padding="24,16,24,16" RowSpacing="12" Background="Transparent">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <SelectorBar
+      x:Name="AppsSelectorBar"
+      Grid.Row="0"
+      SelectionChanged="OnSelectorSelectionChanged">
+      <SelectorBarItem x:Uid="AppsTabInstalled" Tag="Installed" />
+      <SelectorBarItem x:Uid="AppsTabExplore" Tag="Explore" />
+      <SelectorBarItem x:Uid="AppsTabBuckets" Tag="Buckets" />
+      <SelectorBarItem x:Uid="AppsTabMaintenance" Tag="Maintenance" />
+    </SelectorBar>
+
+    <Frame
+      x:Name="SubPageFrame"
+      Grid.Row="1"
+      Background="Transparent" />
+  </Grid>
+</Page>

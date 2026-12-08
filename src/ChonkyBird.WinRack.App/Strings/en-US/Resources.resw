@@ -1,0 +1,450 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Apps_GlobalUpdateRequiresElevation" xml:space="preserve">
+    <value>Updating global Scoop packages requires administrator privileges. Update per-package with elevation or use an elevated terminal.</value>
+  </data>
+  <data name="Apps_StaleScoopRoot" xml:space="preserve">
+    <value>The configured custom Scoop root does not contain a valid Scoop installation. Clear or fix it in Settings.</value>
+  </data>
+  <data name="AppsBucketsAddButton.Content" xml:space="preserve">
+    <value>Add Bucket</value>
+  </data>
+  <data name="AppsBucketsManifestCountLabel.Text" xml:space="preserve">
+    <value>manifests</value>
+  </data>
+  <data name="AppsBucketsNameInput.PlaceholderText" xml:space="preserve">
+    <value>Bucket name</value>
+  </data>
+  <data name="AppsBucketsQuickAddLabel.Text" xml:space="preserve">
+    <value>Known buckets:</value>
+  </data>
+  <data name="AppsBucketsRefreshButton.Content" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="AppsBucketsRemoteUrlInput.PlaceholderText" xml:space="preserve">
+    <value>Optional custom Git remote URL (https:// or git@)</value>
+  </data>
+  <data name="AppsBucketsRowRemoveButton.Content" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="AppsExploreBucketCombo.PlaceholderText" xml:space="preserve">
+    <value>All buckets</value>
+  </data>
+  <data name="AppsExploreClearBucketButton.Content" xml:space="preserve">
+    <value>Clear Filter</value>
+  </data>
+  <data name="AppsExploreRefreshButton.Content" xml:space="preserve">
+    <value>Refresh Index</value>
+  </data>
+  <data name="AppsExploreRowHomepageButton.Content" xml:space="preserve">
+    <value>Homepage</value>
+  </data>
+  <data name="AppsExploreRowInstallButton.Content" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="AppsExploreRuntimeOverrideToggle.OffContent" xml:space="preserve">
+    <value>Prefer vfox for runtimes</value>
+  </data>
+  <data name="AppsExploreRuntimeOverrideToggle.OnContent" xml:space="preserve">
+    <value>Allow Scoop runtimes</value>
+  </data>
+  <data name="AppsExploreSearchBox.PlaceholderText" xml:space="preserve">
+    <value>Search catalog packages, descriptions, or buckets (Ctrl+F)...</value>
+  </data>
+  <data name="AppsInstalled_Scope_All" xml:space="preserve">
+    <value>All Scopes</value>
+  </data>
+  <data name="AppsInstalled_Scope_Global" xml:space="preserve">
+    <value>Global</value>
+  </data>
+  <data name="AppsInstalled_Scope_User" xml:space="preserve">
+    <value>User</value>
+  </data>
+  <data name="AppsInstalledDetailHoldButton.Content" xml:space="preserve">
+    <value>Hold</value>
+  </data>
+  <data name="AppsInstalledDetailHomepageButton.Content" xml:space="preserve">
+    <value>Homepage</value>
+  </data>
+  <data name="AppsInstalledDetailOpenFolderButton.Content" xml:space="preserve">
+    <value>Open Folder</value>
+  </data>
+  <data name="AppsInstalledDetailUnholdButton.Content" xml:space="preserve">
+    <value>Unhold</value>
+  </data>
+  <data name="AppsInstalledDetailUninstallButton.Content" xml:space="preserve">
+    <value>Uninstall</value>
+  </data>
+  <data name="AppsInstalledDetailUpdateButton.Content" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="AppsInstalledLicenseLabel.Text" xml:space="preserve">
+    <value>License:</value>
+  </data>
+  <data name="AppsInstalledNotesHeading.Text" xml:space="preserve">
+    <value>Install Notes</value>
+  </data>
+  <data name="AppsInstalledRefreshButton.Content" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="AppsInstalledRowUpdateButton.Content" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="AppsInstalledSearchBox.PlaceholderText" xml:space="preserve">
+    <value>Filter installed apps by name, bucket, or description (Ctrl+F)...</value>
+  </data>
+  <data name="AppsInstalledUpdateAllButton.Content" xml:space="preserve">
+    <value>Update All</value>
+  </data>
+  <data name="AppsMaintenanceBaselineHeading.Text" xml:space="preserve">
+    <value>Baseline Configuration Rules</value>
+  </data>
+  <data name="AppsMaintenanceCleanupAppsButton.Content" xml:space="preserve">
+    <value>Clean Old Versions</value>
+  </data>
+  <data name="AppsMaintenanceCleanupCacheButton.Content" xml:space="preserve">
+    <value>Clean Cache</value>
+  </data>
+  <data name="AppsMaintenanceDefenderButton.Content" xml:space="preserve">
+    <value>Add Defender Exclusion</value>
+  </data>
+  <data name="AppsMaintenanceDismissedLabel.Text" xml:space="preserve">
+    <value>Dismissed:</value>
+  </data>
+  <data name="AppsMaintenanceErrorLabel.Text" xml:space="preserve">
+    <value>Errors:</value>
+  </data>
+  <data name="AppsMaintenanceExternalCheckupToggle.OffContent" xml:space="preserve">
+    <value>Native checkup only</value>
+  </data>
+  <data name="AppsMaintenanceExternalCheckupToggle.OnContent" xml:space="preserve">
+    <value>Include scoop checkup</value>
+  </data>
+  <data name="AppsMaintenanceExternalHeading.Text" xml:space="preserve">
+    <value>External scoop checkup Notices</value>
+  </data>
+  <data name="AppsMaintenancePassLabel.Text" xml:space="preserve">
+    <value>Passed:</value>
+  </data>
+  <data name="AppsMaintenanceRowDismissButton.Content" xml:space="preserve">
+    <value>Dismiss / Restore</value>
+  </data>
+  <data name="AppsMaintenanceRowFixButton.Content" xml:space="preserve">
+    <value>Fix</value>
+  </data>
+  <data name="AppsMaintenanceRunCheckupButton.Content" xml:space="preserve">
+    <value>Run Checkup</value>
+  </data>
+  <data name="AppsMaintenanceSystemHealthHeading.Text" xml:space="preserve">
+    <value>System Health Checks</value>
+  </data>
+  <data name="AppsMaintenanceWarningLabel.Text" xml:space="preserve">
+    <value>Warnings:</value>
+  </data>
+  <data name="AppsTabBuckets.Text" xml:space="preserve">
+    <value>Buckets</value>
+  </data>
+  <data name="AppsTabExplore.Text" xml:space="preserve">
+    <value>Explore</value>
+  </data>
+  <data name="AppsTabInstalled.Text" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="AppsTabMaintenance.Text" xml:space="preserve">
+    <value>Maintenance</value>
+  </data>
+  <data name="CheckupRule_Aria2_Title" xml:space="preserve">
+    <value>aria2 multi-connection downloads</value>
+  </data>
+  <data name="CheckupRule_CoreTools_Title" xml:space="preserve">
+    <value>Core Scoop tools (git &amp; 7zip)</value>
+  </data>
+  <data name="CheckupRule_DeveloperMode_Title" xml:space="preserve">
+    <value>Windows Developer Mode</value>
+  </data>
+  <data name="CheckupRule_DiskHealth_Title" xml:space="preserve">
+    <value>Disk filesystem and free space</value>
+  </data>
+  <data name="CheckupRule_ExtractTools_Title" xml:space="preserve">
+    <value>Archive extractors (lessmsi &amp; innounp)</value>
+  </data>
+  <data name="CheckupRule_ExtrasBucket_Title" xml:space="preserve">
+    <value>Scoop extras bucket</value>
+  </data>
+  <data name="CheckupRule_LongPaths_Title" xml:space="preserve">
+    <value>Windows Long Paths support</value>
+  </data>
+  <data name="CheckupRule_PowerShellVersion_Title" xml:space="preserve">
+    <value>PowerShell runtime version</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Common_Confirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="Dialog_CheckupElevation_Message" xml:space="preserve">
+    <value>Apply "{0}" using administrator UAC elevation?</value>
+  </data>
+  <data name="Dialog_CheckupElevation_Title" xml:space="preserve">
+    <value>Administrator elevation required</value>
+  </data>
+  <data name="Dialog_DefenderExclusion_Message" xml:space="preserve">
+    <value>Add "{0}" to Windows Defender real-time exclusions? Files downloaded into this folder will not be scanned automatically.</value>
+  </data>
+  <data name="Dialog_DefenderExclusion_Title" xml:space="preserve">
+    <value>Confirm Defender exclusion</value>
+  </data>
+  <data name="Dialog_RemoveBucketConfirm_Message" xml:space="preserve">
+    <value>Remove bucket "{0}" from Scoop?</value>
+  </data>
+  <data name="Dialog_RemoveBucketConfirm_Title" xml:space="preserve">
+    <value>Remove Scoop bucket</value>
+  </data>
+  <data name="Dialog_RollbackConfirm_Message" xml:space="preserve">
+    <value>Restore the configuration state captured before "{0}" ({1})?</value>
+  </data>
+  <data name="Dialog_RollbackConfirm_Title" xml:space="preserve">
+    <value>Confirm configuration rollback</value>
+  </data>
+  <data name="Dialog_RollbackConflict_Message" xml:space="preserve">
+    <value>{0} external change(s) occurred after snapshot "{1}" ({2}). Overwrite and restore anyway?</value>
+  </data>
+  <data name="Dialog_RollbackConflict_Title" xml:space="preserve">
+    <value>External changes detected</value>
+  </data>
+  <data name="Dialog_RuntimeRecommend_Message" xml:space="preserve">
+    <value>"{0}" looks like a language runtime best managed in vfox. Install via Scoop anyway?</value>
+  </data>
+  <data name="Dialog_RuntimeRecommend_Title" xml:space="preserve">
+    <value>Runtime package notice</value>
+  </data>
+  <data name="Dialog_UninstallConfirm_Message" xml:space="preserve">
+    <value>Uninstall "{0}" from Scoop?</value>
+  </data>
+  <data name="Dialog_UninstallConfirm_Title" xml:space="preserve">
+    <value>Confirm uninstall</value>
+  </data>
+  <data name="Dialog_UpdateAllUserOnly_Message" xml:space="preserve">
+    <value>Global packages cannot be updated cleanly without elevation. Update all user-scoped packages now?</value>
+  </data>
+  <data name="Dialog_UpdateAllUserOnly_Title" xml:space="preserve">
+    <value>Update user-scoped packages</value>
+  </data>
+  <data name="Maintenance_DefenderExcluded" xml:space="preserve">
+    <value>Added Windows Defender exclusion for "{0}".</value>
+  </data>
+  <data name="Maintenance_DefenderNoScoopRoot" xml:space="preserve">
+    <value>No active Scoop root directory was resolved.</value>
+  </data>
+  <data name="Maintenance_FixApplied" xml:space="preserve">
+    <value>Applied fix for "{0}".</value>
+  </data>
+  <data name="NavAiCliItem.Content" xml:space="preserve">
+    <value>AI &amp; CLI</value>
+  </data>
+  <data name="NavAppsItem.Content" xml:space="preserve">
+    <value>Apps</value>
+  </data>
+  <data name="NavRunItem.Content" xml:space="preserve">
+    <value>Run</value>
+  </data>
+  <data name="NavSdksItem.Content" xml:space="preserve">
+    <value>SDKs</value>
+  </data>
+  <data name="Placeholder_AiCli_Description" xml:space="preserve">
+    <value>Cross-reference views for installed AI tools, vfox SDKs, and curated launchers will arrive in Phase 4.</value>
+  </data>
+  <data name="Placeholder_AiCli_Title" xml:space="preserve">
+    <value>AI &amp; CLI Workbench</value>
+  </data>
+  <data name="Placeholder_BadgeFormat" xml:space="preserve">
+    <value>Planned for {0}</value>
+  </data>
+  <data name="Placeholder_Run_Description" xml:space="preserve">
+    <value>Curated Win+R command launcher, icon picker, and classic Explorer context menu settings will arrive in Phase 2.</value>
+  </data>
+  <data name="Placeholder_Run_Title" xml:space="preserve">
+    <value>Win+R Quick Launcher</value>
+  </data>
+  <data name="Placeholder_Sdks_Description" xml:space="preserve">
+    <value>vfox language SDK version installation, project pinning, and global activation will arrive in Phase 3.</value>
+  </data>
+  <data name="Placeholder_Sdks_Title" xml:space="preserve">
+    <value>Language SDK Manager</value>
+  </data>
+  <data name="Settings_Language_EnUs" xml:space="preserve">
+    <value>English (en-US)</value>
+  </data>
+  <data name="Settings_Language_System" xml:space="preserve">
+    <value>Follow Windows</value>
+  </data>
+  <data name="Settings_Language_ZhCn" xml:space="preserve">
+    <value>Simplified Chinese (zh-CN)</value>
+  </data>
+  <data name="Settings_Language_ZhTw" xml:space="preserve">
+    <value>Traditional Chinese (zh-TW)</value>
+  </data>
+  <data name="Settings_RollbackSucceeded" xml:space="preserve">
+    <value>Restored snapshot "{0}".</value>
+  </data>
+  <data name="Settings_Saved" xml:space="preserve">
+    <value>Settings saved.</value>
+  </data>
+  <data name="Settings_Theme_Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="Settings_Theme_Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Settings_Theme_System" xml:space="preserve">
+    <value>Follow Windows</value>
+  </data>
+  <data name="Settings_UpdateAvailable" xml:space="preserve">
+    <value>New release available: v{0} (current: v{1}).</value>
+  </data>
+  <data name="Settings_UpToDate" xml:space="preserve">
+    <value>WinRack v{0} is up to date.</value>
+  </data>
+  <data name="SettingsBrowseButton.Content" xml:space="preserve">
+    <value>Browse...</value>
+  </data>
+  <data name="SettingsCheckUpdatesButton.Content" xml:space="preserve">
+    <value>Check for Updates</value>
+  </data>
+  <data name="SettingsClearButton.Content" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="SettingsDataRootCard.Header" xml:space="preserve">
+    <value>Data Root Directory</value>
+  </data>
+  <data name="SettingsDataSectionHeading.Text" xml:space="preserve">
+    <value>Data &amp; Diagnostics</value>
+  </data>
+  <data name="SettingsLanguageCard.Description" xml:space="preserve">
+    <value>Select the UI language (requires app restart to apply)</value>
+  </data>
+  <data name="SettingsLanguageCard.Header" xml:space="preserve">
+    <value>Display Language</value>
+  </data>
+  <data name="SettingsLanguageRestartNotice.Message" xml:space="preserve">
+    <value>Restart WinRack to apply the newly selected display language across all views.</value>
+  </data>
+  <data name="SettingsLogsFolderCard.Header" xml:space="preserve">
+    <value>Logs Directory</value>
+  </data>
+  <data name="SettingsOpenLogsButton.Content" xml:space="preserve">
+    <value>Open Folder</value>
+  </data>
+  <data name="SettingsOpenReleaseButton.Content" xml:space="preserve">
+    <value>Open Release Page</value>
+  </data>
+  <data name="SettingsPageTitle.Text" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="SettingsRefreshSnapshotsButton.Content" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="SettingsRollbackButton.Content" xml:space="preserve">
+    <value>Rollback</value>
+  </data>
+  <data name="SettingsSaveButton.Content" xml:space="preserve">
+    <value>Save Settings</value>
+  </data>
+  <data name="SettingsScoopRootCard.Description" xml:space="preserve">
+    <value>Optional custom user Scoop folder override</value>
+  </data>
+  <data name="SettingsScoopRootCard.Header" xml:space="preserve">
+    <value>Custom Scoop Root</value>
+  </data>
+  <data name="SettingsScoopRootInput.PlaceholderText" xml:space="preserve">
+    <value>Leave empty to auto-detect Scoop</value>
+  </data>
+  <data name="SettingsSnapshotsHeading.Text" xml:space="preserve">
+    <value>Configuration Rollback Snapshots</value>
+  </data>
+  <data name="SettingsThemeCard.Description" xml:space="preserve">
+    <value>Choose light, dark, or system Fluent theme</value>
+  </data>
+  <data name="SettingsThemeCard.Header" xml:space="preserve">
+    <value>Appearance Theme</value>
+  </data>
+  <data name="SettingsUpdatesCard.Header" xml:space="preserve">
+    <value>Installed Version</value>
+  </data>
+  <data name="SettingsUpdatesSectionHeading.Text" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="Shell_CorruptSettingsRecovered" xml:space="preserve">
+    <value>Corrupted settings were backed up to {0} and reset to defaults.</value>
+  </data>
+  <data name="Task_AddBucketTitle" xml:space="preserve">
+    <value>Adding bucket {0}</value>
+  </data>
+  <data name="Task_CheckupFixTitle" xml:space="preserve">
+    <value>Applying {0}</value>
+  </data>
+  <data name="Task_CleanupAppsTitle" xml:space="preserve">
+    <value>Cleaning up old Scoop app versions</value>
+  </data>
+  <data name="Task_CleanupCacheTitle" xml:space="preserve">
+    <value>Cleaning up Scoop download cache</value>
+  </data>
+  <data name="Task_HoldAppTitle" xml:space="preserve">
+    <value>Holding {0}</value>
+  </data>
+  <data name="Task_InstallAppTitle" xml:space="preserve">
+    <value>Installing {0}</value>
+  </data>
+  <data name="Task_RemoveBucketTitle" xml:space="preserve">
+    <value>Removing bucket {0}</value>
+  </data>
+  <data name="Task_UnholdAppTitle" xml:space="preserve">
+    <value>Unholding {0}</value>
+  </data>
+  <data name="Task_UninstallAppTitle" xml:space="preserve">
+    <value>Uninstalling {0}</value>
+  </data>
+  <data name="Task_UpdateAllTitle" xml:space="preserve">
+    <value>Updating all Scoop apps</value>
+  </data>
+  <data name="Task_UpdateAppTitle" xml:space="preserve">
+    <value>Updating {0}</value>
+  </data>
+  <data name="TaskDrawer_Action_Cancel" xml:space="preserve">
+    <value>Cancel task</value>
+  </data>
+  <data name="TaskDrawer_Action_ClearLogs" xml:space="preserve">
+    <value>Clear logs</value>
+  </data>
+  <data name="TaskDrawer_Action_CloseDrawer" xml:space="preserve">
+    <value>Dismiss drawer</value>
+  </data>
+  <data name="TaskDrawer_Action_CopyLogs" xml:space="preserve">
+    <value>Copy logs</value>
+  </data>
+  <data name="TaskDrawer_Action_ToggleDrawer" xml:space="preserve">
+    <value>Expand or collapse task logs</value>
+  </data>
+  <data name="TaskDrawer_Running" xml:space="preserve">
+    <value>Running...</value>
+  </data>
+  <data name="TaskDrawer_Succeeded" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="TaskDrawerCancelButton.Content" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+</root>

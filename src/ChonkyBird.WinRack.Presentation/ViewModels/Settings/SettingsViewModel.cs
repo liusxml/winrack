@@ -215,8 +215,14 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         try
         {
-            var settingsResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-            var snapshotsResult = await _changeJournal.ListSnapshotsAsync(cancellationToken).ConfigureAwait(false);
+            var (settingsResult, snapshotsResult) = await Task.Run(
+                async () =>
+                {
+                    var loadedSettings = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
+                    var loadedSnapshots = await _changeJournal.ListSnapshotsAsync(cancellationToken).ConfigureAwait(false);
+                    return (loadedSettings, loadedSnapshots);
+                },
+                cancellationToken).ConfigureAwait(false);
 
             await _uiDispatcher.EnqueueAsync(() =>
             {
@@ -234,7 +240,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         finally
         {
-            await _uiDispatcher.EnqueueAsync(() => IsBusy = false).ConfigureAwait(false);
+            try
+            {
+                await _uiDispatcher.EnqueueAsync(() => IsBusy = false).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException)
+            {
+                // Ignore UI dispatcher rejection during window teardown.
+            }
         }
     }
 
@@ -295,7 +308,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         finally
         {
-            await _uiDispatcher.EnqueueAsync(() => IsBusy = false).ConfigureAwait(false);
+            try
+            {
+                await _uiDispatcher.EnqueueAsync(() => IsBusy = false).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException)
+            {
+                // Ignore UI dispatcher rejection during window teardown.
+            }
         }
     }
 
@@ -369,7 +389,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         finally
         {
-            await _uiDispatcher.EnqueueAsync(() => IsBusy = false).ConfigureAwait(false);
+            try
+            {
+                await _uiDispatcher.EnqueueAsync(() => IsBusy = false).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException)
+            {
+                // Ignore UI dispatcher rejection during window teardown.
+            }
         }
     }
 
@@ -482,7 +509,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         finally
         {
-            await _uiDispatcher.EnqueueAsync(() => IsBusy = false).ConfigureAwait(false);
+            try
+            {
+                await _uiDispatcher.EnqueueAsync(() => IsBusy = false).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException)
+            {
+                // Ignore UI dispatcher rejection during window teardown.
+            }
         }
     }
 

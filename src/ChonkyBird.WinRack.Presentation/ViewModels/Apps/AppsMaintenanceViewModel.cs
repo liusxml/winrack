@@ -155,10 +155,13 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
             ErrorBanner = null;
         }).ConfigureAwait(false);
 
+        var includeExternal = IncludeExternalScoopCheckup;
+
         try
         {
-            var result = await _checkupEngine.RunAsync(IncludeExternalScoopCheckup, cancellationToken)
-                .ConfigureAwait(false);
+            var result = await Task.Run(
+                () => _checkupEngine.RunAsync(includeExternal, cancellationToken).AsTask(),
+                cancellationToken).ConfigureAwait(false);
 
             await _uiDispatcher.EnqueueAsync(() =>
             {
@@ -178,7 +181,14 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
         }
         finally
         {
-            await _uiDispatcher.EnqueueAsync(() => IsRunningCheckup = false).ConfigureAwait(false);
+            try
+            {
+                await _uiDispatcher.EnqueueAsync(() => IsRunningCheckup = false).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException)
+            {
+                // Ignore UI dispatcher rejection during window teardown.
+            }
         }
     }
 

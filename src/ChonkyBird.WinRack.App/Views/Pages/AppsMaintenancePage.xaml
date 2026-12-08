@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+  x:Class="ChonkyBird.WinRack.App.Views.Pages.AppsMaintenancePage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:checkup="using:ChonkyBird.WinRack.Core.Scoop.Checkup"
+  xmlns:views="using:ChonkyBird.WinRack.App.Views"
+  Background="Transparent">
+  <Grid RowSpacing="12" Background="Transparent">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <Grid Grid.Row="0" ColumnSpacing="8">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+
+      <Button
+        x:Uid="AppsMaintenanceRunCheckupButton"
+        Grid.Column="0"
+        Command="{x:Bind ViewModel.RunCheckupCommand}"
+        Style="{ThemeResource AccentButtonStyle}" />
+
+      <ToggleSwitch
+        x:Uid="AppsMaintenanceExternalCheckupToggle"
+        Grid.Column="1"
+        IsOn="{x:Bind ViewModel.IncludeExternalScoopCheckup, Mode=TwoWay}" />
+
+      <Button
+        x:Uid="AppsMaintenanceCleanupAppsButton"
+        Grid.Column="3"
+        Click="OnCleanupAppsClick" />
+
+      <Button
+        x:Uid="AppsMaintenanceCleanupCacheButton"
+        Grid.Column="4"
+        Click="OnCleanupCacheClick" />
+
+      <Button
+        x:Uid="AppsMaintenanceDefenderButton"
+        Grid.Column="5"
+        Command="{x:Bind ViewModel.AddDefenderExclusionCommand}" />
+    </Grid>
+
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12">
+      <Border Padding="10,4" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <TextBlock x:Uid="AppsMaintenancePassLabel" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+          <TextBlock Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.PassCount, Mode=OneWay}" />
+        </StackPanel>
+      </Border>
+      <Border Padding="10,4" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <TextBlock x:Uid="AppsMaintenanceWarningLabel" Foreground="{ThemeResource WinRackWarningTextBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+          <TextBlock Foreground="{ThemeResource WinRackWarningTextBrush}" Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.WarningCount, Mode=OneWay}" />
+        </StackPanel>
+      </Border>
+      <Border Padding="10,4" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <TextBlock x:Uid="AppsMaintenanceErrorLabel" Foreground="{ThemeResource WinRackDangerTextBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+          <TextBlock Foreground="{ThemeResource WinRackDangerTextBrush}" Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.ErrorCount, Mode=OneWay}" />
+        </StackPanel>
+      </Border>
+      <Border Padding="10,4" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <TextBlock x:Uid="AppsMaintenanceDismissedLabel" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+          <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.DismissedCount, Mode=OneWay}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <ProgressBar
+      Grid.Row="2"
+      IsIndeterminate="True"
+      Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsRunningCheckup), Mode=OneWay}" />
+
+    <InfoBar
+      Grid.Row="3"
+      IsClosable="False"
+      IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.StatusMessage), Mode=OneWay}"
+      Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+      Severity="Informational" />
+
+    <InfoBar
+      Grid.Row="4"
+      IsClosable="False"
+      IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
+      Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
+      Severity="Error" />
+
+    <ScrollViewer Grid.Row="5" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="16">
+        <TextBlock x:Uid="AppsMaintenanceBaselineHeading" Style="{ThemeResource SubtitleTextBlockStyle}" />
+        <ItemsRepeater ItemsSource="{x:Bind ViewModel.BaselineItems, Mode=OneWay}">
+          <ItemsRepeater.ItemTemplate>
+            <DataTemplate x:DataType="checkup:CheckupItemResult">
+              <Border
+                Margin="0,0,0,8"
+                Padding="14"
+                Background="{ThemeResource WinRackCardBackgroundBrush}"
+                BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+                <Grid ColumnSpacing="12">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+
+                  <FontIcon
+                    Grid.Column="0"
+                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                    FontSize="16"
+                    Glyph="{x:Bind views:ViewBindHelpers.SeverityGlyph(Severity)}"
+                    VerticalAlignment="Top" />
+
+                  <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind Title}" />
+                    <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind Summary}" TextWrapping="WrapWholeWords" />
+                    <TextBlock
+                      Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Text="{x:Bind RemediationHint}"
+                      TextWrapping="WrapWholeWords"
+                      Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(RemediationHint)}" />
+                  </StackPanel>
+
+                  <StackPanel
+                    Grid.Column="2"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    VerticalAlignment="Center">
+                    <Button
+                      x:Uid="AppsMaintenanceRowFixButton"
+                      Click="OnApplyFixClick"
+                      IsEnabled="{x:Bind views:ViewBindHelpers.CanAutoFixRule(CanAutoFix, IsDismissed, Severity)}"
+                      Tag="{x:Bind}"
+                      Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(CanAutoFix)}" />
+                    <Button
+                      x:Uid="AppsMaintenanceRowDismissButton"
+                      Click="OnToggleDismissClick"
+                      Tag="{x:Bind}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsRepeater.ItemTemplate>
+        </ItemsRepeater>
+
+        <TextBlock x:Uid="AppsMaintenanceSystemHealthHeading" Style="{ThemeResource SubtitleTextBlockStyle}" />
+        <ItemsRepeater ItemsSource="{x:Bind ViewModel.SystemHealthItems, Mode=OneWay}">
+          <ItemsRepeater.ItemTemplate>
+            <DataTemplate x:DataType="checkup:CheckupItemResult">
+              <Border
+                Margin="0,0,0,8"
+                Padding="14"
+                Background="{ThemeResource WinRackCardBackgroundBrush}"
+                BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+                <Grid ColumnSpacing="12">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+
+                  <FontIcon
+                    Grid.Column="0"
+                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                    FontSize="16"
+                    Glyph="{x:Bind views:ViewBindHelpers.SeverityGlyph(Severity)}"
+                    VerticalAlignment="Top" />
+
+                  <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind Title}" />
+                    <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind Summary}" TextWrapping="WrapWholeWords" />
+                    <TextBlock
+                      Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Text="{x:Bind RemediationHint}"
+                      TextWrapping="WrapWholeWords"
+                      Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(RemediationHint)}" />
+                  </StackPanel>
+
+                  <Button
+                    x:Uid="AppsMaintenanceRowFixButton"
+                    Grid.Column="2"
+                    Click="OnApplyFixClick"
+                    IsEnabled="{x:Bind views:ViewBindHelpers.CanAutoFixRule(CanAutoFix, IsDismissed, Severity)}"
+                    Tag="{x:Bind}"
+                    VerticalAlignment="Center"
+                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(CanAutoFix)}" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsRepeater.ItemTemplate>
+        </ItemsRepeater>
+
+        <StackPanel
+          Spacing="8"
+          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.ExternalNotices.Count), Mode=OneWay}">
+          <TextBlock x:Uid="AppsMaintenanceExternalHeading" Style="{ThemeResource SubtitleTextBlockStyle}" />
+          <ItemsRepeater ItemsSource="{x:Bind ViewModel.ExternalNotices, Mode=OneWay}">
+            <ItemsRepeater.ItemTemplate>
+              <DataTemplate x:DataType="checkup:CheckupOutputNotice">
+                <Border
+                  Margin="0,0,0,6"
+                  Padding="12"
+                  Background="{ThemeResource WinRackCardBackgroundBrush}"
+                  BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="6">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <FontIcon
+                      FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                      FontSize="14"
+                      Glyph="{x:Bind views:ViewBindHelpers.SeverityGlyph(Severity)}" />
+                    <TextBlock Text="{x:Bind Message}" TextWrapping="WrapWholeWords" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsRepeater.ItemTemplate>
+          </ItemsRepeater>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</Page>
