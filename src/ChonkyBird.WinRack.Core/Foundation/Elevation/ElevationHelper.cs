@@ -316,8 +316,9 @@ public sealed class ElevationHelper : IElevationHelper
     private readonly TimeProvider _timeProvider;
     private readonly TimeSpan _ioTimeout;
     private readonly string? _workerExecutablePath;
-    private readonly string _tokenDirectory;
+    private readonly string? _explicitTokenDirectory;
     private readonly Func<string, bool>? _defenderTargetValidator;
+    private readonly Func<SecurityIdentifier, string?>? _userTempDirectoryResolver;
 
     /// <summary>
     /// Initializes a new <see cref="ElevationHelper"/>.
@@ -327,50 +328,63 @@ public sealed class ElevationHelper : IElevationHelper
     /// <param name="ioTimeout">Optional pipe connect/frame timeout; defaults to <see cref="ElevatedPipeProtocol.DefaultIoTimeout"/>.</param>
     /// <param name="workerExecutablePath">Optional override for the worker executable path; defaults to <see cref="Environment.ProcessPath"/>.</param>
     /// <param name="tokenDirectory">
-    /// Optional directory for <c>.tok</c> files; defaults to <see cref="GetDefaultTokenDirectory"/>.
+    /// Optional directory for <c>.tok</c> files; defaults to resolving <see cref="GetDefaultTokenDirectory"/> dynamically per request.
     /// Custom directories outside the default require a coordinated custom <paramref name="workerLauncher"/>.
     /// </param>
     /// <param name="defenderTargetValidator">Optional validator restricting Defender exclusions to a confirmed Scoop root.</param>
+    /// <param name="userTempDirectoryResolver">Optional SID-to-temp-directory resolver seam used for tests.</param>
     public ElevationHelper(
         IElevatedWorkerLauncher? workerLauncher = null,
         TimeProvider? timeProvider = null,
         TimeSpan? ioTimeout = null,
         string? workerExecutablePath = null,
         string? tokenDirectory = null,
-        Func<string, bool>? defenderTargetValidator = null)
+        Func<string, bool>? defenderTargetValidator = null,
+        Func<SecurityIdentifier, string?>? userTempDirectoryResolver = null)
     {
         var effectiveTimeout = ioTimeout ?? ElevatedPipeProtocol.DefaultIoTimeout;
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(effectiveTimeout, TimeSpan.Zero);
 
-        var defaultTokenDirectory = GetDefaultTokenDirectory();
-        var resolvedTokenDirectory = string.IsNullOrWhiteSpace(tokenDirectory)
-            ? defaultTokenDirectory
-            : Path.GetFullPath(tokenDirectory);
-
-        if (workerLauncher is null && !PathsEqual(resolvedTokenDirectory, defaultTokenDirectory))
+        var defaultTokenDirectory = GetDefaultTokenDirectory(userTempDirectoryResolver);
+        string? explicitTokenDirectory = null;
+        if (!string.IsNullOrWhiteSpace(tokenDirectory))
         {
-            throw new ArgumentException(
-                @"A custom tokenDirectory outside the default %LOCALAPPDATA%\Temp directory requires a custom workerLauncher that coordinates the same expectedTokenDirectory with the worker.",
-                nameof(tokenDirectory));
+            var fullCustom = Path.GetFullPath(tokenDirectory);
+            if (workerLauncher is null && !PathsEqual(fullCustom, defaultTokenDirectory))
+            {
+                throw new ArgumentException(
+                    @"A custom tokenDirectory outside the default %LOCALAPPDATA%\Temp directory requires a custom workerLauncher that coordinates the same expectedTokenDirectory with the worker.",
+                    nameof(tokenDirectory));
+            }
+
+            if (workerLauncher is not null)
+            {
+                explicitTokenDirectory = fullCustom;
+            }
         }
 
         _workerLauncher = workerLauncher ?? new ShellExecuteElevatedWorkerLauncher();
         _timeProvider = timeProvider ?? TimeProvider.System;
         _ioTimeout = effectiveTimeout;
         _workerExecutablePath = workerExecutablePath;
-        _tokenDirectory = resolvedTokenDirectory;
+        _explicitTokenDirectory = explicitTokenDirectory;
         _defenderTargetValidator = defenderTargetValidator;
+        _userTempDirectoryResolver = userTempDirectoryResolver;
     }
 
     /// <summary>
     /// Returns the default one-time elevation token directory for the current host user (<c>%LOCALAPPDATA%\Temp</c>).
     /// </summary>
+    /// <param name="userTempDirectoryResolver">Optional SID-to-temp-directory resolver seam.</param>
     /// <returns>Canonical path to the host user's token directory.</returns>
-    public static string GetDefaultTokenDirectory()
+    public static string GetDefaultTokenDirectory(Func<SecurityIdentifier, string?>? userTempDirectoryResolver = null)
     {
+        var resolver = userTempDirectoryResolver ?? ResolveUserTempDirectoryForSid;
         using var currentIdentity = WindowsIdentity.GetCurrent();
-        return ResolveUserTempDirectoryForSid(currentIdentity.User)
-            ?? Path.GetFullPath(Path.GetTempPath());
+        var resolved = currentIdentity.User is { } currentUser ? resolver(currentUser) : null;
+        return !string.IsNullOrWhiteSpace(resolved)
+            ? Path.GetFullPath(resolved)
+            : Path.GetFullPath(Path.GetTempPath());
     }
 
     /// <summary>
@@ -569,13 +583,14 @@ public sealed class ElevationHelper : IElevationHelper
                 "Elevation request was cancelled prior to launch.");
         }
 
+        var activeTokenDirectory = _explicitTokenDirectory ?? GetDefaultTokenDirectory(_userTempDirectoryResolver);
         var tokenHex = ElevatedPipeProtocol.GenerateOneTimeTokenHex();
         var pipeName = $"winrack-uac-{Guid.NewGuid():N}";
         string? tokenFilePath = null;
 
         try
         {
-            tokenFilePath = ElevatedPipeProtocol.WriteOneTimeTokenFile(_tokenDirectory, tokenHex);
+            tokenFilePath = ElevatedPipeProtocol.WriteOneTimeTokenFile(activeTokenDirectory, tokenHex);
             await using var serverPipe = ElevatedPipeProtocol.CreateServerPipe(pipeName);
 
             if (cancellationToken.IsCancellationRequested)
@@ -681,7 +696,7 @@ public sealed class ElevationHelper : IElevationHelper
         }
         finally
         {
-            ElevatedPipeProtocol.TryDeleteTokenFile(tokenFilePath, _tokenDirectory);
+            ElevatedPipeProtocol.TryDeleteTokenFile(tokenFilePath, activeTokenDirectory);
         }
     }
 
@@ -699,6 +714,7 @@ public sealed class ElevationHelper : IElevationHelper
     /// <param name="timeProvider">Optional time provider; defaults to <see cref="TimeProvider.System"/>.</param>
     /// <param name="defenderTargetValidator">Optional validator restricting Defender exclusions to a confirmed Scoop root.</param>
     /// <param name="expectedTokenDirectory">Optional expected parent directory confining one-time token access.</param>
+    /// <param name="userTempDirectoryResolver">Optional SID-to-temp-directory resolver seam used for tests.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns><c>0</c> if the action executed successfully; <c>1</c> otherwise.</returns>
     public static async Task<int> RunWorkerSessionAsync(
@@ -711,6 +727,7 @@ public sealed class ElevationHelper : IElevationHelper
         TimeProvider? timeProvider = null,
         Func<string, bool>? defenderTargetValidator = null,
         string? expectedTokenDirectory = null,
+        Func<SecurityIdentifier, string?>? userTempDirectoryResolver = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pipeName);
@@ -727,7 +744,7 @@ public sealed class ElevationHelper : IElevationHelper
 
         try
         {
-            if (!ElevatedPipeProtocol.IsValidTokenFilePath(tokenFilePath, resolvedTokenDirectory))
+            if (!ElevatedPipeProtocol.IsLexicallyValidTokenFilePath(tokenFilePath, resolvedTokenDirectory))
             {
                 return 1;
             }
@@ -744,7 +761,7 @@ public sealed class ElevationHelper : IElevationHelper
                 return 1;
             }
 
-            resolvedTokenDirectory ??= ResolveExpectedTokenDirectoryForPipeOwner(clientPipe);
+            resolvedTokenDirectory ??= ResolveExpectedTokenDirectoryForPipeOwner(clientPipe, userTempDirectoryResolver);
             if (string.IsNullOrWhiteSpace(resolvedTokenDirectory))
             {
                 return 1;
@@ -917,12 +934,14 @@ public sealed class ElevationHelper : IElevationHelper
     /// <param name="actionExecutor">Optional custom executor; defaults to <see cref="WindowsElevatedActionExecutor"/>.</param>
     /// <param name="exceptionRecorder">Optional crash recorder targeting <c>winrack-uac-*.log</c>.</param>
     /// <param name="expectedTokenDirectory">Optional expected parent directory confining one-time token files.</param>
+    /// <param name="userTempDirectoryResolver">Optional SID-to-temp-directory resolver seam used for tests.</param>
     /// <returns><c>0</c> on success, <c>2</c> on malformed arguments, or <c>1</c> on session failure.</returns>
     public static int RunElevatedWorkerHost(
         string[]? args,
         IElevatedActionExecutor? actionExecutor = null,
         GlobalExceptionRecorder? exceptionRecorder = null,
-        string? expectedTokenDirectory = null)
+        string? expectedTokenDirectory = null,
+        Func<SecurityIdentifier, string?>? userTempDirectoryResolver = null)
     {
         var recorder = exceptionRecorder ?? new GlobalExceptionRecorder(
             new WinRackPathProvider(),
@@ -945,7 +964,8 @@ public sealed class ElevationHelper : IElevationHelper
                 tokenFilePath,
                 executor,
                 recorder,
-                expectedTokenDirectory: expectedTokenDirectory).GetAwaiter().GetResult();
+                expectedTokenDirectory: expectedTokenDirectory,
+                userTempDirectoryResolver: userTempDirectoryResolver).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {
@@ -969,11 +989,6 @@ public sealed class ElevationHelper : IElevationHelper
         if (!string.IsNullOrWhiteSpace(rawLocalAppData))
         {
             var candidate = rawLocalAppData.Replace("%USERPROFILE%", profileImagePath, StringComparison.OrdinalIgnoreCase);
-            if (candidate.Contains('%', StringComparison.Ordinal))
-            {
-                candidate = Environment.ExpandEnvironmentVariables(candidate);
-            }
-
             if (!candidate.Contains('%', StringComparison.Ordinal) && Path.IsPathFullyQualified(candidate))
             {
                 return candidate;
@@ -983,7 +998,9 @@ public sealed class ElevationHelper : IElevationHelper
         return Path.Combine(profileImagePath, "AppData", "Local");
     }
 
-    private static string? ResolveExpectedTokenDirectoryForPipeOwner(PipeStream pipe)
+    private static string? ResolveExpectedTokenDirectoryForPipeOwner(
+        PipeStream pipe,
+        Func<SecurityIdentifier, string?>? userTempDirectoryResolver)
     {
         var ownerSid = ElevatedPipeProtocol.TryGetPipeOwnerSid(pipe);
         if (ownerSid is null)
@@ -991,10 +1008,11 @@ public sealed class ElevationHelper : IElevationHelper
             return null;
         }
 
-        var profileTempDir = ResolveUserTempDirectoryForSid(ownerSid);
+        var resolver = userTempDirectoryResolver ?? ResolveUserTempDirectoryForSid;
+        var profileTempDir = resolver(ownerSid);
         if (!string.IsNullOrWhiteSpace(profileTempDir))
         {
-            return profileTempDir;
+            return Path.GetFullPath(profileTempDir);
         }
 
         using var currentIdentity = WindowsIdentity.GetCurrent();

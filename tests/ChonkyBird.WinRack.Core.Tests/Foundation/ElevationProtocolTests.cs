@@ -48,6 +48,7 @@ public sealed partial class ElevationProtocolTests
             rule.FileSystemRights.HasFlag(FileSystemRights.FullControl));
         Assert.All(fileRules, rule =>
             Assert.True(rule.IdentityReference.Equals(currentUserSid) || rule.IdentityReference.Equals(adminsSid)));
+        Assert.Equal(currentUserSid, fileSecurity.GetOwner(typeof(SecurityIdentifier)));
 
         var pipeSecurity = ElevatedPipeProtocol.CreateRestrictedPipeSecurity();
         Assert.True(pipeSecurity.AreAccessRulesProtected);
@@ -64,6 +65,7 @@ public sealed partial class ElevationProtocolTests
             rule.PipeAccessRights.HasFlag(PipeAccessRights.ReadWrite));
         Assert.All(pipeRules, rule =>
             Assert.True(rule.IdentityReference.Equals(currentUserSid) || rule.IdentityReference.Equals(adminsSid)));
+        Assert.Equal(currentUserSid, pipeSecurity.GetOwner(typeof(SecurityIdentifier)));
 
         var tokenHex = ElevatedPipeProtocol.GenerateOneTimeTokenHex();
         Assert.Equal(64, tokenHex.Length);
@@ -105,6 +107,11 @@ public sealed partial class ElevationProtocolTests
 
         var onDiskSecurity = new FileInfo(tokenPath).GetAccessControl();
         Assert.True(onDiskSecurity.AreAccessRulesProtected);
+        Assert.Equal(currentUserSid, onDiskSecurity.GetOwner(typeof(SecurityIdentifier)));
+
+        var uncTokenPath = @"\\attacker\share\winrack-uac-" + new string('a', 32) + ".tok";
+        Assert.False(ElevatedPipeProtocol.IsLexicallyValidTokenFilePath(uncTokenPath));
+        Assert.False(ElevatedPipeProtocol.IsValidTokenFilePath(uncTokenPath));
 
         var readBack = ElevatedPipeProtocol.ReadAndDeleteOneTimeTokenFile(tokenPath);
         Assert.True(readBack.TryGetSuccess(out var loadedToken));
@@ -299,9 +306,23 @@ public sealed partial class ElevationProtocolTests
         await using (var ownerServer = ElevatedPipeProtocol.CreateServerPipe(ownerPipeName))
         await using (var ownerClient = ElevatedPipeProtocol.CreateClientPipe(ownerPipeName))
         {
-            await Task.WhenAll(
-                ownerServer.WaitForConnectionAsync(TestContext.Current.CancellationToken),
-                ownerClient.ConnectAsync(2000, TestContext.Current.CancellationToken));
+            using var acceptCts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            acceptCts.CancelAfter(TimeSpan.FromSeconds(5));
+            var waitTask = ownerServer.WaitForConnectionAsync(acceptCts.Token);
+            var connectTask = ownerClient.ConnectAsync(2000, acceptCts.Token);
+            var first = await Task.WhenAny(waitTask, connectTask);
+            if (first == connectTask && connectTask.IsFaulted)
+            {
+                await acceptCts.CancelAsync();
+                await connectTask;
+            }
+            else if (first == waitTask && waitTask.IsFaulted)
+            {
+                await acceptCts.CancelAsync();
+                await waitTask;
+            }
+
+            await Task.WhenAll(waitTask, connectTask);
             using var identity = WindowsIdentity.GetCurrent();
             Assert.Equal(identity.User, ElevatedPipeProtocol.TryGetPipeOwnerSid(ownerClient));
         }
@@ -749,11 +770,16 @@ public sealed partial class ElevationProtocolTests
 
         // Default worker host mode (expectedTokenDirectory: null) resolves the pipe owner's default token directory
         // for valid host tokens and refuses tokens placed in an unrelated sandbox directory without deleting them.
+        using var currentIdentityForHost = WindowsIdentity.GetCurrent();
+        var hostUserSid = currentIdentityForHost.User!;
+        var sandboxDefaultTokenDir = Path.Combine(sandbox.RootDirectory, "sandbox-default-temp");
+        string? ResolveSandboxDefaultTemp(SecurityIdentifier sid)
+            => sid.Equals(hostUserSid) ? sandboxDefaultTokenDir : null;
+
         var defaultHostPipe = $"winrack-uac-def-{Guid.NewGuid():N}";
-        var defaultHostTokenPath = ElevatedPipeProtocol.WriteOneTimeTokenFile(defaultTokenDir, ElevatedPipeProtocol.GenerateOneTimeTokenHex());
-        try
+        var defaultHostTokenPath = ElevatedPipeProtocol.WriteOneTimeTokenFile(sandboxDefaultTokenDir, ElevatedPipeProtocol.GenerateOneTimeTokenHex());
+        await using (var defaultHostServer = ElevatedPipeProtocol.CreateServerPipe(defaultHostPipe))
         {
-            await using var defaultHostServer = ElevatedPipeProtocol.CreateServerPipe(defaultHostPipe);
             var defaultHostArgs = new[]
             {
                 "--elevated-worker",
@@ -765,12 +791,29 @@ public sealed partial class ElevationProtocolTests
                 defaultHostTokenPath,
             };
             var defaultHostTask = Task.Run(
-                () => ElevationHelper.RunElevatedWorkerHost(defaultHostArgs, executor, hostCrashRecorder),
+                () => ElevationHelper.RunElevatedWorkerHost(
+                    defaultHostArgs,
+                    executor,
+                    hostCrashRecorder,
+                    userTempDirectoryResolver: ResolveSandboxDefaultTemp),
                 TestContext.Current.CancellationToken);
 
-            var defConnectTask = defaultHostServer.WaitForConnectionAsync(TestContext.Current.CancellationToken);
+            using var defAcceptCts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            defAcceptCts.CancelAfter(TimeSpan.FromSeconds(5));
+            var defConnectTask = defaultHostServer.WaitForConnectionAsync(defAcceptCts.Token);
             var defFirst = await Task.WhenAny(defConnectTask, defaultHostTask, Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
-            Assert.Same(defConnectTask, defFirst);
+            if (defFirst == defaultHostTask)
+            {
+                await defAcceptCts.CancelAsync();
+                Assert.Fail($"Default elevated worker host exited prematurely with code {await defaultHostTask}.");
+            }
+
+            if (defFirst != defConnectTask)
+            {
+                await defAcceptCts.CancelAsync();
+                Assert.Fail("Timed out waiting for default elevated worker host pipe connection.");
+            }
+
             await defConnectTask;
 
             Assert.True((await ElevatedPipeProtocol.ReadFrameAsync(
@@ -790,16 +833,11 @@ public sealed partial class ElevationProtocolTests
             Assert.Equal(0, await defaultHostTask);
             Assert.False(File.Exists(defaultHostTokenPath));
         }
-        finally
-        {
-            ElevatedPipeProtocol.TryDeleteTokenFile(defaultHostTokenPath, defaultTokenDir);
-        }
 
         var outsidePipe = $"winrack-uac-outside-{Guid.NewGuid():N}";
         var outsideTokenPath = ElevatedPipeProtocol.WriteOneTimeTokenFile(tokenDir, ElevatedPipeProtocol.GenerateOneTimeTokenHex());
-        try
+        await using (var outsideServer = ElevatedPipeProtocol.CreateServerPipe(outsidePipe))
         {
-            await using var outsideServer = ElevatedPipeProtocol.CreateServerPipe(outsidePipe);
             var outsideArgs = new[]
             {
                 "--elevated-worker",
@@ -811,16 +849,76 @@ public sealed partial class ElevationProtocolTests
                 outsideTokenPath,
             };
             var outsideTask = Task.Run(
-                () => ElevationHelper.RunElevatedWorkerHost(outsideArgs, executor, hostCrashRecorder),
+                () => ElevationHelper.RunElevatedWorkerHost(
+                    outsideArgs,
+                    executor,
+                    hostCrashRecorder,
+                    userTempDirectoryResolver: ResolveSandboxDefaultTemp),
                 TestContext.Current.CancellationToken);
-            await outsideServer.WaitForConnectionAsync(TestContext.Current.CancellationToken);
+
+            using var outsideAcceptCts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            outsideAcceptCts.CancelAfter(TimeSpan.FromSeconds(5));
+            var outsideConnectTask = outsideServer.WaitForConnectionAsync(outsideAcceptCts.Token);
+            var outsideFirst = await Task.WhenAny(outsideConnectTask, outsideTask, Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            if (outsideFirst == outsideTask)
+            {
+                await outsideAcceptCts.CancelAsync();
+                Assert.Fail($"Outside-directory worker exited unexpectedly before connecting with code {await outsideTask}.");
+            }
+
+            if (outsideFirst != outsideConnectTask)
+            {
+                await outsideAcceptCts.CancelAsync();
+                Assert.Fail("Timed out waiting for outside-directory worker pipe connection.");
+            }
+
+            await outsideConnectTask;
             Assert.Equal(1, await outsideTask);
             Assert.True(File.Exists(outsideTokenPath));
         }
-        finally
-        {
-            ElevatedPipeProtocol.TryDeleteTokenFile(outsideTokenPath, tokenDir);
-        }
+
+        // ElevationHelper without a custom tokenDirectory resolves the default directory dynamically per ExecuteAsync call.
+        var dynamicDirA = Path.Combine(sandbox.RootDirectory, "dynamic-temp-a");
+        var dynamicDirB = Path.Combine(sandbox.RootDirectory, "dynamic-temp-b");
+        var currentDynamicDir = dynamicDirA;
+        string? ResolveDynamicDefaultDir(SecurityIdentifier sid)
+            => sid.Equals(hostUserSid) ? currentDynamicDir : null;
+
+        var dynamicSeenTokenPaths = new List<string>();
+        Task<int>? dynamicWorkerTask = null;
+        var dynamicHelper = new ElevationHelper(
+            new DelegateElevatedWorkerLauncher(parameters =>
+            {
+                dynamicSeenTokenPaths.Add(parameters.TokenFilePath);
+                dynamicWorkerTask = ElevationHelper.RunWorkerSessionAsync(
+                    parameters.PipeName,
+                    parameters.ParentProcessId,
+                    parameters.TokenFilePath,
+                    executor,
+                    ioTimeout: TimeSpan.FromSeconds(5),
+                    userTempDirectoryResolver: ResolveDynamicDefaultDir,
+                    cancellationToken: TestContext.Current.CancellationToken);
+                return WinRackResult.Ok(Environment.ProcessId);
+            }),
+            TimeProvider.System,
+            ioTimeout: TimeSpan.FromSeconds(5),
+            workerExecutablePath: @"C:\dummy\WinRack.App.exe",
+            userTempDirectoryResolver: ResolveDynamicDefaultDir);
+
+        Assert.True((await dynamicHelper.ExecuteAsync(
+            new ElevatedActionRequest(ElevatedActionKind.SetLongPaths, Enabled: true),
+            TestContext.Current.CancellationToken)).IsSuccess);
+        Assert.Equal(0, await dynamicWorkerTask!);
+
+        currentDynamicDir = dynamicDirB;
+        Assert.True((await dynamicHelper.ExecuteAsync(
+            new ElevatedActionRequest(ElevatedActionKind.SetLongPaths, Enabled: false),
+            TestContext.Current.CancellationToken)).IsSuccess);
+        Assert.Equal(0, await dynamicWorkerTask);
+
+        Assert.Equal(2, dynamicSeenTokenPaths.Count);
+        Assert.Equal(Path.GetFullPath(dynamicDirA), Path.GetDirectoryName(dynamicSeenTokenPaths[0]));
+        Assert.Equal(Path.GetFullPath(dynamicDirB), Path.GetDirectoryName(dynamicSeenTokenPaths[1]));
     }
 
     [Fact]

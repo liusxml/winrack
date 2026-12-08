@@ -128,6 +128,7 @@ public static class ElevatedPipeProtocol
         var (currentUserSid, administratorsSid) = ResolvePrincipalSids();
         if (currentUserSid is not null)
         {
+            security.SetOwner(currentUserSid);
             security.AddAccessRule(new FileSystemAccessRule(
                 currentUserSid,
                 FileSystemRights.FullControl,
@@ -158,6 +159,7 @@ public static class ElevatedPipeProtocol
         var (currentUserSid, administratorsSid) = ResolvePrincipalSids();
         if (currentUserSid is not null)
         {
+            security.SetOwner(currentUserSid);
             security.AddAccessRule(new PipeAccessRule(
                 currentUserSid,
                 PipeAccessRights.FullControl,
@@ -277,15 +279,24 @@ public static class ElevatedPipeProtocol
     }
 
     /// <summary>
-    /// Validates that <paramref name="tokenFilePath"/> is a non-reparse, canonical token path matching
-    /// <c>winrack-uac-&lt;32hex&gt;.tok</c> (and optionally inside <paramref name="expectedDirectory"/>).
+    /// Performs purely lexical validation that <paramref name="tokenFilePath"/> is a non-UNC local canonical path
+    /// matching <c>winrack-uac-&lt;32hex&gt;.tok</c> (and optionally inside <paramref name="expectedDirectory"/>),
+    /// without probing filesystem or SMB metadata.
     /// </summary>
     /// <param name="tokenFilePath">Candidate token file path.</param>
     /// <param name="expectedDirectory">Optional expected parent directory confining token files.</param>
-    /// <returns><see langword="true"/> if safe to open or delete; otherwise, <see langword="false"/>.</returns>
-    public static bool IsValidTokenFilePath(string? tokenFilePath, string? expectedDirectory = null)
+    /// <returns><see langword="true"/> if lexically valid; otherwise, <see langword="false"/>.</returns>
+    public static bool IsLexicallyValidTokenFilePath(string? tokenFilePath, string? expectedDirectory = null)
     {
-        if (string.IsNullOrWhiteSpace(tokenFilePath) || !Path.IsPathFullyQualified(tokenFilePath))
+        if (string.IsNullOrWhiteSpace(tokenFilePath))
+        {
+            return false;
+        }
+
+        var trimmed = tokenFilePath.Trim();
+        if (trimmed.StartsWith(@"\\", StringComparison.Ordinal) ||
+            trimmed.StartsWith("//", StringComparison.Ordinal) ||
+            !Path.IsPathFullyQualified(trimmed))
         {
             return false;
         }
@@ -293,7 +304,7 @@ public static class ElevatedPipeProtocol
         string fullPath;
         try
         {
-            fullPath = Path.GetFullPath(tokenFilePath);
+            fullPath = Path.GetFullPath(trimmed);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -325,6 +336,24 @@ public static class ElevatedPipeProtocol
             }
         }
 
+        return true;
+    }
+
+    /// <summary>
+    /// Validates that <paramref name="tokenFilePath"/> is a non-reparse, canonical local token path matching
+    /// <c>winrack-uac-&lt;32hex&gt;.tok</c> (and optionally inside <paramref name="expectedDirectory"/>).
+    /// </summary>
+    /// <param name="tokenFilePath">Candidate token file path.</param>
+    /// <param name="expectedDirectory">Optional expected parent directory confining token files.</param>
+    /// <returns><see langword="true"/> if safe to open or delete; otherwise, <see langword="false"/>.</returns>
+    public static bool IsValidTokenFilePath(string? tokenFilePath, string? expectedDirectory = null)
+    {
+        if (!IsLexicallyValidTokenFilePath(tokenFilePath, expectedDirectory))
+        {
+            return false;
+        }
+
+        var fullPath = Path.GetFullPath(tokenFilePath!.Trim());
         try
         {
             var info = new FileInfo(fullPath);
