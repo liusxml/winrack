@@ -393,6 +393,19 @@ public sealed class AtomicFileWriter
         return (true, buffer.ToArray());
     }
 
+    /// <summary>
+    /// Strips an optional 3-byte UTF-8 BOM preamble (<c>0xEF 0xBB 0xBF</c>) before JSON byte parsing.
+    /// </summary>
+    /// <param name="bytes">Raw UTF-8 file payload.</param>
+    /// <returns>Payload slice without leading UTF-8 BOM, or the original payload if no BOM is present.</returns>
+    public static ReadOnlyMemory<byte> StripUtf8Bom(ReadOnlyMemory<byte> bytes)
+    {
+        var span = bytes.Span;
+        return span.Length >= 3 && span[0] == 0xEF && span[1] == 0xBB && span[2] == 0xBF
+            ? bytes[3..]
+            : bytes;
+    }
+
     private static (string FullTargetPath, string TempPath) PrepareTempPath(string targetPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(targetPath);

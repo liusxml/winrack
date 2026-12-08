@@ -14,16 +14,13 @@ public static class ManifestReader
 {
     private const int MaxManifestBytes = 4 * 1024 * 1024;
     private const int MaxInstallMetadataBytes = 512 * 1024;
+    private const int MaxExecutableScanDepth = 16;
 
     private static readonly JsonDocumentOptions LenientJsonOptions = new()
     {
         CommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
     };
-
-    private static readonly string[] Arm64Priority = ["arm64", "64bit", "32bit"];
-    private static readonly string[] X64Priority = ["64bit", "32bit", "arm64"];
-    private static readonly string[] X86Priority = ["32bit", "64bit", "arm64"];
 
     /// <summary>
     /// Reads and parses a Scoop <c>manifest.json</c> file into a normalized <see cref="ScoopManifestData"/>.
@@ -45,7 +42,7 @@ public static class ManifestReader
                 return null;
             }
 
-            using var doc = JsonDocument.Parse(bytes, LenientJsonOptions);
+            using var doc = JsonDocument.Parse(AtomicFileWriter.StripUtf8Bom(bytes), LenientJsonOptions);
             if (doc.RootElement.ValueKind != JsonValueKind.Object)
             {
                 return null;
@@ -53,16 +50,32 @@ public static class ManifestReader
 
             return ParseManifestElement(doc.RootElement, preferredArchitecture);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or JsonException or InvalidOperationException)
         {
             return null;
         }
     }
 
     /// <summary>
-    /// Reads optional installation metadata from Scoop's <c>install.json</c>.
+    /// Resolves the preferred installed Scoop manifest file path (<c>scoop-manifest.json</c> before <c>manifest.json</c>).
     /// </summary>
-    /// <param name="installJsonPath">Full path to <c>install.json</c>.</param>
+    /// <param name="activeDirectory">Installed app's active directory (<c>current</c> or version folder).</param>
+    /// <returns>Existing local manifest file path, or <see langword="null"/> if none found.</returns>
+    internal static string? ResolveInstalledManifestPath(string activeDirectory)
+        => ResolveFirstExistingFile(activeDirectory, "scoop-manifest.json", "manifest.json");
+
+    /// <summary>
+    /// Resolves the preferred installed Scoop metadata file path (<c>scoop-install.json</c> before <c>install.json</c>).
+    /// </summary>
+    /// <param name="activeDirectory">Installed app's active directory (<c>current</c> or version folder).</param>
+    /// <returns>Existing local install metadata file path, or <see langword="null"/> if none found.</returns>
+    internal static string? ResolveInstalledMetadataPath(string activeDirectory)
+        => ResolveFirstExistingFile(activeDirectory, "scoop-install.json", "install.json");
+
+    /// <summary>
+    /// Reads optional installation metadata from Scoop's <c>scoop-install.json</c> or <c>install.json</c>.
+    /// </summary>
+    /// <param name="installJsonPath">Full path to install metadata JSON.</param>
     /// <returns>Parsed install metadata, or <see langword="null"/> when missing or unreadable.</returns>
     internal static ScoopInstallMetadataDto? TryReadInstallMetadata(string installJsonPath)
     {
@@ -78,9 +91,11 @@ public static class ManifestReader
                 return null;
             }
 
-            return JsonSerializer.Deserialize(bytes, ScoopJsonContext.Default.ScoopInstallMetadataDto);
+            return JsonSerializer.Deserialize(
+                AtomicFileWriter.StripUtf8Bom(bytes).Span,
+                ScoopJsonContext.Default.ScoopInstallMetadataDto);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or JsonException or InvalidOperationException)
         {
             return null;
         }
@@ -161,7 +176,8 @@ public static class ManifestReader
         var license = ReadLicense(root);
         var notes = ReadNotes(root);
 
-        var archOrder = BuildArchitecturePriority(preferredArchitecture);
+        var selectedArchKey = GetSelectedArchitectureKey(preferredArchitecture);
+        JsonElement? selectedArchBlock = null;
         var architectures = new List<string>();
         var shortcuts = new List<ScoopShortcutSpec>();
         var binEntries = new List<string>();
@@ -173,19 +189,30 @@ public static class ManifestReader
                 architectures.Add(prop.Name);
             }
 
-            foreach (var archKey in archOrder)
+            if (TryGetObjectPropertyIgnoreCase(archObject, selectedArchKey, out var archBlock) &&
+                archBlock.ValueKind == JsonValueKind.Object)
             {
-                if (TryGetObjectPropertyIgnoreCase(archObject, archKey, out var archBlock) &&
-                    archBlock.ValueKind == JsonValueKind.Object)
-                {
-                    ExtractShortcuts(archBlock, shortcuts);
-                    ExtractBinEntries(archBlock, binEntries);
-                }
+                selectedArchBlock = archBlock;
             }
         }
 
-        ExtractShortcuts(root, shortcuts);
-        ExtractBinEntries(root, binEntries);
+        if (selectedArchBlock is { } blockForShortcuts && blockForShortcuts.TryGetProperty("shortcuts", out _))
+        {
+            ExtractShortcuts(blockForShortcuts, shortcuts);
+        }
+        else
+        {
+            ExtractShortcuts(root, shortcuts);
+        }
+
+        if (selectedArchBlock is { } blockForBin && blockForBin.TryGetProperty("bin", out _))
+        {
+            ExtractBinEntries(blockForBin, binEntries);
+        }
+        else
+        {
+            ExtractBinEntries(root, binEntries);
+        }
 
         return new ScoopManifestData(
             version,
@@ -203,14 +230,27 @@ public static class ManifestReader
         try
         {
             var candidates = new List<string>();
-            foreach (var file in Directory.EnumerateFiles(safeCurrentDir, "*.exe", SearchOption.AllDirectories))
+            var pendingDirs = new Queue<(string DirPath, int Depth)>();
+            pendingDirs.Enqueue((safeCurrentDir, 0));
+
+            while (pendingDirs.TryDequeue(out var current))
             {
-                if (IsUninstallOrSetupExecutable(file))
+                foreach (var file in Directory.EnumerateFiles(current.DirPath, "*.exe", SearchOption.TopDirectoryOnly)
+                             .Where(static file => !IsUninstallOrSetupExecutable(file)))
+                {
+                    candidates.Add(Path.GetRelativePath(safeCurrentDir, file));
+                }
+
+                if (current.Depth >= MaxExecutableScanDepth)
                 {
                     continue;
                 }
 
-                candidates.Add(Path.GetRelativePath(safeCurrentDir, file));
+                foreach (var subDir in Directory.EnumerateDirectories(current.DirPath, "*", SearchOption.TopDirectoryOnly)
+                             .Where(static subDir => (File.GetAttributes(subDir) & FileAttributes.ReparsePoint) == 0))
+                {
+                    pendingDirs.Enqueue((subDir, current.Depth + 1));
+                }
             }
 
             candidates.Sort(StringComparer.OrdinalIgnoreCase);
@@ -273,24 +313,36 @@ public static class ManifestReader
         }
     }
 
-    private static string[] BuildArchitecturePriority(string? preferredArchitecture)
+    private static string? ResolveFirstExistingFile(string directory, string primaryFileName, string fallbackFileName)
     {
-        if (string.Equals(preferredArchitecture, "arm64", StringComparison.OrdinalIgnoreCase))
+        if (!LocalPathGuard.TryNormalizeLocalPath(directory, out var safeDir))
         {
-            return Arm64Priority;
+            return null;
         }
 
-        if (string.Equals(preferredArchitecture, "32bit", StringComparison.OrdinalIgnoreCase))
+        var primary = Path.Combine(safeDir, primaryFileName);
+        if (LocalPathGuard.IsSafeLocalPath(primary) && File.Exists(primary))
         {
-            return X86Priority;
+            return primary;
         }
 
-        if (string.Equals(preferredArchitecture, "64bit", StringComparison.OrdinalIgnoreCase))
+        var fallback = Path.Combine(safeDir, fallbackFileName);
+        return LocalPathGuard.IsSafeLocalPath(fallback) && File.Exists(fallback) ? fallback : null;
+    }
+
+    private static string GetSelectedArchitectureKey(string? preferredArchitecture)
+    {
+        if (!string.IsNullOrWhiteSpace(preferredArchitecture))
         {
-            return X64Priority;
+            return preferredArchitecture.Trim();
         }
 
-        return RuntimeInformation.OSArchitecture == Architecture.Arm64 ? Arm64Priority : X64Priority;
+        return RuntimeInformation.OSArchitecture switch
+        {
+            Architecture.Arm64 => "arm64",
+            Architecture.X86 => "32bit",
+            _ => "64bit",
+        };
     }
 
     private static string? ReadStringProperty(JsonElement obj, string propertyName)

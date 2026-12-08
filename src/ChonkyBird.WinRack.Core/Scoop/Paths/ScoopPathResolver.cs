@@ -128,13 +128,15 @@ public sealed class ScoopPathResolver : IScoopPathResolver
                 return null;
             }
 
-            var dto = JsonSerializer.Deserialize(bytes, ScoopJsonContext.Default.ScoopUserConfigDto);
+            var dto = JsonSerializer.Deserialize(
+                AtomicFileWriter.StripUtf8Bom(bytes).Span,
+                ScoopJsonContext.Default.ScoopUserConfigDto);
             if (dto is not null && LocalPathGuard.TryNormalizeLocalPath(dto.RootPath, out var normalizedRoot))
             {
                 return normalizedRoot;
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or JsonException or InvalidOperationException)
         {
             return null;
         }

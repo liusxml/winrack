@@ -10,7 +10,11 @@ public sealed class ScoopWorkspaceStore
 {
     private readonly IScoopScanner _scanner;
     private readonly Lock _sync = new();
+    private readonly Lock _notifyLock = new();
     private ScoopWorkspaceSnapshot? _currentSnapshot;
+    private long _latestGeneration;
+    private long _publishedGeneration;
+    private long _notifiedGeneration;
 
     /// <summary>
     /// Initializes a new <see cref="ScoopWorkspaceStore"/>.
@@ -31,15 +35,7 @@ public sealed class ScoopWorkspaceStore
     /// Gets the latest cached workspace snapshot, or <see langword="null"/> before first refresh.
     /// </summary>
     public ScoopWorkspaceSnapshot? CurrentSnapshot
-    {
-        get
-        {
-            lock (_sync)
-            {
-                return _currentSnapshot;
-            }
-        }
-    }
+        => Volatile.Read(ref _currentSnapshot);
 
     /// <summary>
     /// Rescans the Scoop workspace and updates <see cref="CurrentSnapshot"/>.
@@ -53,15 +49,32 @@ public sealed class ScoopWorkspaceStore
         bool forceRefreshCatalog = false,
         CancellationToken cancellationToken = default)
     {
+        var generation = Interlocked.Increment(ref _latestGeneration);
         var snapshot = await _scanner.ScanWorkspaceAsync(settings, forceRefreshCatalog, cancellationToken)
             .ConfigureAwait(false);
 
         lock (_sync)
         {
-            _currentSnapshot = snapshot;
+            if (generation < _publishedGeneration && Volatile.Read(ref _currentSnapshot) is { } latest)
+            {
+                return latest;
+            }
+
+            _publishedGeneration = generation;
+            Volatile.Write(ref _currentSnapshot, snapshot);
         }
 
-        WorkspaceUpdated?.Invoke(this, snapshot);
+        lock (_notifyLock)
+        {
+            if (generation < _notifiedGeneration)
+            {
+                return Volatile.Read(ref _currentSnapshot) ?? snapshot;
+            }
+
+            _notifiedGeneration = generation;
+            WorkspaceUpdated?.Invoke(this, snapshot);
+        }
+
         return snapshot;
     }
 

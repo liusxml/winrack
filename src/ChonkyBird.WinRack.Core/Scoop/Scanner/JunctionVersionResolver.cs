@@ -30,17 +30,20 @@ public static class JunctionVersionResolver
         var currentDir = Path.Combine(safeAppDir, "current");
         if (Directory.Exists(currentDir))
         {
+            if (!LocalPathGuard.IsSafeLocalDirectoryTarget(currentDir))
+            {
+                return null;
+            }
+
             var junctionVersion = TryResolveFromJunctionTarget(safeAppDir, currentDir);
             if (!string.IsNullOrWhiteSpace(junctionVersion))
             {
                 return junctionVersion;
             }
 
-            var manifestVersion = TryReadManifestVersion(Path.Combine(currentDir, "manifest.json"));
-            if (!string.IsNullOrWhiteSpace(manifestVersion))
-            {
-                return manifestVersion;
-            }
+            var manifestPath = ManifestReader.ResolveInstalledManifestPath(currentDir);
+            var manifestVersion = manifestPath is not null ? TryReadManifestVersion(manifestPath) : null;
+            return string.IsNullOrWhiteSpace(manifestVersion) ? null : manifestVersion;
         }
 
         return TryResolveHighestSiblingDirectory(safeAppDir);
@@ -101,11 +104,13 @@ public static class JunctionVersionResolver
                 return null;
             }
 
-            using var doc = JsonDocument.Parse(bytes, new JsonDocumentOptions
-            {
-                CommentHandling = JsonCommentHandling.Skip,
-                AllowTrailingCommas = true,
-            });
+            using var doc = JsonDocument.Parse(
+                AtomicFileWriter.StripUtf8Bom(bytes),
+                new JsonDocumentOptions
+                {
+                    CommentHandling = JsonCommentHandling.Skip,
+                    AllowTrailingCommas = true,
+                });
 
             if (doc.RootElement.ValueKind == JsonValueKind.Object &&
                 doc.RootElement.TryGetProperty("version", out var versionProp) &&
@@ -115,7 +120,7 @@ public static class JunctionVersionResolver
                 return string.IsNullOrWhiteSpace(version) ? null : version.Trim();
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or JsonException or InvalidOperationException)
         {
             return null;
         }

@@ -34,6 +34,9 @@ public sealed class ScoopFileWatcher : IDisposable
     private Timer? _debounceTimer;
     private string? _watchedRoot;
     private string _pendingPath = string.Empty;
+    private bool _hasPendingExternalChange;
+    private long _watchSessionId;
+    private long _debounceGeneration;
     private int _suppressionCount;
     private bool _disposed;
 
@@ -89,7 +92,8 @@ public sealed class ScoopFileWatcher : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            if (string.Equals(_watchedRoot, safeRoot, StringComparison.OrdinalIgnoreCase) && _watcher is not null)
+            if (string.Equals(_watchedRoot, safeRoot, StringComparison.OrdinalIgnoreCase) &&
+                _watcher is { EnableRaisingEvents: true })
             {
                 return;
             }
@@ -106,6 +110,7 @@ public sealed class ScoopFileWatcher : IDisposable
             watcher.Created += OnFileSystemEvent;
             watcher.Deleted += OnFileSystemEvent;
             watcher.Renamed += OnRenamedEvent;
+            watcher.Error += OnWatcherError;
             watcher.EnableRaisingEvents = true;
 
             _watcher = watcher;
@@ -156,7 +161,27 @@ public sealed class ScoopFileWatcher : IDisposable
     private void OnRenamedEvent(object sender, RenamedEventArgs e)
         => HandleRawFilesystemNotification(e.FullPath);
 
+    private void OnWatcherError(object sender, ErrorEventArgs e)
+    {
+        string? rootPath;
+        lock (_sync)
+        {
+            if (_disposed || _watcher is null || _watchedRoot is null)
+            {
+                return;
+            }
+
+            rootPath = _watchedRoot;
+        }
+
+        // Internal buffer overflow or error drops individual paths; emit a root-level invalidation so callers rescan.
+        QueueExternalNotification(rootPath);
+    }
+
     private void HandleRawFilesystemNotification(string fullPath)
+        => QueueExternalNotification(fullPath);
+
+    private void QueueExternalNotification(string fullPath)
     {
         if (Volatile.Read(ref _suppressionCount) > 0)
         {
@@ -171,28 +196,47 @@ public sealed class ScoopFileWatcher : IDisposable
             }
 
             _pendingPath = fullPath;
-            if (_debounceTimer is null)
-            {
-                _debounceTimer = new Timer(OnDebounceElapsed, state: null, _debounceWindow, Timeout.InfiniteTimeSpan);
-            }
-            else
-            {
-                _debounceTimer.Change(_debounceWindow, Timeout.InfiniteTimeSpan);
-            }
+            _hasPendingExternalChange = true;
+            ArmDebounceTimerLocked();
         }
+    }
+
+    private void ArmDebounceTimerLocked()
+    {
+        _debounceGeneration++;
+        var token = new DebounceToken(_watchSessionId, _debounceGeneration);
+        _debounceTimer?.Dispose();
+        _debounceTimer = new Timer(OnDebounceElapsed, token, _debounceWindow, Timeout.InfiniteTimeSpan);
     }
 
     private void OnDebounceElapsed(object? state)
     {
+        if (state is not DebounceToken token)
+        {
+            return;
+        }
+
         string pathToReport;
         lock (_sync)
         {
-            if (_disposed || _watcher is null || Volatile.Read(ref _suppressionCount) > 0)
+            if (_disposed ||
+                _watcher is null ||
+                token.SessionId != _watchSessionId ||
+                token.Generation != _debounceGeneration ||
+                !_hasPendingExternalChange)
+            {
+                return;
+            }
+
+            // Preserve the accepted external change while suppression is active; ExitSuppression will rearm it.
+            if (Volatile.Read(ref _suppressionCount) > 0)
             {
                 return;
             }
 
             pathToReport = _pendingPath;
+            _hasPendingExternalChange = false;
+            _pendingPath = string.Empty;
         }
 
         ExternalChangeDetected?.Invoke(this, new ScoopExternalChangeEventArgs(pathToReport, _timeProvider.GetUtcNow()));
@@ -200,11 +244,26 @@ public sealed class ScoopFileWatcher : IDisposable
 
     private void ExitSuppression()
     {
-        Interlocked.Decrement(ref _suppressionCount);
+        if (Interlocked.Decrement(ref _suppressionCount) != 0)
+        {
+            return;
+        }
+
+        lock (_sync)
+        {
+            if (!_disposed && _watcher is not null && _hasPendingExternalChange)
+            {
+                ArmDebounceTimerLocked();
+            }
+        }
     }
 
     private void StopInternal()
     {
+        _watchSessionId++;
+        _debounceGeneration++;
+        _hasPendingExternalChange = false;
+
         if (_debounceTimer is not null)
         {
             _debounceTimer.Dispose();
@@ -218,6 +277,7 @@ public sealed class ScoopFileWatcher : IDisposable
             _watcher.Created -= OnFileSystemEvent;
             _watcher.Deleted -= OnFileSystemEvent;
             _watcher.Renamed -= OnRenamedEvent;
+            _watcher.Error -= OnWatcherError;
             _watcher.Dispose();
             _watcher = null;
         }
@@ -225,6 +285,8 @@ public sealed class ScoopFileWatcher : IDisposable
         _watchedRoot = null;
         _pendingPath = string.Empty;
     }
+
+    private sealed record DebounceToken(long SessionId, long Generation);
 
     private sealed class SuppressionScope(ScoopFileWatcher owner) : IDisposable
     {

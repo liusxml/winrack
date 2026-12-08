@@ -54,7 +54,7 @@ public sealed class CatalogIndexStore
 
     /// <summary>
     /// Loads and CRC32-verifies the existing <c>WRC1</c> catalog index from disk without holding file locks.
-    /// Automatically deletes the index file if corruption or format mismatch is detected.
+    /// Reports corruption via <paramref name="wasCorrupted"/> without deleting the file, allowing the next rebuild to replace it atomically.
     /// </summary>
     /// <param name="snapshot">When returning <see langword="true"/>, receives the decoded catalog snapshot.</param>
     /// <param name="wasCorrupted">Receives <see langword="true"/> when an existing index file failed validation.</param>
@@ -76,7 +76,6 @@ public sealed class CatalogIndexStore
             if (!AtomicFileWriter.TryReadBoundedBytesShared(indexPath, MaxIndexFileBytes, out bytes))
             {
                 wasCorrupted = true;
-                DeleteCorruptIndexBestEffort(indexPath);
                 return false;
             }
         }
@@ -88,7 +87,6 @@ public sealed class CatalogIndexStore
         if (!TryDecodeBinarySnapshot(bytes, out var decoded))
         {
             wasCorrupted = true;
-            DeleteCorruptIndexBestEffort(indexPath);
             return false;
         }
 
@@ -120,42 +118,66 @@ public sealed class CatalogIndexStore
             TryLoad(out cached, out wasRebuiltFromCorruption);
         }
 
-        if (cached is not null && !forceRebuild && BucketsMatchCache(liveBuckets, cached.Buckets))
+        if (cached is not null &&
+            !forceRebuild &&
+            !wasRebuiltFromCorruption &&
+            BucketsMatchCache(liveBuckets, cached.Buckets))
         {
-            return cached;
+            return new ScoopCatalogSnapshot(
+                cached.BuiltAtUtc,
+                [.. liveBuckets],
+                cached.Entries,
+                cached.WasRebuiltFromCorruption);
         }
 
+        var cachedBucketsByName = BuildCachedBucketLookup(cached);
         var entriesByBucket = GroupEntriesByBucket(cached);
-        var cachedFingerprints = BuildFingerprintLookup(cached);
 
         var updatedEntries = new List<ScoopCatalogEntry>();
+        var bucketsForPersistence = new List<ScoopBucketInfo>(liveBuckets.Count);
         foreach (var bucket in liveBuckets)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
             if (!forceRebuild &&
-                cachedFingerprints.TryGetValue(bucket.Name, out var cachedFingerprint) &&
-                string.Equals(cachedFingerprint, bucket.Fingerprint, StringComparison.Ordinal) &&
+                cachedBucketsByName.TryGetValue(bucket.Name, out var cachedBucket) &&
+                BucketsReferToSameDirectory(bucket, cachedBucket) &&
+                string.Equals(cachedBucket.Fingerprint, bucket.Fingerprint, StringComparison.Ordinal) &&
                 entriesByBucket.TryGetValue(bucket.Name, out var cachedBucketEntries))
             {
                 updatedEntries.AddRange(cachedBucketEntries);
+                bucketsForPersistence.Add(bucket);
                 continue;
             }
 
-            updatedEntries.AddRange(ParseBucketManifests(bucket, cancellationToken));
+            var (parsedEntries, hadTransientError) = ParseBucketManifests(bucket, cancellationToken);
+            updatedEntries.AddRange(parsedEntries);
+
+            // Leave transient-error buckets uncached on disk so a subsequent refresh retries them automatically.
+            bucketsForPersistence.Add(hadTransientError ? bucket with { Fingerprint = string.Empty } : bucket);
         }
 
-        var snapshot = new ScoopCatalogSnapshot(
-            _timeProvider.GetUtcNow(),
+        var builtAt = _timeProvider.GetUtcNow();
+        var liveSnapshot = new ScoopCatalogSnapshot(
+            builtAt,
             [.. liveBuckets],
             updatedEntries,
             wasRebuiltFromCorruption);
 
-        var binaryPayload = EncodeBinarySnapshot(snapshot);
-        await _atomicFileWriter.WriteAllBytesAsync(_pathProvider.CatalogIndexFilePath, binaryPayload, cancellationToken)
-            .ConfigureAwait(false);
+        var snapshotToPersist = new ScoopCatalogSnapshot(
+            builtAt,
+            bucketsForPersistence,
+            updatedEntries,
+            WasRebuiltFromCorruption: false);
 
-        return snapshot;
+        if (LocalPathGuard.IsSafeLocalPath(_pathProvider.CatalogIndexFilePath) &&
+            TryEncodeBinarySnapshot(snapshotToPersist, out var binaryPayload))
+        {
+            await _atomicFileWriter.WriteAllBytesAsync(_pathProvider.CatalogIndexFilePath, binaryPayload, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return liveSnapshot;
     }
 
     /// <summary>
@@ -276,16 +298,17 @@ public sealed class CatalogIndexStore
             return false;
         }
 
-        var cachedMap = new Dictionary<string, string>(cachedBuckets.Count, StringComparer.OrdinalIgnoreCase);
+        var cachedMap = new Dictionary<string, ScoopBucketInfo>(cachedBuckets.Count, StringComparer.OrdinalIgnoreCase);
         foreach (var bucket in cachedBuckets)
         {
-            cachedMap[bucket.Name] = bucket.Fingerprint;
+            cachedMap[bucket.Name] = bucket;
         }
 
         foreach (var live in liveBuckets)
         {
-            if (!cachedMap.TryGetValue(live.Name, out var fp) ||
-                !string.Equals(fp, live.Fingerprint, StringComparison.Ordinal))
+            if (!cachedMap.TryGetValue(live.Name, out var cached) ||
+                !BucketsReferToSameDirectory(live, cached) ||
+                !string.Equals(cached.Fingerprint, live.Fingerprint, StringComparison.Ordinal))
             {
                 return false;
             }
@@ -293,6 +316,15 @@ public sealed class CatalogIndexStore
 
         return true;
     }
+
+    private static bool BucketsReferToSameDirectory(ScoopBucketInfo live, ScoopBucketInfo cached)
+        => NormalizeComparisonPath(live.RootDirectory).Equals(NormalizeComparisonPath(cached.RootDirectory), StringComparison.OrdinalIgnoreCase) &&
+           NormalizeComparisonPath(live.ManifestDirectory).Equals(NormalizeComparisonPath(cached.ManifestDirectory), StringComparison.OrdinalIgnoreCase);
+
+    private static string NormalizeComparisonPath(string path)
+        => LocalPathGuard.TryNormalizeLocalPath(path, out var safe)
+            ? safe.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            : path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
     private static Dictionary<string, List<ScoopCatalogEntry>> GroupEntriesByBucket(ScoopCatalogSnapshot? cached)
     {
@@ -316,9 +348,9 @@ public sealed class CatalogIndexStore
         return map;
     }
 
-    private static Dictionary<string, string> BuildFingerprintLookup(ScoopCatalogSnapshot? cached)
+    private static Dictionary<string, ScoopBucketInfo> BuildCachedBucketLookup(ScoopCatalogSnapshot? cached)
     {
-        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var map = new Dictionary<string, ScoopBucketInfo>(StringComparer.OrdinalIgnoreCase);
         if (cached is null)
         {
             return map;
@@ -326,27 +358,35 @@ public sealed class CatalogIndexStore
 
         foreach (var bucket in cached.Buckets)
         {
-            map[bucket.Name] = bucket.Fingerprint;
+            map[bucket.Name] = bucket;
         }
 
         return map;
     }
 
-    private static List<ScoopCatalogEntry> ParseBucketManifests(ScoopBucketInfo bucket, CancellationToken cancellationToken)
+    private static (List<ScoopCatalogEntry> Entries, bool HadTransientError) ParseBucketManifests(
+        ScoopBucketInfo bucket,
+        CancellationToken cancellationToken)
     {
         var entries = new List<ScoopCatalogEntry>();
         if (!LocalPathGuard.IsSafeLocalPath(bucket.ManifestDirectory) || !Directory.Exists(bucket.ManifestDirectory))
         {
-            return entries;
+            return (entries, HadTransientError: false);
         }
 
+        var hadTransientError = false;
         try
         {
             foreach (var manifestFile in Directory.EnumerateFiles(bucket.ManifestDirectory, "*.json", SearchOption.TopDirectoryOnly))
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var entry = TryParseSingleManifestEntry(bucket.Name, manifestFile);
+                var (entry, transientFileError) = TryParseSingleManifestEntry(bucket.Name, manifestFile);
+                if (transientFileError)
+                {
+                    hadTransientError = true;
+                }
+
                 if (entry is not null)
                 {
                     entries.Add(entry);
@@ -355,30 +395,30 @@ public sealed class CatalogIndexStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return entries;
+            return (entries, HadTransientError: true);
         }
 
-        return entries;
+        return (entries, hadTransientError);
     }
 
-    private static ScoopCatalogEntry? TryParseSingleManifestEntry(string bucketName, string manifestFile)
+    private static (ScoopCatalogEntry? Entry, bool HadTransientError) TryParseSingleManifestEntry(string bucketName, string manifestFile)
     {
         if (!LocalPathGuard.IsSafeLocalPath(manifestFile))
         {
-            return null;
+            return (null, false);
         }
 
         try
         {
             if (!AtomicFileWriter.TryReadBoundedBytesShared(manifestFile, MaxManifestFileBytes, out var bytes))
             {
-                return null;
+                return (null, false);
             }
 
-            using var doc = JsonDocument.Parse(bytes, LenientJsonOptions);
+            using var doc = JsonDocument.Parse(AtomicFileWriter.StripUtf8Bom(bytes), LenientJsonOptions);
             if (doc.RootElement.ValueKind != JsonValueKind.Object)
             {
-                return null;
+                return (null, false);
             }
 
             var root = doc.RootElement;
@@ -392,7 +432,7 @@ public sealed class CatalogIndexStore
                                   shortcutsProp.ValueKind == JsonValueKind.Array &&
                                   shortcutsProp.GetArrayLength() > 0;
 
-            return new ScoopCatalogEntry(
+            return (new ScoopCatalogEntry(
                 bucketName,
                 packageName,
                 version,
@@ -400,11 +440,15 @@ public sealed class CatalogIndexStore
                 homepage,
                 license,
                 archSummary,
-                hasTopShortcuts || hasArchShortcuts);
+                hasTopShortcuts || hasArchShortcuts), false);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return null;
+            return (null, true);
+        }
+        catch (Exception ex) when (ex is NotSupportedException or JsonException or InvalidOperationException)
+        {
+            return (null, false);
         }
     }
 
@@ -458,8 +502,14 @@ public sealed class CatalogIndexStore
         return (keys.Count == 0 ? string.Empty : string.Join(", ", keys), hasShortcuts);
     }
 
-    private static byte[] EncodeBinarySnapshot(ScoopCatalogSnapshot snapshot)
+    private static bool TryEncodeBinarySnapshot(ScoopCatalogSnapshot snapshot, out byte[] payload)
     {
+        payload = [];
+        if (snapshot.Buckets.Count > MaxTableEntryCount || snapshot.Entries.Count > MaxTableEntryCount)
+        {
+            return false;
+        }
+
         var pool = new List<string>();
         var poolMap = new Dictionary<string, int>(StringComparer.Ordinal);
 
@@ -501,6 +551,11 @@ public sealed class CatalogIndexStore
             Intern(entry.Architecture);
         }
 
+        if (pool.Count > MaxPoolEntryCount)
+        {
+            return false;
+        }
+
         using var memory = new MemoryStream();
         using (var writer = new BinaryWriter(memory, Encoding.UTF8, leaveOpen: true))
         {
@@ -511,9 +566,19 @@ public sealed class CatalogIndexStore
             writer.Write(pool.Count);
             foreach (var str in pool)
             {
+                var utf8ByteCount = Encoding.UTF8.GetByteCount(str);
+                if (utf8ByteCount > MaxPoolStringBytes)
+                {
+                    return false;
+                }
+
                 var utf8 = Encoding.UTF8.GetBytes(str);
                 writer.Write(utf8.Length);
                 writer.Write(utf8);
+                if (memory.Length > MaxIndexFileBytes - 4)
+                {
+                    return false;
+                }
             }
 
             writer.Write(snapshot.Buckets.Count);
@@ -541,6 +606,11 @@ public sealed class CatalogIndexStore
                 writer.Write(Intern(entry.Architecture));
                 writer.Write(entry.HasShortcuts);
             }
+
+            if (memory.Length > MaxIndexFileBytes - 4)
+            {
+                return false;
+            }
         }
 
         var payloadWithoutCrc = memory.ToArray();
@@ -548,7 +618,8 @@ public sealed class CatalogIndexStore
         var result = new byte[payloadWithoutCrc.Length + 4];
         payloadWithoutCrc.CopyTo(result, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(payloadWithoutCrc.Length, 4), crc);
-        return result;
+        payload = result;
+        return true;
     }
 
     private static bool TryDecodeBinarySnapshot(byte[] bytes, out ScoopCatalogSnapshot? snapshot)
@@ -643,7 +714,7 @@ public sealed class CatalogIndexStore
             return false;
         }
 
-        buckets = new List<ScoopBucketInfo>(count);
+        var decodedBuckets = new List<ScoopBucketInfo>(count);
         for (var i = 0; i < count; i++)
         {
             if (!TryGetNonNullString(pool, reader.ReadInt32(), out var name) ||
@@ -664,7 +735,7 @@ public sealed class CatalogIndexStore
                 return false;
             }
 
-            buckets.Add(new ScoopBucketInfo(
+            decodedBuckets.Add(new ScoopBucketInfo(
                 name,
                 rootDir,
                 manifestDir,
@@ -675,6 +746,7 @@ public sealed class CatalogIndexStore
                 isGit));
         }
 
+        buckets = decodedBuckets;
         return true;
     }
 
@@ -690,7 +762,7 @@ public sealed class CatalogIndexStore
             return false;
         }
 
-        entries = new List<ScoopCatalogEntry>(count);
+        var decodedEntries = new List<ScoopCatalogEntry>(count);
         for (var i = 0; i < count; i++)
         {
             if (!TryGetNonNullString(pool, reader.ReadInt32(), out var bucketName) ||
@@ -705,7 +777,7 @@ public sealed class CatalogIndexStore
             }
 
             var hasShortcuts = reader.ReadBoolean();
-            entries.Add(new ScoopCatalogEntry(
+            decodedEntries.Add(new ScoopCatalogEntry(
                 bucketName,
                 packageName,
                 version,
@@ -716,6 +788,7 @@ public sealed class CatalogIndexStore
                 hasShortcuts));
         }
 
+        entries = decodedEntries;
         return true;
     }
 
@@ -747,25 +820,6 @@ public sealed class CatalogIndexStore
 
         value = null;
         return false;
-    }
-
-    private static void DeleteCorruptIndexBestEffort(string indexPath)
-    {
-        try
-        {
-            if (File.Exists(indexPath))
-            {
-                File.Delete(indexPath);
-            }
-        }
-        catch (IOException)
-        {
-            // Best-effort cleanup of corrupt index file before rebuild.
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Best-effort cleanup of corrupt index file before rebuild.
-        }
     }
 
     private static uint ComputeCrc32(ReadOnlySpan<byte> data)

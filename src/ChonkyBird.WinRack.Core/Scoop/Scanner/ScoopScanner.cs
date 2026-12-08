@@ -35,67 +35,11 @@ public sealed class ScoopScanner : IScoopScanner
 
     /// <inheritdoc />
     public IReadOnlyList<ScoopInstalledApp> ScanInstalledApps(ScoopRootResolution roots)
-    {
-        ArgumentNullException.ThrowIfNull(roots);
-
-        var apps = new List<ScoopInstalledApp>();
-
-        if (!string.IsNullOrWhiteSpace(roots.UserRoot))
-        {
-            ScanRootApps(roots.UserRoot, ScoopScope.User, apps);
-        }
-
-        if (!string.IsNullOrWhiteSpace(roots.GlobalRoot))
-        {
-            ScanRootApps(roots.GlobalRoot, ScoopScope.Global, apps);
-        }
-
-        apps.Sort(static (a, b) =>
-        {
-            var scopeCmp = a.Scope.CompareTo(b.Scope);
-            return scopeCmp != 0 ? scopeCmp : StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name);
-        });
-
-        return apps;
-    }
+        => ScanInstalledAppsCore(roots, CancellationToken.None);
 
     /// <inheritdoc />
     public IReadOnlyList<ScoopBucketInfo> ScanBuckets(ScoopRootResolution roots)
-    {
-        ArgumentNullException.ThrowIfNull(roots);
-
-        var buckets = new List<ScoopBucketInfo>();
-        if (string.IsNullOrWhiteSpace(roots.UserRoot) ||
-            !LocalPathGuard.TryNormalizeLocalPath(roots.UserRoot, out var safeUserRoot))
-        {
-            return buckets;
-        }
-
-        var bucketsDir = Path.Combine(safeUserRoot, "buckets");
-        if (!Directory.Exists(bucketsDir))
-        {
-            return buckets;
-        }
-
-        try
-        {
-            foreach (var dir in Directory.EnumerateDirectories(bucketsDir))
-            {
-                var info = BucketFingerprintResolver.Resolve(dir);
-                if (info is not null)
-                {
-                    buckets.Add(info);
-                }
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return buckets;
-        }
-
-        buckets.Sort(static (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
-        return buckets;
-    }
+        => ScanBucketsCore(roots, CancellationToken.None);
 
     /// <inheritdoc />
     public Task<ScoopCatalogSnapshot> ScanCatalogAsync(
@@ -104,7 +48,9 @@ public sealed class ScoopScanner : IScoopScanner
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(roots);
-        var buckets = ScanBuckets(roots);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var buckets = ScanBucketsCore(roots, cancellationToken);
         return _catalogIndexStore.BuildOrRefreshAsync(buckets, forceRefresh, cancellationToken);
     }
 
@@ -124,7 +70,7 @@ public sealed class ScoopScanner : IScoopScanner
             return new ScoopWorkspaceSnapshot(_timeProvider.GetUtcNow(), null, failure, [], emptyCatalog);
         }
 
-        var installedApps = ScanInstalledApps(roots);
+        var installedApps = ScanInstalledAppsCore(roots, cancellationToken);
         var catalog = await ScanCatalogAsync(roots, forceRefreshCatalog, cancellationToken).ConfigureAwait(false);
 
         return new ScoopWorkspaceSnapshot(
@@ -135,8 +81,80 @@ public sealed class ScoopScanner : IScoopScanner
             catalog);
     }
 
-    private static void ScanRootApps(string rootDirectory, ScoopScope scope, List<ScoopInstalledApp> destination)
+    private static List<ScoopInstalledApp> ScanInstalledAppsCore(ScoopRootResolution roots, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(roots);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var apps = new List<ScoopInstalledApp>();
+
+        if (!string.IsNullOrWhiteSpace(roots.UserRoot))
+        {
+            ScanRootApps(roots.UserRoot, ScoopScope.User, apps, cancellationToken);
+        }
+
+        if (!string.IsNullOrWhiteSpace(roots.GlobalRoot))
+        {
+            ScanRootApps(roots.GlobalRoot, ScoopScope.Global, apps, cancellationToken);
+        }
+
+        apps.Sort(static (a, b) =>
+        {
+            var scopeCmp = a.Scope.CompareTo(b.Scope);
+            return scopeCmp != 0 ? scopeCmp : StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name);
+        });
+
+        return apps;
+    }
+
+    private static List<ScoopBucketInfo> ScanBucketsCore(ScoopRootResolution roots, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(roots);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var buckets = new List<ScoopBucketInfo>();
+        if (string.IsNullOrWhiteSpace(roots.UserRoot) ||
+            !LocalPathGuard.TryNormalizeLocalPath(roots.UserRoot, out var safeUserRoot))
+        {
+            return buckets;
+        }
+
+        var bucketsDir = Path.Combine(safeUserRoot, "buckets");
+        if (!Directory.Exists(bucketsDir))
+        {
+            return buckets;
+        }
+
+        try
+        {
+            foreach (var dir in Directory.EnumerateDirectories(bucketsDir))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var info = BucketFingerprintResolver.Resolve(dir);
+                if (info is not null)
+                {
+                    buckets.Add(info);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return buckets;
+        }
+
+        buckets.Sort(static (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
+        return buckets;
+    }
+
+    private static void ScanRootApps(
+        string rootDirectory,
+        ScoopScope scope,
+        List<ScoopInstalledApp> destination,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (!LocalPathGuard.TryNormalizeLocalPath(rootDirectory, out var safeRoot))
         {
             return;
@@ -152,6 +170,7 @@ public sealed class ScoopScanner : IScoopScanner
         {
             foreach (var appDir in Directory.EnumerateDirectories(appsDirectory))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 destination.Add(ScanSingleInstalledApp(appDir, safeRoot, scope));
             }
         }
@@ -173,6 +192,18 @@ public sealed class ScoopScanner : IScoopScanner
 
         if (Directory.Exists(currentDirCandidate))
         {
+            if (!LocalPathGuard.IsSafeLocalDirectoryTarget(currentDirCandidate))
+            {
+                return CreateBrokenApp(
+                    appName,
+                    scope,
+                    version: null,
+                    appDir,
+                    currentDirectory: null,
+                    persistDir,
+                    "Unsafe current junction target outside local drives.");
+            }
+
             currentDirectory = currentDirCandidate;
             activeDirectory = currentDirCandidate;
         }
@@ -197,8 +228,10 @@ public sealed class ScoopScanner : IScoopScanner
                 "Missing current junction or version directory.");
         }
 
-        var installMeta = ManifestReader.TryReadInstallMetadata(Path.Combine(activeDirectory, "install.json"));
-        var manifest = ManifestReader.TryReadManifest(Path.Combine(activeDirectory, "manifest.json"), installMeta?.Architecture);
+        var installMetaPath = ManifestReader.ResolveInstalledMetadataPath(activeDirectory);
+        var installMeta = installMetaPath is not null ? ManifestReader.TryReadInstallMetadata(installMetaPath) : null;
+        var manifestPath = ManifestReader.ResolveInstalledManifestPath(activeDirectory);
+        var manifest = manifestPath is not null ? ManifestReader.TryReadManifest(manifestPath, installMeta?.Architecture) : null;
         if (manifest is null)
         {
             return CreateBrokenApp(

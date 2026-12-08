@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
@@ -33,12 +35,14 @@ public static class BucketFingerprintResolver
         var manifestSubdir = Path.Combine(safeBucketDir, "bucket");
         var manifestDir = Directory.Exists(manifestSubdir) ? manifestSubdir : safeBucketDir;
 
-        var (manifestCount, maxManifestTicks) = CountManifests(manifestDir);
+        var (manifestCount, maxManifestTicks, namesAndMtimesHash, hadEnumerationError) = InspectManifestDirectory(manifestDir);
         var lastModifiedUtc = maxManifestTicks > 0
             ? new DateTimeOffset(maxManifestTicks, TimeSpan.Zero)
             : DateTimeOffset.MinValue;
 
-        var fallbackFingerprint = $"dir:{manifestCount}:{maxManifestTicks}";
+        var fallbackFingerprint = hadEnumerationError
+            ? $"dir:err:{manifestCount}:{maxManifestTicks}:{namesAndMtimesHash}"
+            : $"dir:{manifestCount}:{maxManifestTicks}:{namesAndMtimesHash}";
 
         var (gitDir, commonDir) = LocateGitDirectories(safeBucketDir);
         if (gitDir is null)
@@ -59,9 +63,11 @@ public static class BucketFingerprintResolver
         var commitSha = ResolveHeadCommitSha(gitDir, effectiveCommonDir);
 
         var fingerprint = fallbackFingerprint;
-        if (commitSha is not null && IsCleanAgainstGitIndex(gitDir, maxManifestTicks))
+        if (!hadEnumerationError &&
+            commitSha is not null &&
+            TryGetCleanGitIndexTicks(gitDir, maxManifestTicks, out var indexTicks))
         {
-            fingerprint = $"git:{commitSha}";
+            fingerprint = $"git:{commitSha}:{indexTicks}:{namesAndMtimesHash}";
         }
 
         return new ScoopBucketInfo(
@@ -75,29 +81,43 @@ public static class BucketFingerprintResolver
             IsGitRepository: true);
     }
 
-    private static (int Count, long MaxWriteTicksUtc) CountManifests(string manifestDir)
+    private static (int Count, long MaxWriteTicksUtc, string ContentHashHex, bool HadError) InspectManifestDirectory(string manifestDir)
     {
-        var count = 0;
+        var items = new List<(string Name, long WriteTicksUtc, long ByteLength)>();
         long maxTicks = 0;
+        var hadError = false;
 
         try
         {
             foreach (var file in Directory.EnumerateFiles(manifestDir, "*.json", SearchOption.TopDirectoryOnly))
             {
-                count++;
-                var ticks = File.GetLastWriteTimeUtc(file).Ticks;
+                var info = new FileInfo(file);
+                var ticks = info.LastWriteTimeUtc.Ticks;
                 if (ticks > maxTicks)
                 {
                     maxTicks = ticks;
                 }
+
+                items.Add((info.Name, ticks, info.Length));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return (count, maxTicks);
+            hadError = true;
         }
 
-        return (count, maxTicks);
+        items.Sort(static (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
+
+        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var (name, ticks, length) in items)
+        {
+            var record = string.Create(CultureInfo.InvariantCulture, $"{name}\n{ticks}\n{length}\n");
+            hasher.AppendData(Encoding.UTF8.GetBytes(record));
+        }
+
+        var digest = hasher.GetHashAndReset();
+        var shortHex = Convert.ToHexStringLower(digest.AsSpan(0, 8));
+        return (items.Count, maxTicks, shortHex, hadError);
     }
 
     private static (string? GitDir, string? CommonDir) LocateGitDirectories(string safeBucketDir)
@@ -334,8 +354,9 @@ public static class BucketFingerprintResolver
         return null;
     }
 
-    private static bool IsCleanAgainstGitIndex(string gitDir, long maxManifestTicksUtc)
+    private static bool TryGetCleanGitIndexTicks(string gitDir, long maxManifestTicksUtc, out long indexTicks)
     {
+        indexTicks = 0;
         var indexPath = Path.Combine(gitDir, "index");
         if (!File.Exists(indexPath))
         {
@@ -344,11 +365,12 @@ public static class BucketFingerprintResolver
 
         try
         {
-            var indexTicks = File.GetLastWriteTimeUtc(indexPath).Ticks;
+            indexTicks = File.GetLastWriteTimeUtc(indexPath).Ticks;
             return maxManifestTicksUtc <= indexTicks;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            indexTicks = 0;
             return false;
         }
     }
