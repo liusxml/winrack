@@ -17,7 +17,7 @@ internal static class LogWriteCoordinator
             filePath,
             FileMode.OpenOrCreate,
             FileAccess.ReadWrite,
-            FileShare.Read | FileShare.Delete);
+            FileShare.Read);
 
     internal static FileStream OpenExclusiveAppend(string filePath)
     {

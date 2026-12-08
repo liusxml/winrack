@@ -138,10 +138,18 @@ public sealed class JsonlAuditLogWriter : IAuditLogWriter, IDisposable
                 return WinRackResult.Ok<IReadOnlyList<AuditLogEntry>>([]);
             }
 
+            var nowUtc = _timeProvider.GetUtcNow();
+            var currentTotalMonths = (nowUtc.UtcDateTime.Year * 12) + nowUtc.UtcDateTime.Month;
             var entries = new List<AuditLogEntry>();
             foreach (var filePath in Directory.EnumerateFiles(_pathProvider.AuditDirectory, "audit-*.jsonl"))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+
+                if (TryParseShardTotalMonths(filePath, out var shardTotalMonths)
+                    && currentTotalMonths - shardTotalMonths >= _retentionMonths)
+                {
+                    continue;
+                }
 
                 try
                 {
@@ -273,34 +281,59 @@ public sealed class JsonlAuditLogWriter : IAuditLogWriter, IDisposable
         foreach (var path in Directory.EnumerateFiles(_pathProvider.AuditDirectory, $"{prefix}*.jsonl"))
         {
             var stem = Path.GetFileNameWithoutExtension(path);
-            if (stem.Length != prefix.Length + 6)
+            if (stem.Length != prefix.Length + 6 || !TryParseShardTotalMonths(path, out var shardTotalMonths))
             {
                 continue;
             }
 
-            if (!int.TryParse(stem.AsSpan(prefix.Length, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var year)
-                || !int.TryParse(stem.AsSpan(prefix.Length + 4, 2), NumberStyles.None, CultureInfo.InvariantCulture, out var month)
-                || month is < 1 or > 12)
-            {
-                continue;
-            }
-
-            var shardTotalMonths = (year * 12) + month;
             if (currentTotalMonths - shardTotalMonths >= _retentionMonths)
             {
+                var fullPath = Path.GetFullPath(path);
+                var gate = s_fileGates.GetOrAdd(fullPath, static _ => new SemaphoreSlim(1, 1));
+                if (!gate.Wait(0))
+                {
+                    continue;
+                }
+
                 try
                 {
-                    File.Delete(path);
+                    File.Delete(fullPath);
                 }
                 catch (IOException)
                 {
-                    // Skip files in use by another reader.
+                    // Skip files in use by another reader or writer.
                 }
                 catch (UnauthorizedAccessException)
                 {
                     // Skip files without delete permission.
                 }
+                finally
+                {
+                    gate.Release();
+                }
             }
         }
+    }
+
+    private static bool TryParseShardTotalMonths(string filePath, out int shardTotalMonths)
+    {
+        shardTotalMonths = 0;
+        var stem = Path.GetFileNameWithoutExtension(filePath);
+        var lastDash = stem.LastIndexOf('-');
+        if (lastDash < 0 || stem.Length - lastDash - 1 != 6)
+        {
+            return false;
+        }
+
+        var monthSpan = stem.AsSpan(lastDash + 1, 6);
+        if (!int.TryParse(monthSpan[..4], NumberStyles.None, CultureInfo.InvariantCulture, out var year)
+            || !int.TryParse(monthSpan[4..6], NumberStyles.None, CultureInfo.InvariantCulture, out var month)
+            || month is < 1 or > 12)
+        {
+            return false;
+        }
+
+        shardTotalMonths = (year * 12) + month;
+        return true;
     }
 }

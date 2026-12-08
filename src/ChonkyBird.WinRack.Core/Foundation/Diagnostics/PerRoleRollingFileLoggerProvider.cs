@@ -32,6 +32,7 @@ public sealed class PerRoleRollingFileLoggerProvider : ILoggerProvider
     private readonly int _retentionDays;
 
     private DateOnly? _lastPruneDate;
+    private DateOnly? _lastWrittenDate;
     private string? _lastWrittenPath;
     private bool _disposed;
 
@@ -87,9 +88,12 @@ public sealed class PerRoleRollingFileLoggerProvider : ILoggerProvider
             Directory.CreateDirectory(_pathProvider.LogsDirectory);
             EnsurePruned(date);
 
-            var active = SelectCandidatePath(date, requiredAdditionalBytes: 0);
-            _lastWrittenPath = active;
-            return active;
+            if (_lastWrittenDate == date && !string.IsNullOrEmpty(_lastWrittenPath))
+            {
+                return _lastWrittenPath;
+            }
+
+            return GetPathForSequence(date, GetLatestExistingSequence(date));
         }
     }
 
@@ -178,12 +182,10 @@ public sealed class PerRoleRollingFileLoggerProvider : ILoggerProvider
             Directory.CreateDirectory(_pathProvider.LogsDirectory);
             EnsurePruned(date);
 
-            var sequence = 0;
+            var sequence = GetLatestExistingSequence(date);
             while (true)
             {
-                var candidate = sequence == 0
-                    ? BuildDailyBasePath(_pathProvider.LogsDirectory, _role, date)
-                    : BuildSequencedPath(date, sequence);
+                var candidate = GetPathForSequence(date, sequence);
 
                 using var stream = LogWriteCoordinator.OpenExclusiveAppend(candidate);
                 if (stream.Length > 0 && stream.Length + payloadBytes.Length > _maxFileSizeBytes)
@@ -194,34 +196,32 @@ public sealed class PerRoleRollingFileLoggerProvider : ILoggerProvider
 
                 LogWriteCoordinator.AppendLine(stream, payloadBytes, flushToDisk: false);
                 _lastWrittenPath = candidate;
+                _lastWrittenDate = date;
                 return;
             }
         }
     }
 
-    private string SelectCandidatePath(DateOnly date, int requiredAdditionalBytes)
+    private int GetLatestExistingSequence(DateOnly date)
     {
-        var sequence = 0;
-        while (true)
+        if (!File.Exists(BuildDailyBasePath(_pathProvider.LogsDirectory, _role, date)))
         {
-            var candidate = sequence == 0
-                ? BuildDailyBasePath(_pathProvider.LogsDirectory, _role, date)
-                : BuildSequencedPath(date, sequence);
+            return 0;
+        }
 
-            if (!File.Exists(candidate))
-            {
-                return candidate;
-            }
-
-            var size = new FileInfo(candidate).Length;
-            if (size == 0 || size + requiredAdditionalBytes <= _maxFileSizeBytes)
-            {
-                return candidate;
-            }
-
+        var sequence = 0;
+        while (File.Exists(BuildSequencedPath(date, sequence + 1)))
+        {
             sequence++;
         }
+
+        return sequence;
     }
+
+    private string GetPathForSequence(DateOnly date, int sequence) =>
+        sequence == 0
+            ? BuildDailyBasePath(_pathProvider.LogsDirectory, _role, date)
+            : BuildSequencedPath(date, sequence);
 
     private string BuildSequencedPath(DateOnly date, int sequence)
     {

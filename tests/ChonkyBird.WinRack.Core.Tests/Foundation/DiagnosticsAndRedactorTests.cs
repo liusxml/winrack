@@ -22,7 +22,7 @@ public sealed partial class DiagnosticsAndRedactorTests
             "Authorization: Bearer abcdef1234567890 " +
             "Authorization: Basic dXNlcjpwYXNz " +
             "Authorization: Basic YTpi " +
-            "{\"tokenHex\":\"deadbeef00112233\",\"password\":\"escaped\\\"Secret123\"} " +
+            "{\"tokenHex\":\"deadbeef00112233\",\"password\":\"escaped\\\"Secret123\",\"\\u0070assword\":\"unicodeKeySecret\"} " +
             "token=\"quoted secret value\" " +
             "api_key='single quoted secret' " +
             "api_key=key_secret_98765 " +
@@ -40,6 +40,7 @@ public sealed partial class DiagnosticsAndRedactorTests
         Assert.DoesNotContain("YTpi", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("deadbeef00112233", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("Secret123", redacted, StringComparison.Ordinal);
+        Assert.DoesNotContain("unicodeKeySecret", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("quoted secret value", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("single quoted secret", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("key_secret_98765", redacted, StringComparison.Ordinal);
@@ -50,6 +51,7 @@ public sealed partial class DiagnosticsAndRedactorTests
         Assert.Contains("***:***@proxy.local:8080", redacted, StringComparison.Ordinal);
         Assert.Contains("Authorization: Basic ***", redacted, StringComparison.Ordinal);
         Assert.Contains("\"password\":\"***\"", redacted, StringComparison.Ordinal);
+        Assert.Contains("\"\\u0070assword\":\"***\"", redacted, StringComparison.Ordinal);
         Assert.Contains("https://winrack.chonkybird.com/docs", redacted, StringComparison.Ordinal);
         Assert.Null(SensitiveDataRedactor.Redact(null));
     }
@@ -92,8 +94,11 @@ public sealed partial class DiagnosticsAndRedactorTests
                 LogCriticalText(logger, "Critical event");
             }
 
+            var activeAfterRollover = provider.GetActiveLogFilePath();
+            Assert.Matches(@"-\d{3}\.log$", activeAfterRollover);
+            Assert.NotEqual(Path.Combine(pathProvider.LogsDirectory, "winrack-cli-20261208.log"), activeAfterRollover);
             provider.Flush(flushToDisk: true);
-            Assert.NotEmpty(provider.GetActiveLogFilePath());
+            Assert.Equal(activeAfterRollover, provider.GetActiveLogFilePath());
         }
 
         using (var guiProvider = new PerRoleRollingFileLoggerProvider(pathProvider, ProcessRole.Gui, sandbox.TimeProvider, minLevel: LogLevel.Trace))
@@ -216,6 +221,11 @@ public sealed partial class DiagnosticsAndRedactorTests
 
         Assert.False(File.Exists(Path.Combine(pathProvider.AuditDirectory, "audit-gui-202612.jsonl")));
         Assert.True(File.Exists(Path.Combine(pathProvider.AuditDirectory, "audit-gui-202801.jsonl")));
+
+        var postPruneRead = await guiWriter.ReadMergedAsync(cancellationToken: ct);
+        Assert.True(postPruneRead.TryGetSuccess(out var retainedEntries));
+        var retained = Assert.Single(retainedEntries);
+        Assert.Equal("cleanup", retained.Operation);
 
         using var blockedSandbox = new IsolatedWinRackSandbox();
         var blockedPaths = blockedSandbox.CreatePathProvider(allowCustomHome: true);

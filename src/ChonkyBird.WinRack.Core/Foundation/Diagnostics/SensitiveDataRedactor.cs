@@ -1,4 +1,7 @@
+using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
+using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace ChonkyBird.WinRack.Core.Foundation.Diagnostics;
@@ -10,6 +13,20 @@ public static partial class SensitiveDataRedactor
 {
     private const string RedactedPlaceholder = "***";
     private const string UserProfileToken = "<USERPROFILE>";
+
+    private static readonly FrozenSet<string> s_secretKeyNames = new[]
+    {
+        "token",
+        "tokenHex",
+        "password",
+        "passwd",
+        "pwd",
+        "secret",
+        "api_key",
+        "apikey",
+        "access_token",
+        "proxy_password",
+    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Redacts proxy credentials, bearer/basic auth headers, tokens, and secret key-value fields from text.
@@ -27,7 +44,13 @@ public static partial class SensitiveDataRedactor
         var result = UrlCredentialsRegex().Replace(input, "$1://***:***@");
         result = ProxyCredentialsRegex().Replace(result, "***:***@$3");
         result = AuthorizationHeaderRegex().Replace(result, "$1 ***");
-        result = JsonSecretFieldRegex().Replace(result, "\"$1\":\"***\"");
+        result = JsonStringPropertyRegex().Replace(result, static match =>
+        {
+            var rawKey = match.Groups["key"].Value;
+            return TryDecodeJsonString(rawKey, out var decodedKey) && s_secretKeyNames.Contains(decodedKey)
+                ? $"\"{rawKey}\":\"***\""
+                : match.Value;
+        });
         result = KeyValueSecretRegex().Replace(result, "$1$2***");
         result = GitHubTokenRegex().Replace(result, RedactedPlaceholder);
         return result;
@@ -88,10 +111,37 @@ public static partial class SensitiveDataRedactor
     private static partial Regex AuthorizationHeaderRegex();
 
     [GeneratedRegex(
-        @"""(token|tokenHex|password|passwd|pwd|secret|api_key|apikey|access_token|proxy_password)""\s*:\s*""(?>[^""\\]+|\\.)*""",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        @"""(?<key>(?>[^""\\]+|\\.)*)""\s*:\s*""(?>[^""\\]+|\\.)*""",
+        RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 1000)]
-    private static partial Regex JsonSecretFieldRegex();
+    private static partial Regex JsonStringPropertyRegex();
+
+    private static bool TryDecodeJsonString(string rawInner, out string decoded)
+    {
+        if (!rawInner.Contains('\\', StringComparison.Ordinal))
+        {
+            decoded = rawInner;
+            return true;
+        }
+
+        var jsonBytes = Encoding.UTF8.GetBytes($"\"{rawInner}\"");
+        try
+        {
+            var reader = new Utf8JsonReader(jsonBytes);
+            if (reader.Read() && reader.TokenType == JsonTokenType.String && reader.GetString() is { } value)
+            {
+                decoded = value;
+                return true;
+            }
+        }
+        catch (JsonException)
+        {
+            // Ignore malformed JSON escape sequences and keep the original text unmodified.
+        }
+
+        decoded = string.Empty;
+        return false;
+    }
 
     [GeneratedRegex(
         @"\b(token|tokenHex|password|passwd|pwd|secret|api_key|apikey|access_token|proxy_password)\s*([=:])\s*(?:""(?>[^""\\]+|\\.)*""|'(?>[^'\\]+|\\.)*'|[^\s""',;}\]]+)",
