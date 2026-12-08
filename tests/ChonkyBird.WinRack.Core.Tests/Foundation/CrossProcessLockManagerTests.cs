@@ -204,9 +204,14 @@ public sealed class CrossProcessLockManagerTests
             },
             TestContext.Current.CancellationToken);
 
-        await holderAcquired.Task;
         try
         {
+            await Task.WhenAny(holderAcquired.Task, holderTask).WaitAsync(TestContext.Current.CancellationToken);
+            if (!holderAcquired.Task.IsCompletedSuccessfully)
+            {
+                await holderTask;
+            }
+
             var busyResult = await contender.AcquireAsync(
                 LockDomain.Vfox,
                 "cli-check",

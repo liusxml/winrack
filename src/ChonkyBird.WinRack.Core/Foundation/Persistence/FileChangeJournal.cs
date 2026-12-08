@@ -24,6 +24,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
     private const string TimestampFormat = "yyyyMMdd'T'HHmmssfff'Z'";
     private const int HResultSharingViolation = unchecked((int)0x80070020);
     private const int HResultLockViolation = unchecked((int)0x80070021);
+    private static readonly string ReservedPostChangeHashPlaceholder = new('0', 64);
     private static readonly TimeSpan ReservationTimeout = TimeSpan.FromSeconds(5);
 
     private static readonly JsonSerializerOptions IndentedOptions =
@@ -166,6 +167,18 @@ public sealed partial class FileChangeJournal : IChangeJournal
 
             var fileName = $"{createdAtUtc.ToString(TimestampFormat, CultureInfo.InvariantCulture)}-{effectiveId}.json";
             var filePath = Path.Combine(_pathProvider.SnapshotsDirectory, fileName);
+            var sizingSnapshot = BuildSizingSnapshot(snapshot);
+            if (sizingSnapshot is not null)
+            {
+                var sizingBytes = JsonSerializer.SerializeToUtf8Bytes(sizingSnapshot, IndentedJsonContext.ChangeSnapshot);
+                if (sizingBytes.Length > MaxSnapshotFileBytes)
+                {
+                    return WinRackResult.Fail<ChangeSnapshot>(
+                        WinRackErrorCode.ValidationFailed,
+                        $"Snapshot '{effectiveId}' serialized size ({sizingBytes.Length} bytes including reserved post-change hashes) exceeds the {MaxSnapshotFileBytes}-byte limit.");
+                }
+            }
+
             var jsonBytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, IndentedJsonContext.ChangeSnapshot);
             if (jsonBytes.Length > MaxSnapshotFileBytes)
             {
@@ -412,9 +425,20 @@ public sealed partial class FileChangeJournal : IChangeJournal
 
         try
         {
+            if (SnapshotTargetsSettings(snapshot.Entries))
+            {
+                var schemaGuard = WinRackSettingsStore.EnsureSupportedSchemaOnDisk(_normalizedSettingsPath);
+                if (schemaGuard.IsFailure)
+                {
+                    return schemaGuard;
+                }
+            }
+
+            HashSet<int>? alreadyAtPreChangeIndices = null;
             if (!forceOnConflict)
             {
-                var conflictCheck = DetectConflicts(snapshot, ignoreAlreadyAtPreChange: true);
+                alreadyAtPreChangeIndices = [];
+                var conflictCheck = DetectConflicts(snapshot, ignoreAlreadyAtPreChange: true, alreadyAtPreChangeIndices);
                 if (!conflictCheck.TryGetSuccess(out var conflicts))
                 {
                     conflictCheck.TryGetFailure(out var conflictReadFailure);
@@ -443,6 +467,11 @@ public sealed partial class FileChangeJournal : IChangeJournal
             for (var i = snapshot.Entries.Count - 1; i >= 0; i--)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+
+                if (alreadyAtPreChangeIndices is not null && alreadyAtPreChangeIndices.Contains(i))
+                {
+                    continue;
+                }
 
                 var entry = snapshot.Entries[i];
                 var applyResult = await ApplyRollbackEntryAsync(entry, cancellationToken).ConfigureAwait(false);
@@ -578,14 +607,35 @@ public sealed partial class FileChangeJournal : IChangeJournal
         return WinRackResult.Ok();
     }
 
+    private static ChangeSnapshot? BuildSizingSnapshot(ChangeSnapshot snapshot)
+    {
+        if (!snapshot.Entries.Any(entry => entry.PostChangeHash is null))
+        {
+            return null;
+        }
+
+        var sizedEntries = new ChangeSnapshotEntry[snapshot.Entries.Count];
+        for (var i = 0; i < snapshot.Entries.Count; i++)
+        {
+            var entry = snapshot.Entries[i];
+            sizedEntries[i] = entry.PostChangeHash is null
+                ? entry with { PostChangeHash = ReservedPostChangeHashPlaceholder }
+                : entry;
+        }
+
+        return snapshot with { Entries = sizedEntries };
+    }
+
     private static WinRackResult<IReadOnlyList<RollbackConflict>> DetectConflicts(
         ChangeSnapshot snapshot,
-        bool ignoreAlreadyAtPreChange)
+        bool ignoreAlreadyAtPreChange,
+        HashSet<int>? alreadyAtPreChangeIndices = null)
     {
         var conflicts = new List<RollbackConflict>();
 
-        foreach (var entry in snapshot.Entries)
+        for (var i = 0; i < snapshot.Entries.Count; i++)
         {
+            var entry = snapshot.Entries[i];
             var currentState = ReadCurrentTargetHash(entry);
             if (currentState.TryGetFailure(out var failure))
             {
@@ -598,6 +648,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
             currentState.TryGetSuccess(out var actualHash);
             if (ignoreAlreadyAtPreChange && IsAlreadyAtPreChangeState(entry, actualHash))
             {
+                alreadyAtPreChangeIndices?.Add(i);
                 continue;
             }
 

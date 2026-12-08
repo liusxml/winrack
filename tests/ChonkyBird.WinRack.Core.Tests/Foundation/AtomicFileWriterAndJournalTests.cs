@@ -1026,9 +1026,14 @@ public sealed class AtomicFileWriterAndJournalTests
             },
             TestContext.Current.CancellationToken);
 
-        await settingsLocked.Task;
         try
         {
+            await Task.WhenAny(settingsLocked.Task, holderTask).WaitAsync(TestContext.Current.CancellationToken);
+            if (!settingsLocked.Task.IsCompletedSuccessfully)
+            {
+                await holderTask;
+            }
+
             var conflictWhileLocked = await journal.CheckRollbackConflictsAsync("settings-snap", TestContext.Current.CancellationToken);
             Assert.True(conflictWhileLocked.TryGetFailure(out var conflictLockFailure));
             Assert.Equal(WinRackErrorCode.LockBusy, conflictLockFailure.Code);
@@ -1061,11 +1066,22 @@ public sealed class AtomicFileWriterAndJournalTests
         var paths = sandbox.CreatePathProvider();
         paths.EnsureDirectoriesExist();
         var locks = new FileCrossProcessLockManager(paths, ProcessRole.Gui, sandbox.TimeProvider);
-        var store = new WinRackSettingsStore(paths, locks, AtomicFileWriter.Default, timeProvider: sandbox.TimeProvider);
+        var journal = new FileChangeJournal(paths, AtomicFileWriter.Default, sandbox.TimeProvider, lockManager: locks);
+        var store = new WinRackSettingsStore(paths, locks, AtomicFileWriter.Default, journal, sandbox.TimeProvider);
 
-        // SaveAsync backs up pre-existing corrupt settings instead of silently discarding them.
+        // SaveAsync keeps the live corrupt settings.json untouched when journal snapshot recording fails.
         const string corruptContent = "{not-valid-json";
         await File.WriteAllTextAsync(paths.SettingsFilePath, corruptContent, TestContext.Current.CancellationToken);
+        var failedCorruptSave = await store.SaveAsync(
+            new WinRackSettings { Theme = WinRackTheme.Dark, Language = WinRackLanguage.EnUs },
+            sourceSummary: "   ",
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(failedCorruptSave.TryGetFailure(out var failedSummary));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, failedSummary.Code);
+        Assert.Equal(corruptContent, await File.ReadAllTextAsync(paths.SettingsFilePath, TestContext.Current.CancellationToken));
+        Assert.Empty(Directory.GetFiles(paths.DataRoot, "settings.corrupt-*.bak", SearchOption.TopDirectoryOnly));
+
+        // SaveAsync backs up pre-existing corrupt settings instead of silently discarding them.
         var saveOverCorrupt = await store.SaveAsync(
             new WinRackSettings { Theme = WinRackTheme.Dark, Language = WinRackLanguage.EnUs },
             cancellationToken: TestContext.Current.CancellationToken);
@@ -1098,6 +1114,154 @@ public sealed class AtomicFileWriterAndJournalTests
         Assert.Equal(WinRackErrorCode.ValidationFailed, asyncOversizedFailure.Code);
         Assert.True(File.Exists(paths.SettingsFilePath));
         Assert.Single(Directory.GetFiles(paths.DataRoot, "settings.corrupt-*.bak", SearchOption.TopDirectoryOnly));
+    }
+
+    [Fact]
+    public async Task ChangeJournalReservesPostChangeHashBudgetDuringRecordSnapshotAsync()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider();
+        paths.EnsureDirectoriesExist();
+        var journal = new FileChangeJournal(paths, AtomicFileWriter.Default, sandbox.TimeProvider);
+
+        var targetPath = Path.Combine(paths.DataRoot, "sized.json");
+        var probeResult = await journal.RecordSnapshotAsync(
+            ChangeTrigger.Settings,
+            "Sizing probe snapshot",
+            [
+                new ChangeSnapshotEntry(
+                    SnapshotTargetKind.JsonFile,
+                    targetPath,
+                    null,
+                    null,
+                    null,
+                    ExistedBefore: true,
+                    PreviousContent: "x",
+                    PreviousHash: FileChangeJournal.ComputeSha256Hex("x")),
+            ],
+            "size-probe01",
+            TestContext.Current.CancellationToken);
+        Assert.True(probeResult.IsSuccess);
+
+        var probeFile = Assert.Single(Directory.GetFiles(paths.SnapshotsDirectory, "*-size-probe01.json", SearchOption.TopDirectoryOnly));
+        var baseByteCount = new FileInfo(probeFile).Length;
+
+        // Adding (8 MiB - baseByteCount - 10) chars to PreviousContent keeps raw JSON 9 bytes below 8 MiB,
+        // while reserving the 64-char PostChangeHash placeholder (+62 bytes) pushes it above 8 MiB.
+        var paddingLength = (8 * 1024 * 1024) - (int)baseByteCount - 9;
+        var nearLimitContent = new string('x', paddingLength);
+        sandbox.TimeProvider.Advance(TimeSpan.FromSeconds(1));
+
+        var rejected = await journal.RecordSnapshotAsync(
+            ChangeTrigger.Settings,
+            "Oversized after reserve",
+            [
+                new ChangeSnapshotEntry(
+                    SnapshotTargetKind.JsonFile,
+                    targetPath,
+                    null,
+                    null,
+                    null,
+                    ExistedBefore: true,
+                    PreviousContent: nearLimitContent,
+                    PreviousHash: FileChangeJournal.ComputeSha256Hex(nearLimitContent)),
+            ],
+            "size-reject1",
+            TestContext.Current.CancellationToken);
+        Assert.True(rejected.TryGetFailure(out var sizeFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, sizeFailure.Code);
+        Assert.Empty(Directory.GetFiles(paths.SnapshotsDirectory, "*-size-reject1.json", SearchOption.TopDirectoryOnly));
+    }
+
+    [Fact]
+    public async Task ChangeJournalForcedRollbackBlocksDowngradingFutureSettingsSchema()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider();
+        paths.EnsureDirectoriesExist();
+        var locks = new FileCrossProcessLockManager(paths, ProcessRole.Gui, sandbox.TimeProvider);
+        var journal = new FileChangeJournal(paths, AtomicFileWriter.Default, sandbox.TimeProvider, lockManager: locks);
+
+        const string schemaV1 = "{\"schemaVersion\":1,\"theme\":\"light\"}";
+        await File.WriteAllTextAsync(paths.SettingsFilePath, schemaV1, TestContext.Current.CancellationToken);
+        Assert.True((await journal.RecordSnapshotAsync(
+            ChangeTrigger.Settings,
+            "Settings v1 snapshot",
+            [
+                new ChangeSnapshotEntry(
+                    SnapshotTargetKind.JsonFile,
+                    paths.SettingsFilePath,
+                    null,
+                    null,
+                    null,
+                    ExistedBefore: true,
+                    PreviousContent: schemaV1,
+                    PreviousHash: FileChangeJournal.ComputeSha256Hex(schemaV1)),
+            ],
+            "v1-settings",
+            TestContext.Current.CancellationToken)).IsSuccess);
+
+        const string schemaV2 = "{\"schemaVersion\":2,\"theme\":\"dark\"}";
+        await File.WriteAllTextAsync(paths.SettingsFilePath, schemaV2, TestContext.Current.CancellationToken);
+
+        var forcedRollback = await journal.RollbackAsync("v1-settings", forceOnConflict: true, TestContext.Current.CancellationToken);
+        Assert.True(forcedRollback.TryGetFailure(out var failure));
+        Assert.Equal(WinRackErrorCode.UnsupportedSchemaVersion, failure.Code);
+        Assert.Equal(schemaV2, await File.ReadAllTextAsync(paths.SettingsFilePath, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ChangeJournalRetryableRollbackSkipsAlreadyRestoredReadLockedTarget()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider();
+        paths.EnsureDirectoriesExist();
+        var journal = new FileChangeJournal(paths, new AtomicFileWriter([TimeSpan.FromMilliseconds(5)]), sandbox.TimeProvider);
+
+        var fileA = Path.Combine(paths.DataRoot, "locked-skip-a.json");
+        var fileB = Path.Combine(paths.DataRoot, "locked-skip-b.json");
+        const string initialA = "{\"a\":\"before\"}";
+        const string initialB = "{\"b\":\"before\"}";
+        await File.WriteAllTextAsync(fileA, initialA, TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(fileB, initialB, TestContext.Current.CancellationToken);
+
+        Assert.True((await journal.RecordSnapshotAsync(
+            ChangeTrigger.VfoxConfig,
+            "Skip already restored read-locked target",
+            [
+                new ChangeSnapshotEntry(
+                    SnapshotTargetKind.JsonFile,
+                    fileA,
+                    null,
+                    null,
+                    null,
+                    ExistedBefore: true,
+                    PreviousContent: initialA,
+                    PreviousHash: FileChangeJournal.ComputeSha256Hex(initialA)),
+                new ChangeSnapshotEntry(
+                    SnapshotTargetKind.JsonFile,
+                    fileB,
+                    null,
+                    null,
+                    null,
+                    ExistedBefore: true,
+                    PreviousContent: initialB,
+                    PreviousHash: FileChangeJournal.ComputeSha256Hex(initialB)),
+            ],
+            "skip-locked-b",
+            TestContext.Current.CancellationToken)).IsSuccess);
+
+        await File.WriteAllTextAsync(fileA, "{\"a\":\"after\"}", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(fileB, "{\"b\":\"after\"}", TestContext.Current.CancellationToken);
+        Assert.True((await journal.FinalizePostChangeStateAsync("skip-locked-b", TestContext.Current.CancellationToken)).IsSuccess);
+
+        // Simulate partial retry: fileB is already back at initialB and held by a shared reader that blocks overwrite.
+        await File.WriteAllTextAsync(fileB, initialB, TestContext.Current.CancellationToken);
+        await using var readOnlyLockOnB = new FileStream(fileB, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        var retryRollback = await journal.RollbackAsync("skip-locked-b", forceOnConflict: false, TestContext.Current.CancellationToken);
+        Assert.True(retryRollback.IsSuccess);
+        Assert.Equal(initialA, await File.ReadAllTextAsync(fileA, TestContext.Current.CancellationToken));
     }
 
     public sealed class StubHklmRollbackHandler : IHklmRegistryRollbackHandler

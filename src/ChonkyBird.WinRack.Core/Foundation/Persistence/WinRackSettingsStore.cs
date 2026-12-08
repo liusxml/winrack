@@ -189,7 +189,7 @@ public sealed class WinRackSettingsStore
         await using (lease.ConfigureAwait(false))
         {
             var settingsPath = _pathProvider.SettingsFilePath;
-            var diskCheck = PrepareExistingDiskForSaveUnderLock(settingsPath, out var existingBytes);
+            var diskCheck = PrepareExistingDiskForSaveUnderLock(settingsPath, out var existingBytes, out var pendingCorruptReason);
             if (diskCheck.TryGetFailure(out var diskFailure))
             {
                 return WinRackResult.Fail<WinRackSettings>(
@@ -214,6 +214,18 @@ public sealed class WinRackSettingsStore
                             snapshotFailure.Code,
                             snapshotFailure.Detail,
                             snapshotFailure.Parameters);
+                    }
+                }
+
+                if (pendingCorruptReason is not null)
+                {
+                    var backupResult = RecoverCorruptFileUnderLock(settingsPath, pendingCorruptReason, copyOnly: true);
+                    if (backupResult.TryGetFailure(out var backupFailure))
+                    {
+                        return WinRackResult.Fail<WinRackSettings>(
+                            backupFailure.Code,
+                            backupFailure.Detail,
+                            backupFailure.Parameters);
                     }
                 }
 
@@ -285,7 +297,7 @@ public sealed class WinRackSettingsStore
                     return WinRackResult.Fail<WinRackSettings>(WinRackErrorCode.GeneralError, ex.Message);
                 }
 
-                var loadResult = ParseOrRecoverUnderHeldLock(existingBytes, settingsPath);
+                var loadResult = ParseOrRecoverUnderHeldLock(existingBytes, settingsPath, copyOnly: true);
                 if (!loadResult.TryGetSuccess(out var loaded))
                 {
                     loadResult.TryGetFailure(out var loadFailure);
@@ -359,11 +371,14 @@ public sealed class WinRackSettingsStore
         return WinRackResult.Ok();
     }
 
-    private WinRackResult<SettingsLoadResult> ParseOrRecoverUnderHeldLock(byte[] utf8Bytes, string settingsPath)
+    private WinRackResult<SettingsLoadResult> ParseOrRecoverUnderHeldLock(
+        byte[] utf8Bytes,
+        string settingsPath,
+        bool copyOnly = false)
     {
         var parsed = TryParseSettingsBytes(utf8Bytes);
         return parsed.Status == SettingsParseStatus.Corrupt
-            ? RecoverCorruptFileUnderLock(settingsPath, parsed.Reason!)
+            ? RecoverCorruptFileUnderLock(settingsPath, parsed.Reason!, copyOnly)
             : parsed.Result ?? WinRackResult.Fail<SettingsLoadResult>(WinRackErrorCode.ConfigCorrupted, parsed.Reason ?? "Invalid settings.");
     }
 
@@ -507,9 +522,47 @@ public sealed class WinRackSettingsStore
         }
     }
 
-    private WinRackResult PrepareExistingDiskForSaveUnderLock(string settingsPath, out byte[]? existingBytes)
+    internal static WinRackResult EnsureSupportedSchemaOnDisk(string settingsPath)
+    {
+        if (!File.Exists(settingsPath))
+        {
+            return WinRackResult.Ok();
+        }
+
+        try
+        {
+            var info = new FileInfo(settingsPath);
+            if (info.Length > MaxSettingsFileBytes)
+            {
+                return WinRackResult.Ok();
+            }
+
+            var bytes = AtomicFileWriter.ReadAllBytesShared(settingsPath);
+            return InspectSchemaVersion(bytes, out var version) == SchemaInspectionStatus.TooNew
+                ? BuildUnsupportedSchemaFailure(version)
+                : WinRackResult.Ok();
+        }
+        catch (JsonException)
+        {
+            return WinRackResult.Ok();
+        }
+        catch (IOException ex)
+        {
+            return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+        }
+    }
+
+    private static WinRackResult PrepareExistingDiskForSaveUnderLock(
+        string settingsPath,
+        out byte[]? existingBytes,
+        out string? pendingCorruptReason)
     {
         existingBytes = null;
+        pendingCorruptReason = null;
         if (!File.Exists(settingsPath))
         {
             return WinRackResult.Ok();
@@ -527,12 +580,7 @@ public sealed class WinRackSettingsStore
             var parseOutcome = TryParseSettingsBytes(existingBytes);
             if (parseOutcome.Status == SettingsParseStatus.Corrupt)
             {
-                var backupResult = RecoverCorruptFileUnderLock(settingsPath, parseOutcome.Reason!);
-                if (backupResult.TryGetFailure(out var backupFailure))
-                {
-                    return WinRackResult.Fail(backupFailure.Code, backupFailure.Detail, backupFailure.Parameters);
-                }
-
+                pendingCorruptReason = parseOutcome.Reason;
                 existingBytes = null;
                 return WinRackResult.Ok();
             }
@@ -554,7 +602,10 @@ public sealed class WinRackSettingsStore
         }
     }
 
-    private WinRackResult<SettingsLoadResult> RecoverCorruptFileUnderLock(string settingsPath, string reason)
+    private WinRackResult<SettingsLoadResult> RecoverCorruptFileUnderLock(
+        string settingsPath,
+        string reason,
+        bool copyOnly = false)
     {
         try
         {
@@ -568,7 +619,14 @@ public sealed class WinRackSettingsStore
                 suffix++;
             }
 
-            File.Move(settingsPath, backupPath, overwrite: false);
+            if (copyOnly)
+            {
+                File.Copy(settingsPath, backupPath, overwrite: false);
+            }
+            else
+            {
+                File.Move(settingsPath, backupPath, overwrite: false);
+            }
             return WinRackResult.Ok(new SettingsLoadResult(
                 WinRackSettings.CreateDefault(),
                 RecoveredFromCorruption: true,
