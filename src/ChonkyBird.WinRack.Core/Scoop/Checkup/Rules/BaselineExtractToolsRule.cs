@@ -76,6 +76,18 @@ public sealed class BaselineExtractToolsRule : ICheckupRule
                 CanAutoFix: false));
         }
 
+        if (context.ScoopConfigLoadFailure is { } cfgFailure)
+        {
+            return ValueTask.FromResult(new CheckupItemResult(
+                RuleId,
+                Category,
+                "Archive Extractors (7zip / lessmsi / innounp / dark)",
+                $"Scoop config.json could not be parsed ({cfgFailure.Code}); repair it before configuring extractors.",
+                CheckupSeverity.Error,
+                RequiresElevation,
+                CanAutoFix: false));
+        }
+
         var missing = RequiredExtractors
             .Where(item => !CheckupRuleHelpers.HasActiveApp(context.InstalledApps, item.AppName))
             .Select(item => item.AppName)
@@ -141,6 +153,11 @@ public sealed class BaselineExtractToolsRule : ICheckupRule
         if (context.Roots is null || !context.Roots.UserRootExists)
         {
             return WinRackResult.Fail(WinRackErrorCode.ValidationFailed, "Scoop installation is required before installing extractors.");
+        }
+
+        if (context.ScoopConfigLoadFailure is { } loadFailure)
+        {
+            return WinRackResult.Fail(loadFailure.Code, loadFailure.Detail, loadFailure.Parameters);
         }
 
         foreach (var (appName, packageSpec) in RequiredExtractors)

@@ -63,6 +63,18 @@ public sealed class BaselineAria2Rule : ICheckupRule
                 CanAutoFix: false));
         }
 
+        if (context.ScoopConfigLoadFailure is { } cfgFailure)
+        {
+            return ValueTask.FromResult(new CheckupItemResult(
+                RuleId,
+                Category,
+                "Aria2 Multi-Connection Downloader",
+                $"Scoop config.json could not be parsed ({cfgFailure.Code}); repair it before configuring aria2.",
+                CheckupSeverity.Error,
+                RequiresElevation,
+                CanAutoFix: false));
+        }
+
         var aria2Installed = CheckupRuleHelpers.HasActiveApp(context.InstalledApps, "aria2");
         var cfg = context.ScoopConfig;
         var configOptimal = cfg is
@@ -111,6 +123,11 @@ public sealed class BaselineAria2Rule : ICheckupRule
         if (context.Roots is null || !context.Roots.UserRootExists)
         {
             return WinRackResult.Fail(WinRackErrorCode.ValidationFailed, "Scoop installation is required before installing aria2.");
+        }
+
+        if (context.ScoopConfigLoadFailure is { } loadFailure)
+        {
+            return WinRackResult.Fail(loadFailure.Code, loadFailure.Detail, loadFailure.Parameters);
         }
 
         var installResult = await CheckupRuleHelpers.EnsureScoopPackageInstalledAsync(

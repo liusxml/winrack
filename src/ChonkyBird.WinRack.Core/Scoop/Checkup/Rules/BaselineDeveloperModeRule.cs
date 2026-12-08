@@ -21,8 +21,8 @@ public sealed class BaselineDeveloperModeRule : ICheckupRule
 
     private readonly IElevationHelper _elevationHelper;
     private readonly IChangeJournal? _changeJournal;
-    private readonly Func<int?> _developerModeReader;
-    private readonly Func<int?> _policyOverrideReader;
+    private readonly Func<HklmDwordReadResult> _developerModeReader;
+    private readonly Func<HklmDwordReadResult> _policyOverrideReader;
 
     /// <summary>
     /// Initializes a new <see cref="BaselineDeveloperModeRule"/>.
@@ -41,9 +41,18 @@ public sealed class BaselineDeveloperModeRule : ICheckupRule
 
         _elevationHelper = elevationHelper;
         _changeJournal = changeJournal;
-        _developerModeReader = developerModeReader ?? (() => CheckupRuleHelpers.ReadHklmDword(AppModelUnlockSubKey, ValueName));
-        _policyOverrideReader = policyOverrideReader ?? (() => CheckupRuleHelpers.ReadHklmDword(PolicySubKey, ValueName));
+        _developerModeReader = WrapNullableIntReader(developerModeReader, () => CheckupRuleHelpers.ReadHklmDword(AppModelUnlockSubKey, ValueName));
+        _policyOverrideReader = WrapNullableIntReader(policyOverrideReader, () => CheckupRuleHelpers.ReadHklmDword(PolicySubKey, ValueName));
     }
+
+    private static Func<HklmDwordReadResult> WrapNullableIntReader(
+        Func<int?>? seam,
+        Func<HklmDwordReadResult> fallback)
+        => seam is null
+            ? fallback
+            : () => seam() is int value
+                ? new HklmDwordReadResult(RegistryDwordReadStatus.Present, value)
+                : new HklmDwordReadResult(RegistryDwordReadStatus.Missing, null);
 
     /// <inheritdoc />
     public string RuleId => CanonicalRuleId;
@@ -62,7 +71,7 @@ public sealed class BaselineDeveloperModeRule : ICheckupRule
         ArgumentNullException.ThrowIfNull(context);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (_policyOverrideReader() == 0)
+        if (_policyOverrideReader().Value == 0)
         {
             return ValueTask.FromResult(new CheckupItemResult(
                 RuleId,
@@ -75,7 +84,21 @@ public sealed class BaselineDeveloperModeRule : ICheckupRule
                 RemediationHint: "Contact your system administrator to allow developer mode, or continue using directory junctions where supported."));
         }
 
-        if (_developerModeReader() == 1)
+        var devModeRead = _developerModeReader();
+        if (devModeRead.Status == RegistryDwordReadStatus.UnsupportedOrUnreadable)
+        {
+            return ValueTask.FromResult(new CheckupItemResult(
+                RuleId,
+                Category,
+                "Windows Developer Mode (Symlinks)",
+                "Developer Mode registry value is unreadable or uses an unexpected value type.",
+                CheckupSeverity.Warning,
+                RequiresElevation,
+                CanAutoFix: false,
+                RemediationHint: "Inspect HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock\\AllowDevelopmentWithoutDevLicense manually."));
+        }
+
+        if (devModeRead.Value == 1)
         {
             return ValueTask.FromResult(new CheckupItemResult(
                 RuleId,
@@ -106,7 +129,7 @@ public sealed class BaselineDeveloperModeRule : ICheckupRule
         ArgumentNullException.ThrowIfNull(context);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (_policyOverrideReader() == 0)
+        if (_policyOverrideReader().Value == 0)
         {
             return ValueTask.FromResult(WinRackResult.Fail(
                 WinRackErrorCode.ValidationFailed,
@@ -114,7 +137,14 @@ public sealed class BaselineDeveloperModeRule : ICheckupRule
         }
 
         var current = _developerModeReader();
-        if (current == 1)
+        if (current.Status == RegistryDwordReadStatus.UnsupportedOrUnreadable)
+        {
+            return ValueTask.FromResult(WinRackResult.Fail(
+                WinRackErrorCode.ValidationFailed,
+                "Cannot safely capture existing Developer Mode HKLM registry value state before modifying it."));
+        }
+
+        if (current.Value == 1)
         {
             return ValueTask.FromResult(WinRackResult.Ok());
         }
@@ -125,7 +155,7 @@ public sealed class BaselineDeveloperModeRule : ICheckupRule
             AppModelUnlockSubKey,
             ValueName,
             ElevatedActionKind.SetDeveloperMode,
-            current,
+            current.Value,
             "Enable Windows Developer Mode (Checkup baseline)",
             cancellationToken);
     }

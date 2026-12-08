@@ -55,7 +55,21 @@ public sealed class BaselineExtrasBucketRule : ICheckupRule
                 CanAutoFix: false));
         }
 
-        if (CheckupRuleHelpers.HasBucket(context.Buckets, "extras"))
+        var extrasBucket = CheckupRuleHelpers.FindBucket(context.Buckets, "extras");
+        if (extrasBucket is null)
+        {
+            return ValueTask.FromResult(new CheckupItemResult(
+                RuleId,
+                Category,
+                "Scoop Extras Bucket",
+                "The extras bucket (GUI apps & utilities) is not added yet.",
+                CheckupSeverity.Warning,
+                RequiresElevation,
+                CanAutoFix: true,
+                RemediationHint: "Run 'scoop bucket add extras'."));
+        }
+
+        if (CheckupRuleHelpers.IsOfficialExtrasOrigin(extrasBucket.OriginUrl))
         {
             return ValueTask.FromResult(new CheckupItemResult(
                 RuleId,
@@ -71,11 +85,11 @@ public sealed class BaselineExtrasBucketRule : ICheckupRule
             RuleId,
             Category,
             "Scoop Extras Bucket",
-            "The extras bucket (GUI apps & utilities) is not added yet.",
+            $"A bucket named 'extras' exists, but its Git origin ('{extrasBucket.OriginUrl ?? "none"}') does not match ScoopInstaller/Extras.",
             CheckupSeverity.Warning,
             RequiresElevation,
-            CanAutoFix: true,
-            RemediationHint: "Run 'scoop bucket add extras'."));
+            CanAutoFix: false,
+            RemediationHint: "Inspect your custom 'extras' bucket origin manually before replacing or re-adding it."));
     }
 
     /// <inheritdoc />
@@ -91,9 +105,17 @@ public sealed class BaselineExtrasBucketRule : ICheckupRule
             return WinRackResult.Fail(WinRackErrorCode.ValidationFailed, "Scoop installation is required before adding buckets.");
         }
 
-        if (CheckupRuleHelpers.HasBucket(context.Buckets, "extras"))
+        var extrasBucket = CheckupRuleHelpers.FindBucket(context.Buckets, "extras");
+        if (extrasBucket is not null)
         {
-            return WinRackResult.Ok();
+            if (CheckupRuleHelpers.IsOfficialExtrasOrigin(extrasBucket.OriginUrl))
+            {
+                return WinRackResult.Ok();
+            }
+
+            return WinRackResult.Fail(
+                WinRackErrorCode.ValidationFailed,
+                $"Existing 'extras' bucket points to non-official origin '{extrasBucket.OriginUrl ?? "none"}'; remove or migrate it manually.");
         }
 
         var argsResult = ScoopCommandBuilder.BuildBucketAddArgs("extras");

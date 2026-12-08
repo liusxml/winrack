@@ -1,3 +1,4 @@
+using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Scoop.Config;
 using ChonkyBird.WinRack.Core.Scoop.Models;
@@ -65,13 +66,15 @@ public enum CheckupSeverity
 /// <param name="InstalledApps">Installed Scoop applications across User and Global scopes.</param>
 /// <param name="Buckets">Configured local Scoop buckets.</param>
 /// <param name="WinRackDataDirectory">WinRack managed data root directory.</param>
+/// <param name="ScoopConfigLoadFailure">Structured error when Scoop <c>config.json</c> exists but could not be parsed.</param>
 public sealed record CheckupContext(
     ScoopRootResolution? Roots,
     WinRackSettings Settings,
     ScoopConfigSnapshot? ScoopConfig,
     IReadOnlyList<ScoopInstalledApp> InstalledApps,
     IReadOnlyList<ScoopBucketInfo> Buckets,
-    string WinRackDataDirectory);
+    string WinRackDataDirectory,
+    WinRackFailure? ScoopConfigLoadFailure = null);
 
 /// <summary>
 /// Individual rule evaluation result produced by <see cref="ICheckupRule"/>.

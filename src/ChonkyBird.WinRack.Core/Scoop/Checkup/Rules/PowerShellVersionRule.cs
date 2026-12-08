@@ -84,6 +84,8 @@ public sealed partial class PowerShellVersionRule : ICheckupRule
             },
             cancellationToken).ConfigureAwait(false);
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (!runResult.TryGetSuccess(out var execution) || execution.ExitCode != 0)
         {
             return new CheckupItemResult(

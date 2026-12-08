@@ -20,7 +20,7 @@ public sealed class BaselineLongPathsRule : ICheckupRule
 
     private readonly IElevationHelper _elevationHelper;
     private readonly IChangeJournal? _changeJournal;
-    private readonly Func<int?> _longPathsReader;
+    private readonly Func<HklmDwordReadResult> _longPathsReader;
 
     /// <summary>
     /// Initializes a new <see cref="BaselineLongPathsRule"/>.
@@ -37,7 +37,34 @@ public sealed class BaselineLongPathsRule : ICheckupRule
 
         _elevationHelper = elevationHelper;
         _changeJournal = changeJournal;
-        _longPathsReader = longPathsReader ?? (() => CheckupRuleHelpers.ReadHklmDword(FileSystemSubKey, ValueName));
+        _longPathsReader = longPathsReader is null
+            ? () => CheckupRuleHelpers.ReadHklmDword(FileSystemSubKey, ValueName)
+            : () =>
+            {
+                var value = longPathsReader();
+                return value is int v
+                    ? new HklmDwordReadResult(RegistryDwordReadStatus.Present, v)
+                    : new HklmDwordReadResult(RegistryDwordReadStatus.Missing, null);
+            };
+    }
+
+    /// <summary>
+    /// Initializes a new <see cref="BaselineLongPathsRule"/> with a status-aware HKLM reader seam.
+    /// </summary>
+    /// <param name="elevationHelper">Restricted-ACL UAC elevation helper.</param>
+    /// <param name="changeJournal">Optional change journal recording <c>HKLM</c> pre-change snapshots.</param>
+    /// <param name="typedReader">Status-aware HKLM reader seam distinguishing missing vs unreadable/unsupported keys.</param>
+    public BaselineLongPathsRule(
+        IElevationHelper elevationHelper,
+        IChangeJournal? changeJournal,
+        Func<HklmDwordReadResult> typedReader)
+    {
+        ArgumentNullException.ThrowIfNull(elevationHelper);
+        ArgumentNullException.ThrowIfNull(typedReader);
+
+        _elevationHelper = elevationHelper;
+        _changeJournal = changeJournal;
+        _longPathsReader = typedReader;
     }
 
     /// <inheritdoc />
@@ -57,8 +84,21 @@ public sealed class BaselineLongPathsRule : ICheckupRule
         ArgumentNullException.ThrowIfNull(context);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var value = _longPathsReader();
-        if (value == 1)
+        var read = _longPathsReader();
+        if (read.Status == RegistryDwordReadStatus.UnsupportedOrUnreadable)
+        {
+            return ValueTask.FromResult(new CheckupItemResult(
+                RuleId,
+                Category,
+                "Windows NTFS Long Paths",
+                "LongPathsEnabled registry value is unreadable or uses an unexpected value type.",
+                CheckupSeverity.Warning,
+                RequiresElevation,
+                CanAutoFix: false,
+                RemediationHint: "Inspect HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem\\LongPathsEnabled manually."));
+        }
+
+        if (read.Value == 1)
         {
             return ValueTask.FromResult(new CheckupItemResult(
                 RuleId,
@@ -90,7 +130,14 @@ public sealed class BaselineLongPathsRule : ICheckupRule
         cancellationToken.ThrowIfCancellationRequested();
 
         var current = _longPathsReader();
-        if (current == 1)
+        if (current.Status == RegistryDwordReadStatus.UnsupportedOrUnreadable)
+        {
+            return ValueTask.FromResult(WinRackResult.Fail(
+                WinRackErrorCode.ValidationFailed,
+                "Cannot safely capture existing LongPathsEnabled HKLM registry value state before modifying it."));
+        }
+
+        if (current.Value == 1)
         {
             return ValueTask.FromResult(WinRackResult.Ok());
         }
@@ -101,7 +148,7 @@ public sealed class BaselineLongPathsRule : ICheckupRule
             FileSystemSubKey,
             ValueName,
             ElevatedActionKind.SetLongPaths,
-            current,
+            current.Value,
             "Enable Windows NTFS LongPathsEnabled (Checkup baseline)",
             cancellationToken);
     }

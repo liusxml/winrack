@@ -149,7 +149,8 @@ public sealed class ScoopConfigStore
 
     private static readonly JsonNodeOptions NodeOptions = new()
     {
-        PropertyNameCaseInsensitive = true,
+        // Preserve unrelated case-distinct keys intact; managed Scoop keys use explicit case-insensitive helpers.
+        PropertyNameCaseInsensitive = false,
     };
 
     private readonly IScoopPathResolver _pathResolver;
@@ -313,10 +314,18 @@ public sealed class ScoopConfigStore
             }
 
             var updatedBytes = SerializeJsonObject(rootObject);
+            if (updatedBytes.Length > MaxConfigBytes)
+            {
+                return WinRackResult.Fail<ScoopConfigSnapshot>(
+                    WinRackErrorCode.ValidationFailed,
+                    $"Updated Scoop config.json exceeds the {MaxConfigBytes} byte safety limit.");
+            }
+
             if (_changeJournal is not null)
             {
+                // Preserve exact UTF-8 BOM bytes when present so restored bytes match PreviousHash cleanly.
                 var previousContent = existingBytes is not null
-                    ? Encoding.UTF8.GetString(AtomicFileWriter.StripUtf8Bom(existingBytes).Span)
+                    ? Encoding.UTF8.GetString(existingBytes)
                     : null;
                 var previousHash = existingBytes is not null
                     ? FileChangeJournal.ComputeSha256Hex(existingBytes)

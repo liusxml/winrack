@@ -61,15 +61,17 @@ public sealed class DiskHealthRule : ICheckupRule
 
         var checkedRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var volumes = new List<VolumeHealthSnapshot>();
+        var failedRoots = new List<string>();
 
-        foreach (var candidatePath in new[] { context.Roots?.UserRoot, context.WinRackDataDirectory })
+        var globalCandidate = context.Roots is { GlobalRootExists: true } ? context.Roots.GlobalRoot : null;
+        foreach (var candidatePath in new[] { context.Roots?.UserRoot, globalCandidate, context.WinRackDataDirectory })
         {
             if (!LocalPathGuard.TryNormalizeLocalPath(candidatePath, out var safePath))
             {
                 continue;
             }
 
-            var root = Path.GetPathRoot(safePath);
+            var root = ResolveContainingVolumeRoot(safePath);
             if (string.IsNullOrWhiteSpace(root) || !checkedRoots.Add(root))
             {
                 continue;
@@ -80,9 +82,13 @@ public sealed class DiskHealthRule : ICheckupRule
             {
                 volumes.Add(snapshot);
             }
+            else
+            {
+                failedRoots.Add(root);
+            }
         }
 
-        if (volumes.Count == 0)
+        if (volumes.Count == 0 && failedRoots.Count == 0)
         {
             return ValueTask.FromResult(new CheckupItemResult(
                 RuleId,
@@ -134,6 +140,18 @@ public sealed class DiskHealthRule : ICheckupRule
                 RemediationHint: "Run 'scoop cleanup * --cache' or free additional disk space."));
         }
 
+        if (failedRoots.Count > 0)
+        {
+            return ValueTask.FromResult(new CheckupItemResult(
+                RuleId,
+                Category,
+                "NTFS Volume & Free Disk Space",
+                $"Unable to inspect volume telemetry for: {string.Join(", ", failedRoots)}.",
+                CheckupSeverity.Warning,
+                RequiresElevation,
+                CanAutoFix: false));
+        }
+
         var summary = string.Join(
             ", ",
             volumes.Select(v => string.Create(
@@ -157,6 +175,41 @@ public sealed class DiskHealthRule : ICheckupRule
         => ValueTask.FromResult(WinRackResult.Fail(
             WinRackErrorCode.ValidationFailed,
             "Disk health cannot be automatically modified."));
+
+    private static string? ResolveContainingVolumeRoot(string safePath)
+    {
+        var probe = safePath;
+        while (!string.IsNullOrWhiteSpace(probe))
+        {
+            if (Directory.Exists(probe))
+            {
+                try
+                {
+                    var target = new DirectoryInfo(probe).ResolveLinkTarget(returnFinalTarget: true);
+                    if (target is not null && LocalPathGuard.TryNormalizeLocalPath(target.FullName, out var safeTarget))
+                    {
+                        return Path.GetPathRoot(safeTarget);
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+                {
+                    // Fall back to lexical drive root when link target metadata cannot be queried.
+                }
+
+                break;
+            }
+
+            var parent = Path.GetDirectoryName(probe);
+            if (string.Equals(parent, probe, StringComparison.Ordinal))
+            {
+                break;
+            }
+
+            probe = parent;
+        }
+
+        return Path.GetPathRoot(safePath);
+    }
 
     private static VolumeHealthSnapshot? ProbeLocalDrive(string rootPath)
     {

@@ -250,15 +250,70 @@ public sealed class WinRackSettingsStore
     /// <param name="placement">Window coordinates and maximized flag to save.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The updated settings document or structured failure.</returns>
-    public async ValueTask<WinRackResult<WinRackSettings>> SaveWindowPlacementAsync(
+    public ValueTask<WinRackResult<WinRackSettings>> SaveWindowPlacementAsync(
         WindowPlacementRecord placement,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(placement);
 
+        return MutateSettingsUnderLockAsync(
+            "settings.save-window-placement",
+            current => current with { WindowPlacement = placement },
+            recordSnapshot: false,
+            sourceSummary: null,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Atomically updates Checkup baseline dismissal state under a single <see cref="LockDomain.Settings"/> lock,
+    /// preserving concurrent edits such as <see cref="WinRackSettings.WindowPlacement"/> and custom paths.
+    /// </summary>
+    /// <param name="canonicalRuleId">Canonical baseline rule ID.</param>
+    /// <param name="dismissed">Whether the rule should be dismissed.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The updated settings document or structured failure.</returns>
+    public ValueTask<WinRackResult<WinRackSettings>> SetCheckupRuleDismissedAsync(
+        string canonicalRuleId,
+        bool dismissed,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(canonicalRuleId);
+        var trimmedId = canonicalRuleId.Trim();
+
+        return MutateSettingsUnderLockAsync(
+            "settings.set-checkup-dismissed",
+            current =>
+            {
+                var updatedIds = current.DismissedCheckupRuleIds
+                    .Where(existing => !string.Equals(existing, trimmedId, StringComparison.OrdinalIgnoreCase))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                if (dismissed)
+                {
+                    updatedIds.Add(trimmedId);
+                }
+
+                updatedIds.Sort(StringComparer.OrdinalIgnoreCase);
+                return current with { DismissedCheckupRuleIds = updatedIds };
+            },
+            recordSnapshot: true,
+            sourceSummary: dismissed
+                ? $"Dismiss checkup baseline rule {trimmedId}"
+                : $"Restore checkup baseline rule {trimmedId}",
+            cancellationToken);
+    }
+
+    private async ValueTask<WinRackResult<WinRackSettings>> MutateSettingsUnderLockAsync(
+        string lockOperation,
+        Func<WinRackSettings, WinRackSettings> mutator,
+        bool recordSnapshot,
+        string? sourceSummary,
+        CancellationToken cancellationToken)
+    {
         var lockResult = await _lockManager.AcquireAsync(
             LockDomain.Settings,
-            "settings.save-window-placement",
+            lockOperation,
             cancellationToken: cancellationToken).ConfigureAwait(false);
         if (!lockResult.TryGetSuccess(out var lease))
         {
@@ -273,10 +328,10 @@ public sealed class WinRackSettingsStore
         {
             var settingsPath = _pathProvider.SettingsFilePath;
             WinRackSettings currentSettings;
+            byte[]? existingBytes = null;
 
             if (File.Exists(settingsPath))
             {
-                byte[] existingBytes;
                 try
                 {
                     var info = new FileInfo(settingsPath);
@@ -314,7 +369,7 @@ public sealed class WinRackSettingsStore
                 currentSettings = WinRackSettings.CreateDefault();
             }
 
-            var updated = NormalizeSettings(currentSettings with { WindowPlacement = placement });
+            var updated = NormalizeSettings(mutator(currentSettings));
             var serializedBytes = JsonSerializer.SerializeToUtf8Bytes(updated, IndentedJsonContext.WinRackSettings);
             if (serializedBytes.Length > MaxSettingsFileBytes)
             {
@@ -323,6 +378,24 @@ public sealed class WinRackSettingsStore
 
             try
             {
+                if (recordSnapshot && _changeJournal is not null)
+                {
+                    var snapshotResult = await RecordSettingsSnapshotAsync(
+                        settingsPath,
+                        existingBytes,
+                        serializedBytes,
+                        sourceSummary ?? "Update WinRack settings",
+                        cancellationToken).ConfigureAwait(false);
+                    if (snapshotResult.IsFailure)
+                    {
+                        snapshotResult.TryGetFailure(out var snapshotFailure);
+                        return WinRackResult.Fail<WinRackSettings>(
+                            snapshotFailure.Code,
+                            snapshotFailure.Detail,
+                            snapshotFailure.Parameters);
+                    }
+                }
+
                 await _atomicFileWriter.WriteAllBytesAsync(settingsPath, serializedBytes, cancellationToken)
                     .ConfigureAwait(false);
                 return WinRackResult.Ok(updated);

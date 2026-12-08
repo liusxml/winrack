@@ -1,3 +1,4 @@
+using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
@@ -145,6 +146,17 @@ public sealed class CheckupEngine : ICheckupEngine
             {
                 externalNotices = CheckupOutputParser.Parse(completed.StandardOutput, completed.StandardError);
             }
+            else if (execResult.TryGetFailure(out var execFailure))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                externalNotices =
+                [
+                    new CheckupOutputNotice(
+                        "general",
+                        CheckupSeverity.Warning,
+                        $"External 'scoop checkup' failed ({execFailure.Code}): {SensitiveDataRedactor.Redact(execFailure.Detail ?? string.Empty)}"),
+                ];
+            }
         }
 
         return WinRackResult.Ok(new CheckupReport(
@@ -206,36 +218,9 @@ public sealed class CheckupEngine : ICheckupEngine
                 $"Only baseline checkup rules can be dismissed ('{trimmedId}').");
         }
 
-        var loadResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (!loadResult.TryGetSuccess(out var loaded))
-        {
-            loadResult.TryGetFailure(out var loadFailure);
-            return WinRackResult.Fail(loadFailure.Code, loadFailure.Detail, loadFailure.Parameters);
-        }
-
-        var updatedIds = loaded.Settings.DismissedCheckupRuleIds
-            .Where(existing => !string.Equals(existing, matchingRule.RuleId, StringComparison.OrdinalIgnoreCase))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        if (dismissed)
-        {
-            updatedIds.Add(matchingRule.RuleId);
-        }
-
-        updatedIds.Sort(StringComparer.OrdinalIgnoreCase);
-
-        var updatedSettings = loaded.Settings with
-        {
-            DismissedCheckupRuleIds = updatedIds,
-        };
-
-        var saveResult = await _settingsStore.SaveAsync(
-            updatedSettings,
-            recordSnapshot: true,
-            sourceSummary: dismissed
-                ? $"Dismiss checkup baseline rule {matchingRule.RuleId}"
-                : $"Restore checkup baseline rule {matchingRule.RuleId}",
+        var saveResult = await _settingsStore.SetCheckupRuleDismissedAsync(
+            matchingRule.RuleId,
+            dismissed,
             cancellationToken).ConfigureAwait(false);
 
         if (saveResult.TryGetFailure(out var saveFailure))
@@ -267,7 +252,16 @@ public sealed class CheckupEngine : ICheckupEngine
         }
 
         var configResult = _configStore.ReadConfig();
-        ScoopConfigSnapshot? scoopConfig = configResult.TryGetSuccess(out var cfg) ? cfg : null;
+        ScoopConfigSnapshot? scoopConfig = null;
+        WinRackFailure? configFailure = null;
+        if (configResult.TryGetSuccess(out var cfg))
+        {
+            scoopConfig = cfg;
+        }
+        else if (configResult.TryGetFailure(out var readFailure))
+        {
+            configFailure = readFailure;
+        }
 
         IReadOnlyList<ScoopInstalledApp> installedApps = roots is not null
             ? _scanner.ScanInstalledApps(roots)
@@ -282,6 +276,7 @@ public sealed class CheckupEngine : ICheckupEngine
             scoopConfig,
             installedApps,
             buckets,
-            _pathProvider.DataRoot));
+            _pathProvider.DataRoot,
+            configFailure));
     }
 }

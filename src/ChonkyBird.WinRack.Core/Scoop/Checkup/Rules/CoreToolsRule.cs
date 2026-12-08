@@ -171,10 +171,21 @@ public sealed class CoreToolsRule : ICheckupRule
             return false;
         }
 
+        if (File.Exists(cacheDir))
+        {
+            errorDetail = "A regular file occupies the Scoop cache directory path.";
+            return false;
+        }
+
+        if (!Directory.Exists(cacheDir))
+        {
+            errorDetail = "Scoop cache directory does not exist yet (will be created on first download).";
+            return false;
+        }
+
         var probeFile = Path.Combine(cacheDir, $".winrack-probe-{Guid.NewGuid():N}.tmp");
         try
         {
-            Directory.CreateDirectory(cacheDir);
             using (var stream = new FileStream(
                 probeFile,
                 FileMode.CreateNew,

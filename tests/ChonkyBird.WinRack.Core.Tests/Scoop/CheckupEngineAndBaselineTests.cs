@@ -38,7 +38,7 @@ public sealed class CheckupEngineAndBaselineTests
         Assert.False(ScoopCommandBuilder.IsValidPackageSpec("bad spec"));
 
         Assert.True(ScoopCommandBuilder.BuildInstallArgs("main/7zip", global: true, skipHashCheck: true, architecture: "64bit").TryGetSuccess(out var installArgs));
-        Assert.Equal(["install", "main/7zip", "--global", "--skip", "--arch", "64bit"], installArgs);
+        Assert.Equal(["install", "main/7zip", "--global", "--skip-hash-check", "--arch", "64bit"], installArgs);
 
         Assert.True(ScoopCommandBuilder.BuildInstallArgs("git", architecture: "x99").TryGetFailure(out var archFail));
         Assert.Equal(WinRackErrorCode.ValidationFailed, archFail.Code);
@@ -223,10 +223,17 @@ public sealed class CheckupEngineAndBaselineTests
         var unholdRes = await adapter.SetHoldAsync("ripgrep", hold: false, global: true, options: options, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(unholdRes.IsSuccess);
 
-        var addBucketRes = await adapter.AddBucketAsync("extras", "https://github.com/ScoopInstaller/Extras", options: options, cancellationToken: TestContext.Current.CancellationToken);
+        var addBucketRes = await adapter.AddBucketAsync("extras", "https://github.com/ScoopInstaller/Extras?sig=signedtoken999", options: options, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(addBucketRes.IsSuccess);
         var rmBucketRes = await adapter.RemoveBucketAsync("extras", options: options, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(rmBucketRes.IsSuccess);
+
+        // Mutating verbs must still enforce write locking/auditing even when IsWriteOperation=false.
+        var forcedWriteInstall = await adapter.ExecuteAsync(
+            ["install", "main/ripgrep"],
+            options with { IsWriteOperation = false },
+            TestContext.Current.CancellationToken);
+        Assert.True(forcedWriteInstall.IsSuccess);
 
         var invalidInstall = await adapter.InstallAsync("bad package!", cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(invalidInstall.TryGetFailure(out var invalidInstallFail));
@@ -278,6 +285,36 @@ public sealed class CheckupEngineAndBaselineTests
         Assert.True(updateAllBlocked.TryGetFailure(out var allFail));
         Assert.Equal(WinRackErrorCode.SelfUpdateRequiresExternalShell, allFail.Code);
 
+        var dashAllBlocked = await selfGuardedAdapter.ExecuteAsync(["update", "--all"], cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(dashAllBlocked.TryGetFailure(out var dashAllFail));
+        Assert.Equal(WinRackErrorCode.SelfUpdateRequiresExternalShell, dashAllFail.Code);
+
+        var dashABlocked = await selfGuardedAdapter.ExecuteAsync(["update", "-a"], cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(dashABlocked.TryGetFailure(out var dashAFail));
+        Assert.Equal(WinRackErrorCode.SelfUpdateRequiresExternalShell, dashAFail.Code);
+
+        // Verify caller cannot spoof SCOOP env override to escape or redirect resolved roots.
+        var otherRoot = Path.Combine(sandbox.RootDirectory, "other-scoop");
+        Directory.CreateDirectory(Path.Combine(otherRoot, "apps", "scoop", "current", "bin"));
+        await File.WriteAllTextAsync(
+            Path.Combine(otherRoot, "apps", "scoop", "current", "bin", "scoop.ps1"),
+            "param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Rest)\n[System.IO.File]::WriteAllText($env:WINRACK_TEST_CAPTURE, $env:SCOOP)\nexit 0\n",
+            TestContext.Current.CancellationToken);
+        var overrideBlocked = await selfGuardedAdapter.ExecuteAsync(
+            ["update", "main/winrack"],
+            new ScoopCommandExecutionOptions
+            {
+                Settings = new WinRackSettings { CustomScoopRoot = otherRoot },
+                AdditionalEnvironmentVariables = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["WINRACK_TEST_CAPTURE"] = argsCaptureFile,
+                    ["SCOOP"] = scoopUser,
+                },
+            },
+            TestContext.Current.CancellationToken);
+        Assert.True(overrideBlocked.IsSuccess);
+        Assert.Equal(otherRoot, (await File.ReadAllTextAsync(argsCaptureFile, TestContext.Current.CancellationToken)).Trim());
+
         // Verify cross-process Scoop lock contention returns LockBusy (via real OS lock file handle, no AsyncLocal stack pollution).
         await using (new FileStream(
             paths.GetLockFilePath(LockDomain.Scoop),
@@ -295,11 +332,12 @@ public sealed class CheckupEngineAndBaselineTests
             Assert.Equal(WinRackErrorCode.LockBusy, busyFail.Code);
         }
 
-        // Verify redacted audit entries were recorded.
+        // Verify redacted audit entries were recorded without leaking signed URL query parameters.
         var auditRead = await auditWriter.ReadMergedAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(auditRead.TryGetSuccess(out var auditEntries));
         Assert.Contains(auditEntries, e => e.Operation == "scoop.install" && e.Outcome == AuditOutcome.Success);
         Assert.Contains(auditEntries, e => e.Operation == "scoop.install" && e.Outcome == AuditOutcome.Failed);
+        Assert.DoesNotContain(auditEntries, e => (e.Target ?? string.Empty).Contains("signedtoken999", StringComparison.OrdinalIgnoreCase));
 
         watcher.Stop();
     }
@@ -337,17 +375,20 @@ public sealed class CheckupEngineAndBaselineTests
         Assert.True(rootPathBlock.TryGetFailure(out var rootPathFail));
         Assert.Equal(WinRackErrorCode.ValidationFailed, rootPathFail.Code);
 
-        // Write UTF-8 BOM config with unrelated keys.
+        // Write UTF-8 BOM config with unrelated keys including case-distinct pairs.
         var originalJson = """
             {
               "last_update": "2026-12-01T00:00:00Z",
               "scoop_repo": "https://github.com/ScoopInstaller/Scoop",
               "proxy": "127.0.0.1:7890",
+              "VendorKey": 1,
+              "vendorkey": 2,
               "aria2-split": 2,
             }
             """;
         var bom = new byte[] { 0xEF, 0xBB, 0xBF };
-        await File.WriteAllBytesAsync(configPath, [.. bom, .. Encoding.UTF8.GetBytes(originalJson)], TestContext.Current.CancellationToken);
+        var originalBomBytes = (byte[])[.. bom, .. Encoding.UTF8.GetBytes(originalJson)];
+        await File.WriteAllBytesAsync(configPath, originalBomBytes, TestContext.Current.CancellationToken);
 
         var baselineRes = await store.ApplyAria2BaselineAsync(TestContext.Current.CancellationToken);
         Assert.True(baselineRes.TryGetSuccess(out var baselineCfg));
@@ -367,20 +408,42 @@ public sealed class CheckupEngineAndBaselineTests
         Assert.True(extractCfg.UseLessMsi);
         Assert.False(extractCfg.UseExternal7Zip);
 
-        // Confirm unrelated upstream fields survived intact on disk.
+        // Confirm unrelated upstream fields and case-distinct keys survived intact on disk.
         var updatedRaw = await File.ReadAllTextAsync(configPath, TestContext.Current.CancellationToken);
         Assert.Contains("last_update", updatedRaw, StringComparison.Ordinal);
         Assert.Contains("scoop_repo", updatedRaw, StringComparison.Ordinal);
+        Assert.Contains("\"VendorKey\": 1", updatedRaw, StringComparison.Ordinal);
+        Assert.Contains("\"vendorkey\": 2", updatedRaw, StringComparison.Ordinal);
 
-        // Verify ChangeJournal snapshot rollback restores previous config.json cleanly.
+        // Reject serialized config updates exceeding 1 MiB MaxConfigBytes limit.
+        var oversizedRes = await store.UpdateValuesAsync(
+            new Dictionary<string, ScoopConfigValue> { ["huge"] = ScoopConfigValue.FromString(new string('x', 1024 * 1024 + 64)) },
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(oversizedRes.TryGetFailure(out var oversizedFail));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, oversizedFail.Code);
+
+        // Verify FileChangeJournal rollback acquires LockDomain.Scoop for Scoop config snapshots.
         var snapsRes = await changeJournal.ListSnapshotsAsync(TestContext.Current.CancellationToken);
         Assert.True(snapsRes.TryGetSuccess(out var snaps));
         Assert.Equal(2, snaps.Count);
-        var rollbackRes = await changeJournal.RollbackAsync(snaps[0].SnapshotId, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.True(rollbackRes.IsSuccess);
-        var afterRollback = store.ReadConfig();
-        Assert.True(afterRollback.TryGetSuccess(out var rolledBackCfg));
-        Assert.Null(rolledBackCfg.UseLessMsi);
+
+        var shortJournal = new FileChangeJournal(
+            paths,
+            AtomicFileWriter.Default,
+            sandbox.TimeProvider,
+            lockManager: new ShortTimeoutLockManager(lockManager, TimeSpan.FromMilliseconds(50)));
+        await using (new FileStream(paths.GetLockFilePath(LockDomain.Scoop), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read))
+        {
+            var busyRollback = await shortJournal.RollbackAsync(snaps[0].SnapshotId, cancellationToken: TestContext.Current.CancellationToken);
+            Assert.True(busyRollback.TryGetFailure(out var busyRbFail));
+            Assert.Equal(WinRackErrorCode.LockBusy, busyRbFail.Code);
+        }
+
+        // Verify multi-step ChangeJournal rollback restores original UTF-8 BOM bytes matching PreviousHash cleanly (even on retry).
+        Assert.True((await changeJournal.RollbackAsync(snaps[0].SnapshotId, cancellationToken: TestContext.Current.CancellationToken)).IsSuccess);
+        Assert.True((await changeJournal.RollbackAsync(snaps[1].SnapshotId, cancellationToken: TestContext.Current.CancellationToken)).IsSuccess);
+        Assert.Equal(originalBomBytes, await File.ReadAllBytesAsync(configPath, TestContext.Current.CancellationToken));
+        Assert.True((await changeJournal.RollbackAsync(snaps[1].SnapshotId, cancellationToken: TestContext.Current.CancellationToken)).IsSuccess);
 
         // Malformed JSON triggers ConfigCorrupted without overwriting user file.
         await File.WriteAllTextAsync(configPath, "{not valid json", TestContext.Current.CancellationToken);
@@ -517,8 +580,14 @@ public sealed class CheckupEngineAndBaselineTests
         var psItem = Assert.Single(report1.Items, i => i.RuleId == PowerShellVersionRule.CanonicalRuleId);
         Assert.Equal(CheckupSeverity.Pass, psItem.Severity);
 
-        // Dismiss baseline.aria2 and verify report marks it Dismissed.
+        var placement = new WindowPlacementRecord(120, 80, 1280, 720, false);
+        Assert.True((await settingsStore.SaveWindowPlacementAsync(placement, TestContext.Current.CancellationToken)).IsSuccess);
+
+        // Dismiss baseline.aria2 and verify report marks it Dismissed while preserving WindowPlacement.
         Assert.True((await engine.SetRuleDismissedAsync(BaselineAria2Rule.CanonicalRuleId, true, TestContext.Current.CancellationToken)).IsSuccess);
+        var loadedAfterDismiss = await settingsStore.LoadAsync(TestContext.Current.CancellationToken);
+        Assert.True(loadedAfterDismiss.TryGetSuccess(out var settingsAfterDismiss));
+        Assert.Equal(placement, settingsAfterDismiss.Settings.WindowPlacement);
         var reportDismissedRes = await engine.RunAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(reportDismissedRes.TryGetSuccess(out var reportDismissed));
         Assert.Equal(1, reportDismissed.DismissedCount);
@@ -548,6 +617,12 @@ public sealed class CheckupEngineAndBaselineTests
         }
 
         Directory.CreateDirectory(Path.Combine(scoopUser, "buckets", "extras", "bucket"));
+        var extrasGitDir = Path.Combine(scoopUser, "buckets", "extras", ".git");
+        Directory.CreateDirectory(extrasGitDir);
+        await File.WriteAllTextAsync(
+            Path.Combine(extrasGitDir, "config"),
+            "[remote \"origin\"]\n\turl = https://github.com/ScoopInstaller/Extras.git\n",
+            TestContext.Current.CancellationToken);
         Assert.True((await engine.SetRuleDismissedAsync(BaselineAria2Rule.CanonicalRuleId, false, TestContext.Current.CancellationToken)).IsSuccess);
 
         var finalReportRes = await engine.RunAsync(cancellationToken: TestContext.Current.CancellationToken);
@@ -684,14 +759,66 @@ public sealed class CheckupEngineAndBaselineTests
                     "extras",
                     Path.Combine(scoopUser, "buckets", "extras"),
                     Path.Combine(scoopUser, "buckets", "extras", "bucket"),
-                    null,
+                    "https://github.com/ScoopInstaller/Extras.git",
                     "dir:0:0",
                     0,
                     timeProvider.GetUtcNow(),
-                    IsGitRepository: false),
+                    IsGitRepository: true),
             ],
         };
         Assert.True((await extrasRule.ApplyFixAsync(extrasPresentContext, ct)).IsSuccess);
+
+        var customOriginExtrasContext = extrasPresentContext with
+        {
+            Buckets =
+            [
+                new ScoopBucketInfo(
+                    "extras",
+                    Path.Combine(scoopUser, "buckets", "extras"),
+                    Path.Combine(scoopUser, "buckets", "extras", "bucket"),
+                    "https://github.com/SomeoneElse/CustomExtras.git",
+                    "dir:0:0",
+                    0,
+                    timeProvider.GetUtcNow(),
+                    IsGitRepository: true),
+            ],
+        };
+        var mismatchEval = await extrasRule.EvaluateAsync(customOriginExtrasContext, ct);
+        Assert.Equal(CheckupSeverity.Warning, mismatchEval.Severity);
+        Assert.False(mismatchEval.CanAutoFix);
+        Assert.True((await extrasRule.ApplyFixAsync(customOriginExtrasContext, ct)).IsFailure);
+
+        // Corrupt Scoop config.json prevents BaselineAria2Rule / BaselineExtractToolsRule autofixes cleanly.
+        var corruptConfigContext = emptyContext with
+        {
+            Roots = new ScoopRootResolution(scoopUser, ScoopRootSource.EnvironmentVariable, true, null, false),
+            ScoopConfigLoadFailure = new WinRackFailure(WinRackErrorCode.ConfigCorrupted, "malformed config.json"),
+        };
+        var ariaCorruptEval = await new BaselineAria2Rule(workingExecutor, configStore).EvaluateAsync(corruptConfigContext, ct);
+        Assert.Equal(CheckupSeverity.Error, ariaCorruptEval.Severity);
+        Assert.False(ariaCorruptEval.CanAutoFix);
+        Assert.True((await new BaselineAria2Rule(workingExecutor, configStore).ApplyFixAsync(corruptConfigContext, ct)).IsFailure);
+        var extractCorruptEval = await new BaselineExtractToolsRule(workingExecutor, configStore).EvaluateAsync(corruptConfigContext, ct);
+        Assert.Equal(CheckupSeverity.Error, extractCorruptEval.Severity);
+        Assert.True((await new BaselineExtractToolsRule(workingExecutor, configStore).ApplyFixAsync(corruptConfigContext, ct)).IsFailure);
+
+        // CoreToolsRule does not create a missing cache directory on disk during read-only evaluation.
+        var noCacheRoot = Path.Combine(sandboxRoot, "no-cache-scoop");
+        Directory.CreateDirectory(noCacheRoot);
+        var noCacheEval = await new CoreToolsRule(_ => null).EvaluateAsync(
+            emptyContext with { Roots = new ScoopRootResolution(noCacheRoot, ScoopRootSource.CustomSetting, true, null, false) },
+            ct);
+        Assert.Equal(CheckupSeverity.Error, noCacheEval.Severity);
+        Assert.False(Directory.Exists(Path.Combine(noCacheRoot, "cache")));
+
+        // DiskHealthRule does not report Pass when global root probe fails.
+        var partialFailRule = new DiskHealthRule(root => root.StartsWith("D", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : new VolumeHealthSnapshot(root, "NTFS", DiskHealthRule.MinimumFreeSpaceBytes * 2));
+        var partialFailRes = await partialFailRule.EvaluateAsync(
+            emptyContext with { Roots = new ScoopRootResolution(scoopUser, ScoopRootSource.CustomSetting, true, @"D:\global-scoop", true) },
+            ct);
+        Assert.Equal(CheckupSeverity.Warning, partialFailRes.Severity);
 
         // Force BaselineExtrasBucketRule.ApplyFixAsync command failure (missing script -> ValidationFailed and exit!=0 -> GeneralError).
         var noScriptSettings = new WinRackSettings { CustomScoopRoot = Path.Combine(sandboxRoot, "missing-script-dir") };
@@ -757,6 +884,13 @@ public sealed class CheckupEngineAndBaselineTests
         Assert.True((await new BaselineLongPathsRule(deniedResponseHelper, journal, () => 0).ApplyFixAsync(longPathsContext, ct)).IsFailure);
         Assert.True((await new BaselineLongPathsRule(nullDetailHelper, null, () => 0).ApplyFixAsync(longPathsContext, ct)).IsFailure);
 
+        // Unsupported/unreadable HKLM value kind prevents autofix instead of treating state as missing.
+        var unreadableLongPaths = new BaselineLongPathsRule(failResultHelper, null, () => new HklmDwordReadResult(RegistryDwordReadStatus.UnsupportedOrUnreadable, null));
+        var unreadableEval = await unreadableLongPaths.EvaluateAsync(corruptConfigContext, ct);
+        Assert.Equal(CheckupSeverity.Warning, unreadableEval.Severity);
+        Assert.False(unreadableEval.CanAutoFix);
+        Assert.True((await unreadableLongPaths.ApplyFixAsync(corruptConfigContext, ct)).IsFailure);
+
         var hklmLongPaths = await new BaselineLongPathsRule(failResultHelper).EvaluateAsync(longPathsContext, ct);
         Assert.Equal(BaselineLongPathsRule.CanonicalRuleId, hklmLongPaths.RuleId);
         var hklmDevMode = await new BaselineDeveloperModeRule(failResultHelper).EvaluateAsync(longPathsContext, ct);
@@ -783,8 +917,38 @@ public sealed class CheckupEngineAndBaselineTests
         Assert.Equal(CheckupSeverity.Warning, (await oldPwshRule.EvaluateAsync(emptyContext, ct)).Severity);
         Assert.True((await oldPwshRule.ApplyFixAsync(emptyContext, ct)).IsFailure);
 
-        // CheckupEngine unknown rule handling.
+        // CheckupEngine unknown rule handling and external checkup failure notice surfacing.
         Assert.True((await engine.ApplyFixAsync("nonexistent.rule", ct)).IsFailure);
         Assert.True((await engine.SetRuleDismissedAsync("nonexistent.rule", true, ct)).IsFailure);
+
+        using var extSandbox = new IsolatedWinRackSandbox();
+        var extPaths = extSandbox.CreatePathProvider();
+        extPaths.EnsureDirectoriesExist();
+        var extResolver = new ScoopPathResolver(
+            k => string.Equals(k, "SCOOP", StringComparison.OrdinalIgnoreCase) ? scoopUser : null,
+            sandboxRoot,
+            sandboxRoot);
+        var extLocks = new FileCrossProcessLockManager(extPaths, ProcessRole.Gui, timeProvider);
+        var brokenExecAdapter = new ScoopPowerShellAdapter(
+            new ScoopPathResolver(
+                k => string.Equals(k, "SCOOP", StringComparison.OrdinalIgnoreCase) ? errRoot : null,
+                Path.Combine(sandboxRoot, "missing-prof"),
+                sandboxRoot),
+            new StubProcessRunner(_ => WinRackResult.Fail<ProcessExecutionResult>(WinRackErrorCode.ProcessTimeout, "probe timed out")),
+            extLocks);
+        var failingExtEngine = new CheckupEngine(
+            [new CoreToolsRule(_ => null)],
+            extResolver,
+            new ScoopScanner(extResolver, new CatalogIndexStore(extPaths, timeProvider: timeProvider), timeProvider),
+            configStore,
+            new WinRackSettingsStore(extPaths, extLocks, AtomicFileWriter.Default, null, timeProvider),
+            extPaths,
+            brokenExecAdapter,
+            timeProvider);
+        var extFailReport = await failingExtEngine.RunAsync(includeExternalScoopCheckup: true, cancellationToken: ct);
+        Assert.True(extFailReport.TryGetSuccess(out var extReportVal));
+        var extNotice = Assert.Single(extReportVal.ExternalCheckupNotices);
+        Assert.Equal(CheckupSeverity.Warning, extNotice.Severity);
+        Assert.Contains("ProcessTimeout", extNotice.Message, StringComparison.Ordinal);
     }
 }

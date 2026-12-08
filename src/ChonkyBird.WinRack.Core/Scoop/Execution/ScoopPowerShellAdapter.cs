@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
@@ -84,6 +85,22 @@ public interface IScoopCommandExecutor
 public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
 {
     private static readonly TimeSpan WatcherPostWriteDrainDelay = TimeSpan.FromMilliseconds(75);
+    private static readonly FrozenSet<string> ReadOnlyTopLevelVerbs = FrozenSet.ToFrozenSet(
+        [
+            "checkup",
+            "status",
+            "list",
+            "which",
+            "cat",
+            "info",
+            "search",
+            "help",
+            "-v",
+            "--version",
+            "-h",
+            "--help",
+        ],
+        StringComparer.OrdinalIgnoreCase);
 
     private readonly IScoopPathResolver _pathResolver;
     private readonly IProcessRunner _processRunner;
@@ -146,6 +163,7 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
         }
 
         var effectiveOptions = options ?? new ScoopCommandExecutionOptions();
+        var isWriteOperation = effectiveOptions.IsWriteOperation || !IsKnownReadOnlyCommand(scoopArguments);
 
         var rootResult = _pathResolver.Resolve(effectiveOptions.Settings);
         if (!rootResult.TryGetSuccess(out var roots))
@@ -157,7 +175,8 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
                 rootFailure.Parameters);
         }
 
-        if (IsSelfUpdateBlocked(scoopArguments, roots, _currentExecutablePath))
+        var env = BuildChildEnvironment(roots, _pathResolver.GetScoopConfigFilePath(), effectiveOptions.AdditionalEnvironmentVariables);
+        if (IsSelfUpdateBlocked(scoopArguments, roots, env, _currentExecutablePath))
         {
             return WinRackResult.Fail<ScoopCommandExecutionResult>(
                 WinRackErrorCode.SelfUpdateRequiresExternalShell,
@@ -191,7 +210,7 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
         }
 
         ICrossProcessLockLease? lease = null;
-        if (effectiveOptions.IsWriteOperation)
+        if (isWriteOperation)
         {
             var lockResult = await _lockManager.AcquireAsync(
                 LockDomain.Scoop,
@@ -208,13 +227,12 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
         }
 
         await using var leaseScope = lease;
-        using var suppressionScope = effectiveOptions.IsWriteOperation
+        using var suppressionScope = isWriteOperation
             ? _fileWatcher?.EnterWriteSuppression()
             : null;
 
-        var env = BuildChildEnvironment(roots, effectiveOptions.AdditionalEnvironmentVariables);
         var effectiveTimeout = effectiveOptions.Timeout ??
-            (effectiveOptions.IsWriteOperation ? null : ProcessExecutionRequest.DefaultShortProbeTimeout);
+            (isWriteOperation ? null : ProcessExecutionRequest.DefaultShortProbeTimeout);
 
         var runResult = await _processRunner.RunAsync(
             new ProcessExecutionRequest
@@ -233,9 +251,9 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
         if (!runResult.TryGetSuccess(out var processResult))
         {
             runResult.TryGetFailure(out var runFailure);
-            await RecordAuditBestEffortAsync(effectiveOptions.IsWriteOperation, scoopArguments, AuditOutcome.Failed, runFailure.Code, runFailure.Detail)
+            await RecordAuditBestEffortAsync(isWriteOperation, scoopArguments, AuditOutcome.Failed, runFailure.Code, runFailure.Detail)
                 .ConfigureAwait(false);
-            await DrainWatcherNotificationsIfActiveAsync(suppressionScope, cancellationToken).ConfigureAwait(false);
+            await DrainWatcherNotificationsIfActiveAsync(suppressionScope).ConfigureAwait(false);
             return WinRackResult.Fail<ScoopCommandExecutionResult>(
                 runFailure.Code,
                 runFailure.Detail,
@@ -250,22 +268,23 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
             processResult.OutputTruncated);
 
         await RecordAuditBestEffortAsync(
-            effectiveOptions.IsWriteOperation,
+            isWriteOperation,
             scoopArguments,
             commandResult.ExitCode == 0 ? AuditOutcome.Success : AuditOutcome.Failed,
             commandResult.ExitCode == 0 ? WinRackErrorCode.None : WinRackErrorCode.GeneralError,
             commandResult.ExitCode == 0 ? null : $"ExitCode={commandResult.ExitCode}").ConfigureAwait(false);
 
-        await DrainWatcherNotificationsIfActiveAsync(suppressionScope, cancellationToken).ConfigureAwait(false);
+        await DrainWatcherNotificationsIfActiveAsync(suppressionScope).ConfigureAwait(false);
         return WinRackResult.Ok(commandResult);
     }
 
-    private async Task DrainWatcherNotificationsIfActiveAsync(IDisposable? suppressionScope, CancellationToken cancellationToken)
+    private async Task DrainWatcherNotificationsIfActiveAsync(IDisposable? suppressionScope)
     {
         if (suppressionScope is not null && _fileWatcher is { IsWatching: true })
         {
-            // Drain late OS ReadDirectoryChangesW completions emitted right as PowerShell closes handles on exit.
-            await Task.Delay(WatcherPostWriteDrainDelay, cancellationToken).ConfigureAwait(false);
+            // Drain late OS ReadDirectoryChangesW completions unconditionally so caller cancellation
+            // never turns a completed or structured-cancelled result into an unexpected exception.
+            await Task.Delay(WatcherPostWriteDrainDelay).ConfigureAwait(false);
         }
     }
 
@@ -411,11 +430,52 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
         return WinRackResult.Ok(completed);
     }
 
+    private static bool IsKnownReadOnlyCommand(IReadOnlyList<string> scoopArguments)
+    {
+        if (scoopArguments.Count == 0)
+        {
+            return false;
+        }
+
+        var verb = scoopArguments[0];
+        if (ReadOnlyTopLevelVerbs.Contains(verb))
+        {
+            return true;
+        }
+
+        return string.Equals(verb, "bucket", StringComparison.OrdinalIgnoreCase) &&
+               scoopArguments.Count >= 2 &&
+               string.Equals(scoopArguments[1], "list", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static Dictionary<string, string?> BuildChildEnvironment(
         ScoopRootResolution roots,
+        string resolvedConfigFilePath,
         IReadOnlyDictionary<string, string?>? overrides)
     {
         var env = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+
+        if (LocalPathGuard.TryNormalizeLocalPath(resolvedConfigFilePath, out var safeConfigPath))
+        {
+            // Keep child native Scoop aligned with ScoopConfigStore regardless of late registry XDG changes.
+            var xdgCandidate = Path.GetDirectoryName(Path.GetDirectoryName(safeConfigPath));
+            env["XDG_CONFIG_HOME"] = string.IsNullOrWhiteSpace(xdgCandidate) ? null : xdgCandidate;
+        }
+
+        if (overrides is not null)
+        {
+            foreach (var pair in overrides)
+            {
+                if (string.Equals(pair.Key, "SCOOP", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(pair.Key, "SCOOP_GLOBAL", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                env[pair.Key] = pair.Value;
+            }
+        }
+
         if (!string.IsNullOrWhiteSpace(roots.UserRoot))
         {
             env["SCOOP"] = roots.UserRoot;
@@ -426,20 +486,13 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
             env["SCOOP_GLOBAL"] = roots.GlobalRoot;
         }
 
-        if (overrides is not null)
-        {
-            foreach (var pair in overrides)
-            {
-                env[pair.Key] = pair.Value;
-            }
-        }
-
         return env;
     }
 
     private static bool IsSelfUpdateBlocked(
         IReadOnlyList<string> scoopArguments,
         ScoopRootResolution roots,
+        Dictionary<string, string?> effectiveEnv,
         string? currentExecutablePath)
     {
         if (!TargetsWinRackSelfUpdate(scoopArguments) ||
@@ -448,8 +501,13 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
             return false;
         }
 
+        effectiveEnv.TryGetValue("SCOOP", out var envScoop);
+        effectiveEnv.TryGetValue("SCOOP_GLOBAL", out var envGlobal);
+
         return IsUnderManagedWinRackDir(safeCurrentExe, roots.UserRoot) ||
-               IsUnderManagedWinRackDir(safeCurrentExe, roots.GlobalRoot);
+               IsUnderManagedWinRackDir(safeCurrentExe, roots.GlobalRoot) ||
+               IsUnderManagedWinRackDir(safeCurrentExe, envScoop) ||
+               IsUnderManagedWinRackDir(safeCurrentExe, envGlobal);
     }
 
     private static bool TargetsWinRackSelfUpdate(IReadOnlyList<string> scoopArguments)
@@ -463,14 +521,21 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
         for (var i = 1; i < scoopArguments.Count; i++)
         {
             var token = scoopArguments[i];
-            if (string.IsNullOrWhiteSpace(token) || token.StartsWith('-'))
+            if (string.IsNullOrWhiteSpace(token))
             {
                 continue;
             }
 
-            if (string.Equals(token, "*", StringComparison.Ordinal))
+            if (string.Equals(token, "*", StringComparison.Ordinal) ||
+                string.Equals(token, "--all", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(token, "-a", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
+            }
+
+            if (token.StartsWith('-'))
+            {
+                continue;
             }
 
             var slashIndex = token.LastIndexOf('/');
@@ -495,6 +560,44 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
         return safeCurrentExe.StartsWith(winrackAppDir, StringComparison.OrdinalIgnoreCase);
     }
 
+    private static string BuildSanitizedAuditTarget(IReadOnlyList<string> scoopArguments)
+    {
+        if (scoopArguments.Count <= 1)
+        {
+            return scoopArguments[0];
+        }
+
+        var verb = scoopArguments[0];
+        if (string.Equals(verb, "bucket", StringComparison.OrdinalIgnoreCase) &&
+            scoopArguments.Count >= 3 &&
+            string.Equals(scoopArguments[1], "add", StringComparison.OrdinalIgnoreCase))
+        {
+            // Never log remote URLs (which may include signed tokens or credentials) for bucket add operations.
+            return SensitiveDataRedactor.Redact($"add {scoopArguments[2]}");
+        }
+
+        var sanitizedTokens = new string[scoopArguments.Count - 1];
+        for (var i = 1; i < scoopArguments.Count; i++)
+        {
+            var token = scoopArguments[i];
+            if (Uri.TryCreate(token, UriKind.Absolute, out var uri) && !uri.IsFile)
+            {
+                var builder = new UriBuilder(uri)
+                {
+                    UserName = string.Empty,
+                    Password = string.Empty,
+                    Query = string.Empty,
+                    Fragment = string.Empty,
+                };
+                token = builder.Uri.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped);
+            }
+
+            sanitizedTokens[i - 1] = token;
+        }
+
+        return SensitiveDataRedactor.Redact(string.Join(' ', sanitizedTokens));
+    }
+
     private async Task RecordAuditBestEffortAsync(
         bool isWriteOperation,
         IReadOnlyList<string> scoopArguments,
@@ -510,12 +613,12 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
         try
         {
             var verb = scoopArguments[0];
-            var rawTarget = scoopArguments.Count > 1 ? string.Join(' ', scoopArguments.Skip(1)) : verb;
+            var auditTarget = BuildSanitizedAuditTarget(scoopArguments);
             var entry = new AuditLogEntry(
                 _timeProvider.GetUtcNow(),
                 _lockManager.ProcessRole,
                 $"scoop.{verb}",
-                SensitiveDataRedactor.Redact(rawTarget),
+                auditTarget,
                 outcome,
                 errorCode,
                 detail is null ? null : SensitiveDataRedactor.Redact(detail));

@@ -59,7 +59,7 @@ public static partial class ScoopCommandBuilder
     /// </summary>
     /// <param name="packageSpec">Target package (<c>app</c> or <c>bucket/app</c>).</param>
     /// <param name="global">Whether to install in global scope (<c>--global</c>).</param>
-    /// <param name="skipHashCheck">Whether to pass <c>--skip</c>.</param>
+    /// <param name="skipHashCheck">Whether to pass <c>--skip-hash-check</c>.</param>
     /// <param name="architecture">Optional explicit Scoop architecture (<c>64bit</c>, <c>32bit</c>, <c>arm64</c>).</param>
     /// <returns>Discrete Scoop arguments or <see cref="WinRackErrorCode.ValidationFailed"/>.</returns>
     public static WinRackResult<IReadOnlyList<string>> BuildInstallArgs(
@@ -83,7 +83,7 @@ public static partial class ScoopCommandBuilder
 
         if (skipHashCheck)
         {
-            args.Add("--skip");
+            args.Add("--skip-hash-check");
         }
 
         if (!string.IsNullOrWhiteSpace(architecture))
