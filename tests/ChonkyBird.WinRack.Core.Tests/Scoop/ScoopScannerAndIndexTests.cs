@@ -1,0 +1,569 @@
+using System.Diagnostics;
+using System.Text;
+using ChonkyBird.WinRack.Core.Foundation.Errors;
+using ChonkyBird.WinRack.Core.Foundation.Paths;
+using ChonkyBird.WinRack.Core.Foundation.Persistence;
+using ChonkyBird.WinRack.Core.Scoop.Models;
+using ChonkyBird.WinRack.Core.Scoop.Paths;
+using ChonkyBird.WinRack.Core.Scoop.Scanner;
+using ChonkyBird.WinRack.Core.Tests.Infrastructure;
+using Xunit;
+
+namespace ChonkyBird.WinRack.Core.Tests.Scoop;
+
+public sealed class ScoopScannerAndIndexTests
+{
+    [Fact]
+    public void LocalPathGuardAndBoundedReadRejectUnsafeInputsAndOversizedFiles()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+
+        Assert.False(LocalPathGuard.IsSafeLocalPath(null));
+        Assert.False(LocalPathGuard.IsSafeLocalPath("   "));
+        Assert.False(LocalPathGuard.IsSafeLocalPath(@"\\server\share\scoop"));
+        Assert.False(LocalPathGuard.IsSafeLocalPath("//server/share/scoop"));
+        Assert.False(LocalPathGuard.IsSafeLocalPath(@"\\?\C:\scoop"));
+        Assert.False(LocalPathGuard.IsSafeLocalPath(@"\\.\pipe\test"));
+        Assert.False(LocalPathGuard.IsSafeLocalPath("relative\\scoop"));
+        Assert.False(LocalPathGuard.IsSafeLocalPath("C:relative"));
+        Assert.False(LocalPathGuard.IsSafeLocalPath("C:\\invalid\0path"));
+        Assert.False(LocalPathGuard.IsSafeLocalPath("C:\\" + new string('a', 32800)));
+
+        Assert.True(LocalPathGuard.TryNormalizeLocalPath($"  \"{sandbox.CustomHomeDirectory}\"  ", out var normalized));
+        Assert.Equal(Path.GetFullPath(sandbox.CustomHomeDirectory), normalized);
+
+        var testFile = Path.Combine(sandbox.RootDirectory, "bounded-sync.json");
+        File.WriteAllBytes(testFile, new byte[256]);
+
+        Assert.True(AtomicFileWriter.TryReadBoundedBytesShared(testFile, 256, out var okBytes));
+        Assert.Equal(256, okBytes.Length);
+
+        Assert.False(AtomicFileWriter.TryReadBoundedBytesShared(testFile, 128, out var oversizedBytes));
+        Assert.Empty(oversizedBytes);
+    }
+
+    [Fact]
+    public async Task AtomicFileWriterTryReadBoundedBytesSharedAsyncEnforcesCapAndReadsExactBytes()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var filePath = Path.Combine(sandbox.RootDirectory, "bounded-async.dat");
+        var payload = Encoding.UTF8.GetBytes("hello-scoop-catalog");
+        await File.WriteAllBytesAsync(filePath, payload, TestContext.Current.CancellationToken);
+
+        var (ok, readBytes) = await AtomicFileWriter.TryReadBoundedBytesSharedAsync(
+            filePath,
+            payload.Length,
+            TestContext.Current.CancellationToken);
+        Assert.True(ok);
+        Assert.Equal(payload, readBytes);
+
+        var (tooLarge, rejectedBytes) = await AtomicFileWriter.TryReadBoundedBytesSharedAsync(
+            filePath,
+            payload.Length - 1,
+            TestContext.Current.CancellationToken);
+        Assert.False(tooLarge);
+        Assert.Empty(rejectedBytes);
+    }
+
+    [Fact]
+    public void ScoopPathResolverFollowsFiveTiersAndBlocksInvalidCustomRoot()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var profileDir = sandbox.UserProfileDirectory;
+        var programDataDir = Path.Combine(sandbox.RootDirectory, "program-data");
+        var xdgConfigDir = Path.Combine(sandbox.RootDirectory, "xdg-config");
+
+        var tier1Root = Path.Combine(sandbox.RootDirectory, "tier1-custom");
+        var tier2Root = Path.Combine(sandbox.RootDirectory, "tier2-env");
+        var tier3Root = Path.Combine(sandbox.RootDirectory, "tier3-config");
+        var tier4Root = Path.Combine(sandbox.RootDirectory, "tier4-path");
+        var tier4Shims = Path.Combine(tier4Root, "shims");
+        var globalRoot = Path.Combine(sandbox.RootDirectory, "global-scoop");
+
+        Directory.CreateDirectory(Path.Combine(tier1Root, "apps", "scoop", "current"));
+        Directory.CreateDirectory(Path.Combine(tier2Root, "apps", "scoop", "current"));
+        Directory.CreateDirectory(tier4Shims);
+        File.WriteAllText(Path.Combine(tier4Shims, "scoop.cmd"), "@echo off");
+        Directory.CreateDirectory(Path.Combine(globalRoot, "apps"));
+
+        var scoopConfigFile = Path.Combine(xdgConfigDir, "scoop", "config.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(scoopConfigFile)!);
+        File.WriteAllText(scoopConfigFile, $$"""{"root_path":"{{tier3Root.Replace(@"\", @"\\")}}"}""");
+
+        var env = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["XDG_CONFIG_HOME"] = xdgConfigDir,
+            ["SCOOP"] = tier2Root,
+            ["SCOOP_GLOBAL"] = globalRoot,
+            ["PATH"] = tier4Shims,
+        };
+
+        var resolver = new ScoopPathResolver(
+            key => env.TryGetValue(key, out var val) ? val : null,
+            profileDir,
+            programDataDir);
+
+        Assert.Equal(scoopConfigFile, resolver.GetScoopConfigFilePath());
+
+        // Tier 1 valid custom root wins.
+        var customSettings = new WinRackSettings { CustomScoopRoot = tier1Root };
+        var r1 = resolver.Resolve(customSettings);
+        Assert.True(r1.TryGetSuccess(out var res1));
+        Assert.Equal(tier1Root, res1.UserRoot);
+        Assert.Equal(ScoopRootSource.CustomSetting, res1.UserRootSource);
+        Assert.True(res1.UserRootExists);
+        Assert.Equal(globalRoot, res1.GlobalRoot);
+        Assert.True(res1.GlobalRootExists);
+
+        // Tier 1 invalid custom root must block with ValidationFailed rather than falling back to SCOOP.
+        var brokenCustom = Path.Combine(sandbox.RootDirectory, "empty-custom");
+        Directory.CreateDirectory(brokenCustom);
+        var blocked = resolver.Resolve(new WinRackSettings { CustomScoopRoot = brokenCustom });
+        Assert.True(blocked.TryGetFailure(out var blockedFail));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, blockedFail.Code);
+
+        var uncBlocked = resolver.Resolve(new WinRackSettings { CustomScoopRoot = @"\\server\share\scoop" });
+        Assert.True(uncBlocked.IsFailure);
+
+        // Tier 2 SCOOP env.
+        var r2 = resolver.Resolve();
+        Assert.True(r2.TryGetSuccess(out var res2));
+        Assert.Equal(tier2Root, res2.UserRoot);
+        Assert.Equal(ScoopRootSource.EnvironmentVariable, res2.UserRootSource);
+
+        // Tier 3 config.json when SCOOP is UNC / invalid.
+        env["SCOOP"] = @"\\server\share\scoop";
+        var r3 = resolver.Resolve();
+        Assert.True(r3.TryGetSuccess(out var res3));
+        Assert.Equal(tier3Root, res3.UserRoot);
+        Assert.Equal(ScoopRootSource.ScoopConfigFile, res3.UserRootSource);
+        Assert.False(res3.UserRootExists);
+
+        // Tier 4 PATH shims inference when config.json points to relative path or is deleted.
+        File.WriteAllText(scoopConfigFile, """{"root_path":"relative-path"}""");
+        var r4 = resolver.Resolve();
+        Assert.True(r4.TryGetSuccess(out var res4));
+        Assert.Equal(tier4Root, res4.UserRoot);
+        Assert.Equal(ScoopRootSource.PathInference, res4.UserRootSource);
+
+        // Tier 5 default %USERPROFILE%\scoop.
+        env["PATH"] = @"\\server\share\shims";
+        env.Remove("SCOOP_GLOBAL");
+        var r5 = resolver.Resolve();
+        Assert.True(r5.TryGetSuccess(out var res5));
+        Assert.Equal(Path.Combine(profileDir, "scoop"), res5.UserRoot);
+        Assert.Equal(ScoopRootSource.DefaultUserProfile, res5.UserRootSource);
+        Assert.Equal(Path.Combine(programDataDir, "scoop"), res5.GlobalRoot);
+    }
+
+    [Fact]
+    public void ManifestReaderJunctionResolverAndVersionComparerCoverFormatsAndExecutables()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+
+        Assert.True(ScoopVersionComparer.Instance.Compare("1.0.10", "1.0.2") > 0);
+        Assert.True(ScoopVersionComparer.Instance.Compare("2.0.0", "2.0.0-rc.1") > 0);
+        Assert.True(ScoopVersionComparer.Instance.Compare("2026.01.02", "2026.01.01") > 0);
+        Assert.Equal(0, ScoopVersionComparer.Instance.Compare("01.2.3+build9", "1.2.3+build1"));
+        Assert.True(ScoopVersionComparer.Instance.Compare(null, "1.0.0") < 0);
+
+        // Real NTFS junction for current -> 2.4.1.
+        var appDir = Path.Combine(sandbox.RootDirectory, "apps", "demo");
+        var versionDir = Path.Combine(appDir, "2.4.1");
+        var currentDir = Path.Combine(appDir, "current");
+        Directory.CreateDirectory(Path.Combine(versionDir, "bin"));
+        CreateDirectoryJunction(currentDir, versionDir);
+
+        Assert.Equal("2.4.1", JunctionVersionResolver.ResolveCurrentVersion(appDir));
+
+        // Legacy + architecture shortcuts + traversal rejection.
+        var manifestPath = Path.Combine(currentDir, "manifest.json");
+        var appExe = Path.Combine(versionDir, "bin", "demo.exe");
+        var setupExe = Path.Combine(versionDir, "bin", "setup.exe");
+        var uninstallExe = Path.Combine(versionDir, "unins000.exe");
+        var fallbackExe = Path.Combine(versionDir, "extra.exe");
+        File.WriteAllText(appExe, string.Empty);
+        File.WriteAllText(setupExe, string.Empty);
+        File.WriteAllText(uninstallExe, string.Empty);
+        File.WriteAllText(fallbackExe, string.Empty);
+
+        File.WriteAllText(
+            manifestPath,
+            """
+            {
+              "version": "2.4.1",
+              "description": "Demo Scoop app",
+              "homepage": "https://example.org",
+              "license": { "identifier": "Apache-2.0" },
+              "architecture": {
+                "64bit": {
+                  "shortcuts": [
+                    ["..\\escaped.exe", "BadTraversal"],
+                    ["bin\\demo.exe", "Demo App", "--flag", "icon.ico"]
+                  ]
+                }
+              },
+              "bin": ["shim-only", ["bin\\setup.exe", "setup"], ["bin\\demo.exe", "demo"]],
+              "notes": ["Install note 1 for $app at $dir", "Version $version ($architecture)"]
+            }
+            """);
+
+        var parsed = ManifestReader.TryReadManifest(manifestPath, "64bit");
+        Assert.NotNull(parsed);
+        Assert.Equal("Apache-2.0", parsed.License);
+        Assert.Equal(2, parsed.Notes.Count);
+
+        var tier1Exe = ManifestReader.ResolvePrimaryExecutable(currentDir, parsed);
+        Assert.False(tier1Exe.IsAmbiguous);
+        Assert.Equal(Path.Combine(currentDir, "bin", "demo.exe"), tier1Exe.PrimaryExecutablePath);
+
+        // Tier 2 bin fallback skipping shims and setup/uninstall stubs when shortcuts removed.
+        var binOnlyManifest = parsed with { Shortcuts = [] };
+        var tier2Exe = ManifestReader.ResolvePrimaryExecutable(currentDir, binOnlyManifest);
+        Assert.False(tier2Exe.IsAmbiguous);
+        Assert.Equal(Path.Combine(currentDir, "bin", "demo.exe"), tier2Exe.PrimaryExecutablePath);
+
+        // Tier 3 multiple non-uninstall executables -> IsAmbiguous = true with sorted candidates (excluding unins/setup).
+        var scanOnlyManifest = parsed with { Shortcuts = [], BinEntries = [] };
+        var tier3Ambiguous = ManifestReader.ResolvePrimaryExecutable(currentDir, scanOnlyManifest);
+        Assert.True(tier3Ambiguous.IsAmbiguous);
+        Assert.Null(tier3Ambiguous.PrimaryExecutablePath);
+        Assert.Equal(2, tier3Ambiguous.CandidateRelativePaths.Count);
+        Assert.DoesNotContain(tier3Ambiguous.CandidateRelativePaths, p => p.Contains("unins", StringComparison.OrdinalIgnoreCase));
+
+        // Removing extra.exe collapses Tier 3 to single unambiguous match.
+        File.Delete(fallbackExe);
+        var tier3Unique = ManifestReader.ResolvePrimaryExecutable(currentDir, scanOnlyManifest);
+        Assert.False(tier3Unique.IsAmbiguous);
+        Assert.Equal(Path.Combine(currentDir, "bin", "demo.exe"), tier3Unique.PrimaryExecutablePath);
+
+        // Plain directory fallback + highest sibling fallback.
+        var plainAppDir = Path.Combine(sandbox.RootDirectory, "apps", "plain");
+        Directory.CreateDirectory(Path.Combine(plainAppDir, "current"));
+        File.WriteAllText(Path.Combine(plainAppDir, "current", "manifest.json"), """{"version":"3.1.0"}""");
+        Assert.Equal("3.1.0", JunctionVersionResolver.ResolveCurrentVersion(plainAppDir));
+
+        var unlinkedAppDir = Path.Combine(sandbox.RootDirectory, "apps", "unlinked");
+        Directory.CreateDirectory(Path.Combine(unlinkedAppDir, "1.2.0"));
+        Directory.CreateDirectory(Path.Combine(unlinkedAppDir, "1.10.0"));
+        Assert.Equal("1.10.0", JunctionVersionResolver.ResolveCurrentVersion(unlinkedAppDir));
+    }
+
+    [Fact]
+    public void BucketFingerprintResolverHandlesBranchesPackedRefsWorktreeDirtyAndLocalBuckets()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var sha1 = "0123456789abcdef0123456789abcdef01234567";
+        var sha2 = "fedcba9876543210fedcba9876543210fedcba98";
+
+        // 1. Standard .git dir with HEAD -> refs/heads/master + origin URL.
+        var mainBucket = Path.Combine(sandbox.RootDirectory, "buckets", "main");
+        Directory.CreateDirectory(Path.Combine(mainBucket, "bucket"));
+        var mainManifest = Path.Combine(mainBucket, "bucket", "git.json");
+        File.WriteAllText(mainManifest, """{"version":"2.47.1"}""");
+        File.SetLastWriteTimeUtc(mainManifest, new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc));
+
+        var mainGit = Path.Combine(mainBucket, ".git");
+        Directory.CreateDirectory(Path.Combine(mainGit, "refs", "heads"));
+        File.WriteAllText(Path.Combine(mainGit, "HEAD"), "ref: refs/heads/master\n");
+        File.WriteAllText(Path.Combine(mainGit, "refs", "heads", "master"), sha1 + "\n");
+        File.WriteAllText(Path.Combine(mainGit, "config"), "[remote \"origin\"]\n\turl = https://github.com/ScoopInstaller/Main\n");
+        var mainIndex = Path.Combine(mainGit, "index");
+        File.WriteAllBytes(mainIndex, [1, 2, 3]);
+        File.SetLastWriteTimeUtc(mainIndex, new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc));
+
+        var mainInfo = BucketFingerprintResolver.Resolve(mainBucket);
+        Assert.NotNull(mainInfo);
+        Assert.True(mainInfo.IsGitRepository);
+        Assert.Equal("https://github.com/ScoopInstaller/Main", mainInfo.OriginUrl);
+        Assert.Equal($"git:{sha1}", mainInfo.Fingerprint);
+        Assert.Equal(1, mainInfo.ManifestCount);
+
+        // Dirty manifest newer than .git/index -> dir:<count>:<ticks>.
+        File.SetLastWriteTimeUtc(mainManifest, new DateTime(2026, 12, 3, 10, 0, 0, DateTimeKind.Utc));
+        var dirtyInfo = BucketFingerprintResolver.Resolve(mainBucket);
+        Assert.NotNull(dirtyInfo);
+        Assert.StartsWith("dir:1:", dirtyInfo.Fingerprint, StringComparison.Ordinal);
+
+        // 2. Worktree .git file + commondir + packed-refs fallback.
+        var worktreeBucket = Path.Combine(sandbox.RootDirectory, "buckets", "extras");
+        var wtGitDir = Path.Combine(sandbox.RootDirectory, "git-wt", "extras-wt");
+        var commonGitDir = Path.Combine(sandbox.RootDirectory, "git-wt", "common");
+        Directory.CreateDirectory(Path.Combine(worktreeBucket, "bucket"));
+        Directory.CreateDirectory(wtGitDir);
+        Directory.CreateDirectory(commonGitDir);
+
+        var wtManifest = Path.Combine(worktreeBucket, "bucket", "pwsh.json");
+        File.WriteAllText(wtManifest, """{"version":"7.5.0"}""");
+        File.SetLastWriteTimeUtc(wtManifest, new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc));
+
+        File.WriteAllText(Path.Combine(worktreeBucket, ".git"), $"gitdir: {wtGitDir}\n");
+        File.WriteAllText(Path.Combine(wtGitDir, "commondir"), "../common\n");
+        File.WriteAllText(Path.Combine(wtGitDir, "HEAD"), "ref: refs/heads/main\n");
+        var wtIndex = Path.Combine(wtGitDir, "index");
+        File.WriteAllBytes(wtIndex, [1]);
+        File.SetLastWriteTimeUtc(wtIndex, new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc));
+
+        File.WriteAllText(Path.Combine(commonGitDir, "config"), "[remote \"origin\"]\n\turl = https://github.com/ScoopInstaller/Extras\n");
+        File.WriteAllText(Path.Combine(commonGitDir, "packed-refs"), $"# comment\n{sha2} refs/heads/main\n^0000000000000000000000000000000000000000\n");
+
+        var wtInfo = BucketFingerprintResolver.Resolve(worktreeBucket);
+        Assert.NotNull(wtInfo);
+        Assert.Equal($"git:{sha2}", wtInfo.Fingerprint);
+        Assert.Equal("https://github.com/ScoopInstaller/Extras", wtInfo.OriginUrl);
+
+        // 3. Detached HEAD & non-Git local bucket.
+        File.WriteAllText(Path.Combine(wtGitDir, "HEAD"), sha1);
+        var detachedInfo = BucketFingerprintResolver.Resolve(worktreeBucket);
+        Assert.Equal($"git:{sha1}", detachedInfo?.Fingerprint);
+
+        var localBucket = Path.Combine(sandbox.RootDirectory, "buckets", "local");
+        Directory.CreateDirectory(localBucket);
+        File.WriteAllText(Path.Combine(localBucket, "mytool.json"), """{"version":"1.0"}""");
+        var localInfo = BucketFingerprintResolver.Resolve(localBucket);
+        Assert.NotNull(localInfo);
+        Assert.False(localInfo.IsGitRepository);
+        Assert.StartsWith("dir:1:", localInfo.Fingerprint, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CatalogIndexStoreSupportsIncrementalRefreshCorruptionRebuildAnd5000ManifestSearchUnder50Ms()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider(allowCustomHome: true);
+        paths.EnsureDirectoriesExist();
+
+        var store = new CatalogIndexStore(paths, timeProvider: sandbox.TimeProvider);
+        var bucketA = Path.Combine(sandbox.RootDirectory, "buckets", "alpha");
+        var bucketB = Path.Combine(sandbox.RootDirectory, "buckets", "beta");
+        Directory.CreateDirectory(Path.Combine(bucketA, "bucket"));
+        Directory.CreateDirectory(Path.Combine(bucketB, "bucket"));
+
+        await File.WriteAllTextAsync(
+            Path.Combine(bucketA, "bucket", "curl.json"),
+            """{"version":"8.10.0","description":"Transfer data from servers","homepage":"https://curl.se","license":"curl"}""",
+            TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(bucketB, "bucket", "vscode.json"),
+            """{"version":"1.95.0","description":"Code editor","shortcuts":[["Code.exe","VS Code"]],"architecture":{"64bit":{}}}""",
+            TestContext.Current.CancellationToken);
+
+        var live1 = new[]
+        {
+            BucketFingerprintResolver.Resolve(bucketA)!,
+            BucketFingerprintResolver.Resolve(bucketB)!,
+        };
+
+        var snap1 = await store.BuildOrRefreshAsync(live1, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.False(snap1.WasRebuiltFromCorruption);
+        Assert.Equal(2, snap1.Entries.Count);
+        Assert.True(File.Exists(paths.CatalogIndexFilePath));
+
+        var lookup = CatalogIndexStore.BuildLookupMap(snap1);
+        Assert.True(lookup["beta/vscode"].HasShortcuts);
+
+        // Modify index magic/CRC byte -> TryLoad detects corruption and deletes file; rebuild recovers cleanly.
+        var rawIndex = await File.ReadAllBytesAsync(paths.CatalogIndexFilePath, TestContext.Current.CancellationToken);
+        rawIndex[^1] ^= 0xFF;
+        await File.WriteAllBytesAsync(paths.CatalogIndexFilePath, rawIndex, TestContext.Current.CancellationToken);
+
+        Assert.False(store.TryLoad(out var corruptSnap, out var wasCorrupted));
+        Assert.Null(corruptSnap);
+        Assert.True(wasCorrupted);
+        Assert.False(File.Exists(paths.CatalogIndexFilePath));
+
+        var snapRebuilt = await store.BuildOrRefreshAsync(live1, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.False(snapRebuilt.WasRebuiltFromCorruption);
+        Assert.Equal(2, snapRebuilt.Entries.Count);
+
+        // Corrupt again without prior TryLoad so BuildOrRefreshAsync performs self-healing rebuild.
+        await File.WriteAllBytesAsync(paths.CatalogIndexFilePath, Encoding.UTF8.GetBytes("BAD1_DATA"), TestContext.Current.CancellationToken);
+        var snapSelfHealed = await store.BuildOrRefreshAsync(live1, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(snapSelfHealed.WasRebuiltFromCorruption);
+        Assert.Equal(2, snapSelfHealed.Entries.Count);
+
+        // Reload clean index with unchanged fingerprints -> reuses cached snapshot without error.
+        Assert.True(store.TryLoad(out var validReloaded, out var corruptedFlag));
+        Assert.False(corruptedFlag);
+        Assert.NotNull(validReloaded);
+        var cachedReuse = await store.BuildOrRefreshAsync(live1, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(2, cachedReuse.Entries.Count);
+
+        // Incremental refresh removing bucketB and changing bucketA.
+        await File.WriteAllTextAsync(
+            Path.Combine(bucketA, "bucket", "jq.json"),
+            """{"version":"1.7.1","description":"JSON processor"}""",
+            TestContext.Current.CancellationToken);
+        var live2 = new[] { BucketFingerprintResolver.Resolve(bucketA)! };
+        var snap2 = await store.BuildOrRefreshAsync(live2, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(2, snap2.Entries.Count);
+        Assert.DoesNotContain(snap2.Entries, e => string.Equals(e.PackageName, "vscode", StringComparison.OrdinalIgnoreCase));
+
+        // 5,000-manifest catalog search benchmark (< 50 ms budget) + ranking / filter checks.
+        var benchEntries = new List<ScoopCatalogEntry>(5000);
+        for (var i = 0; i < 5000; i++)
+        {
+            benchEntries.Add(new ScoopCatalogEntry(
+                BucketName: i % 5 == 0 ? "extras" : "main",
+                PackageName: $"pkg-{i:D4}",
+                Version: "1.0.0",
+                Description: $"Sample catalog description number {i}",
+                Homepage: "https://example.org",
+                License: "MIT",
+                Architecture: "64bit",
+                HasShortcuts: i % 10 == 0));
+        }
+
+        var benchSnapshot = new ScoopCatalogSnapshot(sandbox.TimeProvider.GetUtcNow(), [], benchEntries, WasRebuiltFromCorruption: false);
+        var startTicks = Stopwatch.GetTimestamp();
+        var matches = CatalogIndexStore.Search(benchSnapshot, "pkg-424", limit: 25);
+        var elapsedMs = Stopwatch.GetElapsedTime(startTicks).TotalMilliseconds;
+
+        Assert.NotEmpty(matches);
+        Assert.Equal("pkg-4240", matches[0].PackageName);
+        Assert.True(elapsedMs < 50.0, $"Expected 5,000-manifest catalog search < 50 ms, but measured {elapsedMs:F2} ms.");
+
+        Assert.Equal(10, CatalogIndexStore.Search(benchSnapshot, null, bucketFilter: "extras", limit: 10).Count);
+        Assert.Equal("pkg-0042", CatalogIndexStore.Search(benchSnapshot, "pkg-0042")[0].PackageName);
+        Assert.NotEmpty(CatalogIndexStore.Search(benchSnapshot, "number 4240"));
+    }
+
+    [Fact]
+    public async Task ScoopScannerWorkspaceStoreAndFileWatcherCoordinateCleanly()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider(allowCustomHome: true);
+        paths.EnsureDirectoriesExist();
+
+        var scoopUser = Path.Combine(sandbox.RootDirectory, "scoop-user");
+        var scoopGlobal = Path.Combine(sandbox.RootDirectory, "scoop-global");
+
+        // User installed valid app + broken app.
+        var okVerDir = Path.Combine(scoopUser, "apps", "ripgrep", "14.1.0");
+        var okCurrent = Path.Combine(scoopUser, "apps", "ripgrep", "current");
+        Directory.CreateDirectory(okVerDir);
+        var scoopSelfDir = Path.Combine(scoopUser, "apps", "scoop", "current");
+        Directory.CreateDirectory(scoopSelfDir);
+        await File.WriteAllTextAsync(
+            Path.Combine(scoopSelfDir, "manifest.json"),
+            """{"version":"0.6.0","description":"A command-line installer for Windows"}""",
+            TestContext.Current.CancellationToken);
+        Directory.CreateDirectory(Path.Combine(scoopUser, "apps", "broken-app"));
+        CreateDirectoryJunction(okCurrent, okVerDir);
+
+        await File.WriteAllTextAsync(Path.Combine(okVerDir, "rg.exe"), string.Empty, TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(okVerDir, "manifest.json"),
+            """{"version":"14.1.0","description":"Fast search","bin":"rg.exe"}""",
+            TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(okVerDir, "install.json"),
+            """{"bucket":"main","architecture":"64bit"}""",
+            TestContext.Current.CancellationToken);
+
+        // Global installed app.
+        var globalVer = Path.Combine(scoopGlobal, "apps", "7zip", "24.08");
+        var globalCurrent = Path.Combine(scoopGlobal, "apps", "7zip", "current");
+        Directory.CreateDirectory(globalVer);
+        CreateDirectoryJunction(globalCurrent, globalVer);
+        await File.WriteAllTextAsync(Path.Combine(globalVer, "7z.exe"), string.Empty, TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(globalVer, "manifest.json"),
+            """{"version":"24.08","description":"Archiver","bin":"7z.exe"}""",
+            TestContext.Current.CancellationToken);
+
+        // Bucket manifest.
+        var bucketDir = Path.Combine(scoopUser, "buckets", "main", "bucket");
+        Directory.CreateDirectory(bucketDir);
+        await File.WriteAllTextAsync(
+            Path.Combine(bucketDir, "ripgrep.json"),
+            """{"version":"14.1.0","description":"Fast search"}""",
+            TestContext.Current.CancellationToken);
+
+        var env = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SCOOP"] = scoopUser,
+            ["SCOOP_GLOBAL"] = scoopGlobal,
+        };
+        var pathResolver = new ScoopPathResolver(
+            k => env.TryGetValue(k, out var v) ? v : null,
+            sandbox.UserProfileDirectory,
+            sandbox.RootDirectory);
+        var catalogStore = new CatalogIndexStore(paths, timeProvider: sandbox.TimeProvider);
+        var scanner = new ScoopScanner(pathResolver, catalogStore, timeProvider: sandbox.TimeProvider);
+        var store = new ScoopWorkspaceStore(scanner);
+
+        Assert.Empty(store.SearchCatalog("ripgrep"));
+
+        ScoopWorkspaceSnapshot? notified = null;
+        store.WorkspaceUpdated += (_, snap) => notified = snap;
+
+        var snapshot = await store.RefreshAsync(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Same(snapshot, notified);
+        Assert.Null(snapshot.RootResolutionFailure);
+        Assert.Equal(4, snapshot.InstalledApps.Count); // broken-app, ripgrep, scoop (User), 7zip (Global)
+        Assert.Contains(snapshot.InstalledApps, a => a.Name == "scoop" && a.Scope == ScoopScope.User && !a.IsBroken);
+        Assert.Contains(snapshot.InstalledApps, a => a.Name == "ripgrep" && a.Scope == ScoopScope.User && !a.IsBroken && a.Bucket == "main");
+        Assert.Contains(snapshot.InstalledApps, a => a.Name == "broken-app" && a.IsBroken);
+        Assert.Contains(snapshot.InstalledApps, a => a.Name == "7zip" && a.Scope == ScoopScope.Global && !a.IsBroken);
+
+        var found = store.SearchCatalog("ripgrep");
+        Assert.Single(found);
+
+        // Blocking customScoopRoot returns RootResolutionFailure cleanly.
+        var failedSnap = await store.RefreshAsync(
+            new WinRackSettings { CustomScoopRoot = Path.Combine(sandbox.RootDirectory, "missing") },
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Null(failedSnap.Roots);
+        Assert.NotNull(failedSnap.RootResolutionFailure);
+        Assert.Equal(WinRackErrorCode.ValidationFailed, failedSnap.RootResolutionFailure.Value.Code);
+
+        // ScoopFileWatcher: suppression blocks internal write; external write triggers event after settle.
+        using var watcher = new ScoopFileWatcher(TimeSpan.FromMilliseconds(50), sandbox.TimeProvider);
+        Assert.False(watcher.IsWatching);
+
+        var changeTcs = new TaskCompletionSource<ScoopExternalChangeEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        watcher.ExternalChangeDetected += (_, args) => changeTcs.TrySetResult(args);
+
+        watcher.Start(scoopUser);
+        Assert.True(watcher.IsWatching);
+
+        using (watcher.EnterWriteSuppression())
+        {
+            await File.WriteAllTextAsync(Path.Combine(scoopUser, "internal.tmp"), "suppressed", TestContext.Current.CancellationToken);
+            await Task.Delay(120, TestContext.Current.CancellationToken);
+        }
+
+        Assert.False(changeTcs.Task.IsCompleted);
+
+        var externalFile = Path.Combine(scoopUser, "external-trigger.txt");
+        await File.WriteAllTextAsync(externalFile, "external", TestContext.Current.CancellationToken);
+
+        var completedTask = await Task.WhenAny(
+            changeTcs.Task,
+            Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        Assert.Same(changeTcs.Task, completedTask);
+
+        watcher.Stop();
+        Assert.False(watcher.IsWatching);
+    }
+
+    private static void CreateDirectoryJunction(string linkPath, string targetPath)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            Arguments = $"/c mklink /J \"{linkPath}\" \"{targetPath}\"",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+
+        using var process = Process.Start(startInfo);
+        Assert.NotNull(process);
+        process.WaitForExit();
+        Assert.Equal(0, process.ExitCode);
+        Assert.True(Directory.Exists(linkPath));
+    }
+}
