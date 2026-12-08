@@ -1,16 +1,32 @@
+using ChonkyBird.WinRack.Core.DependencyInjection;
+using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
+using ChonkyBird.WinRack.Core.Foundation.Localization;
+using ChonkyBird.WinRack.Core.Foundation.Persistence;
+using ChonkyBird.WinRack.Core.Scoop.Scanner;
+using ChonkyBird.WinRack.Presentation.DependencyInjection;
+using ChonkyBird.WinRack.Presentation.Localization;
+using ChonkyBird.WinRack.Presentation.Services;
+using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
+using ChonkyBird.WinRack.App.Services;
+using ChonkyBird.WinRack.App.Views.Windows;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
+using Microsoft.Windows.AppLifecycle;
+using XamlUnhandledExceptionEventArgs = Microsoft.UI.Xaml.UnhandledExceptionEventArgs;
 
 namespace ChonkyBird.WinRack.App;
 
 /// <summary>
-/// Provides application-specific behavior to supplement the default <see cref="Application"/> class.
+/// Provides the WinUI 3 composition root, dependency injection container, global unhandled-exception
+/// guards, and single-instance activation routing.
 /// </summary>
 public sealed partial class App : Application
 {
-    /// <summary>
-    /// Gets the active main window instance.
-    /// </summary>
-    public Window? MainWindow { get; private set; }
+    private readonly ServiceProvider _services;
+    private readonly GlobalExceptionRecorder _exceptionRecorder;
+    private bool _disposed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="App"/> class.
@@ -18,7 +34,31 @@ public sealed partial class App : Application
     public App()
     {
         InitializeComponent();
+
+        var serviceCollection = new ServiceCollection();
+        ConfigureServices(serviceCollection);
+        _services = serviceCollection.BuildServiceProvider();
+        _exceptionRecorder = _services.GetRequiredService<GlobalExceptionRecorder>();
+
+        UnhandledException += OnXamlUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
     }
+
+    /// <summary>
+    /// Gets the active <see cref="App"/> instance.
+    /// </summary>
+    public static App CurrentInstance => (App)Current;
+
+    /// <summary>
+    /// Gets the application root service provider.
+    /// </summary>
+    public IServiceProvider Services => _services;
+
+    /// <summary>
+    /// Gets the active main window instance once launched.
+    /// </summary>
+    public MainWindow? MainWindow { get; private set; }
 
     /// <summary>
     /// Invoked when the application is launched.
@@ -26,7 +66,117 @@ public sealed partial class App : Application
     /// <param name="args">Details about the launch request and process.</param>
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        MainWindow = new MainWindow();
-        MainWindow.Activate();
+        var window = _services.GetRequiredService<MainWindow>();
+        MainWindow = window;
+
+        _services.GetRequiredService<UiDispatcherService>().Attach(window.DispatcherQueue);
+        _services.GetRequiredService<LogBatchDispatcher>().Attach(window.DispatcherQueue);
+        _services.GetRequiredService<DialogService>().Attach(window);
+        _services.GetRequiredService<FilePickerService>().Attach(window);
+
+        var themeService = _services.GetRequiredService<ThemeService>();
+        themeService.Attach(window);
+
+        var initialSettingsResult = Program.InitialSettingsLoadResult
+            ?? _services.GetRequiredService<WinRackSettingsStore>().LoadSync();
+        var initialTheme = initialSettingsResult.TryGetSuccess(out var loaded)
+            ? loaded.Settings.Theme
+            : WinRackTheme.System;
+        themeService.ApplyTheme(initialTheme);
+
+        window.Closed += OnMainWindowClosed;
+        window.Activate();
+        _ = window.InitializeShellAsync(initialSettingsResult);
     }
+
+    /// <summary>
+    /// Brings the existing main window forward when activated from a secondary instance redirect.
+    /// </summary>
+    /// <param name="args">Forwarded activation arguments from <see cref="AppInstance"/>.</param>
+    internal void HandleSecondaryActivation(AppActivationArguments args)
+    {
+        _ = args;
+        var window = MainWindow;
+        if (_disposed || window is null)
+        {
+            return;
+        }
+
+        var dispatcher = _services.GetRequiredService<IUiDispatcher>();
+        _ = dispatcher.EnqueueAsync(() =>
+        {
+            WinUIEx.WindowExtensions.Restore(window);
+            WinUIEx.WindowExtensions.SetForegroundWindow(window);
+        });
+    }
+
+    private static void ConfigureServices(IServiceCollection services)
+    {
+        services.AddWinRackCoreFoundation(ProcessRole.Gui, Environment.ProcessPath);
+        services.AddWinRackCoreScoop();
+        services.AddLogging(builder => builder.AddWinRackFileLogging(ProcessRole.Gui));
+
+        services.TryAddSingleton<UiDispatcherService>();
+        services.TryAddSingleton<IUiDispatcher>(sp => sp.GetRequiredService<UiDispatcherService>());
+
+        services.TryAddSingleton<NavigationService>();
+        services.TryAddSingleton<INavigationService>(sp => sp.GetRequiredService<NavigationService>());
+
+        services.TryAddSingleton<FilePickerService>();
+        services.TryAddSingleton<IFilePickerService>(sp => sp.GetRequiredService<FilePickerService>());
+
+        services.TryAddSingleton<DialogService>();
+        services.TryAddSingleton<IDialogService>(sp => sp.GetRequiredService<DialogService>());
+
+        services.TryAddSingleton<ClipboardService>();
+        services.TryAddSingleton<IClipboardService>(sp => sp.GetRequiredService<ClipboardService>());
+
+        services.TryAddSingleton<ShellLauncherService>();
+        services.TryAddSingleton<IShellLauncher>(sp => sp.GetRequiredService<ShellLauncherService>());
+
+        services.TryAddSingleton<WinUiLocalizationService>();
+        services.TryAddSingleton<ILocalizationService>(sp => sp.GetRequiredService<WinUiLocalizationService>());
+
+        services.TryAddSingleton<ThemeService>();
+        services.TryAddSingleton<LogBatchDispatcher>();
+        services.TryAddSingleton<ScoopWatcherController>();
+
+        services.AddWinRackPresentation();
+        services.TryAddSingleton<MainWindow>();
+    }
+
+    private void OnMainWindowClosed(object sender, WindowEventArgs args)
+    {
+        if (MainWindow is not null)
+        {
+            MainWindow.Closed -= OnMainWindowClosed;
+        }
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        UnhandledException -= OnXamlUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException -= OnDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException -= OnUnobservedTaskException;
+
+        _services.GetService<ScoopFileWatcher>()?.Dispose();
+        _services.Dispose();
+    }
+
+    private void OnXamlUnhandledException(object sender, XamlUnhandledExceptionEventArgs e)
+        => _exceptionRecorder.RecordException(e.Exception, "Application.UnhandledException");
+
+    private void OnDomainUnhandledException(object sender, System.UnhandledExceptionEventArgs e)
+    {
+        if (e.ExceptionObject is Exception exception)
+        {
+            _exceptionRecorder.RecordException(exception, "AppDomain.UnhandledException");
+        }
+    }
+
+    private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+        => _exceptionRecorder.RecordException(e.Exception, "TaskScheduler.UnobservedTaskException");
 }

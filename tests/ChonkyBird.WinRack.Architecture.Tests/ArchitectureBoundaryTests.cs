@@ -196,4 +196,80 @@ public sealed class ArchitectureBoundaryTests
 
         Assert.Empty(violations);
     }
+
+    [Fact]
+    public void PresentationViewModelsShouldBeSealedAndFreeOfCoordinatorFacades()
+    {
+        var viewModelTypes = typeof(ChonkyBird.WinRack.Presentation.WinRackPresentationAssembly).Assembly
+            .GetTypes()
+            .Where(static t => t.IsClass && !t.IsAbstract && t.Name.EndsWith("ViewModel", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.NotEmpty(viewModelTypes);
+        Assert.All(viewModelTypes, static t =>
+        {
+            Assert.True(t.IsSealed, $"ViewModel '{t.FullName}' must be sealed.");
+            Assert.DoesNotContain("Coordinator", t.Name, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Facade", t.Name, StringComparison.OrdinalIgnoreCase);
+        });
+    }
+
+    [Fact]
+    public void AppProjectShouldObeyUnpackagedAndConsoleIsolationRules()
+    {
+        var repoRoot = FindRepositoryRoot();
+        var appDir = Path.Combine(repoRoot, "src", "ChonkyBird.WinRack.App");
+        var csprojPath = Path.Combine(appDir, "ChonkyBird.WinRack.App.csproj");
+        var csprojXml = System.Xml.Linq.XDocument.Load(csprojPath);
+
+        string? ReadProperty(string elementName)
+            => csprojXml.Descendants(elementName).Select(static e => e.Value.Trim()).FirstOrDefault();
+
+        Assert.Equal("None", ReadProperty("WindowsPackageType"));
+        Assert.Equal("true", ReadProperty("WindowsAppSDKSelfContained"));
+        Assert.Equal("resources.pri", ReadProperty("ProjectPriFileName"));
+
+        string[] forbiddenCalls =
+        [
+            "Console.Write",
+            "[DllImport",
+            "DateTime.Now",
+            "DateTime.UtcNow",
+            "DateTimeOffset.Now",
+            "DateTimeOffset.UtcNow",
+        ];
+
+        foreach (var csFile in Directory.EnumerateFiles(appDir, "*.cs", SearchOption.AllDirectories))
+        {
+            if (csFile.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase) ||
+                csFile.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var text = File.ReadAllText(csFile);
+            foreach (var forbidden in forbiddenCalls)
+            {
+                Assert.DoesNotContain(forbidden, text, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        var current = new DirectoryInfo(AppContext.BaseDirectory);
+        while (current is not null)
+        {
+            if (Directory.Exists(Path.Combine(current.FullName, "src")) &&
+                Directory.Exists(Path.Combine(current.FullName, "tests")) &&
+                File.Exists(Path.Combine(current.FullName, "AGENTS.md")))
+            {
+                return current.FullName;
+            }
+
+            current = current.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate the WinRack repository root.");
+    }
 }

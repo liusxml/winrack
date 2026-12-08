@@ -32,23 +32,26 @@ internal static class ScoopCommandTaskRunner
         return WinRackResult.Ok(loaded.Settings);
     }
 
-    public static async Task<WinRackResult<ScoopWorkspaceSnapshot>> RefreshWorkspaceWithSettingsAsync(
+    public static Task<WinRackResult<ScoopWorkspaceSnapshot>> RefreshWorkspaceWithSettingsAsync(
         ScoopWorkspaceStore workspaceStore,
         WinRackSettingsStore settingsStore,
         bool forceRefreshCatalog,
         CancellationToken cancellationToken)
-    {
-        var settingsResult = await LoadActiveSettingsAsync(settingsStore, cancellationToken).ConfigureAwait(false);
-        if (!settingsResult.TryGetSuccess(out var settings))
-        {
-            settingsResult.TryGetFailure(out var failure);
-            return WinRackResult.Fail<ScoopWorkspaceSnapshot>(failure.Code, failure.Detail, failure.Parameters);
-        }
+        => Task.Run(
+            async () =>
+            {
+                var settingsResult = await LoadActiveSettingsAsync(settingsStore, cancellationToken).ConfigureAwait(false);
+                if (!settingsResult.TryGetSuccess(out var settings))
+                {
+                    settingsResult.TryGetFailure(out var failure);
+                    return WinRackResult.Fail<ScoopWorkspaceSnapshot>(failure.Code, failure.Detail, failure.Parameters);
+                }
 
-        var snapshot = await workspaceStore.RefreshAsync(settings, forceRefreshCatalog, cancellationToken)
-            .ConfigureAwait(false);
-        return WinRackResult.Ok(snapshot);
-    }
+                var snapshot = await workspaceStore.RefreshAsync(settings, forceRefreshCatalog, cancellationToken)
+                    .ConfigureAwait(false);
+                return WinRackResult.Ok(snapshot);
+            },
+            cancellationToken);
 
     public static async Task RefreshAsync(
         ScoopWorkspaceStore workspaceStore,
@@ -95,7 +98,7 @@ internal static class ScoopCommandTaskRunner
         }
         finally
         {
-            await uiDispatcher.EnqueueAsync(() => setLoading(false)).ConfigureAwait(false);
+            await uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => setLoading(false)).ConfigureAwait(false);
         }
     }
 

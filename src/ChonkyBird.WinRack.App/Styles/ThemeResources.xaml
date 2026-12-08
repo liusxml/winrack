@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ResourceDictionary
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <StaticResource x:Key="WinRackCardBackgroundBrush" ResourceKey="CardBackgroundFillColorDefaultBrush" />
+      <StaticResource x:Key="WinRackCardBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
+      <StaticResource x:Key="WinRackDrawerBackgroundBrush" ResourceKey="LayerFillColorDefaultBrush" />
+      <StaticResource x:Key="WinRackSubtleBadgeBackgroundBrush" ResourceKey="SubtleFillColorSecondaryBrush" />
+      <SolidColorBrush x:Key="WinRackDangerTextBrush" Color="#FFC42B1C" />
+      <SolidColorBrush x:Key="WinRackWarningTextBrush" Color="#FF9D5D00" />
+      <SolidColorBrush x:Key="WinRackSuccessTextBrush" Color="#FF0F7B0F" />
+    </ResourceDictionary>
+
+    <ResourceDictionary x:Key="Dark">
+      <StaticResource x:Key="WinRackCardBackgroundBrush" ResourceKey="CardBackgroundFillColorDefaultBrush" />
+      <StaticResource x:Key="WinRackCardBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
+      <StaticResource x:Key="WinRackDrawerBackgroundBrush" ResourceKey="LayerFillColorDefaultBrush" />
+      <StaticResource x:Key="WinRackSubtleBadgeBackgroundBrush" ResourceKey="SubtleFillColorSecondaryBrush" />
+      <SolidColorBrush x:Key="WinRackDangerTextBrush" Color="#FFFF99A4" />
+      <SolidColorBrush x:Key="WinRackWarningTextBrush" Color="#FFFCE100" />
+      <SolidColorBrush x:Key="WinRackSuccessTextBrush" Color="#FF6CCB5F" />
+    </ResourceDictionary>
+
+    <ResourceDictionary x:Key="HighContrast">
+      <SolidColorBrush x:Key="WinRackCardBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+      <SolidColorBrush x:Key="WinRackCardBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+      <SolidColorBrush x:Key="WinRackDrawerBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+      <SolidColorBrush x:Key="WinRackSubtleBadgeBackgroundBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
+      <SolidColorBrush x:Key="WinRackDangerTextBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+      <SolidColorBrush x:Key="WinRackWarningTextBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+      <SolidColorBrush x:Key="WinRackSuccessTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

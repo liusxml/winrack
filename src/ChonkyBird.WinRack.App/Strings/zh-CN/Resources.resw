@@ -1,0 +1,477 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Apps_GlobalUpdateRequiresElevation" xml:space="preserve">
+    <value>更新全局 Scoop 应用需要管理员权限。请对单个应用提权更新，或在提权终端中执行。</value>
+  </data>
+  <data name="Apps_StaleScoopRoot" xml:space="preserve">
+    <value>当前配置的自定义 Scoop 根目录未包含有效的 Scoop 安装。请在设置中修改或清除。</value>
+  </data>
+  <data name="AppsBucketsAddButton.Content" xml:space="preserve">
+    <value>添加软件源</value>
+  </data>
+  <data name="AppsBucketsManifestCountLabel.Text" xml:space="preserve">
+    <value>个清单</value>
+  </data>
+  <data name="AppsBucketsNameInput.PlaceholderText" xml:space="preserve">
+    <value>软件源名称</value>
+  </data>
+  <data name="AppsBucketsQuickAddLabel.Text" xml:space="preserve">
+    <value>常用官方源：</value>
+  </data>
+  <data name="AppsBucketsRefreshButton.Content" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="AppsBucketsRemoteUrlInput.PlaceholderText" xml:space="preserve">
+    <value>可选 Git 远程地址（https:// 或 git@）</value>
+  </data>
+  <data name="AppsBucketsRowRemoveButton.Content" xml:space="preserve">
+    <value>移除</value>
+  </data>
+  <data name="AppsExploreBucketCombo.PlaceholderText" xml:space="preserve">
+    <value>全部软件源</value>
+  </data>
+  <data name="AppsExploreClearBucketButton.Content" xml:space="preserve">
+    <value>清除筛选</value>
+  </data>
+  <data name="AppsExploreRefreshButton.Content" xml:space="preserve">
+    <value>刷新索引</value>
+  </data>
+  <data name="AppsExploreRowHomepageButton.Content" xml:space="preserve">
+    <value>主页</value>
+  </data>
+  <data name="AppsExploreRowInstallButton.Content" xml:space="preserve">
+    <value>安装</value>
+  </data>
+  <data name="AppsExploreRuntimeOverrideToggle.OffContent" xml:space="preserve">
+    <value>优先使用 vfox 管理运行时</value>
+  </data>
+  <data name="AppsExploreRuntimeOverrideToggle.OnContent" xml:space="preserve">
+    <value>允许通过 Scoop 安装运行时</value>
+  </data>
+  <data name="AppsExploreSearchBox.PlaceholderText" xml:space="preserve">
+    <value>搜索本地软件索引名称、描述或软件源 (Ctrl+F)...</value>
+  </data>
+  <data name="AppsInstalled_Scope_All" xml:space="preserve">
+    <value>全部作用域</value>
+  </data>
+  <data name="AppsInstalled_Scope_Global" xml:space="preserve">
+    <value>全局 (Global)</value>
+  </data>
+  <data name="AppsInstalled_Scope_User" xml:space="preserve">
+    <value>用户 (User)</value>
+  </data>
+  <data name="AppsInstalledDetailHoldButton.Content" xml:space="preserve">
+    <value>锁定版本</value>
+  </data>
+  <data name="AppsInstalledDetailHomepageButton.Content" xml:space="preserve">
+    <value>打开主页</value>
+  </data>
+  <data name="AppsInstalledDetailOpenFolderButton.Content" xml:space="preserve">
+    <value>打开目录</value>
+  </data>
+  <data name="AppsInstalledDetailUnholdButton.Content" xml:space="preserve">
+    <value>解除锁定</value>
+  </data>
+  <data name="AppsInstalledDetailUninstallButton.Content" xml:space="preserve">
+    <value>卸载</value>
+  </data>
+  <data name="AppsInstalledDetailUpdateButton.Content" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="AppsInstalledLicenseLabel.Text" xml:space="preserve">
+    <value>许可证：</value>
+  </data>
+  <data name="AppsInstalledNotesHeading.Text" xml:space="preserve">
+    <value>安装说明 (Notes)</value>
+  </data>
+  <data name="AppsInstalledRefreshButton.Content" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="AppsInstalledRowUpdateButton.Content" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="AppsInstalledSearchBox.PlaceholderText" xml:space="preserve">
+    <value>按名称、软件源或描述筛选已安装应用 (Ctrl+F)...</value>
+  </data>
+  <data name="AppsInstalledUpdateAllButton.Content" xml:space="preserve">
+    <value>全部更新</value>
+  </data>
+  <data name="AppsMaintenanceBaselineHeading.Text" xml:space="preserve">
+    <value>基线配置规则</value>
+  </data>
+  <data name="AppsMaintenanceCleanupAppsButton.Content" xml:space="preserve">
+    <value>清理旧版本</value>
+  </data>
+  <data name="AppsMaintenanceCleanupCacheButton.Content" xml:space="preserve">
+    <value>清理下载缓存</value>
+  </data>
+  <data name="AppsMaintenanceDefenderButton.Content" xml:space="preserve">
+    <value>添加 Defender 排除</value>
+  </data>
+  <data name="AppsMaintenanceDismissedLabel.Text" xml:space="preserve">
+    <value>已忽略：</value>
+  </data>
+  <data name="AppsMaintenanceErrorLabel.Text" xml:space="preserve">
+    <value>错误：</value>
+  </data>
+  <data name="AppsMaintenanceExternalCheckupToggle.OffContent" xml:space="preserve">
+    <value>仅运行内置体检</value>
+  </data>
+  <data name="AppsMaintenanceExternalCheckupToggle.OnContent" xml:space="preserve">
+    <value>同时运行 scoop checkup</value>
+  </data>
+  <data name="AppsMaintenanceExternalHeading.Text" xml:space="preserve">
+    <value>外部 scoop checkup 输出提示</value>
+  </data>
+  <data name="AppsMaintenancePassLabel.Text" xml:space="preserve">
+    <value>通过：</value>
+  </data>
+  <data name="AppsMaintenanceRowDismissButton.Content" xml:space="preserve">
+    <value>忽略 / 恢复</value>
+  </data>
+  <data name="AppsMaintenanceRowFixButton.Content" xml:space="preserve">
+    <value>修复</value>
+  </data>
+  <data name="AppsMaintenanceRunCheckupButton.Content" xml:space="preserve">
+    <value>开始体检</value>
+  </data>
+  <data name="AppsMaintenanceSystemHealthHeading.Text" xml:space="preserve">
+    <value>系统环境检查</value>
+  </data>
+  <data name="AppsMaintenanceWarningLabel.Text" xml:space="preserve">
+    <value>警告：</value>
+  </data>
+  <data name="AppsTabBuckets.Text" xml:space="preserve">
+    <value>软件源</value>
+  </data>
+  <data name="AppsTabExplore.Text" xml:space="preserve">
+    <value>探索安装</value>
+  </data>
+  <data name="AppsTabInstalled.Text" xml:space="preserve">
+    <value>已安装</value>
+  </data>
+  <data name="AppsTabMaintenance.Text" xml:space="preserve">
+    <value>维护与体检</value>
+  </data>
+  <data name="CheckupRule_Aria2_Title" xml:space="preserve">
+    <value>aria2 多线程下载加速</value>
+  </data>
+  <data name="CheckupRule_CoreTools_Title" xml:space="preserve">
+    <value>Scoop 核心工具（git 与 7zip）</value>
+  </data>
+  <data name="CheckupRule_DeveloperMode_Title" xml:space="preserve">
+    <value>Windows 开发者模式</value>
+  </data>
+  <data name="CheckupRule_DiskHealth_Title" xml:space="preserve">
+    <value>磁盘文件系统与可用空间</value>
+  </data>
+  <data name="CheckupRule_ExtractTools_Title" xml:space="preserve">
+    <value>解包辅助工具（lessmsi 与 innounp）</value>
+  </data>
+  <data name="CheckupRule_ExtrasBucket_Title" xml:space="preserve">
+    <value>Scoop extras 软件源</value>
+  </data>
+  <data name="CheckupRule_LongPaths_Title" xml:space="preserve">
+    <value>Windows 长路径支持</value>
+  </data>
+  <data name="CheckupRule_PowerShellVersion_Title" xml:space="preserve">
+    <value>PowerShell 运行时版本</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Common_Confirm" xml:space="preserve">
+    <value>确认</value>
+  </data>
+  <data name="Dialog_CheckupElevation_Message" xml:space="preserve">
+    <value>是否使用管理员 UAC 提权应用“{0}”的修复？</value>
+  </data>
+  <data name="Dialog_CheckupElevation_Title" xml:space="preserve">
+    <value>需要管理员提权</value>
+  </data>
+  <data name="Dialog_CloseActiveTask_Message" xml:space="preserve">
+    <value>仍有安装、卸载或持锁写入任务正在执行。确认取消该任务并关闭 WinRack 吗？</value>
+  </data>
+  <data name="Dialog_CloseActiveTask_Title" xml:space="preserve">
+    <value>任务正在进行</value>
+  </data>
+  <data name="Dialog_DefenderExclusion_Message" xml:space="preserve">
+    <value>是否将“{0}”添加到 Windows Defender 实时排除目录？此后下载或解压到该目录的文件将不会触发实时扫描。</value>
+  </data>
+  <data name="Dialog_DefenderExclusion_Title" xml:space="preserve">
+    <value>确认添加 Defender 排除项</value>
+  </data>
+  <data name="Dialog_RemoveBucketConfirm_Message" xml:space="preserve">
+    <value>确认从 Scoop 中移除软件源“{0}”吗？</value>
+  </data>
+  <data name="Dialog_RemoveBucketConfirm_Title" xml:space="preserve">
+    <value>移除 Scoop 软件源</value>
+  </data>
+  <data name="Dialog_RollbackConfirm_Message" xml:space="preserve">
+    <value>确定回滚到“{0}”之前的配置状态（{1}）吗？</value>
+  </data>
+  <data name="Dialog_RollbackConfirm_Title" xml:space="preserve">
+    <value>确认回滚配置快照</value>
+  </data>
+  <data name="Dialog_RollbackConflict_Message" xml:space="preserve">
+    <value>在快照“{1}”（{2}）之后检测到 {0} 项外部文件改动。是否仍要覆盖并回滚？</value>
+  </data>
+  <data name="Dialog_RollbackConflict_Title" xml:space="preserve">
+    <value>检测到外部修改冲突</value>
+  </data>
+  <data name="Dialog_RuntimeRecommend_Message" xml:space="preserve">
+    <value>“{0}”属于语言运行时，更推荐使用 vfox 管理。仍要通过 Scoop 安装吗？</value>
+  </data>
+  <data name="Dialog_RuntimeRecommend_Title" xml:space="preserve">
+    <value>运行时包安装提示</value>
+  </data>
+  <data name="Dialog_UninstallConfirm_Message" xml:space="preserve">
+    <value>确认从 Scoop 中卸载“{0}”吗？</value>
+  </data>
+  <data name="Dialog_UninstallConfirm_Title" xml:space="preserve">
+    <value>确认卸载应用</value>
+  </data>
+  <data name="Dialog_UpdateAllUserOnly_Message" xml:space="preserve">
+    <value>全局应用需要在提权环境下更新。是否立即更新全部用户级应用？</value>
+  </data>
+  <data name="Dialog_UpdateAllUserOnly_Title" xml:space="preserve">
+    <value>更新用户级应用</value>
+  </data>
+  <data name="Maintenance_DefenderExcluded" xml:space="preserve">
+    <value>已将“{0}”添加到 Windows Defender 排除列表。</value>
+  </data>
+  <data name="Maintenance_DefenderNoScoopRoot" xml:space="preserve">
+    <value>未能解析当前有效的 Scoop 根目录。</value>
+  </data>
+  <data name="Maintenance_FixApplied" xml:space="preserve">
+    <value>已完成“{0}”的修复。</value>
+  </data>
+  <data name="NavAiCliItem.Content" xml:space="preserve">
+    <value>AI 与 CLI</value>
+  </data>
+  <data name="NavAppsItem.Content" xml:space="preserve">
+    <value>应用</value>
+  </data>
+  <data name="NavRunItem.Content" xml:space="preserve">
+    <value>运行</value>
+  </data>
+  <data name="NavSdksItem.Content" xml:space="preserve">
+    <value>SDK</value>
+  </data>
+  <data name="Placeholder_AiCli_Description" xml:space="preserve">
+    <value>AI CLI 工具与 SDK、启动器联动管理面板将在第 4 阶段上线。</value>
+  </data>
+  <data name="Placeholder_AiCli_Title" xml:space="preserve">
+    <value>AI 与 CLI 工作台</value>
+  </data>
+  <data name="Placeholder_BadgeFormat" xml:space="preserve">
+    <value>计划于 {0} 推出</value>
+  </data>
+  <data name="Placeholder_Phase_2" xml:space="preserve">
+    <value>第 2 阶段</value>
+  </data>
+  <data name="Placeholder_Phase_3" xml:space="preserve">
+    <value>第 3 阶段</value>
+  </data>
+  <data name="Placeholder_Phase_4" xml:space="preserve">
+    <value>第 4 阶段</value>
+  </data>
+  <data name="Placeholder_Run_Description" xml:space="preserve">
+    <value>Win+R 快捷启动项管理、图标提取及经典右键菜单功能将在第 2 阶段上线。</value>
+  </data>
+  <data name="Placeholder_Run_Title" xml:space="preserve">
+    <value>Win+R 快捷启动管理</value>
+  </data>
+  <data name="Placeholder_Sdks_Description" xml:space="preserve">
+    <value>基于 vfox 的多语言 SDK 安装、全局切换及项目目录锁定功能将在第 3 阶段上线。</value>
+  </data>
+  <data name="Placeholder_Sdks_Title" xml:space="preserve">
+    <value>语言 SDK 版本管理</value>
+  </data>
+  <data name="Settings_Language_EnUs" xml:space="preserve">
+    <value>English (en-US)</value>
+  </data>
+  <data name="Settings_Language_System" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="Settings_Language_ZhCn" xml:space="preserve">
+    <value>简体中文 (zh-CN)</value>
+  </data>
+  <data name="Settings_Language_ZhTw" xml:space="preserve">
+    <value>繁體中文 (zh-TW)</value>
+  </data>
+  <data name="Settings_RollbackSucceeded" xml:space="preserve">
+    <value>已恢复快照“{0}”。</value>
+  </data>
+  <data name="Settings_Saved" xml:space="preserve">
+    <value>设置已保存。</value>
+  </data>
+  <data name="Settings_Theme_Dark" xml:space="preserve">
+    <value>深色</value>
+  </data>
+  <data name="Settings_Theme_Light" xml:space="preserve">
+    <value>浅色</value>
+  </data>
+  <data name="Settings_Theme_System" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="Settings_Trigger_CheckupBaseline" xml:space="preserve">
+    <value>基线体检修复</value>
+  </data>
+  <data name="Settings_Trigger_LauncherRegistry" xml:space="preserve">
+    <value>启动器注册表</value>
+  </data>
+  <data name="Settings_Trigger_Settings" xml:space="preserve">
+    <value>应用设置</value>
+  </data>
+  <data name="Settings_Trigger_VfoxConfig" xml:space="preserve">
+    <value>vfox 配置</value>
+  </data>
+  <data name="Settings_UpdateAvailable" xml:space="preserve">
+    <value>发现新版本：v{0}（当前版本：v{1}）。</value>
+  </data>
+  <data name="Settings_UpToDate" xml:space="preserve">
+    <value>WinRack v{0} 已是最新版本。</value>
+  </data>
+  <data name="SettingsBrowseButton.Content" xml:space="preserve">
+    <value>浏览...</value>
+  </data>
+  <data name="SettingsCheckUpdatesButton.Content" xml:space="preserve">
+    <value>检查更新</value>
+  </data>
+  <data name="SettingsClearButton.Content" xml:space="preserve">
+    <value>清除</value>
+  </data>
+  <data name="SettingsDataRootCard.Header" xml:space="preserve">
+    <value>数据存储根目录</value>
+  </data>
+  <data name="SettingsDataSectionHeading.Text" xml:space="preserve">
+    <value>数据与诊断</value>
+  </data>
+  <data name="SettingsLanguageCard.Description" xml:space="preserve">
+    <value>选择界面显示语言（保存后重启应用生效）</value>
+  </data>
+  <data name="SettingsLanguageCard.Header" xml:space="preserve">
+    <value>显示语言</value>
+  </data>
+  <data name="SettingsLanguageRestartNotice.Message" xml:space="preserve">
+    <value>请重启 WinRack，以便将新选择的界面语言应用到所有页面。</value>
+  </data>
+  <data name="SettingsLogsFolderCard.Header" xml:space="preserve">
+    <value>日志目录</value>
+  </data>
+  <data name="SettingsOpenLogsButton.Content" xml:space="preserve">
+    <value>打开目录</value>
+  </data>
+  <data name="SettingsOpenReleaseButton.Content" xml:space="preserve">
+    <value>打开发布页</value>
+  </data>
+  <data name="SettingsPageTitle.Text" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="SettingsRefreshSnapshotsButton.Content" xml:space="preserve">
+    <value>刷新列表</value>
+  </data>
+  <data name="SettingsRollbackButton.Content" xml:space="preserve">
+    <value>回滚</value>
+  </data>
+  <data name="SettingsSaveButton.Content" xml:space="preserve">
+    <value>保存设置</value>
+  </data>
+  <data name="SettingsScoopRootCard.Description" xml:space="preserve">
+    <value>可选的自定义用户级 Scoop 根目录覆盖</value>
+  </data>
+  <data name="SettingsScoopRootCard.Header" xml:space="preserve">
+    <value>自定义 Scoop 路径</value>
+  </data>
+  <data name="SettingsScoopRootInput.PlaceholderText" xml:space="preserve">
+    <value>留空以自动探测 Scoop</value>
+  </data>
+  <data name="SettingsSnapshotsHeading.Text" xml:space="preserve">
+    <value>配置回滚快照</value>
+  </data>
+  <data name="SettingsThemeCard.Description" xml:space="preserve">
+    <value>选择浅色、深色或跟随 Windows 的 Fluent 主题</value>
+  </data>
+  <data name="SettingsThemeCard.Header" xml:space="preserve">
+    <value>外观主题</value>
+  </data>
+  <data name="SettingsUpdatesCard.Header" xml:space="preserve">
+    <value>当前安装版本</value>
+  </data>
+  <data name="SettingsUpdatesSectionHeading.Text" xml:space="preserve">
+    <value>更新检查</value>
+  </data>
+  <data name="Shell_CorruptSettingsRecovered" xml:space="preserve">
+    <value>检测到配置文件损坏，已备份至 {0} 并重置为默认配置。</value>
+  </data>
+  <data name="Task_AddBucketTitle" xml:space="preserve">
+    <value>正在添加软件源 {0}</value>
+  </data>
+  <data name="Task_CheckupFixTitle" xml:space="preserve">
+    <value>正在修复 {0}</value>
+  </data>
+  <data name="Task_CleanupAppsTitle" xml:space="preserve">
+    <value>正在清理 Scoop 旧版本应用</value>
+  </data>
+  <data name="Task_CleanupCacheTitle" xml:space="preserve">
+    <value>正在清理 Scoop 下载缓存</value>
+  </data>
+  <data name="Task_HoldAppTitle" xml:space="preserve">
+    <value>正在锁定 {0}</value>
+  </data>
+  <data name="Task_InstallAppTitle" xml:space="preserve">
+    <value>正在安装 {0}</value>
+  </data>
+  <data name="Task_RemoveBucketTitle" xml:space="preserve">
+    <value>正在移除软件源 {0}</value>
+  </data>
+  <data name="Task_UnholdAppTitle" xml:space="preserve">
+    <value>正在解除 {0} 的锁定</value>
+  </data>
+  <data name="Task_UninstallAppTitle" xml:space="preserve">
+    <value>正在卸载 {0}</value>
+  </data>
+  <data name="Task_UpdateAllTitle" xml:space="preserve">
+    <value>正在更新全部 Scoop 应用</value>
+  </data>
+  <data name="Task_UpdateAppTitle" xml:space="preserve">
+    <value>正在更新 {0}</value>
+  </data>
+  <data name="TaskDrawer_Action_Cancel" xml:space="preserve">
+    <value>取消当前任务</value>
+  </data>
+  <data name="TaskDrawer_Action_ClearLogs" xml:space="preserve">
+    <value>清空日志</value>
+  </data>
+  <data name="TaskDrawer_Action_CloseDrawer" xml:space="preserve">
+    <value>关闭任务栏</value>
+  </data>
+  <data name="TaskDrawer_Action_CopyLogs" xml:space="preserve">
+    <value>复制日志</value>
+  </data>
+  <data name="TaskDrawer_Action_ToggleDrawer" xml:space="preserve">
+    <value>展开或折叠任务日志</value>
+  </data>
+  <data name="TaskDrawer_Running" xml:space="preserve">
+    <value>执行中...</value>
+  </data>
+  <data name="TaskDrawer_Succeeded" xml:space="preserve">
+    <value>已完成</value>
+  </data>
+  <data name="TaskDrawerCancelButton.Content" xml:space="preserve">
+    <value>取消</value>
+  </data>
+</root>

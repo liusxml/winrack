@@ -197,7 +197,8 @@ jobs:
             /d:sonar.host.url="https://sonarcloud.io" `
             /d:sonar.scanner.skipJreProvisioning=true `
             /d:sonar.cs.cobertura.reportsPaths="TestResults/**/*.cobertura.xml" `
-            /d:sonar.exclusions=".agents/**,TestResults/**"
+            /d:sonar.exclusions=".agents/**,TestResults/**" `
+            /d:sonar.coverage.exclusions="src/ChonkyBird.WinRack.App/**"
 
           dotnet build WinRack.slnx --no-restore --no-incremental -c Release -p:Platform=x64 -m:1 -nr:false
 

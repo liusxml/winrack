@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+  x:Class="ChonkyBird.WinRack.App.Views.Pages.PlaceholderPage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Background="Transparent">
+  <Grid Padding="32" Background="Transparent">
+    <Border
+      MaxWidth="520"
+      Padding="28"
+      HorizontalAlignment="Center"
+      VerticalAlignment="Center"
+      Background="{ThemeResource WinRackCardBackgroundBrush}"
+      BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+      BorderThickness="1"
+      CornerRadius="8">
+      <StackPanel Spacing="12">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <FontIcon
+            FontFamily="{ThemeResource SymbolThemeFontFamily}"
+            FontSize="24"
+            Glyph="{x:Bind DomainGlyph}" />
+          <Border
+            Padding="10,4"
+            VerticalAlignment="Center"
+            Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+            CornerRadius="4">
+            <TextBlock
+              Style="{ThemeResource CaptionTextBlockStyle}"
+              Text="{x:Bind BadgeText}" />
+          </Border>
+        </StackPanel>
+
+        <TextBlock
+          Style="{ThemeResource TitleTextBlockStyle}"
+          Text="{x:Bind PageTitle}"
+          TextWrapping="WrapWholeWords" />
+
+        <TextBlock
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          Style="{ThemeResource BodyTextBlockStyle}"
+          Text="{x:Bind PageDescription}"
+          TextWrapping="WrapWholeWords" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</Page>

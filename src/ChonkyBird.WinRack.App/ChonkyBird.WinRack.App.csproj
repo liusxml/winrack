@@ -6,6 +6,7 @@
     <AssemblyName>WinRack.App</AssemblyName>
     <RootNamespace>ChonkyBird.WinRack.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\WinRack.ico</ApplicationIcon>
     <Platforms>x64;ARM64</Platforms>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <UseWinUI>true</UseWinUI>
@@ -19,6 +20,12 @@
     <PublishTrimmed>false</PublishTrimmed>
     <CsWinRTAotOptimizerEnabled>false</CsWinRTAotOptimizerEnabled>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\WinRack.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\ChonkyBird.WinRack.Presentation\ChonkyBird.WinRack.Presentation.csproj" />
