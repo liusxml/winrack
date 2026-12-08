@@ -270,6 +270,142 @@ public sealed class AtomicFileWriter
         return await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Synchronously reads up to <paramref name="maxBytes"/> from an existing file using shared read flags,
+    /// enforcing the size cap on the open stream to prevent TOCTOU growth.
+    /// </summary>
+    /// <param name="path">Target file path.</param>
+    /// <param name="maxBytes">Maximum allowed byte count.</param>
+    /// <param name="bytes">When successful, receives the file bytes; otherwise empty.</param>
+    /// <returns><see langword="true"/> if read within <paramref name="maxBytes"/>; <see langword="false"/> if larger.</returns>
+    public static bool TryReadBoundedBytesShared(string path, int maxBytes, out byte[] bytes)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxBytes);
+
+        using var stream = new FileStream(
+            Path.GetFullPath(path),
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read | FileShare.Delete,
+            bufferSize: 4096,
+            FileOptions.SequentialScan);
+
+        if (stream.CanSeek && stream.Length > maxBytes)
+        {
+            bytes = [];
+            return false;
+        }
+
+        var initialCapacity = stream.CanSeek ? (int)Math.Min(stream.Length, maxBytes) : 4096;
+        using var buffer = new MemoryStream(initialCapacity);
+        var chunk = new byte[8192];
+        var totalRead = 0L;
+
+        while (true)
+        {
+            var maxRemaining = (long)maxBytes + 1L - totalRead;
+            if (maxRemaining <= 0)
+            {
+                bytes = [];
+                return false;
+            }
+
+            var toRead = (int)Math.Min(chunk.Length, maxRemaining);
+            var read = stream.Read(chunk.AsSpan(0, toRead));
+            if (read == 0)
+            {
+                break;
+            }
+
+            totalRead += read;
+            if (totalRead > maxBytes)
+            {
+                bytes = [];
+                return false;
+            }
+
+            buffer.Write(chunk.AsSpan(0, read));
+        }
+
+        bytes = buffer.ToArray();
+        return true;
+    }
+
+    /// <summary>
+    /// Asynchronously reads up to <paramref name="maxBytes"/> from an existing file using shared read flags,
+    /// enforcing the size cap on the open stream to prevent TOCTOU growth.
+    /// </summary>
+    /// <param name="path">Target file path.</param>
+    /// <param name="maxBytes">Maximum allowed byte count.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A tuple indicating whether the file fit within <paramref name="maxBytes"/> and its bytes.</returns>
+    public static async Task<(bool Success, byte[] Bytes)> TryReadBoundedBytesSharedAsync(
+        string path,
+        int maxBytes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxBytes);
+
+        await using var stream = new FileStream(
+            Path.GetFullPath(path),
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read | FileShare.Delete,
+            bufferSize: 4096,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+
+        if (stream.CanSeek && stream.Length > maxBytes)
+        {
+            return (false, []);
+        }
+
+        var initialCapacity = stream.CanSeek ? (int)Math.Min(stream.Length, maxBytes) : 4096;
+        using var buffer = new MemoryStream(initialCapacity);
+        var chunk = new byte[8192];
+        var totalRead = 0L;
+
+        while (true)
+        {
+            var maxRemaining = (long)maxBytes + 1L - totalRead;
+            if (maxRemaining <= 0)
+            {
+                return (false, []);
+            }
+
+            var toRead = (int)Math.Min(chunk.Length, maxRemaining);
+            var read = await stream.ReadAsync(chunk.AsMemory(0, toRead), cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+            {
+                break;
+            }
+
+            totalRead += read;
+            if (totalRead > maxBytes)
+            {
+                return (false, []);
+            }
+
+            buffer.Write(chunk.AsSpan(0, read));
+        }
+
+        return (true, buffer.ToArray());
+    }
+
+    /// <summary>
+    /// Strips an optional 3-byte UTF-8 BOM preamble (<c>0xEF 0xBB 0xBF</c>) before JSON byte parsing.
+    /// </summary>
+    /// <param name="bytes">Raw UTF-8 file payload.</param>
+    /// <returns>Payload slice without leading UTF-8 BOM, or the original payload if no BOM is present.</returns>
+    public static ReadOnlyMemory<byte> StripUtf8Bom(ReadOnlyMemory<byte> bytes)
+    {
+        var span = bytes.Span;
+        return span.Length >= 3 && span[0] == 0xEF && span[1] == 0xBB && span[2] == 0xBF
+            ? bytes[3..]
+            : bytes;
+    }
+
     private static (string FullTargetPath, string TempPath) PrepareTempPath(string targetPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(targetPath);
