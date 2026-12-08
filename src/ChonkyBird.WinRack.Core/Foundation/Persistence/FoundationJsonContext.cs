@@ -21,4 +21,13 @@ namespace ChonkyBird.WinRack.Core.Foundation.Persistence;
 [JsonSerializable(typeof(AuditOutcome))]
 [JsonSerializable(typeof(AuditLogEntry))]
 [JsonSerializable(typeof(GitHubReleaseDto))]
+[JsonSerializable(typeof(LockLeaseInfo))]
+[JsonSerializable(typeof(WinRackTheme))]
+[JsonSerializable(typeof(WindowPlacementRecord))]
+[JsonSerializable(typeof(WinRackSettings))]
+[JsonSerializable(typeof(ChangeTrigger))]
+[JsonSerializable(typeof(SnapshotTargetKind))]
+[JsonSerializable(typeof(ChangeSnapshotEntry))]
+[JsonSerializable(typeof(ChangeSnapshot))]
+[JsonSerializable(typeof(RollbackConflict))]
 public partial class FoundationJsonContext : JsonSerializerContext;
