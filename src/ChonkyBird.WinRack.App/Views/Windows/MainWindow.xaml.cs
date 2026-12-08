@@ -6,7 +6,6 @@ using ChonkyBird.WinRack.Core.Scoop.Paths;
 using ChonkyBird.WinRack.Core.Scoop.Scanner;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
-using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -33,11 +32,11 @@ public sealed partial class MainWindow : Window
     private readonly ScoopFileWatcher _scoopFileWatcher;
     private readonly ScoopWatcherController _watcherController;
     private readonly IDialogService _dialogService;
-    private readonly SettingsViewModel _settingsViewModel;
     private readonly ILocalizationService _localizationService;
 
     private OverlappedPresenter? _presenter;
     private RectInt32? _lastNormalBounds;
+    private WindowPlacementRecord? _lastSavedPlacement;
     private bool _isSyncingNavigation;
     private bool _isCloseConfirmationOpen;
     private bool _isClosingDrainInProgress;
@@ -54,7 +53,6 @@ public sealed partial class MainWindow : Window
     /// <param name="scoopFileWatcher">Foreground Scoop directory monitor.</param>
     /// <param name="watcherController">Generational controller for the Scoop file watcher.</param>
     /// <param name="dialogService">Desktop confirmation dialog service.</param>
-    /// <param name="settingsViewModel">Singleton Settings ViewModel tracking in-flight settings mutations.</param>
     /// <param name="localizationService">Localized UI string provider.</param>
     public MainWindow(
         MainShellViewModel viewModel,
@@ -64,7 +62,6 @@ public sealed partial class MainWindow : Window
         ScoopFileWatcher scoopFileWatcher,
         ScoopWatcherController watcherController,
         IDialogService dialogService,
-        SettingsViewModel settingsViewModel,
         ILocalizationService localizationService)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
@@ -74,7 +71,6 @@ public sealed partial class MainWindow : Window
         ArgumentNullException.ThrowIfNull(scoopFileWatcher);
         ArgumentNullException.ThrowIfNull(watcherController);
         ArgumentNullException.ThrowIfNull(dialogService);
-        ArgumentNullException.ThrowIfNull(settingsViewModel);
         ArgumentNullException.ThrowIfNull(localizationService);
 
         ViewModel = viewModel;
@@ -84,7 +80,6 @@ public sealed partial class MainWindow : Window
         _scoopFileWatcher = scoopFileWatcher;
         _watcherController = watcherController;
         _dialogService = dialogService;
-        _settingsViewModel = settingsViewModel;
         _localizationService = localizationService;
 
         InitializeComponent();
@@ -165,6 +160,7 @@ public sealed partial class MainWindow : Window
         var loaded = Program.InitialSettingsLoadResult ?? _settingsStore.LoadSync();
         if (loaded.TryGetSuccess(out var result) && result.Settings.WindowPlacement is { } saved)
         {
+            _lastSavedPlacement = saved;
             var requested = new RectInt32(
                 saved.X,
                 saved.Y,
@@ -239,7 +235,7 @@ public sealed partial class MainWindow : Window
 
     private async Task HandleCloseRequestAsync(WindowPlacementRecord placement)
     {
-        var hasActiveBlockingTask = ViewModel.TaskDrawer.IsRunning || _settingsViewModel.IsBusy;
+        var hasActiveBlockingTask = ViewModel.TaskDrawer.HasActiveBlockingOperation;
         if (hasActiveBlockingTask)
         {
             _isCloseConfirmationOpen = true;
@@ -281,16 +277,20 @@ public sealed partial class MainWindow : Window
             ContentFrame.Content = null;
             _watcherController.Stop();
 
-            using var saveCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
-            try
+            if (!Equals(placement, _lastSavedPlacement))
             {
-                await Task.Run(
-                    async () => await _settingsStore.SaveWindowPlacementAsync(placement, saveCts.Token).ConfigureAwait(false),
-                    saveCts.Token).ConfigureAwait(true);
-            }
-            catch (OperationCanceledException)
-            {
-                // Window closure must never hang beyond the shutdown budget.
+                using var saveCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
+                try
+                {
+                    await Task.Run(
+                        async () => await _settingsStore.SaveWindowPlacementAsync(placement, saveCts.Token).ConfigureAwait(false),
+                        saveCts.Token).ConfigureAwait(true);
+                    _lastSavedPlacement = placement;
+                }
+                catch (OperationCanceledException)
+                {
+                    // Window closure must never hang beyond the shutdown budget.
+                }
             }
 
             try

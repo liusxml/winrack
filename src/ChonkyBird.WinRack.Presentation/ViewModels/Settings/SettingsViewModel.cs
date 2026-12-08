@@ -9,6 +9,7 @@ using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Scoop.Paths;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
+using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -28,6 +29,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IShellLauncher _shellLauncher;
     private readonly ErrorCodeLocalizer _errorCodeLocalizer;
     private readonly IUiDispatcher _uiDispatcher;
+    private readonly TaskDrawerViewModel? _taskDrawer;
     private readonly bool _isInitializing;
 
     private WinRackLanguage? _startupLanguage;
@@ -45,6 +47,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <param name="errorCodeLocalizer">Error and localized resource helper.</param>
     /// <param name="uiDispatcher">UI thread dispatcher.</param>
     /// <param name="appVersion">Installed application semantic version string.</param>
+    /// <param name="taskDrawer">Optional shared drawer tracker registering settings writes for window-close protection.</param>
     public SettingsViewModel(
         WinRackSettingsStore settingsStore,
         IChangeJournal changeJournal,
@@ -55,7 +58,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         IShellLauncher shellLauncher,
         ErrorCodeLocalizer errorCodeLocalizer,
         IUiDispatcher uiDispatcher,
-        string appVersion = "1.0.0")
+        string appVersion = "1.0.0",
+        TaskDrawerViewModel? taskDrawer = null)
     {
         ArgumentNullException.ThrowIfNull(settingsStore);
         ArgumentNullException.ThrowIfNull(changeJournal);
@@ -76,6 +80,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _shellLauncher = shellLauncher;
         _errorCodeLocalizer = errorCodeLocalizer;
         _uiDispatcher = uiDispatcher;
+        _taskDrawer = taskDrawer;
 
         DataRoot = pathProvider.DataRoot;
         LogsDirectory = pathProvider.LogsDirectory;
@@ -313,13 +318,16 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         try
         {
+            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var writeScope = _taskDrawer?.TrackWriteOperation(writeCts);
+
             var saveResult = await _settingsStore.UpdatePreferencesAsync(
                 SelectedTheme,
                 SelectedLanguage,
                 normalizedCustomRoot,
                 sourceSummary: "Update WinRack desktop preferences",
-                cancellationToken).ConfigureAwait(false);
-            var snapshotsResult = await _changeJournal.ListSnapshotsAsync(cancellationToken).ConfigureAwait(false);
+                writeCts.Token).ConfigureAwait(false);
+            var snapshotsResult = await _changeJournal.ListSnapshotsAsync(writeCts.Token).ConfigureAwait(false);
 
             await _uiDispatcher.EnqueueAsync(() =>
             {
@@ -335,6 +343,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 
                 ApplySnapshotsResult(snapshotsResult);
             }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation triggered by shutdown confirmation while saving preferences.
         }
         finally
         {
@@ -428,7 +440,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     private bool CanRollbackSnapshot(ChangeSnapshot? snapshot)
-        => CanEditSettings && snapshot is not null;
+        => !IsBusy && snapshot is not null;
 
     [RelayCommand(CanExecute = nameof(CanRollbackSnapshot))]
     private async Task RollbackSnapshotAsync(ChangeSnapshot? snapshot, CancellationToken cancellationToken = default)
@@ -482,15 +494,18 @@ public sealed partial class SettingsViewModel : ObservableObject
                 return;
             }
 
+            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var writeScope = _taskDrawer?.TrackWriteOperation(writeCts);
+
             var rollbackResult = await _changeJournal.RollbackAsync(
                 snapshot.SnapshotId,
                 forceOnConflict: hasConflicts,
-                cancellationToken).ConfigureAwait(false);
+                writeCts.Token).ConfigureAwait(false);
             if (rollbackResult.TryGetFailure(out var rollbackFailure))
             {
                 // Reconcile UI state best-effort because an earlier snapshot entry may have applied before failure.
-                var reconciledResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-                var reconciledSnapshots = await _changeJournal.ListSnapshotsAsync(cancellationToken).ConfigureAwait(false);
+                var reconciledResult = await _settingsStore.LoadAsync(writeCts.Token).ConfigureAwait(false);
+                var reconciledSnapshots = await _changeJournal.ListSnapshotsAsync(writeCts.Token).ConfigureAwait(false);
                 await _uiDispatcher.EnqueueAsync(() =>
                 {
                     ApplySnapshotsResult(reconciledSnapshots);
@@ -505,8 +520,8 @@ public sealed partial class SettingsViewModel : ObservableObject
                 return;
             }
 
-            var reloadedResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-            var snapshotsResult = await _changeJournal.ListSnapshotsAsync(cancellationToken).ConfigureAwait(false);
+            var reloadedResult = await _settingsStore.LoadAsync(writeCts.Token).ConfigureAwait(false);
+            var snapshotsResult = await _changeJournal.ListSnapshotsAsync(writeCts.Token).ConfigureAwait(false);
 
             await _uiDispatcher.EnqueueAsync(() =>
             {
@@ -525,6 +540,10 @@ public sealed partial class SettingsViewModel : ObservableObject
                     ErrorBanner = _errorCodeLocalizer.FormatFailure(reloadFailure);
                 }
             }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation triggered cleanly by user-confirmed shutdown mid-rollback.
         }
         finally
         {

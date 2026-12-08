@@ -762,9 +762,18 @@ public sealed class LocalizationAndAppsViewModelTests
             dispatcher,
             appVersion: "1.0.0");
 
+        var preLoadSnapshot = new ChangeSnapshot(
+            WinRackSettings.CurrentSchemaVersion,
+            "snap-preload-check",
+            sandbox.TimeProvider.GetUtcNow(),
+            ChangeTrigger.VfoxConfig,
+            "Pre-load Scoop/vfox snapshot",
+            []);
+
         Assert.False(vm.HasLoaded);
         Assert.False(vm.CanEditSettings);
         Assert.False(vm.SaveSettingsCommand.CanExecute(null));
+        Assert.True(vm.RollbackSnapshotCommand.CanExecute(preLoadSnapshot));
         Assert.False(vm.RollbackSnapshotCommand.CanExecute(null));
 
         await vm.LoadCommand.ExecuteAsync(null);
@@ -1066,5 +1075,45 @@ public sealed class LocalizationAndAppsViewModelTests
 
         await vm.LoadCommand.ExecuteAsync(null);
         Assert.True(vm.IsBusy);
+    }
+
+    [Fact]
+    public async Task TaskDrawerTracksExternalWriteOperationsAndCancelsOnShutdown()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        var localizer = new ErrorCodeLocalizer(new FakeLocalizationService());
+        var dispatcher = new InlineUiDispatcher();
+        var clipboard = new FakeClipboardService();
+        using var drawer = new TaskDrawerViewModel(dispatcher, clipboard, localizer, sandbox.TimeProvider);
+
+        Assert.False(drawer.HasActiveBlockingOperation);
+
+        using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var writeReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var writeScope = drawer.TrackWriteOperation(writeCts);
+        Assert.True(drawer.HasActiveBlockingOperation);
+
+        var releaseTask = Task.Run(
+            async () =>
+            {
+                try
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, writeCts.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    writeScope.Dispose();
+                    writeReleased.TrySetResult();
+                }
+            },
+            ct);
+
+        var drained = await drawer.CancelAndWaitForShutdownAsync(TimeSpan.FromSeconds(2));
+        await releaseTask.WaitAsync(ct);
+        await writeReleased.Task.WaitAsync(ct);
+
+        Assert.True(drained);
+        Assert.False(drawer.HasActiveBlockingOperation);
     }
 }

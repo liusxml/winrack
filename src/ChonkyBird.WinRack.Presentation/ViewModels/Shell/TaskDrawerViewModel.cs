@@ -70,10 +70,28 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
     private readonly TimeProvider _timeProvider;
     private readonly Lock _taskSync = new();
     private readonly bool _isInitializing;
+    private readonly List<TrackedWriteEntry> _trackedWrites = [];
 
     private CancellationTokenSource? _activeCts;
     private Task? _activeTaskExecution;
     private bool _disposed;
+
+    private sealed record TrackedWriteEntry(
+        CancellationTokenSource? CancellationSource,
+        TaskCompletionSource Completion);
+
+    private sealed class TrackedWriteScope(TaskDrawerViewModel owner, TrackedWriteEntry entry) : IDisposable
+    {
+        private int _disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            {
+                owner.ReleaseTrackedWrite(entry);
+            }
+        }
+    }
 
     /// <summary>
     /// Initializes a new <see cref="TaskDrawerViewModel"/>.
@@ -154,6 +172,43 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
     /// Gets the observable collection of sanitized task log lines.
     /// </summary>
     public ObservableCollection<TaskLogEntry> LogEntries { get; } = [];
+
+    /// <summary>
+    /// Gets a value indicating whether any drawer task or external lock-holding write operation is currently active.
+    /// </summary>
+    public bool HasActiveBlockingOperation
+    {
+        get
+        {
+            lock (_taskSync)
+            {
+                return IsRunning
+                    || _activeTaskExecution is { IsCompleted: false }
+                    || _trackedWrites.Count > 0;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Registers an in-flight background write operation outside the task drawer so window close checks
+    /// and shutdown cancellation treat it identically to an active drawer task.
+    /// </summary>
+    /// <param name="cancellationSource">Optional cancellation source triggered if the user confirms closing mid-operation.</param>
+    /// <returns>An <see cref="IDisposable"/> scope that removes the tracked operation upon completion.</returns>
+    public IDisposable TrackWriteOperation(CancellationTokenSource? cancellationSource = null)
+    {
+        var entry = new TrackedWriteEntry(
+            cancellationSource,
+            new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+
+        lock (_taskSync)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            _trackedWrites.Add(entry);
+        }
+
+        return new TrackedWriteScope(this, entry);
+    }
 
     /// <summary>
     /// Runs <paramref name="operation"/> while streaming sanitized stdout/stderr output lines to <see cref="LogEntries"/>.
@@ -262,28 +317,40 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
         var budget = timeout < TimeSpan.Zero ? TimeSpan.Zero : timeout;
         var startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
 
-        CancellationTokenSource? cts;
-        Task? running;
+        List<CancellationTokenSource> cancelSources = [];
+        List<Task> pendingTasks = [];
         lock (_taskSync)
         {
-            cts = _activeCts;
-            running = _activeTaskExecution;
+            if (_activeCts is not null)
+            {
+                cancelSources.Add(_activeCts);
+            }
+
+            if (_activeTaskExecution is { IsCompleted: false } running)
+            {
+                pendingTasks.Add(running);
+            }
+
+            foreach (var entry in _trackedWrites)
+            {
+                if (entry.CancellationSource is not null)
+                {
+                    cancelSources.Add(entry.CancellationSource);
+                }
+
+                if (!entry.Completion.Task.IsCompleted)
+                {
+                    pendingTasks.Add(entry.Completion.Task);
+                }
+            }
         }
 
-        if (cts is not null)
+        List<Task> cancelTasks = [];
+        foreach (var cts in cancelSources)
         {
-            Task? cancelTask = null;
             try
             {
-                cancelTask = cts.CancelAsync();
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                // Task finished concurrently or cancellation callback faulted; continue to drain check.
-            }
-
-            if (cancelTask is not null)
-            {
+                var cancelTask = cts.CancelAsync();
                 if (cancelTask.IsFaulted)
                 {
                     _ = cancelTask.Exception;
@@ -295,24 +362,32 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
                         CancellationToken.None,
                         TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
                         TaskScheduler.Default);
+                    cancelTasks.Add(cancelTask);
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // Operation finished concurrently or cancellation callback faulted; continue to drain check.
+            }
+        }
 
-                    var remainingCancelBudget = GetRemainingBudget(startedAt, budget);
-                    if (remainingCancelBudget > TimeSpan.Zero)
-                    {
-                        try
-                        {
-                            await cancelTask.WaitAsync(remainingCancelBudget, CancellationToken.None).ConfigureAwait(false);
-                        }
-                        catch (Exception ex) when (ex is not OutOfMemoryException)
-                        {
-                            // Continue with remaining shutdown budget so operation drain is still verified.
-                        }
-                    }
+        if (cancelTasks.Count > 0)
+        {
+            var remainingCancelBudget = GetRemainingBudget(startedAt, budget);
+            if (remainingCancelBudget > TimeSpan.Zero)
+            {
+                try
+                {
+                    await Task.WhenAll(cancelTasks).WaitAsync(remainingCancelBudget, CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    // Continue with remaining shutdown budget so operation drain is still verified.
                 }
             }
         }
 
-        if (running is null || running.IsCompleted)
+        if (pendingTasks.Count == 0)
         {
             return true;
         }
@@ -320,17 +395,17 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
         var remainingWaitBudget = GetRemainingBudget(startedAt, budget);
         if (remainingWaitBudget <= TimeSpan.Zero)
         {
-            return running.IsCompleted;
+            return pendingTasks.TrueForAll(static t => t.IsCompleted);
         }
 
         try
         {
-            await running.WaitAsync(remainingWaitBudget, CancellationToken.None).ConfigureAwait(false);
+            await Task.WhenAll(pendingTasks).WaitAsync(remainingWaitBudget, CancellationToken.None).ConfigureAwait(false);
             return true;
         }
         catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
         {
-            return running.IsCompleted;
+            return pendingTasks.TrueForAll(static t => t.IsCompleted);
         }
     }
 
@@ -489,6 +564,16 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
             State = TaskExecutionState.Failed;
             StatusMessage = _errorCodeLocalizer.FormatFailure(failure);
         });
+
+    private void ReleaseTrackedWrite(TrackedWriteEntry entry)
+    {
+        lock (_taskSync)
+        {
+            _trackedWrites.Remove(entry);
+        }
+
+        entry.Completion.TrySetResult();
+    }
 
     private void ReleaseActiveCts(CancellationTokenSource linkedCts)
     {
