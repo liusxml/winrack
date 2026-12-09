@@ -841,7 +841,7 @@
     <value>外掛程式名稱</value>
   </data>
   <data name="SdksCustomPluginUrlBox.PlaceholderText" xml:space="preserve">
-    <value>可選來源網址 (https://)</value>
+    <value>可選 .zip/.lua 來源網址或本機路徑</value>
   </data>
   <data name="SdksDetectExternalButton.Content" xml:space="preserve">
     <value>偵測本機外部 SDK</value>

@@ -486,16 +486,16 @@ public sealed class SdksViewModelTests
         vm.SearchQuery = "Go";
         var filteredGo = Assert.Single(vm.FilteredPlugins);
         await vm.AddPluginCommand.ExecuteAsync(filteredGo);
-        Assert.Contains("add:go:https://github.com/version-fox/vfox-go", service.Invocations);
+        Assert.Contains("add:go:", service.Invocations);
         Assert.True(inventoryChangedCount > 0);
 
         // Custom plugin validation & addition.
         await vm.AddCustomPluginCommand.ExecuteAsync(null);
         Assert.True(vm.HasErrorBanner);
         vm.CustomPluginName = "python";
-        vm.CustomPluginSourceUrl = "https://github.com/version-fox/vfox-python";
+        vm.CustomPluginSourceUrl = "https://github.com/version-fox/vfox-python/releases/download/v0.1.0/vfox-python_0.1.0.zip";
         await vm.AddCustomPluginCommand.ExecuteAsync(null);
-        Assert.Contains("add:python:https://github.com/version-fox/vfox-python", service.Invocations);
+        Assert.Contains("add:python:https://github.com/version-fox/vfox-python/releases/download/v0.1.0/vfox-python_0.1.0.zip", service.Invocations);
         Assert.Equal(string.Empty, vm.CustomPluginName);
 
         // Update / UpdateAll / Remove (confirm/cancel).

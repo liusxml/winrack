@@ -587,8 +587,9 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True((await service.AddPluginAsync("nodejs", "https://alice:pass@github.com/example/plug", cancellationToken: ct)).IsFailure);
         Assert.True((await service.AddPluginAsync("nodejs", "ftp://invalid.local/plug", cancellationToken: ct)).IsFailure);
 
-        // Mutations + `--yes` removal + `<sdk>@<version>` link + post-lock WM_SETTINGCHANGE.
-        Assert.True((await service.AddPluginAsync("nodejs", "https://github.com/version-fox/vfox-nodejs", cancellationToken: ct)).IsSuccess);
+        // Registry catalog add omits `-s`, whereas custom plugin source accepts `.zip`/`.lua` URLs via `-s`.
+        Assert.True((await service.AddPluginAsync("java", cancellationToken: ct)).IsSuccess);
+        Assert.True((await service.AddPluginAsync("nodejs", "https://github.com/version-fox/vfox-nodejs/releases/download/v0.0.5/vfox-nodejs_0.0.5.zip", cancellationToken: ct)).IsSuccess);
         Assert.True((await service.UpdatePluginAsync("nodejs", cancellationToken: ct)).IsSuccess);
         Assert.True((await service.UpdateAllPluginsAsync(cancellationToken: ct)).IsSuccess);
         Assert.True((await service.InstallVersionAsync("flutter", "3.24.0", reinstall: true, cancellationToken: ct)).IsSuccess);
@@ -630,7 +631,11 @@ public sealed class VfoxServiceAndConfigTests
         Assert.False(lockHeldDuringBroadcast);
 
         var loggedArgs = await File.ReadAllTextAsync(harness.ArgsLogPath, ct);
-        Assert.Contains("add -s https://github.com/version-fox/vfox-nodejs nodejs", loggedArgs, StringComparison.Ordinal);
+        Assert.Contains("add java", loggedArgs, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            loggedArgs.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries),
+            static line => line.Contains("add -s", StringComparison.Ordinal) && line.Contains("java", StringComparison.Ordinal));
+        Assert.Contains("add -s https://github.com/version-fox/vfox-nodejs/releases/download/v0.0.5/vfox-nodejs_0.0.5.zip nodejs", loggedArgs, StringComparison.Ordinal);
         Assert.Contains("remove --yes nodejs", loggedArgs, StringComparison.Ordinal);
         Assert.Contains("install --reinstall flutter@3.24.0", loggedArgs, StringComparison.Ordinal);
         Assert.Contains("use -g nodejs@20.11.0", loggedArgs, StringComparison.Ordinal);

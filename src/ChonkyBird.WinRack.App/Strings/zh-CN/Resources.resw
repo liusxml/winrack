@@ -841,7 +841,7 @@
     <value>插件名称</value>
   </data>
   <data name="SdksCustomPluginUrlBox.PlaceholderText" xml:space="preserve">
-    <value>可选仓库地址 (https://)</value>
+    <value>可选 .zip/.lua 源地址或本地路径</value>
   </data>
   <data name="SdksDetectExternalButton.Content" xml:space="preserve">
     <value>探测本地外部 SDK</value>
