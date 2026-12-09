@@ -226,12 +226,13 @@ public sealed class VfoxPathResolver : IVfoxPathResolver
 
         var dotVfox = Path.Combine(safeProfile, ".vfox");
         var legacyDotVersionFox = Path.Combine(safeProfile, ".version-fox");
-        if (Directory.Exists(dotVfox))
+        // Match upstream vfox NewPathMeta precedence: `.version-fox` takes priority when both exist.
+        if (Directory.Exists(legacyDotVersionFox))
         {
-            return dotVfox;
+            return legacyDotVersionFox;
         }
 
-        return Directory.Exists(legacyDotVersionFox) ? legacyDotVersionFox : dotVfox;
+        return dotVfox;
     }
 
     private sealed record HomeResolution(
@@ -277,14 +278,14 @@ public sealed class VfoxPathResolver : IVfoxPathResolver
         var dotVfoxExists = Directory.Exists(dotVfox);
         var legacyExists = Directory.Exists(legacyDotVersionFox);
 
-        if (dotVfoxExists)
-        {
-            return WinRackResult.Ok(new HomeResolution(dotVfox, VfoxHomeSource.DefaultDotVfox, hasBothUserHomes));
-        }
-
         if (legacyExists)
         {
             return WinRackResult.Ok(new HomeResolution(legacyDotVersionFox, VfoxHomeSource.LegacyDotVersionFox, hasBothUserHomes));
+        }
+
+        if (dotVfoxExists)
+        {
+            return WinRackResult.Ok(new HomeResolution(dotVfox, VfoxHomeSource.DefaultDotVfox, hasBothUserHomes));
         }
 
         return WinRackResult.Ok(new HomeResolution(dotVfox, VfoxHomeSource.None, false));

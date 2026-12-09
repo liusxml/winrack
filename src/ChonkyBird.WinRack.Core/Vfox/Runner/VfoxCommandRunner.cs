@@ -265,12 +265,22 @@ public sealed class VfoxCommandRunner
             }
         }
 
+        var auditCode = WinRackErrorCode.None;
+        string? auditDetail = null;
+        if (!commandResult.SnapshotFinalized)
+        {
+            auditCode = WinRackErrorCode.SnapshotConflict;
+            auditDetail = commandResult.PendingSnapshotId is not null
+                ? $"CLI write committed on disk; snapshot finalization failed for pending snapshot '{commandResult.PendingSnapshotId}'."
+                : "CLI write committed on disk; snapshot finalization failed.";
+        }
+
         await WriteAuditBestEffortAsync(
             lockOperation,
             arguments,
             AuditOutcome.Success,
-            WinRackErrorCode.None,
-            detail: null).ConfigureAwait(false);
+            auditCode,
+            auditDetail).ConfigureAwait(false);
 
         return WinRackResult.Ok(commandResult with { EnvironmentBroadcastSucceeded = broadcastOk });
     }
@@ -391,10 +401,18 @@ public sealed class VfoxCommandRunner
             if (!postResult.IsSuccess)
             {
                 postResult.TryGetFailure(out var postFailure);
-                return WinRackResult.Fail<VfoxCommandResult>(
-                    postFailure.Code,
-                    postFailure.Detail,
-                    postFailure.Parameters);
+                string? pendingId = null;
+                if (postFailure.Parameters is not null)
+                {
+                    postFailure.Parameters.TryGetValue("snapshotId", out pendingId);
+                }
+
+                // Distinguish a committed write whose snapshot finalization failed from a pre-write failure.
+                return WinRackResult.Ok(commandResult with
+                {
+                    SnapshotFinalized = false,
+                    PendingSnapshotId = pendingId,
+                });
             }
         }
 

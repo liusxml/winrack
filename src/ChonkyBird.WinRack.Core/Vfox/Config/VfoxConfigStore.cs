@@ -188,22 +188,36 @@ public sealed class VfoxConfigStore
                 if (!finResult.TryGetSuccess(out _))
                 {
                     finResult.TryGetFailure(out var finFailure);
-                    return WinRackResult.Fail(finFailure.Code, finFailure.Detail, finFailure.Parameters);
+                    var parameters = new Dictionary<string, string>(StringComparer.Ordinal)
+                    {
+                        ["snapshotId"] = recordedSnapshotId,
+                    };
+                    return WinRackResult.Fail(finFailure.Code, finFailure.Detail, parameters);
                 }
 
                 return WinRackResult.Ok();
             },
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        if (!runResult.TryGetSuccess(out _))
+        if (!runResult.TryGetSuccess(out var cmdResult))
         {
             runResult.TryGetFailure(out var runFailure);
             return WinRackResult.Fail<VfoxConfigDocument>(runFailure.Code, runFailure.Detail, runFailure.Parameters);
         }
 
-        return resolvedEnv is not null
+        var loadResult = resolvedEnv is not null
             ? await LoadFromEnvironmentAsync(resolvedEnv, cancellationToken).ConfigureAwait(false)
             : await LoadAsync(cancellationToken).ConfigureAwait(false);
+
+        if (!cmdResult.SnapshotFinalized && loadResult.TryGetSuccess(out var loadedDoc))
+        {
+            return WinRackResult.Ok(loadedDoc with
+            {
+                PendingSnapshotId = cmdResult.PendingSnapshotId ?? recordedSnapshotId,
+            });
+        }
+
+        return loadResult;
     }
 
     /// <summary>
@@ -271,6 +285,8 @@ public sealed class VfoxConfigStore
         }
 
         string redactedSummary;
+        string? pendingSnapshotId = null;
+        var postWriteErrorCode = WinRackErrorCode.None;
         await using (lease.ConfigureAwait(false))
         {
             byte[]? existingBytes = null;
@@ -326,7 +342,8 @@ public sealed class VfoxConfigStore
                 if (!finalizeResult.TryGetSuccess(out _))
                 {
                     finalizeResult.TryGetFailure(out var finFailure);
-                    return WinRackResult.Fail<VfoxConfigDocument>(finFailure.Code, finFailure.Detail, finFailure.Parameters);
+                    pendingSnapshotId = snapshotId;
+                    postWriteErrorCode = finFailure.Code;
                 }
             }
             else
@@ -345,9 +362,15 @@ public sealed class VfoxConfigStore
             "vfox.config.syncProxy",
             redactedSummary,
             AuditOutcome.Success,
-            WinRackErrorCode.None).ConfigureAwait(false);
+            postWriteErrorCode).ConfigureAwait(false);
 
-        return await LoadFromEnvironmentAsync(env, cancellationToken).ConfigureAwait(false);
+        var loaded = await LoadFromEnvironmentAsync(env, cancellationToken).ConfigureAwait(false);
+        if (pendingSnapshotId is not null && loaded.TryGetSuccess(out var doc))
+        {
+            return WinRackResult.Ok(doc with { PendingSnapshotId = pendingSnapshotId });
+        }
+
+        return loaded;
     }
 
     internal static string UpsertProxySectionPreservingComments(string existingYaml, bool enable, string? proxyUrl)
@@ -463,40 +486,51 @@ public sealed class VfoxConfigStore
         var trimmedStart = originalLine.TrimStart();
         var keyIndentCount = originalLine.Length - trimmedStart.Length;
         var indent = originalLine[..keyIndentCount];
-        _ = StripUnquotedInlineComment(originalLine, out var trailingComment);
+        var withoutComment = StripUnquotedInlineComment(originalLine, out var trailingComment);
+        var colonIndex = withoutComment.IndexOf(':');
+        var rawScalarPart = colonIndex >= 0 ? withoutComment[(colonIndex + 1)..].Trim() : string.Empty;
 
         var formatted = $"{indent}{keyName}: {scalarValue}";
         lines[keyLineIndex] = string.IsNullOrEmpty(trailingComment)
             ? formatted
             : $"{formatted}{trailingComment}";
 
-        // Strip continuation lines (folded `>`/`>-`, literal `|`/`|-`, or deeper-indented multiline scalar text).
+        if (!OriginalScalarMayContinueAcrossLines(rawScalarPart, out var isBlockScalar))
+        {
+            return 0;
+        }
+
+        // Single linear pass over blank runs and scalar continuation lines without quadratic lookahead.
         var removeCount = 0;
         var scanIdx = keyLineIndex + 1;
         while (scanIdx < sectionEndExclusive)
         {
-            var nextLine = lines[scanIdx];
-            if (nextLine.Trim().Length == 0)
+            var probe = scanIdx;
+            while (probe < sectionEndExclusive && lines[probe].Trim().Length == 0)
             {
-                // Keep trailing blank lines unless another deeper continuation line follows inside the scalar.
-                if (HasDeeperContinuationAfterBlank(lines, scanIdx + 1, sectionEndExclusive, keyIndentCount))
-                {
-                    scanIdx++;
-                    continue;
-                }
+                probe++;
+            }
 
+            if (probe >= sectionEndExclusive)
+            {
                 break;
             }
 
-            var nextIndentCount = nextLine.Length - nextLine.TrimStart().Length;
-            if (nextIndentCount > keyIndentCount)
+            var candidate = lines[probe];
+            var candidateTrimmed = candidate.TrimStart();
+            var candidateIndent = candidate.Length - candidateTrimmed.Length;
+            if (candidateIndent <= keyIndentCount)
             {
-                removeCount = scanIdx - keyLineIndex;
-                scanIdx++;
-                continue;
+                break;
             }
 
-            break;
+            if (!isBlockScalar && candidateTrimmed.StartsWith('#'))
+            {
+                break;
+            }
+
+            removeCount = probe - keyLineIndex;
+            scanIdx = probe + 1;
         }
 
         if (removeCount > 0)
@@ -508,24 +542,61 @@ public sealed class VfoxConfigStore
         return removeCount;
     }
 
-    private static bool HasDeeperContinuationAfterBlank(
-        List<string> lines,
-        int startIndex,
-        int endExclusive,
-        int keyIndentCount)
+    private static bool OriginalScalarMayContinueAcrossLines(string rawScalarPart, out bool isBlockScalar)
     {
-        for (var i = startIndex; i < endExclusive; i++)
+        isBlockScalar = rawScalarPart.StartsWith('>') || rawScalarPart.StartsWith('|');
+        if (isBlockScalar || rawScalarPart.Length == 0)
         {
-            var trimmed = lines[i].TrimStart();
-            if (trimmed.Length == 0)
-            {
-                continue;
-            }
-
-            return lines[i].Length - trimmed.Length > keyIndentCount;
+            return true;
         }
 
-        return false;
+        if (rawScalarPart.StartsWith('"'))
+        {
+            return HasUnclosedDoubleQuote(rawScalarPart);
+        }
+
+        if (rawScalarPart.StartsWith('\''))
+        {
+            return HasUnclosedSingleQuote(rawScalarPart);
+        }
+
+        return !rawScalarPart.Equals("true", StringComparison.OrdinalIgnoreCase) &&
+               !rawScalarPart.Equals("false", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool HasUnclosedDoubleQuote(string text)
+    {
+        for (var i = 1; i < text.Length; i++)
+        {
+            if (text[i] == '"' && text[i - 1] != '\\')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool HasUnclosedSingleQuote(string text)
+    {
+        var i = 1;
+        while (i < text.Length)
+        {
+            if (text[i] == '\'')
+            {
+                if (i + 1 < text.Length && text[i + 1] == '\'')
+                {
+                    i += 2;
+                    continue;
+                }
+
+                return false;
+            }
+
+            i++;
+        }
+
+        return true;
     }
 
     private static int FindTopLevelSectionHeaderIndex(List<string> lines, string sectionName)
@@ -922,7 +993,7 @@ public sealed class VfoxConfigStore
             }
         }
 
-        return true;
+        return false;
     }
 
     private static VfoxConfigDocument MapToDocument(string? configPath, VfoxYamlRoot root)

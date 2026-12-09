@@ -92,10 +92,26 @@ public sealed partial class VfoxService : IVfoxService
     /// <inheritdoc />
     public async ValueTask<WinRackResult<IReadOnlyList<VfoxInstalledSdk>>> ListInstalledSdksAsync(CancellationToken cancellationToken = default)
     {
-        var listResult = await _commandRunner.RunReadAsync(["list"], cancellationToken: cancellationToken).ConfigureAwait(false);
+        var listResult = await _commandRunner.RunReadAsync(
+            ["list"],
+            allowNonZeroExit: true,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         if (!listResult.TryGetSuccess(out var listCmd))
         {
             return PropagateFailure<IReadOnlyList<VfoxInstalledSdk>>(listResult);
+        }
+
+        if (listCmd.ExitCode != 0)
+        {
+            var combined = $"{listCmd.StandardOutput}\n{listCmd.StandardError}";
+            if (combined.Contains("don't have any sdk installed", StringComparison.OrdinalIgnoreCase) ||
+                combined.Contains("no sdk installed", StringComparison.OrdinalIgnoreCase))
+            {
+                return WinRackResult.Ok<IReadOnlyList<VfoxInstalledSdk>>([]);
+            }
+
+            var listFailure = VfoxCommandRunner.MapNonZeroExitFailure(listCmd.ExitCode, listCmd.StandardOutput, listCmd.StandardError);
+            return WinRackResult.Fail<IReadOnlyList<VfoxInstalledSdk>>(listFailure.Code, listFailure.Detail, listFailure.Parameters);
         }
 
         var globalBySdk = await ResolveGlobalSelectionsAsync(cancellationToken).ConfigureAwait(false);
@@ -505,22 +521,25 @@ public sealed partial class VfoxService : IVfoxService
         }
 
         var trimmed = cmd.StandardOutput.Trim();
-        if (cmd.ExitCode == 0)
+        var looksLikeJson = LooksLikeJsonPayload(trimmed);
+        if (looksLikeJson)
         {
-            if ((trimmed.StartsWith('{') || trimmed.StartsWith('[')) &&
-                TryParseDoctorJson(trimmed, cmd.StandardOutput, out var okReport))
+            if ((cmd.ExitCode == 0 || cmd.ExitCode == 1) &&
+                TryParseDoctorJson(trimmed, cmd.StandardOutput, out var parsedJsonReport))
             {
-                return WinRackResult.Ok(okReport);
+                return WinRackResult.Ok(parsedJsonReport);
             }
 
-            return WinRackResult.Ok(ParseDoctorTextOutput(cmd.StandardOutput));
+            if (cmd.ExitCode == 0)
+            {
+                return WinRackResult.Fail<VfoxDoctorReport>(
+                    WinRackErrorCode.ConfigCorrupted,
+                    "vfox doctor --json returned malformed or invalid diagnostic JSON.");
+            }
         }
-
-        if (cmd.ExitCode == 1 &&
-            (trimmed.StartsWith('{') || trimmed.StartsWith('[')) &&
-            TryParseDoctorJson(trimmed, cmd.StandardOutput, out var findingExitReport))
+        else if (cmd.ExitCode == 0)
         {
-            return WinRackResult.Ok(findingExitReport);
+            return WinRackResult.Ok(ParseDoctorTextOutput(cmd.StandardOutput));
         }
 
         var failure = VfoxCommandRunner.MapNonZeroExitFailure(cmd.ExitCode, cmd.StandardOutput, cmd.StandardError);
@@ -603,11 +622,14 @@ public sealed partial class VfoxService : IVfoxService
             var userHomeDir = Path.GetDirectoryName(env.ConfigFilePath);
             if (!string.IsNullOrWhiteSpace(userHomeDir))
             {
-                var globalTomlPath = Path.Combine(userHomeDir, ".vfox.toml");
-                if (File.Exists(globalTomlPath))
+                foreach (var tomlName in (string[])[".vfox.toml", "vfox.toml"])
                 {
-                    await TryReadGlobalTomlAsync(globalTomlPath, globalBySdk, cancellationToken).ConfigureAwait(false);
-                    return WinRackResult.Ok(globalBySdk);
+                    var globalTomlPath = Path.Combine(userHomeDir, tomlName);
+                    if (File.Exists(globalTomlPath))
+                    {
+                        await TryReadGlobalTomlAsync(globalTomlPath, globalBySdk, cancellationToken).ConfigureAwait(false);
+                        return WinRackResult.Ok(globalBySdk);
+                    }
                 }
 
                 var globalToolVersionsPath = Path.Combine(userHomeDir, ".tool-versions");
@@ -619,13 +641,7 @@ public sealed partial class VfoxService : IVfoxService
             }
         }
 
-        // Fall back to `vfox current` only when no global-scope manifest file exists on disk.
-        var currentResult = await _commandRunner.RunReadAsync(["current"], cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (currentResult.TryGetSuccess(out var currentCmd))
-        {
-            ParseCurrentOutput(currentCmd.StandardOutput, globalBySdk);
-        }
-
+        // Do not read `vfox current`, which includes session and project overrides; return empty global selections when no global manifest exists.
         return WinRackResult.Ok(globalBySdk);
     }
 
@@ -645,10 +661,13 @@ public sealed partial class VfoxService : IVfoxService
             }
         }
 
-        var listResult = await _commandRunner.RunReadAsync(["list"], cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (listResult.TryGetSuccess(out var listCmd))
+        var listResult = await _commandRunner.RunReadAsync(
+            ["list"],
+            allowNonZeroExit: true,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (listResult.TryGetSuccess(out var listCmd) && listCmd.ExitCode == 0)
         {
-            foreach (var sdk in ParseInstalledSdks(listCmd.StandardOutput, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)))
+            foreach (var sdk in ParseInstalledSdks(listCmd.StandardOutput))
             {
                 installed.Add(sdk.SdkName);
             }
@@ -714,7 +733,7 @@ public sealed partial class VfoxService : IVfoxService
             }
 
             var toolsTable = doc.Tables.OfType<TableSyntax>()
-                .FirstOrDefault(static t => string.Equals(t.Name?.ToString().Trim(), "tools", StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(static t => string.Equals(DecodeTomlKey(t.Name), "tools", StringComparison.OrdinalIgnoreCase));
             if (toolsTable is null)
             {
                 return;
@@ -912,62 +931,9 @@ public sealed partial class VfoxService : IVfoxService
         return WinRackResult.Fail<T>(failure.Code, failure.Detail, failure.Parameters);
     }
 
-    private static void ParseCurrentOutput(string output, Dictionary<string, string> activeBySdk)
-    {
-        foreach (var rawLine in SplitLines(output))
-        {
-            var trimmed = rawLine.Trim();
-            if (string.IsNullOrWhiteSpace(trimmed) || IsDividerOrHeader(trimmed))
-            {
-                continue;
-            }
-
-            // Native `vfox current`: `<sdk> -> <version>` or `<sdk> -> N/A`
-            var arrowIdx = trimmed.IndexOf("->", StringComparison.Ordinal);
-            if (arrowIdx > 0)
-            {
-                var leftSdk = trimmed[..arrowIdx].Trim().TrimStart(BulletTrimChars).Trim();
-                var rightVer = StripMarkerWords(trimmed[(arrowIdx + 2)..]);
-                if (VfoxCommandRunner.TryValidateIdentifier(leftSdk, out var normalizedLeftSdk) &&
-                    !string.IsNullOrWhiteSpace(rightVer) &&
-                    !rightVer.Equals("N/A", StringComparison.OrdinalIgnoreCase))
-                {
-                    activeBySdk[normalizedLeftSdk] = NormalizeVersionString(rightVer);
-                }
-
-                continue;
-            }
-
-            var cleaned = CleanBulletLine(trimmed);
-            if (string.IsNullOrWhiteSpace(cleaned))
-            {
-                continue;
-            }
-
-            if (TrySplitSdkAtVersion(cleaned, out var atSdk, out var atVersion))
-            {
-                activeBySdk[atSdk] = NormalizeVersionString(atVersion);
-                continue;
-            }
-
-            var tokens = cleaned.Split(ColumnSplitChars, StringSplitOptions.RemoveEmptyEntries);
-            if (tokens.Length >= 2 && IsSdkHeaderCandidate(tokens[0]))
-            {
-                var versionCandidate = StripMarkerWords(tokens[1]);
-                if (!string.IsNullOrWhiteSpace(versionCandidate) &&
-                    !versionCandidate.Equals("->", StringComparison.Ordinal) &&
-                    !versionCandidate.Equals("N/A", StringComparison.OrdinalIgnoreCase) &&
-                    !SkippedHeaderTokens.Contains(versionCandidate))
-                {
-                    activeBySdk[tokens[0].TrimEnd(':')] = NormalizeVersionString(versionCandidate);
-                }
-            }
-        }
-    }
-
     private static List<VfoxInstalledSdk> ParseInstalledSdks(
         string output,
-        Dictionary<string, string> currentBySdk)
+        Dictionary<string, string>? currentBySdk = null)
     {
         var grouped = new Dictionary<string, List<VfoxSdkVersionInfo>>(StringComparer.OrdinalIgnoreCase);
         var orderedSdks = new List<string>();
@@ -1044,7 +1010,8 @@ public sealed partial class VfoxService : IVfoxService
         foreach (var sdk in orderedSdks)
         {
             var entries = grouped[sdk];
-            currentBySdk.TryGetValue(sdk, out var currentVer);
+            string? currentVer = null;
+            currentBySdk?.TryGetValue(sdk, out currentVer);
 
             var enriched = new List<VfoxSdkVersionInfo>(entries.Count);
             string? activeVersion = null;
@@ -1321,7 +1288,7 @@ public sealed partial class VfoxService : IVfoxService
             }
 
             // Upstream `vfox link --detect` prints `  <sdk>@<version>  <path>  (<note>)`.
-            var candidatePath = TrailingNoteRegex().Replace(pathMatch.Value, string.Empty).Trim().TrimEnd(')', ']', ',', ';');
+            var candidatePath = TrailingNoteRegex().Replace(pathMatch.Value, string.Empty).Trim();
             if (!LocalPathGuard.TryNormalizeLocalPath(candidatePath, out var normalizedPath))
             {
                 continue;
@@ -1420,10 +1387,15 @@ public sealed partial class VfoxService : IVfoxService
                     }
 
                     var code = FirstNonEmpty(item.Code, item.Id) ?? "doctor.check";
-                    var message = FirstNonEmpty(item.Message, item.Summary, item.Detail) ?? code;
+                    var detailText = ExtractDoctorDetail(item.Detail);
+                    var message = FirstNonEmpty(item.Message, item.Summary, detailText) ?? code;
                     var severity = ClassifyDoctorSeverity(message, FirstNonEmpty(item.Severity, item.Status, item.Level));
                     var sdkName = FirstNonEmpty(item.SdkName, item.Sdk, item.Tool);
-                    var suggestedAction = FirstNonEmpty(item.Fix, item.SuggestedAction, item.Suggestion);
+                    var fixText = ExtractDoctorFix(item.Fix);
+                    var hintsText = item.Hints is { Count: > 0 }
+                        ? string.Join("; ", item.Hints.Where(static h => !string.IsNullOrWhiteSpace(h)).Select(static h => h.Trim()))
+                        : null;
+                    var suggestedAction = FirstNonEmpty(fixText, item.SuggestedAction, item.Suggestion, hintsText);
                     var ignored = item.Ignored ?? false;
 
                     var isDrift = code.Contains("sdk.drift", StringComparison.OrdinalIgnoreCase) ||
@@ -1459,6 +1431,85 @@ public sealed partial class VfoxService : IVfoxService
         {
             return false;
         }
+    }
+
+    private static string? ExtractDoctorDetail(JsonElement? detail)
+    {
+        if (detail is not { } element || element.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        {
+            return null;
+        }
+
+        if (element.ValueKind == JsonValueKind.String)
+        {
+            return element.GetString();
+        }
+
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var propName in (string[])["message", "detail", "summary", "reason"])
+            {
+                if (element.TryGetProperty(propName, out var prop) && prop.ValueKind == JsonValueKind.String)
+                {
+                    return prop.GetString();
+                }
+            }
+
+            return element.GetRawText();
+        }
+
+        return element.GetRawText();
+    }
+
+    private static string? ExtractDoctorFix(JsonElement? fix)
+    {
+        if (fix is not { } element || element.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        {
+            return null;
+        }
+
+        if (element.ValueKind == JsonValueKind.String)
+        {
+            return element.GetString();
+        }
+
+        if (element.ValueKind == JsonValueKind.Array)
+        {
+            var commands = new List<string>();
+            foreach (var entry in element.EnumerateArray())
+            {
+                if (entry.ValueKind == JsonValueKind.String)
+                {
+                    var text = entry.GetString();
+                    if (!string.IsNullOrWhiteSpace(text))
+                    {
+                        commands.Add(text.Trim());
+                    }
+                }
+            }
+
+            return commands.Count > 0 ? string.Join("; ", commands) : null;
+        }
+
+        return element.GetRawText();
+    }
+
+    private static bool LooksLikeJsonPayload(string trimmed)
+    {
+        if (trimmed.StartsWith('{'))
+        {
+            return true;
+        }
+
+        if (!trimmed.StartsWith('['))
+        {
+            return false;
+        }
+
+        var afterBracket = trimmed.AsSpan(1).TrimStart();
+        return afterBracket.IsEmpty ||
+               afterBracket[0] is '{' or ']' or '"' or '[' ||
+               afterBracket.StartsWith("null", StringComparison.Ordinal);
     }
 
     private static VfoxDoctorSeverity ClassifyDoctorSeverity(string text, string? explicitSeverity)

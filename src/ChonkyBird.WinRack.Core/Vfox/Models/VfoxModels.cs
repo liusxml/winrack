@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
@@ -261,7 +262,7 @@ public sealed partial record VfoxSemVer(
             : $"{Major}.{Minor}.{Patch}-{PreRelease}";
 
     [GeneratedRegex(
-        @"(?:^|\s)[vV]?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?=$|\s)",
+        @"(?:^|\s)[vV]?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?=$|\s)",
         RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 500)]
     private static partial Regex SemVerRegex();
@@ -437,11 +438,20 @@ public sealed record VfoxDoctorReport(
 /// <param name="EnvironmentBroadcastSucceeded">
 /// <see langword="true"/> if a post-mutation <c>WM_SETTINGCHANGE</c> (<c>"Environment"</c>) broadcast succeeded.
 /// </param>
+/// <param name="SnapshotFinalized">
+/// <see langword="true"/> when any post-change rollback snapshot succeeded or was not requested;
+/// <see langword="false"/> when the CLI mutation succeeded on disk but <c>FinalizePostChangeStateAsync</c> failed.
+/// </param>
+/// <param name="PendingSnapshotId">
+/// Retained pre-change snapshot identifier when <paramref name="SnapshotFinalized"/> is <see langword="false"/>.
+/// </param>
 public sealed record VfoxCommandResult(
     int ExitCode,
     string StandardOutput,
     string StandardError,
-    bool EnvironmentBroadcastSucceeded = false);
+    bool EnvironmentBroadcastSucceeded = false,
+    bool SnapshotFinalized = true,
+    string? PendingSnapshotId = null);
 
 /// <summary>
 /// Configures how <c>vfox</c> orders SDK shims relative to existing system <c>PATH</c> entries (<c>path.mode</c>).
@@ -499,6 +509,10 @@ public enum VfoxLegacyVersionStrategy
 /// <param name="LegacyVersionFileStrategy">Configured <c>legacyVersionFile.strategy</c>.</param>
 /// <param name="RegistryAddress">Configured plugin registry mirror address (<c>registry.address</c>).</param>
 /// <param name="DiagnosticsIgnore">Ignored diagnostic codes listed under <c>diagnostics.ignore</c>.</param>
+/// <param name="PendingSnapshotId">
+/// Retained pre-change snapshot identifier if the configuration change succeeded on disk but post-change
+/// journal finalization failed.
+/// </param>
 public sealed record VfoxConfigDocument(
     string? ConfigFilePath,
     bool ConfigFileExists,
@@ -510,7 +524,8 @@ public sealed record VfoxConfigDocument(
     bool LegacyVersionFileEnable,
     VfoxLegacyVersionStrategy LegacyVersionFileStrategy,
     string? RegistryAddress,
-    IReadOnlyList<string> DiagnosticsIgnore)
+    IReadOnlyList<string> DiagnosticsIgnore,
+    string? PendingSnapshotId = null)
 {
     /// <summary>
     /// Gets the proxy URL sanitized with <see cref="SensitiveDataRedactor.Redact(string?)"/> for safe display/logging.
@@ -644,7 +659,7 @@ internal sealed class VfoxDoctorJsonItem
 
     public string? Summary { get; set; }
 
-    public string? Detail { get; set; }
+    public JsonElement? Detail { get; set; }
 
     public string? Sdk { get; set; }
 
@@ -654,7 +669,9 @@ internal sealed class VfoxDoctorJsonItem
 
     public string? Version { get; set; }
 
-    public string? Fix { get; set; }
+    public List<string>? Hints { get; set; }
+
+    public JsonElement? Fix { get; set; }
 
     public string? SuggestedAction { get; set; }
 

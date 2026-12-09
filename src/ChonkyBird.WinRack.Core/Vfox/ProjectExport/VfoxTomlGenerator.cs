@@ -640,7 +640,7 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
         {
             if (key.Key is StringValueSyntax strKey && strKey.Value is not null)
             {
-                return strKey.Value.Trim();
+                return strKey.Value;
             }
 
             if (key.Key is BareKeySyntax bareKey)
