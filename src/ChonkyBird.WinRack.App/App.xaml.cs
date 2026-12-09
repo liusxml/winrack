@@ -1,5 +1,6 @@
 using ChonkyBird.WinRack.Core.DependencyInjection;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
+using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Localization;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Scoop.Scanner;
@@ -86,34 +87,71 @@ public sealed partial class App : Application
 
         window.Closed += OnMainWindowClosed;
         window.Activate();
-        _ = window.InitializeShellAsync(initialSettingsResult);
+        _ = InitializeMainWindowAsync(window, initialSettingsResult);
     }
 
     /// <summary>
-    /// Brings the existing main window forward when activated from a secondary instance redirect.
+    /// Brings the existing main window forward when activated from a secondary instance redirect,
+    /// queueing any forwarded <c>--add-launch</c> target into the Run shortcut modal workflow.
     /// </summary>
     /// <param name="args">Forwarded activation arguments from <see cref="AppInstance"/>.</param>
     internal void HandleSecondaryActivation(AppActivationArguments args)
     {
-        _ = args;
         var window = MainWindow;
         if (_disposed || window is null)
         {
             return;
         }
 
+        var pendingTarget = args.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs launchArgs
+            && TryResolveAddLaunchTarget(launchArgs.Arguments, out var parsedTarget)
+                ? parsedTarget
+                : null;
+
         var dispatcher = _services.GetRequiredService<IUiDispatcher>();
         _ = dispatcher.EnqueueAsync(() =>
         {
             WinUIEx.WindowExtensions.Restore(window);
             WinUIEx.WindowExtensions.SetForegroundWindow(window);
+            if (!string.IsNullOrWhiteSpace(pendingTarget))
+            {
+                window.EnqueueAddLaunchTarget(pendingTarget);
+            }
         });
+    }
+
+    private static async Task InitializeMainWindowAsync(
+        MainWindow window,
+        WinRackResult<SettingsLoadResult>? initialSettingsResult)
+    {
+        await window.InitializeShellAsync(initialSettingsResult);
+        if (!string.IsNullOrWhiteSpace(Program.InitialAddLaunchTarget))
+        {
+            window.EnqueueAddLaunchTarget(Program.InitialAddLaunchTarget);
+        }
+    }
+
+    private static bool TryResolveAddLaunchTarget(string? rawArguments, out string targetPath)
+    {
+        if (Core.Launcher.Interop.NativeShortcutFileService.TryExtractAddLaunchTarget(rawArguments, out var extracted))
+        {
+            var normalized = Core.Launcher.Interop.NativeShortcutFileService.NormalizeAddLaunchTarget(extracted);
+            if (!string.IsNullOrWhiteSpace(normalized))
+            {
+                targetPath = normalized;
+                return true;
+            }
+        }
+
+        targetPath = string.Empty;
+        return false;
     }
 
     private static void ConfigureServices(IServiceCollection services)
     {
         services.AddWinRackCoreFoundation(ProcessRole.Gui, Environment.ProcessPath);
         services.AddWinRackCoreScoop();
+        services.AddWinRackCoreLauncher();
         services.AddLogging(builder => builder.AddWinRackFileLogging(ProcessRole.Gui));
 
         services.TryAddSingleton<UiDispatcherService>();

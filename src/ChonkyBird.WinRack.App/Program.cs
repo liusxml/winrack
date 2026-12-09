@@ -41,7 +41,7 @@ public static class Program
             return RunElevatedWorkerEntryPoint(args);
         }
 
-        InitialAddLaunchTarget = ParseAddLaunchArgument(args);
+        InitialAddLaunchTarget = ResolveInitialAddLaunchTarget(args);
         ComWrappersSupport.InitializeComWrappers();
         ApplyStartupCultureOverride();
 
@@ -118,6 +118,31 @@ public static class Program
         {
             // Token cleanup is best-effort after RunElevatedWorkerHost has already completed or faulted.
         }
+    }
+
+    private static string? ResolveInitialAddLaunchTarget(string[]? args)
+    {
+        if (Core.Launcher.Interop.NativeShortcutFileService.TryExtractAddLaunchTarget(
+                Environment.CommandLine,
+                out var rawCommandLineTarget))
+        {
+            var normalizedCommandLineTarget =
+                Core.Launcher.Interop.NativeShortcutFileService.NormalizeAddLaunchTarget(rawCommandLineTarget);
+            if (!string.IsNullOrWhiteSpace(normalizedCommandLineTarget))
+            {
+                return normalizedCommandLineTarget;
+            }
+        }
+
+        var fallbackArg = ParseAddLaunchArgument(args);
+        if (string.IsNullOrWhiteSpace(fallbackArg))
+        {
+            return null;
+        }
+
+        var normalizedFallback =
+            Core.Launcher.Interop.NativeShortcutFileService.NormalizeAddLaunchTarget(fallbackArg);
+        return string.IsNullOrWhiteSpace(normalizedFallback) ? null : normalizedFallback;
     }
 
     private static string? ParseAddLaunchArgument(string[]? args)

@@ -1,5 +1,6 @@
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.ViewModels.Apps;
+using ChonkyBird.WinRack.Presentation.ViewModels.Run;
 using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,6 +33,7 @@ public static class PresentationServiceCollectionExtensions
         services.TryAddTransient<AppsExploreViewModel>();
         services.TryAddTransient<AppsBucketsViewModel>();
         services.TryAddTransient<AppsMaintenanceViewModel>();
+        services.TryAddTransient<RunViewModel>();
         services.TryAddTransient<SettingsViewModel>();
 
         return services;

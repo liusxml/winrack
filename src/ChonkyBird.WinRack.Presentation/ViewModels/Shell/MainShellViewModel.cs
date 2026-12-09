@@ -17,7 +17,6 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
     private static readonly FrozenDictionary<AppPageKey, PlaceholderNavigationRequest> PlaceholderRoutes =
         FrozenDictionary.ToFrozenDictionary(
         [
-            KeyValuePair.Create(AppPageKey.Run, new PlaceholderNavigationRequest("Run", "Phase 2")),
             KeyValuePair.Create(AppPageKey.Sdks, new PlaceholderNavigationRequest("Sdks", "Phase 3")),
             KeyValuePair.Create(AppPageKey.AiCli, new PlaceholderNavigationRequest("AiCli", "Phase 4")),
         ]);

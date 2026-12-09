@@ -113,6 +113,26 @@
         <Button x:Uid="SettingsOpenLogsButton" Command="{x:Bind ViewModel.OpenLogsFolderCommand}" />
       </toolkit:SettingsCard>
 
+      <TextBlock x:Uid="SettingsHostIntegrationHeading" Margin="0,12,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" />
+
+      <toolkit:SettingsCard x:Uid="SettingsClassicContextMenuCard" Description="{x:Bind ViewModel.ClassicContextMenuStatusText, Mode=OneWay}">
+        <toolkit:SettingsCard.HeaderIcon>
+          <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE710;" />
+        </toolkit:SettingsCard.HeaderIcon>
+        <ToggleSwitch
+          x:Name="ClassicContextMenuToggle"
+          x:Uid="SettingsClassicContextMenuToggle"
+          IsEnabled="{x:Bind ViewModel.CanToggleClassicContextMenu, Mode=OneWay}"
+          Toggled="OnClassicContextMenuToggled" />
+      </toolkit:SettingsCard>
+
+      <toolkit:SettingsCard x:Uid="SettingsHostCleanupCard" Description="{x:Bind ViewModel.RunPathStatusText, Mode=OneWay}">
+        <toolkit:SettingsCard.HeaderIcon>
+          <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE74D;" />
+        </toolkit:SettingsCard.HeaderIcon>
+        <Button x:Uid="SettingsCleanupHostButton" Command="{x:Bind ViewModel.CleanupHostEnvironmentCommand}" />
+      </toolkit:SettingsCard>
+
       <TextBlock x:Uid="SettingsUpdatesSectionHeading" Margin="0,12,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" />
 
       <toolkit:SettingsCard x:Uid="SettingsUpdatesCard" Description="{x:Bind ViewModel.CurrentVersion, Mode=OneWay}">

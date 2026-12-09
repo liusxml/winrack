@@ -471,6 +471,345 @@
   <data name="TaskDrawer_Succeeded" xml:space="preserve">
     <value>已完成</value>
   </data>
+  <data name="Dialog_CleanupHost_Message" xml:space="preserve">
+    <value>确定从用户 PATH 中移除 WinRack 的 run/ 目录，并注销经典资源管理器右键菜单吗？您的 WinRack 配置、快捷方式和 Scoop 应用会完整保留在磁盘上。</value>
+  </data>
+  <data name="Dialog_CleanupHost_Title" xml:space="preserve">
+    <value>清理 Windows 宿主注册项</value>
+  </data>
+  <data name="Run_Batch_DesktopTitle" xml:space="preserve">
+    <value>从桌面批量导入快捷方式</value>
+  </data>
+  <data name="Run_Batch_DropTitle" xml:space="preserve">
+    <value>批量添加拖放快捷方式</value>
+  </data>
+  <data name="Run_Batch_SummaryFormat" xml:space="preserve">
+    <value>已选 {0} 项（{1} 项不支持）</value>
+  </data>
+  <data name="Run_Dialog_AddTitle" xml:space="preserve">
+    <value>新增快捷别名</value>
+  </data>
+  <data name="Run_Dialog_DeleteMessage" xml:space="preserve">
+    <value>确定移除 Win+R 别名“{0}”并删除其快捷方式文件吗？</value>
+  </data>
+  <data name="Run_Dialog_DeleteTitle" xml:space="preserve">
+    <value>删除快捷别名</value>
+  </data>
+  <data name="Run_Dialog_EditTitle" xml:space="preserve">
+    <value>编辑快捷别名</value>
+  </data>
+  <data name="Run_Dialog_ResetCatalogMessage" xml:space="preserve">
+    <value>确定重建空白的 shortcuts.json 目录以恢复写入吗？原损坏文件的备份已保留在数据目录中。</value>
+  </data>
+  <data name="Run_Dialog_ResetCatalogTitle" xml:space="preserve">
+    <value>重置损坏的快捷方式目录</value>
+  </data>
+  <data name="Run_Drop_Caption" xml:space="preserve">
+    <value>添加到 WinRack 启动器</value>
+  </data>
+  <data name="Run_Error_ReadOnlyDegraded" xml:space="preserve">
+    <value>快捷方式目录处于只读降级恢复状态。保存更改前请先重置已损坏的目录。</value>
+  </data>
+  <data name="Run_Filter_All" xml:space="preserve">
+    <value>全部来源</value>
+  </data>
+  <data name="Run_Filter_ScoopManaged" xml:space="preserve">
+    <value>Scoop 托管</value>
+  </data>
+  <data name="Run_Filter_UserCustom" xml:space="preserve">
+    <value>用户自定义</value>
+  </data>
+  <data name="Run_Health_Healthy" xml:space="preserve">
+    <value>正常</value>
+  </data>
+  <data name="Run_Health_ShortcutMissing" xml:space="preserve">
+    <value>文件缺失</value>
+  </data>
+  <data name="Run_Health_TargetInaccessible" xml:space="preserve">
+    <value>无法访问</value>
+  </data>
+  <data name="Run_Health_TargetMismatch" xml:space="preserve">
+    <value>目标不一致</value>
+  </data>
+  <data name="Run_Health_TargetMissing" xml:space="preserve">
+    <value>目标失效</value>
+  </data>
+  <data name="Run_Kind_Directory" xml:space="preserve">
+    <value>文件夹</value>
+  </data>
+  <data name="Run_Kind_Executable" xml:space="preserve">
+    <value>可执行程序</value>
+  </data>
+  <data name="Run_Kind_Url" xml:space="preserve">
+    <value>网页链接</value>
+  </data>
+  <data name="Run_Notice_ScoopCurrentNormalized" xml:space="preserve">
+    <value>已自动将 Scoop 版本号路径归一化为稳定的 current 联接路径。</value>
+  </data>
+  <data name="Run_Notice_ShortcutAndScoopNormalized" xml:space="preserve">
+    <value>已解析快捷方式并归一化 Scoop 的 current 联接路径。</value>
+  </data>
+  <data name="Run_Notice_ShortcutParsed" xml:space="preserve">
+    <value>已从快捷方式文件自动提取目标、参数与工作目录信息。</value>
+  </data>
+  <data name="Run_Owner_ScoopManaged" xml:space="preserve">
+    <value>Scoop</value>
+  </data>
+  <data name="Run_Owner_UserCustom" xml:space="preserve">
+    <value>自定义</value>
+  </data>
+  <data name="Run_Status_BatchAdded" xml:space="preserve">
+    <value>已成功添加 {0} 个快捷方式。</value>
+  </data>
+  <data name="Run_Status_CatalogReset" xml:space="preserve">
+    <value>已初始化新的快捷方式目录。</value>
+  </data>
+  <data name="Run_Status_DeletedShortcut" xml:space="preserve">
+    <value>已删除 Win+R 别名“{0}”。</value>
+  </data>
+  <data name="Run_Status_PathRegistered" xml:space="preserve">
+    <value>已将 WinRack run/ 目录注册到用户 PATH。</value>
+  </data>
+  <data name="Run_Status_Reconciled" xml:space="preserve">
+    <value>校验完成：清理了 {0} 个失效的 Scoop 快捷方式，保留了 {1} 个失效的用户自定义项。</value>
+  </data>
+  <data name="Run_Status_SavedShortcut" xml:space="preserve">
+    <value>已保存 Win+R 别名“{0}”。</value>
+  </data>
+  <data name="Run_Uipi_ElevatedHint" xml:space="preserve">
+    <value>通过 Win+R 启动的别名使用标准 Explorer 权限令牌；若目标需要管理员权限，系统会按 UAC 规则提示。</value>
+  </data>
+  <data name="Run_Uipi_StandardHint" xml:space="preserve">
+    <value>Win+R 别名可直接快速启动；需要管理员权限的目标在启动时仍会按 UAC 规则请求提权。</value>
+  </data>
+  <data name="Run_Validation_DuplicateAlias" xml:space="preserve">
+    <value>别名“{0}”已在 WinRack 中注册。</value>
+  </data>
+  <data name="Run_Validation_DuplicateBatchAlias" xml:space="preserve">
+    <value>当前批次中选择了重复别名，请修改别名或取消勾选。</value>
+  </data>
+  <data name="Run_Validation_InvalidAliasFormat" xml:space="preserve">
+    <value>别名需为 1–32 个 ASCII 字母、数字、“.”、“_”或“-”，且必须以字母或数字开头、不以“.”结尾。</value>
+  </data>
+  <data name="Run_Validation_InvalidIconPath" xml:space="preserve">
+    <value>图标路径必须是有效的本地驱动器根路径。</value>
+  </data>
+  <data name="Run_Validation_InvalidTarget" xml:space="preserve">
+    <value>目标必须是有效的本地驱动器根路径或 http(s) 网址。</value>
+  </data>
+  <data name="Run_Validation_InvalidUrl" xml:space="preserve">
+    <value>请输入有效的 http:// 或 https:// 网址。</value>
+  </data>
+  <data name="Run_Validation_InvalidWorkingDirectory" xml:space="preserve">
+    <value>工作目录必须是有效的本地驱动器根路径。</value>
+  </data>
+  <data name="Run_Validation_ReservedCommand" xml:space="preserve">
+    <value>“{0}”与 Windows 系统保留命令冲突。</value>
+  </data>
+  <data name="Run_Validation_ShadowedByPath" xml:space="preserve">
+    <value>系统 PATH 中已存在“{0}”（{1}）。</value>
+  </data>
+  <data name="Run_Validation_TargetRequired" xml:space="preserve">
+    <value>请输入可执行文件路径、文件夹路径或 HTTP(S) 网址。</value>
+  </data>
+  <data name="Run_Validation_UnsupportedTarget" xml:space="preserve">
+    <value>不支持 UWP 应用（shell:AppsFolder）和 Windows Installer 广告快捷方式。</value>
+  </data>
+  <data name="RunAddAliasTextBox.Header" xml:space="preserve">
+    <value>Win+R 别名</value>
+  </data>
+  <data name="RunAddAliasTextBox.PlaceholderText" xml:space="preserve">
+    <value>例如 code、docs、wt-dev</value>
+  </data>
+  <data name="RunAddArgumentsTextBox.Header" xml:space="preserve">
+    <value>启动参数（可选）</value>
+  </data>
+  <data name="RunAddArgumentsTextBox.PlaceholderText" xml:space="preserve">
+    <value>可选命令行参数</value>
+  </data>
+  <data name="RunAddBrowseIconButton.Content" xml:space="preserve">
+    <value>浏览...</value>
+  </data>
+  <data name="RunAddBrowseTargetButton.Content" xml:space="preserve">
+    <value>浏览...</value>
+  </data>
+  <data name="RunAddBrowseWorkingDirButton.Content" xml:space="preserve">
+    <value>浏览...</value>
+  </data>
+  <data name="RunAddDialog.CloseButtonText" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="RunAddDialog.PrimaryButtonText" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="RunAddIconPathTextBox.Header" xml:space="preserve">
+    <value>自定义图标路径（可选）</value>
+  </data>
+  <data name="RunAddIconPathTextBox.PlaceholderText" xml:space="preserve">
+    <value>.ico、.exe 或 .dll 路径</value>
+  </data>
+  <data name="RunAddKindCombo.Header" xml:space="preserve">
+    <value>目标类型</value>
+  </data>
+  <data name="RunAddOverrideShadowCheckBox.Content" xml:space="preserve">
+    <value>仍要覆盖系统 PATH 中已存在的同名命令</value>
+  </data>
+  <data name="RunAddShortcutButton.Content" xml:space="preserve">
+    <value>新增快捷方式</value>
+  </data>
+  <data name="RunAddTargetTextBox.Header" xml:space="preserve">
+    <value>目标路径或网址</value>
+  </data>
+  <data name="RunAddTargetTextBox.PlaceholderText" xml:space="preserve">
+    <value>C:\Tools\app.exe、文件夹路径、.lnk 或 https://...</value>
+  </data>
+  <data name="RunAddWorkingDirTextBox.Header" xml:space="preserve">
+    <value>工作目录（可选）</value>
+  </data>
+  <data name="RunAddWorkingDirTextBox.PlaceholderText" xml:space="preserve">
+    <value>启动工作目录</value>
+  </data>
+  <data name="RunBatchAliasBox.PlaceholderText" xml:space="preserve">
+    <value>别名</value>
+  </data>
+  <data name="RunBatchDialog.CloseButtonText" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="RunBatchDialog.PrimaryButtonText" xml:space="preserve">
+    <value>导入选中项</value>
+  </data>
+  <data name="RunBatchEmptyText.Text" xml:space="preserve">
+    <value>未发现可导入的 .exe、.cmd、.bat、.ps1、.lnk、.url 文件或文件夹。</value>
+  </data>
+  <data name="RunDegradedCatalogInfoBar.Message" xml:space="preserve">
+    <value>原有 shortcuts.json 解析失败并已备份。重置目录后方可重新保存更改。</value>
+  </data>
+  <data name="RunDegradedCatalogInfoBar.Title" xml:space="preserve">
+    <value>目录处于只读恢复模式</value>
+  </data>
+  <data name="RunDetailArgsLabel.Text" xml:space="preserve">
+    <value>启动参数</value>
+  </data>
+  <data name="RunDetailDeleteButton.Content" xml:space="preserve">
+    <value>删除别名</value>
+  </data>
+  <data name="RunDetailEditButton.Content" xml:space="preserve">
+    <value>编辑</value>
+  </data>
+  <data name="RunDetailEmptyPrompt.Text" xml:space="preserve">
+    <value>在左侧选择一个快捷别名，可查看其目标、快捷方式路径与健康诊断状态。</value>
+  </data>
+  <data name="RunDetailOpenTargetButton.Content" xml:space="preserve">
+    <value>打开目标</value>
+  </data>
+  <data name="RunDetailScoopSourceLabel.Text" xml:space="preserve">
+    <value>Scoop 来源</value>
+  </data>
+  <data name="RunDetailShortcutFileLabel.Text" xml:space="preserve">
+    <value>托管快捷方式文件</value>
+  </data>
+  <data name="RunDetailTargetLabel.Text" xml:space="preserve">
+    <value>目标位置</value>
+  </data>
+  <data name="RunDetailWorkingDirLabel.Text" xml:space="preserve">
+    <value>工作目录</value>
+  </data>
+  <data name="RunDropHintText.Text" xml:space="preserve">
+    <value>提示：可将 .exe、.lnk、.url 文件或文件夹直接拖放到此页面，快速创建 Win+R 别名。</value>
+  </data>
+  <data name="RunEmptyStateSubtitle.Text" xml:space="preserve">
+    <value>点击“新增快捷方式”“从桌面导入”，或直接拖放文件/文件夹到页面即可添加 Win+R 命令。</value>
+  </data>
+  <data name="RunEmptyStateTitle.Text" xml:space="preserve">
+    <value>暂无匹配的 Win+R 别名</value>
+  </data>
+  <data name="RunImportDesktopButton.Content" xml:space="preserve">
+    <value>导入桌面</value>
+  </data>
+  <data name="RunMissingPathInfoBar.Message" xml:space="preserve">
+    <value>WinRack 的 run/ 目录尚未添加到用户 PATH，注册后即可在 Win+R 中直接输入别名启动。</value>
+  </data>
+  <data name="RunMissingPathInfoBar.Title" xml:space="preserve">
+    <value>用户 PATH 尚未注册</value>
+  </data>
+  <data name="RunOpenFolderButton.Content" xml:space="preserve">
+    <value>打开 run/</value>
+  </data>
+  <data name="RunOwnerFilterCombo.PlaceholderText" xml:space="preserve">
+    <value>按来源筛选</value>
+  </data>
+  <data name="RunPageTitle.Text" xml:space="preserve">
+    <value>Win+R 快捷启动管理</value>
+  </data>
+  <data name="RunReconcileButton.Content" xml:space="preserve">
+    <value>清理失效死链</value>
+  </data>
+  <data name="RunRefreshButton.Content" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="RunRegisterPathButton.Content" xml:space="preserve">
+    <value>注册 run/ 到 PATH</value>
+  </data>
+  <data name="RunResetCatalogButton.Content" xml:space="preserve">
+    <value>重置目录</value>
+  </data>
+  <data name="RunRowDeleteButton.Content" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="RunRowEditButton.Content" xml:space="preserve">
+    <value>编辑</value>
+  </data>
+  <data name="RunSearchBox.PlaceholderText" xml:space="preserve">
+    <value>搜索别名、目标路径、参数或 Scoop 应用名... (Ctrl+F)</value>
+  </data>
+  <data name="RunUipiGuidanceInfoBar.Title" xml:space="preserve">
+    <value>Win+R 启动权限说明</value>
+  </data>
+  <data name="Settings_ClassicContextMenu_VerbLabel" xml:space="preserve">
+    <value>添加到 WinRack 启动</value>
+  </data>
+  <data name="Settings_HostIntegration_CleanedUp" xml:space="preserve">
+    <value>已移除 WinRack 的用户 PATH 条目与经典右键菜单注册。</value>
+  </data>
+  <data name="Settings_HostIntegration_ContextMenuDisabled" xml:space="preserve">
+    <value>已注销经典资源管理器右键菜单项。</value>
+  </data>
+  <data name="Settings_HostIntegration_ContextMenuEnabled" xml:space="preserve">
+    <value>已注册经典资源管理器右键菜单项。</value>
+  </data>
+  <data name="Settings_HostIntegration_ContextMenuNotRegistered" xml:space="preserve">
+    <value>尚未在当前用户 HKCU 资源管理器右键菜单中注册。</value>
+  </data>
+  <data name="Settings_HostIntegration_ContextMenuRegistered" xml:space="preserve">
+    <value>已为文件、文件夹与目录背景注册 HKCU 右键菜单。</value>
+  </data>
+  <data name="Settings_HostIntegration_MissingAppPath" xml:space="preserve">
+    <value>无法获取 WinRack.App.exe 路径，无法注册右键菜单。</value>
+  </data>
+  <data name="Settings_HostIntegration_RunPathNotRegistered" xml:space="preserve">
+    <value>WinRack run/ 目录当前未在用户 PATH 中。</value>
+  </data>
+  <data name="Settings_HostIntegration_RunPathRegistered" xml:space="preserve">
+    <value>WinRack run/ 目录已在用户 PATH 中生效。</value>
+  </data>
+  <data name="SettingsClassicContextMenuCard.Header" xml:space="preserve">
+    <value>资源管理器经典右键菜单（添加到 WinRack 启动）</value>
+  </data>
+  <data name="SettingsClassicContextMenuToggle.OffContent" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="SettingsClassicContextMenuToggle.OnContent" xml:space="preserve">
+    <value>开启</value>
+  </data>
+  <data name="SettingsCleanupHostButton.Content" xml:space="preserve">
+    <value>清理注册项</value>
+  </data>
+  <data name="SettingsHostCleanupCard.Header" xml:space="preserve">
+    <value>Windows PATH 与右键菜单清理</value>
+  </data>
+  <data name="SettingsHostIntegrationHeading.Text" xml:space="preserve">
+    <value>Windows 宿主集成</value>
+  </data>
   <data name="TaskDrawerCancelButton.Content" xml:space="preserve">
     <value>取消</value>
   </data>

@@ -52,6 +52,44 @@ public sealed class FilePickerService : IFilePickerService
     }
 
     /// <inheritdoc />
+    public async Task<string?> PickFileAsync(
+        IReadOnlyList<string>? fileTypeFilters = null,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var window = _hostWindow ?? throw new InvalidOperationException("File picker host window has not been attached.");
+
+        var pickOperation = await _uiDispatcher.EnqueueAsync(() =>
+        {
+            var picker = window.CreateOpenFilePicker();
+            picker.SuggestedStartLocation = PickerLocationId.ComputerFolder;
+            if (fileTypeFilters is { Count: > 0 })
+            {
+                foreach (var filter in fileTypeFilters)
+                {
+                    if (string.IsNullOrWhiteSpace(filter))
+                    {
+                        continue;
+                    }
+
+                    var trimmed = filter.Trim();
+                    picker.FileTypeFilter.Add(trimmed.StartsWith('.') ? trimmed : $".{trimmed}");
+                }
+            }
+
+            if (picker.FileTypeFilter.Count == 0)
+            {
+                picker.FileTypeFilter.Add("*");
+            }
+
+            return picker.PickSingleFileAsync().AsTask(cancellationToken);
+        }).ConfigureAwait(false);
+
+        var file = await pickOperation.ConfigureAwait(false);
+        return file?.Path;
+    }
+
+    /// <inheritdoc />
     public async Task<string?> PickSaveFileAsync(
         string suggestedFileName,
         string fileTypeLabel,
