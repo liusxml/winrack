@@ -1126,8 +1126,8 @@ public sealed class VfoxServiceAndConfigTests
 
         var detectedWithSettings = await vfoxService.DetectExternalSdksWithSettingsAsync(WinRackSettings.CreateDefault(), "java", ct);
         Assert.True(detectedWithSettings.TryGetSuccess(out var detectedCandidates));
-        Assert.Single(detectedCandidates);
-        Assert.Equal(@"C:\ExternalJava", detectedCandidates[0].DirectoryPath);
+        var detectedCandidate = Assert.Single(detectedCandidates);
+        Assert.Equal(@"C:\ExternalJava", detectedCandidate.DirectoryPath);
     }
 
     [Fact]

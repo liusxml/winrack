@@ -32,16 +32,10 @@ public sealed class JournalCommand : ICliCommand
     /// <inheritdoc />
     public async Task<int> ExecuteAsync(CliCommandContext context, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (context.Arguments.Count == 0)
+        if (!CliCommandHelpers.TryExtractSubcommand(context, cancellationToken, out var subcommand, out var subArgs))
         {
             return await CliCommandHelpers.WriteInvalidArgumentsAsync(context).ConfigureAwait(false);
         }
-
-        var subcommand = context.Arguments[0].Trim().ToLowerInvariant();
-        var subArgs = context.Arguments.Skip(1).ToArray();
 
         return subcommand switch
         {

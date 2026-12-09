@@ -85,16 +85,10 @@ public sealed class RunCommand : ICliCommand
     /// <inheritdoc />
     public async Task<int> ExecuteAsync(CliCommandContext context, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (context.Arguments.Count == 0)
+        if (!CliCommandHelpers.TryExtractSubcommand(context, cancellationToken, out var subcommand, out var subArgs))
         {
             return await CliCommandHelpers.WriteInvalidArgumentsAsync(context).ConfigureAwait(false);
         }
-
-        var subcommand = context.Arguments[0].Trim().ToLowerInvariant();
-        var subArgs = context.Arguments.Skip(1).ToArray();
 
         return subcommand switch
         {
@@ -159,21 +153,18 @@ public sealed class RunCommand : ICliCommand
             return await CliCommandHelpers.WriteInvalidArgumentsAsync(context, commandOverride: "run add").ConfigureAwait(false);
         }
 
-        var settingsResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (!settingsResult.TryGetSuccess(out var loadedSettings))
+        var env = await CliCommandHelpers.TryLoadSettingsAndScoopRootsAsync(
+            _settingsStore,
+            _scoopPathResolver,
+            context,
+            "run add",
+            cancellationToken).ConfigureAwait(false);
+        if (!env.Ok)
         {
-            settingsResult.TryGetFailure(out var settingsFailure);
-            return await CliCommandHelpers.WriteFailureAsync(context, settingsFailure, "run add").ConfigureAwait(false);
+            return env.FailureExitCode;
         }
 
-        var rootResult = _scoopPathResolver.Resolve(loadedSettings.Settings);
-        if (!rootResult.TryGetSuccess(out var roots))
-        {
-            rootResult.TryGetFailure(out var rootFailure);
-            return await CliCommandHelpers.WriteFailureAsync(context, rootFailure, "run add").ConfigureAwait(false);
-        }
-
-        var installedApps = _scoopScanner.ScanInstalledApps(roots);
+        var installedApps = _scoopScanner.ScanInstalledApps(env.Roots!);
         var app = installedApps
             .Where(a => string.Equals(a.Name, parseOutcome.ScoopApp, StringComparison.OrdinalIgnoreCase))
             .OrderBy(static a => a.Scope)

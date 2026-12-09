@@ -60,16 +60,10 @@ public sealed class AppCommand : ICliCommand
     /// <inheritdoc />
     public async Task<int> ExecuteAsync(CliCommandContext context, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (context.Arguments.Count == 0)
+        if (!CliCommandHelpers.TryExtractSubcommand(context, cancellationToken, out var subcommand, out var subArgs))
         {
             return await CliCommandHelpers.WriteInvalidArgumentsAsync(context).ConfigureAwait(false);
         }
-
-        var subcommand = context.Arguments[0].Trim().ToLowerInvariant();
-        var subArgs = context.Arguments.Skip(1).ToArray();
 
         return subcommand switch
         {
@@ -97,19 +91,19 @@ public sealed class AppCommand : ICliCommand
             return await CliCommandHelpers.WriteInvalidArgumentsAsync(context, commandOverride: "app install").ConfigureAwait(false);
         }
 
-        var settingsResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (!settingsResult.TryGetSuccess(out var loadedSettings))
+        var env = await CliCommandHelpers.TryLoadSettingsAndScoopRootsAsync(
+            _settingsStore,
+            _scoopPathResolver,
+            context,
+            "app install",
+            cancellationToken).ConfigureAwait(false);
+        if (!env.Ok)
         {
-            settingsResult.TryGetFailure(out var settingsFailure);
-            return await CliCommandHelpers.WriteFailureAsync(context, settingsFailure, "app install").ConfigureAwait(false);
+            return env.FailureExitCode;
         }
 
-        var rootResult = _scoopPathResolver.Resolve(loadedSettings.Settings);
-        if (!rootResult.TryGetSuccess(out var roots))
-        {
-            rootResult.TryGetFailure(out var rootFailure);
-            return await CliCommandHelpers.WriteFailureAsync(context, rootFailure, "app install").ConfigureAwait(false);
-        }
+        var loadedSettings = env.Settings!;
+        var roots = env.Roots!;
 
         if (positionals.Count != 1)
         {
@@ -134,37 +128,26 @@ public sealed class AppCommand : ICliCommand
             return await CliCommandHelpers.WriteFailureAsync(context, policyFailure, "app install").ConfigureAwait(false);
         }
 
-        var buildResult = ScoopCommandBuilder.BuildInstallArgs(decision.CanonicalPackageSpec);
-        if (!buildResult.TryGetSuccess(out var scoopArgs))
+        var write = await ExecuteScoopWriteAndSummarizeAsync(
+            context,
+            ScoopCommandBuilder.BuildInstallArgs(decision.CanonicalPackageSpec),
+            loadedSettings,
+            "app install",
+            $"Installed '{decision.CanonicalPackageSpec}'.",
+            cancellationToken).ConfigureAwait(false);
+        if (!write.Ok)
         {
-            buildResult.TryGetFailure(out var buildFailure);
-            return await CliCommandHelpers.WriteFailureAsync(context, buildFailure, "app install").ConfigureAwait(false);
-        }
-
-        var execOutcome = await RunScoopCommandAsync(context, scoopArgs, loadedSettings.Settings, cancellationToken).ConfigureAwait(false);
-        if (!execOutcome.TryGetSuccess(out var execResult))
-        {
-            execOutcome.TryGetFailure(out var execFailure);
-            return await CliCommandHelpers.WriteFailureAsync(context, execFailure, "app install").ConfigureAwait(false);
-        }
-
-        var summary = BuildProcessSummary(execResult, $"Installed '{decision.CanonicalPackageSpec}'.");
-        if (execResult.ExitCode != 0)
-        {
-            return await CliCommandHelpers.WriteFailureAsync(
-                context,
-                new WinRackFailure(WinRackErrorCode.GeneralError, summary),
-                "app install").ConfigureAwait(false);
+            return write.FailureExitCode;
         }
 
         var data = new AppOperationData(
             Action: "install",
             Package: decision.CanonicalPackageSpec,
             VerifiedBucket: decision.VerifiedBucketName,
-            ExitCode: execResult.ExitCode,
-            OutputTruncated: execResult.OutputTruncated,
+            ExitCode: write.ExecResult!.ExitCode,
+            OutputTruncated: write.ExecResult.OutputTruncated,
             RemovedShortcuts: [],
-            Summary: summary);
+            Summary: write.Summary);
 
         return await CliCommandHelpers.WriteSuccessAsync(
             context,
@@ -185,19 +168,19 @@ public sealed class AppCommand : ICliCommand
             return await CliCommandHelpers.WriteInvalidArgumentsAsync(context, commandOverride: "app update").ConfigureAwait(false);
         }
 
-        var settingsResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (!settingsResult.TryGetSuccess(out var loadedSettings))
+        var env = await CliCommandHelpers.TryLoadSettingsAndScoopRootsAsync(
+            _settingsStore,
+            _scoopPathResolver,
+            context,
+            "app update",
+            cancellationToken).ConfigureAwait(false);
+        if (!env.Ok)
         {
-            settingsResult.TryGetFailure(out var settingsFailure);
-            return await CliCommandHelpers.WriteFailureAsync(context, settingsFailure, "app update").ConfigureAwait(false);
+            return env.FailureExitCode;
         }
 
-        var rootResult = _scoopPathResolver.Resolve(loadedSettings.Settings);
-        if (!rootResult.TryGetSuccess(out var roots))
-        {
-            rootResult.TryGetFailure(out var rootFailure);
-            return await CliCommandHelpers.WriteFailureAsync(context, rootFailure, "app update").ConfigureAwait(false);
-        }
+        var loadedSettings = env.Settings!;
+        var roots = env.Roots!;
 
         var hasBulkFlag = flags.Any(static f =>
             string.Equals(f, "-a", StringComparison.OrdinalIgnoreCase) ||
@@ -226,38 +209,27 @@ public sealed class AppCommand : ICliCommand
         }
 
         var updateAll = hasBulkFlag || string.Equals(targetSpec?.Trim(), "*", StringComparison.Ordinal);
-        var buildResult = ScoopCommandBuilder.BuildUpdateArgs(updateAll ? null : targetSpec, global: false, updateAll: updateAll);
-        if (!buildResult.TryGetSuccess(out var scoopArgs))
-        {
-            buildResult.TryGetFailure(out var buildFailure);
-            return await CliCommandHelpers.WriteFailureAsync(context, buildFailure, "app update").ConfigureAwait(false);
-        }
-
-        var execOutcome = await RunScoopCommandAsync(context, scoopArgs, loadedSettings.Settings, cancellationToken).ConfigureAwait(false);
-        if (!execOutcome.TryGetSuccess(out var execResult))
-        {
-            execOutcome.TryGetFailure(out var execFailure);
-            return await CliCommandHelpers.WriteFailureAsync(context, execFailure, "app update").ConfigureAwait(false);
-        }
-
         var packageLabel = updateAll ? "*" : targetSpec!.Trim();
-        var summary = BuildProcessSummary(execResult, $"Updated '{packageLabel}'.");
-        if (execResult.ExitCode != 0)
+        var write = await ExecuteScoopWriteAndSummarizeAsync(
+            context,
+            ScoopCommandBuilder.BuildUpdateArgs(updateAll ? null : targetSpec, global: false, updateAll: updateAll),
+            loadedSettings,
+            "app update",
+            $"Updated '{packageLabel}'.",
+            cancellationToken).ConfigureAwait(false);
+        if (!write.Ok)
         {
-            return await CliCommandHelpers.WriteFailureAsync(
-                context,
-                new WinRackFailure(WinRackErrorCode.GeneralError, summary),
-                "app update").ConfigureAwait(false);
+            return write.FailureExitCode;
         }
 
         var data = new AppOperationData(
             Action: "update",
             Package: packageLabel,
             VerifiedBucket: null,
-            ExitCode: execResult.ExitCode,
-            OutputTruncated: execResult.OutputTruncated,
+            ExitCode: write.ExecResult!.ExitCode,
+            OutputTruncated: write.ExecResult.OutputTruncated,
             RemovedShortcuts: [],
-            Summary: summary);
+            Summary: write.Summary);
 
         return await CliCommandHelpers.WriteSuccessAsync(
             context,
@@ -307,27 +279,16 @@ public sealed class AppCommand : ICliCommand
             return await CliCommandHelpers.WriteFailureAsync(context, guardFailure, "app uninstall").ConfigureAwait(false);
         }
 
-        var buildResult = ScoopCommandBuilder.BuildUninstallArgs(packageName);
-        if (!buildResult.TryGetSuccess(out var scoopArgs))
+        var write = await ExecuteScoopWriteAndSummarizeAsync(
+            context,
+            ScoopCommandBuilder.BuildUninstallArgs(packageName),
+            loadedSettings.Settings,
+            "app uninstall",
+            $"Uninstalled '{packageName}'.",
+            cancellationToken).ConfigureAwait(false);
+        if (!write.Ok)
         {
-            buildResult.TryGetFailure(out var buildFailure);
-            return await CliCommandHelpers.WriteFailureAsync(context, buildFailure, "app uninstall").ConfigureAwait(false);
-        }
-
-        var execOutcome = await RunScoopCommandAsync(context, scoopArgs, loadedSettings.Settings, cancellationToken).ConfigureAwait(false);
-        if (!execOutcome.TryGetSuccess(out var execResult))
-        {
-            execOutcome.TryGetFailure(out var execFailure);
-            return await CliCommandHelpers.WriteFailureAsync(context, execFailure, "app uninstall").ConfigureAwait(false);
-        }
-
-        var summary = BuildProcessSummary(execResult, $"Uninstalled '{packageName}'.");
-        if (execResult.ExitCode != 0)
-        {
-            return await CliCommandHelpers.WriteFailureAsync(
-                context,
-                new WinRackFailure(WinRackErrorCode.GeneralError, summary),
-                "app uninstall").ConfigureAwait(false);
+            return write.FailureExitCode;
         }
 
         // Scoop lock has now been released by ScoopCommandExecutor; clean up associated user-scoped ScoopManaged shortcuts.
@@ -345,10 +306,10 @@ public sealed class AppCommand : ICliCommand
             Action: "uninstall",
             Package: packageName,
             VerifiedBucket: null,
-            ExitCode: execResult.ExitCode,
-            OutputTruncated: execResult.OutputTruncated,
+            ExitCode: write.ExecResult!.ExitCode,
+            OutputTruncated: write.ExecResult.OutputTruncated,
             RemovedShortcuts: removedEntries.Select(static e => e.Alias).ToArray(),
-            Summary: summary);
+            Summary: write.Summary);
 
         return await CliCommandHelpers.WriteSuccessAsync(
             context,
@@ -357,6 +318,42 @@ public sealed class AppCommand : ICliCommand
             HumanOutputFormatter.FormatAppOperation,
             commandOverride: "app uninstall",
             cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<(bool Ok, ScoopCommandExecutionResult? ExecResult, string Summary, int FailureExitCode)> ExecuteScoopWriteAndSummarizeAsync(
+        CliCommandContext context,
+        WinRackResult<IReadOnlyList<string>> buildResult,
+        WinRackSettings settings,
+        string commandOverride,
+        string fallbackSummary,
+        CancellationToken cancellationToken)
+    {
+        if (!buildResult.TryGetSuccess(out var scoopArgs))
+        {
+            buildResult.TryGetFailure(out var buildFailure);
+            var code = await CliCommandHelpers.WriteFailureAsync(context, buildFailure, commandOverride).ConfigureAwait(false);
+            return (false, null, string.Empty, code);
+        }
+
+        var execOutcome = await RunScoopCommandAsync(context, scoopArgs, settings, cancellationToken).ConfigureAwait(false);
+        if (!execOutcome.TryGetSuccess(out var execResult))
+        {
+            execOutcome.TryGetFailure(out var execFailure);
+            var code = await CliCommandHelpers.WriteFailureAsync(context, execFailure, commandOverride).ConfigureAwait(false);
+            return (false, null, string.Empty, code);
+        }
+
+        var summary = BuildProcessSummary(execResult, fallbackSummary);
+        if (execResult.ExitCode != 0)
+        {
+            var code = await CliCommandHelpers.WriteFailureAsync(
+                context,
+                new WinRackFailure(WinRackErrorCode.GeneralError, summary),
+                commandOverride).ConfigureAwait(false);
+            return (false, null, string.Empty, code);
+        }
+
+        return (true, execResult, summary, 0);
     }
 
     private ValueTask<WinRackResult<ScoopCommandExecutionResult>> RunScoopCommandAsync(

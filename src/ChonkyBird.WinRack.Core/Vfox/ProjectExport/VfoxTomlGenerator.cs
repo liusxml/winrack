@@ -76,23 +76,7 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
                 "Target project directory must be an existing safe local drive path.");
         }
 
-        var normalizedSelectionsResult = ValidateSelections(selections);
-        if (!normalizedSelectionsResult.TryGetSuccess(out var normalizedSelections))
-        {
-            normalizedSelectionsResult.TryGetFailure(out var selectionFailure);
-            return WinRackResult.Fail<VfoxTomlGenerationResult>(
-                selectionFailure.Code,
-                selectionFailure.Detail,
-                selectionFailure.Parameters);
-        }
-
-        // Perform read-only settings and vfox CLI lookups prior to locking the manifest file.
-        var (useExplicitSettings, readOnlySettings) = await TryLoadSettingsReadOnlyAsync(cancellationToken).ConfigureAwait(false);
-        var resolutionResult = await ResolveExactVersionsAsync(
-            normalizedSelections,
-            useExplicitSettings,
-            readOnlySettings,
-            cancellationToken).ConfigureAwait(false);
+        var resolutionResult = await ValidateAndResolveExactVersionsAsync(selections, cancellationToken).ConfigureAwait(false);
         if (!resolutionResult.TryGetSuccess(out var resolvedPairs))
         {
             resolutionResult.TryGetFailure(out var resolutionFailure);
@@ -234,22 +218,7 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
         IReadOnlyList<VfoxTomlSelection> selections,
         CancellationToken cancellationToken = default)
     {
-        var normalizedSelectionsResult = ValidateSelections(selections);
-        if (!normalizedSelectionsResult.TryGetSuccess(out var normalizedSelections))
-        {
-            normalizedSelectionsResult.TryGetFailure(out var selectionFailure);
-            return WinRackResult.Fail<VfoxTomlGenerationResult>(
-                selectionFailure.Code,
-                selectionFailure.Detail,
-                selectionFailure.Parameters);
-        }
-
-        var (useExplicitSettings, readOnlySettings) = await TryLoadSettingsReadOnlyAsync(cancellationToken).ConfigureAwait(false);
-        var resolutionResult = await ResolveExactVersionsAsync(
-            normalizedSelections,
-            useExplicitSettings,
-            readOnlySettings,
-            cancellationToken).ConfigureAwait(false);
+        var resolutionResult = await ValidateAndResolveExactVersionsAsync(selections, cancellationToken).ConfigureAwait(false);
         if (!resolutionResult.TryGetSuccess(out var resolvedPairs))
         {
             resolutionResult.TryGetFailure(out var resolutionFailure);
@@ -284,6 +253,28 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
             FileExistedBefore: false,
             ResolvedTools: BuildResolvedDictionary(resolvedPairs),
             Content: generatedContent));
+    }
+
+    private async ValueTask<WinRackResult<List<(string SdkName, string ExactVersion)>>> ValidateAndResolveExactVersionsAsync(
+        IReadOnlyList<VfoxTomlSelection> selections,
+        CancellationToken cancellationToken)
+    {
+        var normalizedSelectionsResult = ValidateSelections(selections);
+        if (!normalizedSelectionsResult.TryGetSuccess(out var normalizedSelections))
+        {
+            normalizedSelectionsResult.TryGetFailure(out var selectionFailure);
+            return WinRackResult.Fail<List<(string SdkName, string ExactVersion)>>(
+                selectionFailure.Code,
+                selectionFailure.Detail,
+                selectionFailure.Parameters);
+        }
+
+        var (useExplicitSettings, readOnlySettings) = await TryLoadSettingsReadOnlyAsync(cancellationToken).ConfigureAwait(false);
+        return await ResolveExactVersionsAsync(
+            normalizedSelections,
+            useExplicitSettings,
+            readOnlySettings,
+            cancellationToken).ConfigureAwait(false);
     }
 
     private static WinRackResult<List<VfoxTomlSelection>> ValidateSelections(IReadOnlyList<VfoxTomlSelection>? selections)

@@ -5,6 +5,9 @@ using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Execution;
 using ChonkyBird.WinRack.Core.Foundation.Localization;
+using ChonkyBird.WinRack.Core.Foundation.Persistence;
+using ChonkyBird.WinRack.Core.Scoop.Models;
+using ChonkyBird.WinRack.Core.Scoop.Paths;
 using ChonkyBird.WinRack.Core.Vfox.Runner;
 
 namespace ChonkyBird.WinRack.Cli.Commands;
@@ -12,6 +15,53 @@ namespace ChonkyBird.WinRack.Cli.Commands;
 internal static class CliCommandHelpers
 {
     private static readonly char[] LineSeparators = ['\r', '\n'];
+
+    internal static bool TryExtractSubcommand(
+        CliCommandContext context,
+        CancellationToken cancellationToken,
+        out string subcommand,
+        out string[] subArgs)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (context.Arguments.Count == 0)
+        {
+            subcommand = string.Empty;
+            subArgs = [];
+            return false;
+        }
+
+        subcommand = context.Arguments[0].Trim().ToLowerInvariant();
+        subArgs = context.Arguments.Skip(1).ToArray();
+        return true;
+    }
+
+    internal static async Task<(bool Ok, WinRackSettings? Settings, ScoopRootResolution? Roots, int FailureExitCode)> TryLoadSettingsAndScoopRootsAsync(
+        WinRackSettingsStore settingsStore,
+        IScoopPathResolver scoopPathResolver,
+        CliCommandContext context,
+        string commandOverride,
+        CancellationToken cancellationToken)
+    {
+        var settingsResult = await settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
+        if (!settingsResult.TryGetSuccess(out var loadedSettings))
+        {
+            settingsResult.TryGetFailure(out var settingsFailure);
+            var code = await WriteFailureAsync(context, settingsFailure, commandOverride).ConfigureAwait(false);
+            return (false, null, null, code);
+        }
+
+        var rootResult = scoopPathResolver.Resolve(loadedSettings.Settings);
+        if (!rootResult.TryGetSuccess(out var roots))
+        {
+            rootResult.TryGetFailure(out var rootFailure);
+            var code = await WriteFailureAsync(context, rootFailure, commandOverride).ConfigureAwait(false);
+            return (false, null, null, code);
+        }
+
+        return (true, loadedSettings.Settings, roots, 0);
+    }
 
     internal static async Task<int> WriteFailureAsync(
         CliCommandContext context,

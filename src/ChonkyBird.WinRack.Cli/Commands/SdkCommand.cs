@@ -45,16 +45,10 @@ public sealed class SdkCommand : ICliCommand
     /// <inheritdoc />
     public async Task<int> ExecuteAsync(CliCommandContext context, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (context.Arguments.Count == 0)
+        if (!CliCommandHelpers.TryExtractSubcommand(context, cancellationToken, out var subcommand, out var subArgs))
         {
             return await CliCommandHelpers.WriteInvalidArgumentsAsync(context).ConfigureAwait(false);
         }
-
-        var subcommand = context.Arguments[0].Trim().ToLowerInvariant();
-        var subArgs = context.Arguments.Skip(1).ToArray();
 
         return subcommand switch
         {
@@ -75,20 +69,13 @@ public sealed class SdkCommand : ICliCommand
         string[] args,
         CancellationToken cancellationToken)
     {
-        if (args.Length > 0)
+        var load = await TryLoadInstalledSdksNoArgsAsync(context, args, "sdk list", cancellationToken).ConfigureAwait(false);
+        if (!load.Ok)
         {
-            return await CliCommandHelpers.WriteInvalidArgumentsAsync(context, commandOverride: "sdk list").ConfigureAwait(false);
+            return load.FailureExitCode;
         }
 
-        var settingsProbe = EnvCheckCommand.InspectSettingsReadOnly(_pathProvider.SettingsFilePath);
-        var sdksResult = await _vfoxService.ListInstalledSdksWithSettingsAsync(settingsProbe.Settings, cancellationToken).ConfigureAwait(false);
-        if (!sdksResult.TryGetSuccess(out var sdks))
-        {
-            sdksResult.TryGetFailure(out var failure);
-            return await CliCommandHelpers.WriteFailureAsync(context, failure, "sdk list").ConfigureAwait(false);
-        }
-
-        var items = sdks
+        var items = load.Sdks!
             .Select(static s => new SdkInstalledItem(
                 SdkName: s.SdkName,
                 ActiveGlobalVersion: s.ActiveGlobalVersion,
@@ -112,20 +99,13 @@ public sealed class SdkCommand : ICliCommand
         string[] args,
         CancellationToken cancellationToken)
     {
-        if (args.Length > 0)
+        var load = await TryLoadInstalledSdksNoArgsAsync(context, args, "sdk current", cancellationToken).ConfigureAwait(false);
+        if (!load.Ok)
         {
-            return await CliCommandHelpers.WriteInvalidArgumentsAsync(context, commandOverride: "sdk current").ConfigureAwait(false);
+            return load.FailureExitCode;
         }
 
-        var settingsProbe = EnvCheckCommand.InspectSettingsReadOnly(_pathProvider.SettingsFilePath);
-        var sdksResult = await _vfoxService.ListInstalledSdksWithSettingsAsync(settingsProbe.Settings, cancellationToken).ConfigureAwait(false);
-        if (!sdksResult.TryGetSuccess(out var sdks))
-        {
-            sdksResult.TryGetFailure(out var failure);
-            return await CliCommandHelpers.WriteFailureAsync(context, failure, "sdk current").ConfigureAwait(false);
-        }
-
-        var globals = sdks
+        var globals = load.Sdks!
             .Where(static s => !string.IsNullOrWhiteSpace(s.ActiveGlobalVersion))
             .Select(static s => new CliGlobalSdkSummary(s.SdkName, s.ActiveGlobalVersion!))
             .ToArray();
@@ -137,6 +117,30 @@ public sealed class SdkCommand : ICliCommand
             HumanOutputFormatter.FormatSdkCurrent,
             commandOverride: "sdk current",
             cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<(bool Ok, IReadOnlyList<VfoxInstalledSdk>? Sdks, int FailureExitCode)> TryLoadInstalledSdksNoArgsAsync(
+        CliCommandContext context,
+        string[] args,
+        string commandOverride,
+        CancellationToken cancellationToken)
+    {
+        if (args.Length > 0)
+        {
+            var invalidCode = await CliCommandHelpers.WriteInvalidArgumentsAsync(context, commandOverride: commandOverride).ConfigureAwait(false);
+            return (false, null, invalidCode);
+        }
+
+        var settingsProbe = EnvCheckCommand.InspectSettingsReadOnly(_pathProvider.SettingsFilePath);
+        var sdksResult = await _vfoxService.ListInstalledSdksWithSettingsAsync(settingsProbe.Settings, cancellationToken).ConfigureAwait(false);
+        if (!sdksResult.TryGetSuccess(out var sdks))
+        {
+            sdksResult.TryGetFailure(out var failure);
+            var failCode = await CliCommandHelpers.WriteFailureAsync(context, failure, commandOverride).ConfigureAwait(false);
+            return (false, null, failCode);
+        }
+
+        return (true, sdks, 0);
     }
 
     private async Task<int> ExecuteLinkDetectAsync(
@@ -363,7 +367,7 @@ public sealed class SdkCommand : ICliCommand
         List<VfoxTomlSelection> selections;
         if (parsed.RawSpecs.Count > 0)
         {
-            selections = new List<VfoxTomlSelection>(parsed.RawSpecs.Count);
+            selections = [];
             foreach (var rawSpec in parsed.RawSpecs)
             {
                 if (!CliCommandHelpers.TrySplitSdkVersionSpec(rawSpec, out var sdk, out var verOrAlias))
