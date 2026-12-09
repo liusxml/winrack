@@ -8,8 +8,8 @@ namespace ChonkyBird.WinRack.Core.Launcher.Services;
 
 /// <summary>
 /// Reconciles WinRack's <c>shortcuts.json</c> manifest against local targets under <see cref="LockDomain.Launcher"/>,
-/// pruning only orphaned <see cref="ShortcutOwner.ScoopManaged"/> entries while preserving all
-/// <see cref="ShortcutOwner.UserCustom"/> entries and unmanaged files in <c>run/</c>.
+/// pruning only orphaned <see cref="ShortcutOwner.ScoopManaged"/> entries whose targets are confirmed missing while
+/// preserving all <see cref="ShortcutOwner.UserCustom"/> entries, inaccessible targets, and unmanaged files in <c>run/</c>.
 /// </summary>
 public sealed class ShortcutReconciler
 {
@@ -41,8 +41,10 @@ public sealed class ShortcutReconciler
     }
 
     /// <summary>
-    /// Removes <see cref="ShortcutOwner.ScoopManaged"/> entries whose underlying targets no longer exist,
-    /// leaving <see cref="ShortcutOwner.UserCustom"/> entries and unmanaged manual files untouched.
+    /// Removes <see cref="ShortcutOwner.ScoopManaged"/> entries whose underlying targets are confirmed missing,
+    /// staging shortcut file deletion prior to committing <c>shortcuts.json</c> so locked files never leave
+    /// orphaned disk shortcuts behind, while leaving <see cref="ShortcutOwner.UserCustom"/> entries and
+    /// unmanaged manual files untouched.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Reconciliation summary detailing removed, preserved broken user, and healthy entries.</returns>
@@ -78,7 +80,7 @@ public sealed class ShortcutReconciler
             List<ShortcutEntry> removedScoop = [];
             List<ShortcutEntry> keptEntries = [];
             List<ShortcutDiagnosticItem> preservedBrokenUser = [];
-            List<string> filesToDelete = [];
+            List<string> filesToStage = [];
             var healthyCount = 0;
 
             foreach (var entry in document.Items)
@@ -89,8 +91,15 @@ public sealed class ShortcutReconciler
                 if (entry.Owner == ShortcutOwner.ScoopManaged &&
                     diagnostic.Status == ShortcutHealthStatus.TargetMissing)
                 {
+                    if (!_catalogService.TryGetContainedShortcutFilePath(entry.Alias, entry.Kind, out var containedPath))
+                    {
+                        return WinRackResult.Fail<ShortcutReconcileResult>(
+                            WinRackErrorCode.InvalidAlias,
+                            "Derived shortcut path escaped WinRack run directory.");
+                    }
+
                     removedScoop.Add(entry);
-                    filesToDelete.Add(diagnostic.ShortcutFilePath);
+                    filesToStage.Add(containedPath);
                     continue;
                 }
 
@@ -107,21 +116,38 @@ public sealed class ShortcutReconciler
 
             if (removedScoop.Count > 0)
             {
-                var saveResult = await _catalogService.SaveDocumentUnlockedAsync(
-                    document with { Items = keptEntries },
-                    cancellationToken).ConfigureAwait(false);
+                var stageResult = ShortcutCatalogService.TryStageFilesForDeletion(filesToStage, out var stagedFiles);
+                if (stageResult.TryGetFailure(out var stageFailure))
+                {
+                    return WinRackResult.Fail<ShortcutReconcileResult>(
+                        stageFailure.Code,
+                        stageFailure.Detail,
+                        stageFailure.Parameters);
+                }
+
+                WinRackResult saveResult;
+                try
+                {
+                    saveResult = await _catalogService.SaveDocumentUnlockedAsync(
+                        document with { Items = keptEntries },
+                        cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    ShortcutCatalogService.RestoreStagedFiles(stagedFiles);
+                    throw;
+                }
+
                 if (saveResult.TryGetFailure(out var saveFailure))
                 {
+                    ShortcutCatalogService.RestoreStagedFiles(stagedFiles);
                     return WinRackResult.Fail<ShortcutReconcileResult>(
                         saveFailure.Code,
                         saveFailure.Detail,
                         saveFailure.Parameters);
                 }
 
-                foreach (var filePath in filesToDelete)
-                {
-                    TryDeleteSilent(filePath);
-                }
+                ShortcutCatalogService.CleanupStagedFiles(stagedFiles);
             }
 
             await LauncherRegistryHelper.WriteAuditBestEffortAsync(
@@ -131,32 +157,12 @@ public sealed class ShortcutReconciler
                 "launcher.reconcile",
                 $"removed:{removedScoop.Count},preservedUserBroken:{preservedBrokenUser.Count}",
                 AuditOutcome.Success,
-                WinRackErrorCode.None,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
+                WinRackErrorCode.None).ConfigureAwait(false);
 
             return WinRackResult.Ok(new ShortcutReconcileResult(
                 removedScoop,
                 preservedBrokenUser,
                 healthyCount));
-        }
-    }
-
-    private static void TryDeleteSilent(string filePath)
-    {
-        try
-        {
-            if (File.Exists(filePath))
-            {
-                File.Delete(filePath);
-            }
-        }
-        catch (IOException)
-        {
-            // Best-effort deletion of orphaned managed shortcut file.
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Best-effort deletion of orphaned managed shortcut file.
         }
     }
 }

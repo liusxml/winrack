@@ -259,8 +259,9 @@ public sealed class NativeShortcutFileService
                 continue;
             }
 
+            var versionDirectory = string.Join(Path.DirectorySeparatorChar, segments[..(i + 3)]);
             var currentDirectory = string.Join(Path.DirectorySeparatorChar, [.. segments[..(i + 2)], "current"]);
-            if (Directory.Exists(currentDirectory) && LocalPathGuard.IsSafeLocalDirectoryTarget(currentDirectory))
+            if (IsVerifiedScoopVersionCurrentPair(versionDirectory, currentDirectory))
             {
                 segments[i + 2] = "current";
                 wasNormalized = true;
@@ -419,7 +420,6 @@ public sealed class NativeShortcutFileService
             return WinRackResult.Fail(WinRackErrorCode.ValidationFailed, "Shortcut path has no parent directory.");
         }
 
-        Directory.CreateDirectory(parentDir);
         var tempShortcutPath = Path.Combine(
             parentDir,
             $"{Path.GetFileName(normalizedShortcutPath)}.{Guid.NewGuid():N}.tmp.lnk");
@@ -427,6 +427,7 @@ public sealed class NativeShortcutFileService
 
         try
         {
+            Directory.CreateDirectory(parentDir);
             var saveResult = WithShellLink((shellLink, persistFile, dataList) =>
             {
                 var setPathHr = shellLink.SetPath(normalizedTargetPath);
@@ -585,8 +586,9 @@ public sealed class NativeShortcutFileService
     {
         var wasExpanded = false;
         string rawTarget = string.Empty;
+        var ignoreExpSz = (flags & ShellLinkDataOptions.DisableLinkPathTracking) != 0;
 
-        if ((flags & ShellLinkDataOptions.HasExpSz) != 0)
+        if ((flags & ShellLinkDataOptions.HasExpSz) != 0 && !ignoreExpSz)
         {
             rawTarget = ReadExpSzDataBlock(dataList, ShellLinkConstants.ExpSzLinkSignature);
             if (!string.IsNullOrWhiteSpace(rawTarget))
@@ -599,16 +601,23 @@ public sealed class NativeShortcutFileService
 
         if (string.IsNullOrWhiteSpace(rawTarget))
         {
-            rawTarget = ReadComPathBuffer(shellLink, ComStringField.Path);
-            if (!string.IsNullOrWhiteSpace(rawTarget))
+            if (ignoreExpSz && (flags & ShellLinkDataOptions.HasExpSz) != 0)
             {
-                var expanded = Environment.ExpandEnvironmentVariables(rawTarget);
-                if (!string.Equals(expanded, rawTarget, StringComparison.Ordinal))
+                rawTarget = TryReadIdListParsingName(shellLink) ?? string.Empty;
+            }
+            else
+            {
+                rawTarget = ReadComPathBuffer(shellLink, ComStringField.Path);
+                if (!string.IsNullOrWhiteSpace(rawTarget))
                 {
-                    wasExpanded = true;
-                }
+                    var expanded = Environment.ExpandEnvironmentVariables(rawTarget);
+                    if (!string.Equals(expanded, rawTarget, StringComparison.Ordinal))
+                    {
+                        wasExpanded = true;
+                    }
 
-                rawTarget = expanded;
+                    rawTarget = expanded;
+                }
             }
         }
 
@@ -973,6 +982,11 @@ public sealed class NativeShortcutFileService
         }
 
         content = Encoding.UTF8.GetString(memory.GetBuffer(), 0, (int)memory.Length);
+        if (content.StartsWith('\uFEFF'))
+        {
+            content = content[1..];
+        }
+
         return true;
     }
 
@@ -1009,21 +1023,71 @@ public sealed class NativeShortcutFileService
         }
     }
 
-    private static bool IsUnsupportedShellTarget(string? target)
+    internal static bool IsUnsupportedShellTarget(string? target)
     {
         if (string.IsNullOrWhiteSpace(target))
         {
             return false;
         }
 
-        return target.StartsWith("shell:", StringComparison.OrdinalIgnoreCase) ||
-               target.Contains("AppsFolder", StringComparison.OrdinalIgnoreCase) ||
-               target.Contains(AppsFolderClsid, StringComparison.OrdinalIgnoreCase);
+        var trimmed = target.Trim();
+        return trimmed.StartsWith("shell:", StringComparison.OrdinalIgnoreCase) ||
+               trimmed.StartsWith($"::{AppsFolderClsid}", StringComparison.OrdinalIgnoreCase) ||
+               trimmed.Contains($"\\{AppsFolderClsid}", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsVerifiedScoopVersionCurrentPair(string versionDirectory, string currentDirectory)
+    {
+        if (!Directory.Exists(currentDirectory) || !LocalPathGuard.IsSafeLocalDirectoryTarget(currentDirectory))
+        {
+            return false;
+        }
+
+        try
+        {
+            var attrs = File.GetAttributes(currentDirectory);
+            if ((attrs & FileAttributes.ReparsePoint) != 0)
+            {
+                var rawTarget = new DirectoryInfo(currentDirectory).LinkTarget;
+                if (string.IsNullOrWhiteSpace(rawTarget))
+                {
+                    return false;
+                }
+
+                const string ntPrefix = @"\??\";
+                var candidate = rawTarget.StartsWith(ntPrefix, StringComparison.Ordinal)
+                    ? rawTarget[ntPrefix.Length..]
+                    : rawTarget;
+
+                var appDir = Path.GetDirectoryName(currentDirectory);
+                var resolved = string.IsNullOrEmpty(appDir) || Path.IsPathRooted(candidate)
+                    ? candidate
+                    : Path.Combine(appDir, candidate);
+
+                if (LocalPathGuard.TryNormalizeLocalPath(resolved, out var safeResolved) &&
+                    LocalPathGuard.TryNormalizeLocalPath(versionDirectory, out var safeVersion))
+                {
+                    return string.Equals(
+                        safeResolved.TrimEnd(Path.DirectorySeparatorChar),
+                        safeVersion.TrimEnd(Path.DirectorySeparatorChar),
+                        StringComparison.OrdinalIgnoreCase);
+                }
+
+                return false;
+            }
+
+            return File.Exists(Path.Combine(currentDirectory, "manifest.json")) &&
+                   File.Exists(Path.Combine(versionDirectory, "manifest.json"));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            return false;
+        }
     }
 
     private static int FindCommandLineFlagIndex(ReadOnlySpan<char> commandLine, string flag)
     {
-        var searchFrom = 0;
+        var searchFrom = SkipLeadingExecutableToken(commandLine);
         while (searchFrom < commandLine.Length)
         {
             var relative = commandLine[searchFrom..].IndexOf(flag, StringComparison.OrdinalIgnoreCase);
@@ -1045,6 +1109,25 @@ public sealed class NativeShortcutFileService
         }
 
         return -1;
+    }
+
+    private static int SkipLeadingExecutableToken(ReadOnlySpan<char> commandLine)
+    {
+        var trimmedOffset = commandLine.Length - commandLine.TrimStart().Length;
+        var span = commandLine[trimmedOffset..];
+        if (span.IsEmpty || span.StartsWith("--", StringComparison.Ordinal))
+        {
+            return trimmedOffset;
+        }
+
+        if (span[0] == '"')
+        {
+            var close = span[1..].IndexOf('"');
+            return close >= 0 ? trimmedOffset + close + 2 : commandLine.Length;
+        }
+
+        var ws = FindFirstWhitespace(span);
+        return ws >= 0 ? trimmedOffset + ws : commandLine.Length;
     }
 
     private static int FindFirstWhitespace(ReadOnlySpan<char> span)

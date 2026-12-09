@@ -94,6 +94,13 @@ public enum ShortcutHealthStatus
     /// </summary>
     [JsonStringEnumMemberName("TargetMismatch")]
     TargetMismatch = 3,
+
+    /// <summary>
+    /// Target existence could not be confirmed due to access restrictions or I/O availability errors;
+    /// preserved for diagnosis rather than auto-pruned.
+    /// </summary>
+    [JsonStringEnumMemberName("TargetInaccessible")]
+    TargetInaccessible = 4,
 }
 
 /// <summary>
@@ -102,8 +109,8 @@ public enum ShortcutHealthStatus
 /// <param name="AliasId">Unique 32-character lowercase GUID without hyphens.</param>
 /// <param name="Alias">Command alias matching <c>^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$</c>.</param>
 /// <param name="Owner">Ownership mode controlling whether reconciler cleanup applies.</param>
-/// <param name="ScoopScope">Scoop scope when <paramref name="Owner"/> is <see cref="ShortcutOwner.ScoopManaged"/>; otherwise <see langword="null"/>.</param>
-/// <param name="ScoopAppName">Scoop package name when <paramref name="Owner"/> is <see cref="ShortcutOwner.ScoopManaged"/>; otherwise <see langword="null"/>.</param>
+/// <param name="ScoopScope">Required Scoop installation scope when <paramref name="Owner"/> is <see cref="ShortcutOwner.ScoopManaged"/>; optional (<see langword="null"/>) for <see cref="ShortcutOwner.UserCustom"/>.</param>
+/// <param name="ScoopAppName">Required Scoop package name when <paramref name="Owner"/> is <see cref="ShortcutOwner.ScoopManaged"/>; optional (<see langword="null"/>) for <see cref="ShortcutOwner.UserCustom"/>.</param>
 /// <param name="Kind">Target classification (<see cref="ShortcutTargetKind"/>).</param>
 /// <param name="TargetPath">Local executable/directory path or HTTP(S) URL target.</param>
 /// <param name="Arguments">Optional command-line arguments for executable shortcuts.</param>
@@ -167,8 +174,8 @@ public sealed record ShortcutCatalogLoadResult(
 /// <param name="Kind">Target classification.</param>
 /// <param name="TargetPath">Local executable/directory path or HTTP(S) URL.</param>
 /// <param name="Owner">Ownership mode (<see cref="ShortcutOwner.UserCustom"/> or <see cref="ShortcutOwner.ScoopManaged"/>).</param>
-/// <param name="ScoopScope">Optional Scoop scope when <paramref name="Owner"/> is <see cref="ShortcutOwner.ScoopManaged"/>.</param>
-/// <param name="ScoopAppName">Optional Scoop app name when <paramref name="Owner"/> is <see cref="ShortcutOwner.ScoopManaged"/>.</param>
+/// <param name="ScoopScope">Required Scoop scope when <paramref name="Owner"/> is <see cref="ShortcutOwner.ScoopManaged"/>; optional (<see langword="null"/>) for <see cref="ShortcutOwner.UserCustom"/>.</param>
+/// <param name="ScoopAppName">Required Scoop package name when <paramref name="Owner"/> is <see cref="ShortcutOwner.ScoopManaged"/>; optional (<see langword="null"/>) for <see cref="ShortcutOwner.UserCustom"/>.</param>
 /// <param name="Arguments">Optional launch arguments for executable targets.</param>
 /// <param name="WorkingDirectory">Optional working directory for executable targets.</param>
 /// <param name="IconPath">Optional custom icon path.</param>

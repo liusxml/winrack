@@ -11,6 +11,11 @@ namespace ChonkyBird.WinRack.Core.Launcher.Registry;
 
 internal static class LauncherRegistryHelper
 {
+    public static TimeSpan GetRegistryLockTimeout(ICrossProcessLockManager lockManager)
+        => lockManager.ProcessRole == ProcessRole.Cli
+            ? TimeSpan.FromSeconds(2)
+            : TimeSpan.FromSeconds(10);
+
     public static ChangeSnapshotEntry CaptureHkcuSnapshotEntry(string subKey, string valueName)
     {
         var fullRegistryKey = $"HKCU\\{subKey}";
@@ -44,19 +49,38 @@ internal static class LauncherRegistryHelper
             PreviousHash: hash);
     }
 
-    public static async ValueTask<string?> TryFinalizeSnapshotAsync(
+    public static async ValueTask<WinRackResult<string?>> FinalizeSnapshotPostWriteAsync(
         IChangeJournal? changeJournal,
-        ChangeSnapshot? snapshot,
-        CancellationToken cancellationToken)
+        ChangeSnapshot? snapshot)
     {
         if (changeJournal is null || snapshot is null)
         {
-            return null;
+            return WinRackResult.Ok<string?>(null);
         }
 
-        await changeJournal.FinalizePostChangeStateAsync(snapshot.SnapshotId, cancellationToken)
-            .ConfigureAwait(false);
-        return snapshot.SnapshotId;
+        WinRackFailure lastFailure = new(WinRackErrorCode.GeneralError, "Snapshot finalization failed.");
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var result = await changeJournal.FinalizePostChangeStateAsync(snapshot.SnapshotId, CancellationToken.None)
+                .ConfigureAwait(false);
+            if (result.IsSuccess)
+            {
+                return WinRackResult.Ok<string?>(snapshot.SnapshotId);
+            }
+
+            result.TryGetFailure(out lastFailure);
+            if (lastFailure.Code != WinRackErrorCode.LockBusy || attempt == 2)
+            {
+                break;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(25), CancellationToken.None).ConfigureAwait(false);
+        }
+
+        return WinRackResult.Fail<string?>(
+            lastFailure.Code,
+            $"Registry update succeeded, but finalizing rollback snapshot '{snapshot.SnapshotId}' failed: {lastFailure.Detail}",
+            lastFailure.Parameters);
     }
 
     public static async ValueTask WriteAuditBestEffortAsync(
@@ -67,8 +91,7 @@ internal static class LauncherRegistryHelper
         string target,
         AuditOutcome outcome,
         WinRackErrorCode errorCode,
-        string? detail = null,
-        CancellationToken cancellationToken = default)
+        string? detail = null)
     {
         if (auditLogWriter is null)
         {
@@ -85,7 +108,7 @@ internal static class LauncherRegistryHelper
                 outcome,
                 errorCode,
                 detail is null ? null : SensitiveDataRedactor.Redact(detail));
-            await auditLogWriter.WriteAsync(entry, cancellationToken).ConfigureAwait(false);
+            await auditLogWriter.WriteAsync(entry, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {

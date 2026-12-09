@@ -67,18 +67,17 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!LocalPathGuard.TryNormalizeLocalPath(_pathProvider.RunDirectory, out var normalizedRunDir))
+        if (!TryGetValidatedRunDirectory(out var normalizedRunDir, out var error))
         {
-            return ValueTask.FromResult(WinRackResult.Fail<bool>(
-                WinRackErrorCode.ValidationFailed,
-                "WinRack run directory must be a valid local path."));
+            return ValueTask.FromResult(WinRackResult.Fail<bool>(WinRackErrorCode.ValidationFailed, error));
         }
 
         try
         {
-            var (_, rawPath, _) = ReadRawUserPath();
+            var (_, rawPath, existingKind) = ReadRawUserPath();
             var entries = ParsePathEntries(rawPath);
-            return ValueTask.FromResult(WinRackResult.Ok(ContainsDirectoryEntry(entries, normalizedRunDir)));
+            return ValueTask.FromResult(WinRackResult.Ok(
+                ContainsDirectoryEntry(entries, normalizedRunDir, existingKind == RegistryValueKind.ExpandString)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
         {
@@ -100,21 +99,22 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
         bool addRunDirectory,
         CancellationToken cancellationToken)
     {
-        if (!LocalPathGuard.TryNormalizeLocalPath(_pathProvider.RunDirectory, out var normalizedRunDir))
+        if (!TryGetValidatedRunDirectory(out var normalizedRunDir, out var validationError))
         {
-            return WinRackResult.Fail<UserPathMutationResult>(
-                WinRackErrorCode.ValidationFailed,
-                "WinRack run directory must be a valid local path.");
+            return WinRackResult.Fail<UserPathMutationResult>(WinRackErrorCode.ValidationFailed, validationError);
         }
 
-        var normalizedRunComparison = NormalizeSegmentForComparison(normalizedRunDir);
+        var normalizedRunComparison = NormalizeLiteralSegment(normalizedRunDir);
         var lockOperation = addRunDirectory ? "launcher.path.register" : "launcher.path.remove";
+        var mutated = false;
+        var shouldBroadcast = false;
+        WinRackResult<UserPathMutationResult> outcome;
+
         var lockResult = await _lockManager.AcquireAsync(
             LockDomain.Launcher,
             lockOperation,
             cancellationToken: cancellationToken).ConfigureAwait(false);
-
-        if (!lockResult.TryGetSuccess(out var lease))
+        if (!lockResult.TryGetSuccess(out var domainLease))
         {
             lockResult.TryGetFailure(out var lockFailure);
             return WinRackResult.Fail<UserPathMutationResult>(
@@ -123,106 +123,134 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
                 lockFailure.Parameters);
         }
 
-        await using (lease.ConfigureAwait(false))
+        await using (domainLease.ConfigureAwait(false))
         {
-            try
+            var hkcuScope = HkcuRegistryLock.ResolveScopeToken(_environmentSubKey);
+            var hkcuLease = await HkcuRegistryLock.TryAcquireAsync(
+                hkcuScope,
+                LauncherRegistryHelper.GetRegistryLockTimeout(_lockManager),
+                cancellationToken).ConfigureAwait(false);
+            if (hkcuLease is null)
             {
-                if (addRunDirectory)
-                {
-                    Directory.CreateDirectory(normalizedRunDir);
-                }
+                return WinRackResult.Fail<UserPathMutationResult>(
+                    WinRackErrorCode.LockBusy,
+                    $"Another WinRack instance holds the HKCU lock for '{_environmentSubKey}'.");
+            }
 
-                var (existed, rawPath, existingKind) = ReadRawUserPath();
-                var segments = ParsePathEntries(rawPath);
-                var containsEntry = ContainsDirectoryEntry(segments, normalizedRunComparison);
+            await using (hkcuLease.ConfigureAwait(false))
+            {
+                (outcome, mutated, shouldBroadcast) = await MutateUserPathLockedAsync(
+                    addRunDirectory,
+                    normalizedRunDir,
+                    normalizedRunComparison,
+                    lockOperation,
+                    cancellationToken).ConfigureAwait(false);
+            }
+        }
 
-                if (addRunDirectory && containsEntry)
-                {
-                    return WinRackResult.Ok(new UserPathMutationResult(
+        if (mutated && shouldBroadcast)
+        {
+            var broadcastOk = Win32EnvironmentInterop.BroadcastEnvironmentChange();
+            if (outcome.TryGetSuccess(out var resultData))
+            {
+                return WinRackResult.Ok(resultData with { BroadcastSucceeded = broadcastOk });
+            }
+        }
+
+        return outcome;
+    }
+
+    private async ValueTask<(WinRackResult<UserPathMutationResult> Outcome, bool Mutated, bool ShouldBroadcast)>
+        MutateUserPathLockedAsync(
+            bool addRunDirectory,
+            string normalizedRunDir,
+            string normalizedRunComparison,
+            string lockOperation,
+            CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (addRunDirectory)
+            {
+                Directory.CreateDirectory(normalizedRunDir);
+            }
+
+            var (existed, rawPath, existingKind) = ReadRawUserPath();
+            var expandExisting = !existed || existingKind == RegistryValueKind.ExpandString;
+            var segments = ParsePathEntries(rawPath);
+            var containsEntry = ContainsDirectoryEntry(segments, normalizedRunComparison, expandExisting);
+
+            if ((addRunDirectory && containsEntry) || (!addRunDirectory && !containsEntry))
+            {
+                return (
+                    WinRackResult.Ok(new UserPathMutationResult(
                         Changed: false,
                         normalizedRunDir,
                         SnapshotId: null,
-                        BroadcastSucceeded: false));
-                }
+                        BroadcastSucceeded: false)),
+                    false,
+                    false);
+            }
 
-                if (!addRunDirectory && !containsEntry)
-                {
-                    return WinRackResult.Ok(new UserPathMutationResult(
-                        Changed: false,
-                        normalizedRunDir,
-                        SnapshotId: null,
-                        BroadcastSucceeded: false));
-                }
+            var updatedSegments = addRunDirectory
+                ? [.. segments, normalizedRunComparison]
+                : segments
+                    .Where(segment => !SegmentsMatch(segment, normalizedRunComparison, expandExisting))
+                    .ToList();
 
-                List<string> updatedSegments;
-                if (addRunDirectory)
-                {
-                    updatedSegments = [.. segments, normalizedRunComparison];
-                }
-                else
-                {
-                    updatedSegments = segments
-                        .Where(segment => !string.Equals(
-                            NormalizeSegmentForComparison(segment),
-                            normalizedRunComparison,
-                            StringComparison.OrdinalIgnoreCase))
-                        .ToList();
-                }
+            var valueKindToWrite = ResolveRegistryValueKind(existed, existingKind);
+            if (addRunDirectory &&
+                existed &&
+                valueKindToWrite == RegistryValueKind.String &&
+                normalizedRunComparison.Contains('%', StringComparison.Ordinal))
+            {
+                return (
+                    WinRackResult.Fail<UserPathMutationResult>(
+                        WinRackErrorCode.ValidationFailed,
+                        "Cannot append '%' variables to an existing REG_SZ Path without altering literal entries."),
+                    false,
+                    false);
+            }
 
-                ChangeSnapshot? snapshot = null;
-                if (_changeJournal is not null)
+            ChangeSnapshot? snapshot = null;
+            if (_changeJournal is not null)
+            {
+                var entry = LauncherRegistryHelper.CaptureHkcuSnapshotEntry(_environmentSubKey, PathValueName);
+                var summary = addRunDirectory
+                    ? $"Register '{normalizedRunComparison}' in HKCU PATH"
+                    : $"Remove '{normalizedRunComparison}' from HKCU PATH";
+                var recordResult = await _changeJournal.RecordSnapshotAsync(
+                    ChangeTrigger.LauncherRegistry,
+                    summary,
+                    [entry],
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (!recordResult.TryGetSuccess(out snapshot))
                 {
-                    var entry = LauncherRegistryHelper.CaptureHkcuSnapshotEntry(_environmentSubKey, PathValueName);
-                    var summary = addRunDirectory
-                        ? $"Register '{normalizedRunComparison}' in HKCU PATH"
-                        : $"Remove '{normalizedRunComparison}' from HKCU PATH";
-                    var recordResult = await _changeJournal.RecordSnapshotAsync(
-                        ChangeTrigger.LauncherRegistry,
-                        summary,
-                        [entry],
-                        cancellationToken: cancellationToken).ConfigureAwait(false);
-                    if (!recordResult.TryGetSuccess(out snapshot))
-                    {
-                        recordResult.TryGetFailure(out var snapFailure);
-                        return WinRackResult.Fail<UserPathMutationResult>(
+                    recordResult.TryGetFailure(out var snapFailure);
+                    return (
+                        WinRackResult.Fail<UserPathMutationResult>(
                             snapFailure.Code,
                             snapFailure.Detail,
-                            snapFailure.Parameters);
-                    }
+                            snapFailure.Parameters),
+                        false,
+                        false);
                 }
-
-                ApplyUpdatedPathToRegistry(existed, existingKind, updatedSegments);
-
-                var snapshotId = await LauncherRegistryHelper.TryFinalizeSnapshotAsync(
-                    _changeJournal,
-                    snapshot,
-                    cancellationToken).ConfigureAwait(false);
-
-                var broadcastSucceeded = false;
-                if (_broadcastEnvironmentChange &&
-                    string.Equals(_environmentSubKey, DefaultEnvironmentSubKey, StringComparison.OrdinalIgnoreCase))
-                {
-                    broadcastSucceeded = Win32EnvironmentInterop.BroadcastEnvironmentChange();
-                }
-
-                await LauncherRegistryHelper.WriteAuditBestEffortAsync(
-                    _auditLogWriter,
-                    _lockManager,
-                    _timeProvider,
-                    lockOperation,
-                    normalizedRunComparison,
-                    AuditOutcome.Success,
-                    WinRackErrorCode.None,
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
-
-                return WinRackResult.Ok(new UserPathMutationResult(
-                    Changed: true,
-                    normalizedRunDir,
-                    snapshotId,
-                    broadcastSucceeded));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            ApplyUpdatedPathToRegistry(valueKindToWrite, updatedSegments);
+
+            var finalizeResult = await LauncherRegistryHelper.FinalizeSnapshotPostWriteAsync(
+                _changeJournal,
+                snapshot).ConfigureAwait(false);
+
+            var shouldBroadcast = _broadcastEnvironmentChange &&
+                                  string.Equals(_environmentSubKey, DefaultEnvironmentSubKey, StringComparison.OrdinalIgnoreCase);
+
+            if (!finalizeResult.TryGetSuccess(out var snapshotId))
             {
+                finalizeResult.TryGetFailure(out var finFailure);
                 await LauncherRegistryHelper.WriteAuditBestEffortAsync(
                     _auditLogWriter,
                     _lockManager,
@@ -230,13 +258,72 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
                     lockOperation,
                     normalizedRunComparison,
                     AuditOutcome.Failed,
-                    WinRackErrorCode.GeneralError,
-                    ex.Message,
-                    cancellationToken).ConfigureAwait(false);
+                    finFailure.Code,
+                    finFailure.Detail).ConfigureAwait(false);
 
-                return WinRackResult.Fail<UserPathMutationResult>(WinRackErrorCode.GeneralError, ex.Message);
+                return (
+                    WinRackResult.Fail<UserPathMutationResult>(
+                        finFailure.Code,
+                        finFailure.Detail,
+                        finFailure.Parameters),
+                    true,
+                    shouldBroadcast);
             }
+
+            await LauncherRegistryHelper.WriteAuditBestEffortAsync(
+                _auditLogWriter,
+                _lockManager,
+                _timeProvider,
+                lockOperation,
+                normalizedRunComparison,
+                AuditOutcome.Success,
+                WinRackErrorCode.None).ConfigureAwait(false);
+
+            return (
+                WinRackResult.Ok(new UserPathMutationResult(
+                    Changed: true,
+                    normalizedRunDir,
+                    snapshotId,
+                    BroadcastSucceeded: false)),
+                true,
+                shouldBroadcast);
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            await LauncherRegistryHelper.WriteAuditBestEffortAsync(
+                _auditLogWriter,
+                _lockManager,
+                _timeProvider,
+                lockOperation,
+                normalizedRunComparison,
+                AuditOutcome.Failed,
+                WinRackErrorCode.GeneralError,
+                ex.Message).ConfigureAwait(false);
+
+            return (
+                WinRackResult.Fail<UserPathMutationResult>(WinRackErrorCode.GeneralError, ex.Message),
+                false,
+                false);
+        }
+    }
+
+    private bool TryGetValidatedRunDirectory(out string normalizedRunDir, out string errorMessage)
+    {
+        if (!LocalPathGuard.TryNormalizeLocalPath(_pathProvider.RunDirectory, out normalizedRunDir))
+        {
+            errorMessage = "WinRack run directory must be a valid local path.";
+            return false;
+        }
+
+        if (normalizedRunDir.Contains(';', StringComparison.Ordinal))
+        {
+            normalizedRunDir = string.Empty;
+            errorMessage = "WinRack run directory path cannot contain semicolons because Windows PATH uses ';' as a delimiter.";
+            return false;
+        }
+
+        errorMessage = string.Empty;
+        return true;
     }
 
     private (bool Existed, string? RawValue, RegistryValueKind Kind) ReadRawUserPath()
@@ -258,8 +345,7 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
     }
 
     private void ApplyUpdatedPathToRegistry(
-        bool existedBefore,
-        RegistryValueKind existingKind,
+        RegistryValueKind valueKind,
         List<string> updatedSegments)
     {
         if (updatedSegments.Count == 0)
@@ -270,19 +356,15 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
         }
 
         var joined = string.Join(';', updatedSegments);
-        var valueKind = ResolveRegistryValueKind(existedBefore, existingKind, joined);
-
         using var writableKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(_environmentSubKey, writable: true);
         writableKey.SetValue(PathValueName, joined, valueKind);
     }
 
     private static RegistryValueKind ResolveRegistryValueKind(
         bool existedBefore,
-        RegistryValueKind existingKind,
-        string joinedValue)
+        RegistryValueKind existingKind)
     {
-        if ((existedBefore && existingKind == RegistryValueKind.ExpandString) ||
-            joinedValue.Contains('%', StringComparison.Ordinal))
+        if (!existedBefore)
         {
             return RegistryValueKind.ExpandString;
         }
@@ -305,21 +387,29 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
             .ToList();
     }
 
-    private static bool ContainsDirectoryEntry(IEnumerable<string> segments, string normalizedTarget)
+    private static bool ContainsDirectoryEntry(
+        IEnumerable<string> segments,
+        string normalizedTarget,
+        bool expandVariables)
     {
-        var targetCompare = NormalizeSegmentForComparison(normalizedTarget);
-        return segments.Any(segment =>
-            string.Equals(NormalizeSegmentForComparison(segment), targetCompare, StringComparison.OrdinalIgnoreCase));
+        var targetCompare = NormalizeLiteralSegment(normalizedTarget);
+        return segments.Any(segment => SegmentsMatch(segment, targetCompare, expandVariables));
     }
 
-    private static string NormalizeSegmentForComparison(string segment)
+    private static bool SegmentsMatch(string segment, string normalizedTarget, bool expandVariables)
     {
-        var expanded = Environment.ExpandEnvironmentVariables(segment).Trim().Trim('"').Replace('/', '\\');
-        if (expanded.Length > 3)
+        var candidate = expandVariables ? Environment.ExpandEnvironmentVariables(segment) : segment;
+        return string.Equals(NormalizeLiteralSegment(candidate), normalizedTarget, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string NormalizeLiteralSegment(string segment)
+    {
+        var normalized = segment.Trim().Trim('"').Replace('/', '\\');
+        if (normalized.Length > 3)
         {
-            expanded = expanded.TrimEnd('\\');
+            normalized = normalized.TrimEnd('\\');
         }
 
-        return expanded;
+        return normalized;
     }
 }

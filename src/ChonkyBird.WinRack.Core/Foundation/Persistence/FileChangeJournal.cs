@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
+using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Interop;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
@@ -342,53 +343,23 @@ public sealed partial class FileChangeJournal : IChangeJournal
         string snapshotId,
         CancellationToken cancellationToken = default)
     {
-        var snapshotResult = await GetSnapshotAsync(snapshotId, cancellationToken).ConfigureAwait(false);
-        if (!snapshotResult.TryGetSuccess(out var snapshot))
+        var lockPrep = await AcquireLockedSnapshotAsync(
+            snapshotId,
+            "journal.check-conflicts",
+            requireHklmHandler: false,
+            cancellationToken).ConfigureAwait(false);
+        if (!lockPrep.TryGetSuccess(out var state))
         {
-            snapshotResult.TryGetFailure(out var failure);
+            lockPrep.TryGetFailure(out var failure);
             return WinRackResult.Fail<IReadOnlyList<RollbackConflict>>(
                 failure.Code,
                 failure.Detail,
                 failure.Parameters);
         }
 
-        var entryValidation = ValidateEntries(snapshot.Entries, requireHklmHandler: false);
-        if (entryValidation.TryGetFailure(out var validationFailure))
+        await using (state.Lease.ConfigureAwait(false))
         {
-            return WinRackResult.Fail<IReadOnlyList<RollbackConflict>>(
-                validationFailure.Code,
-                validationFailure.Detail,
-                validationFailure.Parameters);
-        }
-
-        var lockDomains = GetRollbackLockDomains(snapshot.Trigger, snapshot.Entries);
-        ICrossProcessLockLease? domainLease = null;
-        if (_lockManager is not null && lockDomains.Count > 0)
-        {
-            var lockResult = await _lockManager.AcquireManyAsync(
-                lockDomains,
-                "journal.check-conflicts",
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (!lockResult.TryGetSuccess(out domainLease))
-            {
-                lockResult.TryGetFailure(out var lockFailure);
-                return WinRackResult.Fail<IReadOnlyList<RollbackConflict>>(
-                    lockFailure.Code,
-                    lockFailure.Detail,
-                    lockFailure.Parameters);
-            }
-        }
-
-        try
-        {
-            return DetectConflicts(snapshot, ignoreAlreadyAtPreChange: false);
-        }
-        finally
-        {
-            if (domainLease is not null)
-            {
-                await domainLease.DisposeAsync().ConfigureAwait(false);
-            }
+            return DetectConflicts(state.Snapshot, ignoreAlreadyAtPreChange: false);
         }
     }
 
@@ -398,36 +369,20 @@ public sealed partial class FileChangeJournal : IChangeJournal
         bool forceOnConflict = false,
         CancellationToken cancellationToken = default)
     {
-        var snapshotResult = await GetSnapshotAsync(snapshotId, cancellationToken).ConfigureAwait(false);
-        if (!snapshotResult.TryGetSuccess(out var snapshot))
+        var lockPrep = await AcquireLockedSnapshotAsync(
+            snapshotId,
+            "journal.rollback",
+            requireHklmHandler: _hklmRollbackHandler is null,
+            cancellationToken).ConfigureAwait(false);
+        if (!lockPrep.TryGetSuccess(out var state))
         {
-            snapshotResult.TryGetFailure(out var failure);
+            lockPrep.TryGetFailure(out var failure);
             return WinRackResult.Fail(failure.Code, failure.Detail, failure.Parameters);
         }
 
-        var validationResult = ValidateEntries(snapshot.Entries, requireHklmHandler: _hklmRollbackHandler is null);
-        if (validationResult.IsFailure)
+        await using (state.Lease.ConfigureAwait(false))
         {
-            return validationResult;
-        }
-
-        var lockDomains = GetRollbackLockDomains(snapshot.Trigger, snapshot.Entries);
-        ICrossProcessLockLease? rollbackLease = null;
-        if (_lockManager is not null && lockDomains.Count > 0)
-        {
-            var lockResult = await _lockManager.AcquireManyAsync(
-                lockDomains,
-                "journal.rollback",
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (!lockResult.TryGetSuccess(out rollbackLease))
-            {
-                lockResult.TryGetFailure(out var lockFailure);
-                return WinRackResult.Fail(lockFailure.Code, lockFailure.Detail, lockFailure.Parameters);
-            }
-        }
-
-        try
-        {
+            var snapshot = state.Snapshot;
             if (SnapshotTargetsSettings(snapshot.Entries))
             {
                 var schemaGuard = WinRackSettingsStore.EnsureSupportedSchemaOnDisk(_normalizedSettingsPath);
@@ -485,13 +440,6 @@ public sealed partial class FileChangeJournal : IChangeJournal
             }
 
             return WinRackResult.Ok();
-        }
-        finally
-        {
-            if (rollbackLease is not null)
-            {
-                await rollbackLease.DisposeAsync().ConfigureAwait(false);
-            }
         }
     }
 
@@ -719,6 +667,161 @@ public sealed partial class FileChangeJournal : IChangeJournal
         }
 
         return WinRackResult.Ok<IReadOnlyList<RollbackConflict>>(conflicts);
+    }
+
+    private async ValueTask<WinRackResult<(ChangeSnapshot Snapshot, IAsyncDisposable Lease)>> AcquireLockedSnapshotAsync(
+        string snapshotId,
+        string operation,
+        bool requireHklmHandler,
+        CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var initialResult = await GetSnapshotAsync(snapshotId, cancellationToken).ConfigureAwait(false);
+            if (!initialResult.TryGetSuccess(out var initialSnapshot))
+            {
+                initialResult.TryGetFailure(out var failure);
+                return WinRackResult.Fail<(ChangeSnapshot, IAsyncDisposable)>(
+                    failure.Code,
+                    failure.Detail,
+                    failure.Parameters);
+            }
+
+            var initialValidation = ValidateEntries(initialSnapshot.Entries, requireHklmHandler);
+            if (initialValidation.TryGetFailure(out var valFailure))
+            {
+                return WinRackResult.Fail<(ChangeSnapshot, IAsyncDisposable)>(
+                    valFailure.Code,
+                    valFailure.Detail,
+                    valFailure.Parameters);
+            }
+
+            var lockDomains = GetRollbackLockDomains(initialSnapshot.Trigger, initialSnapshot.Entries);
+            var hkcuScopes = GetHkcuScopeTokens(initialSnapshot.Entries);
+
+            ICrossProcessLockLease? domainLease = null;
+            IAsyncDisposable? hkcuLease = null;
+
+            try
+            {
+                if (_lockManager is not null && lockDomains.Count > 0)
+                {
+                    var lockResult = await _lockManager.AcquireManyAsync(
+                        lockDomains,
+                        operation,
+                        cancellationToken: cancellationToken).ConfigureAwait(false);
+                    if (!lockResult.TryGetSuccess(out domainLease))
+                    {
+                        lockResult.TryGetFailure(out var lockFailure);
+                        return WinRackResult.Fail<(ChangeSnapshot, IAsyncDisposable)>(
+                            lockFailure.Code,
+                            lockFailure.Detail,
+                            lockFailure.Parameters);
+                    }
+                }
+
+                if (hkcuScopes.Count > 0)
+                {
+                    var timeout = _lockManager?.ProcessRole == ProcessRole.Cli
+                        ? TimeSpan.FromSeconds(2)
+                        : TimeSpan.FromSeconds(10);
+                    hkcuLease = await HkcuRegistryLock.TryAcquireManyAsync(hkcuScopes, timeout, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (hkcuLease is null)
+                    {
+                        await DisposeLeaseAsync(domainLease).ConfigureAwait(false);
+                        return WinRackResult.Fail<(ChangeSnapshot, IAsyncDisposable)>(
+                            WinRackErrorCode.LockBusy,
+                            "HKCU registry lock timed out while preparing snapshot operation.");
+                    }
+                }
+
+                // Reload snapshot under acquired locks so unfinalized snapshots read prior to lock acquisition
+                // pick up finalized post-change hashes once the owning mutator finishes.
+                var reloadedResult = await GetSnapshotAsync(snapshotId, cancellationToken).ConfigureAwait(false);
+                if (!reloadedResult.TryGetSuccess(out var reloadedSnapshot))
+                {
+                    await DisposeLeaseAsync(hkcuLease).ConfigureAwait(false);
+                    await DisposeLeaseAsync(domainLease).ConfigureAwait(false);
+                    reloadedResult.TryGetFailure(out var reloadFailure);
+                    return WinRackResult.Fail<(ChangeSnapshot, IAsyncDisposable)>(
+                        reloadFailure.Code,
+                        reloadFailure.Detail,
+                        reloadFailure.Parameters);
+                }
+
+                var reloadedValidation = ValidateEntries(reloadedSnapshot.Entries, requireHklmHandler);
+                if (reloadedValidation.TryGetFailure(out var reloadValFailure))
+                {
+                    await DisposeLeaseAsync(hkcuLease).ConfigureAwait(false);
+                    await DisposeLeaseAsync(domainLease).ConfigureAwait(false);
+                    return WinRackResult.Fail<(ChangeSnapshot, IAsyncDisposable)>(
+                        reloadValFailure.Code,
+                        reloadValFailure.Detail,
+                        reloadValFailure.Parameters);
+                }
+
+                var updatedDomains = GetRollbackLockDomains(reloadedSnapshot.Trigger, reloadedSnapshot.Entries);
+                var updatedScopes = GetHkcuScopeTokens(reloadedSnapshot.Entries);
+                if (lockDomains.SequenceEqual(updatedDomains) &&
+                    hkcuScopes.SequenceEqual(updatedScopes, StringComparer.Ordinal))
+                {
+                    return WinRackResult.Ok<(ChangeSnapshot, IAsyncDisposable)>(
+                        (reloadedSnapshot, new CombinedLockLease(domainLease, hkcuLease)));
+                }
+
+                await DisposeLeaseAsync(hkcuLease).ConfigureAwait(false);
+                await DisposeLeaseAsync(domainLease).ConfigureAwait(false);
+            }
+            catch
+            {
+                await DisposeLeaseAsync(hkcuLease).ConfigureAwait(false);
+                await DisposeLeaseAsync(domainLease).ConfigureAwait(false);
+                throw;
+            }
+        }
+
+        return WinRackResult.Fail<(ChangeSnapshot, IAsyncDisposable)>(
+            WinRackErrorCode.LockBusy,
+            $"Snapshot '{snapshotId}' changed lock scope while waiting for locks.");
+    }
+
+    private static List<string> GetHkcuScopeTokens(IReadOnlyList<ChangeSnapshotEntry> entries)
+    {
+        var tokens = new List<string>();
+        foreach (var entry in entries)
+        {
+            if (entry.TargetKind == SnapshotTargetKind.RegistryValue &&
+                TryParseRegistryPath(entry.RegistryKey, out var hive, out var subKey) &&
+                hive == RegistryHive.CurrentUser)
+            {
+                var scope = HkcuRegistryLock.ResolveScopeToken(subKey);
+                if (!tokens.Contains(scope, StringComparer.Ordinal))
+                {
+                    tokens.Add(scope);
+                }
+            }
+        }
+
+        tokens.Sort(StringComparer.Ordinal);
+        return tokens;
+    }
+
+    private static async ValueTask DisposeLeaseAsync(IAsyncDisposable? lease)
+    {
+        if (lease is not null)
+        {
+            await lease.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    private sealed class CombinedLockLease(IAsyncDisposable? first, IAsyncDisposable? second) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            await DisposeLeaseAsync(second).ConfigureAwait(false);
+            await DisposeLeaseAsync(first).ConfigureAwait(false);
+        }
     }
 
     private List<LockDomain> GetRollbackLockDomains(

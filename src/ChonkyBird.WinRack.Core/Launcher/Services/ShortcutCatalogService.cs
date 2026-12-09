@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security;
 using System.Text.Json;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
@@ -145,7 +146,20 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                 return WinRackResult.Fail<ShortcutEntry>(prepFailure.Code, prepFailure.Detail, prepFailure.Parameters);
             }
 
-            var shortcutFilePath = GetShortcutFilePath(newEntry.Alias, newEntry.Kind);
+            if (!TryGetContainedShortcutFilePath(newEntry.Alias, newEntry.Kind, out var shortcutFilePath))
+            {
+                return WinRackResult.Fail<ShortcutEntry>(
+                    WinRackErrorCode.InvalidAlias,
+                    "Derived shortcut path escaped WinRack run directory.");
+            }
+
+            if (File.Exists(shortcutFilePath))
+            {
+                return WinRackResult.Fail<ShortcutEntry>(
+                    WinRackErrorCode.ValidationFailed,
+                    $"Shortcut file '{shortcutFilePath}' already exists in run/; choose another alias or remove the unmanaged file first.");
+            }
+
             var ensureResult = _pathProvider.EnsureDirectoriesExist();
             if (ensureResult.TryGetFailure(out var dirFailure))
             {
@@ -165,7 +179,17 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
             }
 
             var updatedDoc = document with { Items = [.. document.Items, newEntry] };
-            var saveResult = await SaveDocumentUnlockedAsync(updatedDoc, cancellationToken).ConfigureAwait(false);
+            WinRackResult saveResult;
+            try
+            {
+                saveResult = await SaveDocumentUnlockedAsync(updatedDoc, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                TryDeleteFileSilent(shortcutFilePath);
+                throw;
+            }
+
             if (saveResult.TryGetFailure(out var saveFailure))
             {
                 TryDeleteFileSilent(shortcutFilePath);
@@ -180,8 +204,7 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                 newEntry.Alias,
                 AuditOutcome.Success,
                 WinRackErrorCode.None,
-                newEntry.TargetPath,
-                cancellationToken).ConfigureAwait(false);
+                newEntry.TargetPath).ConfigureAwait(false);
 
             return WinRackResult.Ok(newEntry);
         }
@@ -238,13 +261,43 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                 return WinRackResult.Fail<ShortcutEntry>(prepFailure.Code, prepFailure.Detail, prepFailure.Parameters);
             }
 
-            var oldFilePath = GetShortcutFilePath(existingEntry.Alias, existingEntry.Kind);
-            var newFilePath = GetShortcutFilePath(updatedEntry.Alias, updatedEntry.Kind);
-            var sameFilePath = string.Equals(oldFilePath, newFilePath, StringComparison.OrdinalIgnoreCase);
+            if (!TryGetContainedShortcutFilePath(existingEntry.Alias, existingEntry.Kind, out var oldFilePath) ||
+                !TryGetContainedShortcutFilePath(updatedEntry.Alias, updatedEntry.Kind, out var newFilePath))
+            {
+                return WinRackResult.Fail<ShortcutEntry>(
+                    WinRackErrorCode.InvalidAlias,
+                    "Derived shortcut path escaped WinRack run directory.");
+            }
 
-            byte[]? priorBytes = sameFilePath && File.Exists(oldFilePath)
-                ? await AtomicFileWriter.ReadAllBytesSharedAsync(oldFilePath, cancellationToken).ConfigureAwait(false)
-                : null;
+            var sameFilePath = string.Equals(oldFilePath, newFilePath, StringComparison.OrdinalIgnoreCase);
+            if (!sameFilePath && File.Exists(newFilePath))
+            {
+                return WinRackResult.Fail<ShortcutEntry>(
+                    WinRackErrorCode.ValidationFailed,
+                    $"Shortcut file '{newFilePath}' already exists in run/; choose another alias or remove the unmanaged file first.");
+            }
+
+            byte[]? priorBytes = null;
+            if (sameFilePath && File.Exists(oldFilePath))
+            {
+                var priorRead = await TryReadBoundedFileBytesAsync(oldFilePath, MaxShortcutsFileBytes, cancellationToken)
+                    .ConfigureAwait(false);
+                if (!priorRead.TryGetSuccess(out priorBytes))
+                {
+                    priorRead.TryGetFailure(out var readFailure);
+                    return WinRackResult.Fail<ShortcutEntry>(readFailure.Code, readFailure.Detail, readFailure.Parameters);
+                }
+            }
+
+            List<(string Original, string Staged)> stagedOldFiles = [];
+            if (!sameFilePath && File.Exists(oldFilePath))
+            {
+                var stageResult = TryStageFilesForDeletion([oldFilePath], out stagedOldFiles);
+                if (stageResult.TryGetFailure(out var stageFailure))
+                {
+                    return WinRackResult.Fail<ShortcutEntry>(stageFailure.Code, stageFailure.Detail, stageFailure.Parameters);
+                }
+            }
 
             var fileResult = _shortcutFileService.CreateOrUpdateShortcut(
                 newFilePath,
@@ -255,6 +308,7 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                 updatedEntry.IconPath);
             if (fileResult.TryGetFailure(out var fileFailure))
             {
+                RestoreStagedFiles(stagedOldFiles);
                 return WinRackResult.Fail<ShortcutEntry>(fileFailure.Code, fileFailure.Detail, fileFailure.Parameters);
             }
 
@@ -264,18 +318,27 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                 updatedItems[i] = i == index ? updatedEntry : document.Items[i];
             }
 
-            var saveResult = await SaveDocumentUnlockedAsync(document with { Items = updatedItems }, cancellationToken)
-                .ConfigureAwait(false);
+            WinRackResult saveResult;
+            try
+            {
+                saveResult = await SaveDocumentUnlockedAsync(document with { Items = updatedItems }, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                RestoreFileAfterFailedSave(sameFilePath, newFilePath, priorBytes);
+                RestoreStagedFiles(stagedOldFiles);
+                throw;
+            }
+
             if (saveResult.TryGetFailure(out var saveFailure))
             {
                 RestoreFileAfterFailedSave(sameFilePath, newFilePath, priorBytes);
+                RestoreStagedFiles(stagedOldFiles);
                 return WinRackResult.Fail<ShortcutEntry>(saveFailure.Code, saveFailure.Detail, saveFailure.Parameters);
             }
 
-            if (!sameFilePath)
-            {
-                TryDeleteFileSilent(oldFilePath);
-            }
+            CleanupStagedFiles(stagedOldFiles);
 
             await LauncherRegistryHelper.WriteAuditBestEffortAsync(
                 _auditLogWriter,
@@ -285,8 +348,7 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                 updatedEntry.Alias,
                 AuditOutcome.Success,
                 WinRackErrorCode.None,
-                updatedEntry.TargetPath,
-                cancellationToken).ConfigureAwait(false);
+                updatedEntry.TargetPath).ConfigureAwait(false);
 
             return WinRackResult.Ok(updatedEntry);
         }
@@ -338,7 +400,20 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                     $"Removing user-custom shortcut '{target.Alias}' requires the interactive desktop application.");
             }
 
-            ShortcutEntry[] remaining = new ShortcutEntry[document.Items.Count - 1];
+            if (!TryGetContainedShortcutFilePath(target.Alias, target.Kind, out var shortcutFilePath))
+            {
+                return WinRackResult.Fail<ShortcutEntry>(
+                    WinRackErrorCode.InvalidAlias,
+                    "Derived shortcut path escaped WinRack run directory.");
+            }
+
+            var stageResult = TryStageFilesForDeletion([shortcutFilePath], out var stagedFiles);
+            if (stageResult.TryGetFailure(out var stageFailure))
+            {
+                return WinRackResult.Fail<ShortcutEntry>(stageFailure.Code, stageFailure.Detail, stageFailure.Parameters);
+            }
+
+            var remaining = new ShortcutEntry[document.Items.Count - 1];
             var writeIdx = 0;
             for (var i = 0; i < document.Items.Count; i++)
             {
@@ -347,14 +422,26 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                     remaining[writeIdx++] = document.Items[i];
                 }
             }
-            var saveResult = await SaveDocumentUnlockedAsync(document with { Items = remaining }, cancellationToken)
-                .ConfigureAwait(false);
+
+            WinRackResult saveResult;
+            try
+            {
+                saveResult = await SaveDocumentUnlockedAsync(document with { Items = remaining }, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                RestoreStagedFiles(stagedFiles);
+                throw;
+            }
+
             if (saveResult.TryGetFailure(out var saveFailure))
             {
+                RestoreStagedFiles(stagedFiles);
                 return WinRackResult.Fail<ShortcutEntry>(saveFailure.Code, saveFailure.Detail, saveFailure.Parameters);
             }
 
-            TryDeleteFileSilent(GetShortcutFilePath(target.Alias, target.Kind));
+            CleanupStagedFiles(stagedFiles);
 
             await LauncherRegistryHelper.WriteAuditBestEffortAsync(
                 _auditLogWriter,
@@ -363,8 +450,7 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                 "launcher.shortcut.remove",
                 target.Alias,
                 AuditOutcome.Success,
-                WinRackErrorCode.None,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
+                WinRackErrorCode.None).ConfigureAwait(false);
 
             return WinRackResult.Ok(target);
         }
@@ -411,6 +497,7 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
 
             List<ShortcutEntry> removed = [];
             List<ShortcutEntry> kept = [];
+            List<string> pathsToStage = [];
 
             foreach (var item in document.Items)
             {
@@ -419,7 +506,15 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                               (scoopScope is null || item.ScoopScope == scoopScope);
                 if (matches)
                 {
+                    if (!TryGetContainedShortcutFilePath(item.Alias, item.Kind, out var containedPath))
+                    {
+                        return WinRackResult.Fail<IReadOnlyList<ShortcutEntry>>(
+                            WinRackErrorCode.InvalidAlias,
+                            "Derived shortcut path escaped WinRack run directory.");
+                    }
+
                     removed.Add(item);
+                    pathsToStage.Add(containedPath);
                 }
                 else
                 {
@@ -432,20 +527,37 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                 return WinRackResult.Ok<IReadOnlyList<ShortcutEntry>>(removed);
             }
 
-            var saveResult = await SaveDocumentUnlockedAsync(document with { Items = kept }, cancellationToken)
-                .ConfigureAwait(false);
+            var stageResult = TryStageFilesForDeletion(pathsToStage, out var stagedFiles);
+            if (stageResult.TryGetFailure(out var stageFailure))
+            {
+                return WinRackResult.Fail<IReadOnlyList<ShortcutEntry>>(
+                    stageFailure.Code,
+                    stageFailure.Detail,
+                    stageFailure.Parameters);
+            }
+
+            WinRackResult saveResult;
+            try
+            {
+                saveResult = await SaveDocumentUnlockedAsync(document with { Items = kept }, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                RestoreStagedFiles(stagedFiles);
+                throw;
+            }
+
             if (saveResult.TryGetFailure(out var saveFailure))
             {
+                RestoreStagedFiles(stagedFiles);
                 return WinRackResult.Fail<IReadOnlyList<ShortcutEntry>>(
                     saveFailure.Code,
                     saveFailure.Detail,
                     saveFailure.Parameters);
             }
 
-            foreach (var entry in removed)
-            {
-                TryDeleteFileSilent(GetShortcutFilePath(entry.Alias, entry.Kind));
-            }
+            CleanupStagedFiles(stagedFiles);
 
             await LauncherRegistryHelper.WriteAuditBestEffortAsync(
                 _auditLogWriter,
@@ -455,8 +567,7 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                 normalizedAppName,
                 AuditOutcome.Success,
                 WinRackErrorCode.None,
-                $"Removed {removed.Count} shortcut(s).",
-                cancellationToken).ConfigureAwait(false);
+                $"Removed {removed.Count} shortcut(s).").ConfigureAwait(false);
 
             return WinRackResult.Ok<IReadOnlyList<ShortcutEntry>>(removed);
         }
@@ -466,28 +577,49 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
     public async ValueTask<WinRackResult<IReadOnlyList<ShortcutDiagnosticItem>>> InspectHealthAsync(
         CancellationToken cancellationToken = default)
     {
-        var loadResult = await LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (!loadResult.TryGetSuccess(out var state))
+        var shortcutsPath = _pathProvider.ShortcutsFilePath;
+        if (!File.Exists(shortcutsPath))
         {
-            loadResult.TryGetFailure(out var failure);
-            return WinRackResult.Fail<IReadOnlyList<ShortcutDiagnosticItem>>(
-                failure.Code,
-                failure.Detail,
-                failure.Parameters);
+            var existingBackup = FindLatestCorruptBackupPath();
+            if (existingBackup is not null)
+            {
+                return WinRackResult.Fail<IReadOnlyList<ShortcutDiagnosticItem>>(
+                    WinRackErrorCode.ConfigCorrupted,
+                    $"Shortcuts catalog is in read-only recovery mode with backup '{existingBackup}'.");
+            }
+
+            return WinRackResult.Ok<IReadOnlyList<ShortcutDiagnosticItem>>([]);
         }
 
-        if (state.IsReadOnlyDegraded)
+        // Read-only health inspection MUST NOT mutate or relocate corrupt manifests.
+        var readOutcome = await ReadAndValidateCatalogFileAsync(shortcutsPath, cancellationToken).ConfigureAwait(false);
+        if (readOutcome.Status == CatalogParseStatus.UnsupportedSchema)
+        {
+            return WinRackResult.Fail<IReadOnlyList<ShortcutDiagnosticItem>>(
+                WinRackErrorCode.UnsupportedSchemaVersion,
+                readOutcome.Reason!);
+        }
+
+        if (readOutcome.Status == CatalogParseStatus.IoError)
+        {
+            return WinRackResult.Fail<IReadOnlyList<ShortcutDiagnosticItem>>(
+                WinRackErrorCode.GeneralError,
+                readOutcome.Reason!);
+        }
+
+        if (readOutcome.Status == CatalogParseStatus.Corrupt)
         {
             return WinRackResult.Fail<IReadOnlyList<ShortcutDiagnosticItem>>(
                 WinRackErrorCode.ConfigCorrupted,
-                state.DiagnosticDetail ?? "Shortcuts catalog is corrupted and in read-only recovery mode.");
+                readOutcome.Reason ?? "Shortcuts catalog is corrupted.");
         }
 
-        var diagnostics = new ShortcutDiagnosticItem[state.Document.Items.Count];
-        for (var i = 0; i < state.Document.Items.Count; i++)
+        var items = readOutcome.Document!.Items;
+        var diagnostics = new ShortcutDiagnosticItem[items.Count];
+        for (var i = 0; i < items.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            diagnostics[i] = InspectEntryHealth(state.Document.Items[i]);
+            diagnostics[i] = InspectEntryHealth(items[i]);
         }
 
         return WinRackResult.Ok<IReadOnlyList<ShortcutDiagnosticItem>>(diagnostics);
@@ -524,10 +656,34 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                         readOutcome.Reason!);
                 }
 
-                if (readOutcome.Status == CatalogParseStatus.Corrupt)
+                if (readOutcome.Status == CatalogParseStatus.IoError)
                 {
-                    BackupCorruptFileUnderLock(shortcutsPath);
+                    return WinRackResult.Fail<ShortcutsDocument>(
+                        WinRackErrorCode.GeneralError,
+                        readOutcome.Reason!);
                 }
+
+                if (readOutcome.Status == CatalogParseStatus.Valid)
+                {
+                    return WinRackResult.Fail<ShortcutsDocument>(
+                        WinRackErrorCode.ValidationFailed,
+                        "Shortcuts catalog is valid; reset applies only when the catalog is corrupted.");
+                }
+
+                var backupResult = BackupCorruptFileUnderLock(shortcutsPath);
+                if (backupResult.TryGetFailure(out var backupFailure))
+                {
+                    return WinRackResult.Fail<ShortcutsDocument>(
+                        backupFailure.Code,
+                        backupFailure.Detail,
+                        backupFailure.Parameters);
+                }
+            }
+            else if (FindLatestCorruptBackupPath() is null)
+            {
+                return WinRackResult.Fail<ShortcutsDocument>(
+                    WinRackErrorCode.ValidationFailed,
+                    "No corrupted shortcuts catalog or recovery backup exists to reset.");
             }
 
             var emptyDoc = ShortcutsDocument.CreateEmpty();
@@ -547,8 +703,7 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                 "launcher.shortcut.reset",
                 shortcutsPath,
                 AuditOutcome.Success,
-                WinRackErrorCode.None,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
+                WinRackErrorCode.None).ConfigureAwait(false);
 
             return WinRackResult.Ok(emptyDoc);
         }
@@ -591,7 +746,16 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                 readOutcome.Reason!);
         }
 
-        var backupPath = BackupCorruptFileUnderLock(shortcutsPath);
+        var backupResult = BackupCorruptFileUnderLock(shortcutsPath);
+        if (!backupResult.TryGetSuccess(out var backupPath))
+        {
+            backupResult.TryGetFailure(out var backupFailure);
+            return WinRackResult.Fail<ShortcutsDocument>(
+                backupFailure.Code,
+                backupFailure.Detail,
+                backupFailure.Parameters);
+        }
+
         return WinRackResult.Fail<ShortcutsDocument>(
             WinRackErrorCode.ConfigCorrupted,
             $"Corrupted shortcuts catalog was moved to '{backupPath}'. Writes are blocked until reset.");
@@ -631,23 +795,51 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
         }
     }
 
-    internal string GetShortcutFilePath(string alias, ShortcutTargetKind kind)
+    internal bool TryGetContainedShortcutFilePath(string alias, ShortcutTargetKind kind, out string shortcutFilePath)
     {
+        shortcutFilePath = string.Empty;
+        if (!AliasCollisionDetector.IsValidAliasSyntax(alias) ||
+            !LocalPathGuard.TryNormalizeLocalPath(_pathProvider.RunDirectory, out var normalizedRunDir))
+        {
+            return false;
+        }
+
+        var trimmedRunDir = normalizedRunDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var ext = kind == ShortcutTargetKind.Url ? ".url" : ".lnk";
-        return Path.Combine(_pathProvider.RunDirectory, $"{alias}{ext}");
+        var fullCandidate = Path.GetFullPath(Path.Combine(trimmedRunDir, $"{alias}{ext}"));
+        var parentDir = Path.GetDirectoryName(fullCandidate);
+
+        if (!string.Equals(parentDir, trimmedRunDir, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        shortcutFilePath = fullCandidate;
+        return true;
     }
 
     internal ShortcutDiagnosticItem InspectEntryHealth(ShortcutEntry entry)
     {
-        var shortcutFilePath = GetShortcutFilePath(entry.Alias, entry.Kind);
-
-        if (!TargetExistsOnSystem(entry))
+        if (!TryGetContainedShortcutFilePath(entry.Alias, entry.Kind, out var shortcutFilePath))
         {
             return new ShortcutDiagnosticItem(
                 entry,
-                ShortcutHealthStatus.TargetMissing,
+                ShortcutHealthStatus.ShortcutFileMissing,
+                _pathProvider.RunDirectory,
+                Detail: $"Alias '{entry.Alias}' failed containment validation.");
+        }
+
+        var targetProbe = ProbeTargetStatus(entry);
+        if (targetProbe != ShortcutHealthStatus.Healthy)
+        {
+            var reason = targetProbe == ShortcutHealthStatus.TargetInaccessible
+                ? $"Target '{entry.TargetPath}' is currently inaccessible."
+                : $"Target '{entry.TargetPath}' does not exist or is invalid.";
+            return new ShortcutDiagnosticItem(
+                entry,
+                targetProbe,
                 shortcutFilePath,
-                Detail: $"Target '{entry.TargetPath}' does not exist or is invalid.");
+                Detail: reason);
         }
 
         if (!File.Exists(shortcutFilePath))
@@ -672,7 +864,11 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
 
         var expectedTarget = NormalizeComparisonTarget(entry.Kind, entry.TargetPath);
         var actualTarget = NormalizeComparisonTarget(metadata.Kind, metadata.TargetPath);
-        if (!string.Equals(expectedTarget, actualTarget, StringComparison.OrdinalIgnoreCase))
+        var comparison = entry.Kind == ShortcutTargetKind.Url
+            ? StringComparison.Ordinal
+            : StringComparison.OrdinalIgnoreCase;
+
+        if (!string.Equals(expectedTarget, actualTarget, comparison))
         {
             return new ShortcutDiagnosticItem(
                 entry,
@@ -687,6 +883,66 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
             ShortcutHealthStatus.Healthy,
             shortcutFilePath,
             ActualFileTarget: metadata.TargetPath);
+    }
+
+    internal static WinRackResult TryStageFilesForDeletion(
+        IReadOnlyList<string> filePaths,
+        out List<(string Original, string Staged)> stagedFiles)
+    {
+        stagedFiles = [];
+        try
+        {
+            foreach (var filePath in filePaths)
+            {
+                if (!File.Exists(filePath))
+                {
+                    continue;
+                }
+
+                var stagedPath = $"{filePath}.{Guid.NewGuid():N}.deltmp";
+                File.Move(filePath, stagedPath, overwrite: false);
+                stagedFiles.Add((filePath, stagedPath));
+            }
+
+            return WinRackResult.Ok();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            RestoreStagedFiles(stagedFiles);
+            stagedFiles.Clear();
+            return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+        }
+    }
+
+    internal static void RestoreStagedFiles(List<(string Original, string Staged)> stagedFiles)
+    {
+        for (var i = stagedFiles.Count - 1; i >= 0; i--)
+        {
+            var (original, staged) = stagedFiles[i];
+            try
+            {
+                if (File.Exists(staged) && !File.Exists(original))
+                {
+                    File.Move(staged, original, overwrite: false);
+                }
+            }
+            catch (IOException)
+            {
+                // Best-effort rollback of staged deletion file.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Best-effort rollback of staged deletion file.
+            }
+        }
+    }
+
+    internal static void CleanupStagedFiles(List<(string Original, string Staged)> stagedFiles)
+    {
+        foreach (var (_, staged) in stagedFiles)
+        {
+            TryDeleteFileSilent(staged);
+        }
     }
 
     private WinRackResult<ShortcutEntry> PrepareValidatedEntry(
@@ -779,8 +1035,7 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
             return WinRackResult.Ok<(string, string?, string?, string?)>((validUrl, null, null, urlIconPath));
         }
 
-        if (request.TargetPath.StartsWith("shell:", StringComparison.OrdinalIgnoreCase) ||
-            request.TargetPath.Contains("AppsFolder", StringComparison.OrdinalIgnoreCase))
+        if (NativeShortcutFileService.IsUnsupportedShellTarget(request.TargetPath))
         {
             return WinRackResult.Fail<(string, string?, string?, string?)>(
                 WinRackErrorCode.UnsupportedShortcutTarget,
@@ -869,7 +1124,16 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                     recheck.Reason!);
             }
 
-            var backupPath = BackupCorruptFileUnderLock(shortcutsPath);
+            var backupResult = BackupCorruptFileUnderLock(shortcutsPath);
+            if (!backupResult.TryGetSuccess(out var backupPath))
+            {
+                backupResult.TryGetFailure(out var backupFailure);
+                return WinRackResult.Fail<ShortcutCatalogLoadResult>(
+                    backupFailure.Code,
+                    backupFailure.Detail,
+                    backupFailure.Parameters);
+            }
+
             return WinRackResult.Ok(new ShortcutCatalogLoadResult(
                 ShortcutsDocument.CreateEmpty(),
                 IsReadOnlyDegraded: true,
@@ -882,34 +1146,15 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
         string shortcutsPath,
         CancellationToken cancellationToken)
     {
-        byte[] bytes;
-        try
+        var readResult = await TryReadBoundedFileBytesAsync(shortcutsPath, MaxShortcutsFileBytes, cancellationToken)
+            .ConfigureAwait(false);
+        if (!readResult.TryGetSuccess(out var bytes))
         {
-            await using var stream = new FileStream(
-                shortcutsPath,
-                FileMode.Open,
-                FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete);
-
-            var readResult = await TryReadBoundedBytesAsync(stream, MaxShortcutsFileBytes, cancellationToken)
-                .ConfigureAwait(false);
-            if (!readResult.Success)
-            {
-                return new CatalogParseOutcome(
-                    CatalogParseStatus.Corrupt,
-                    null,
-                    $"shortcuts.json exceeds the {MaxShortcutsFileBytes}-byte safety limit.");
-            }
-
-            bytes = readResult.Bytes!;
-        }
-        catch (IOException ex)
-        {
-            return new CatalogParseOutcome(CatalogParseStatus.IoError, null, ex.Message);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            return new CatalogParseOutcome(CatalogParseStatus.IoError, null, ex.Message);
+            readResult.TryGetFailure(out var failure);
+            var status = failure.Code == WinRackErrorCode.ConfigCorrupted
+                ? CatalogParseStatus.Corrupt
+                : CatalogParseStatus.IoError;
+            return new CatalogParseOutcome(status, null, failure.Detail);
         }
 
         if (bytes.Length == 0)
@@ -919,40 +1164,59 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
 
         try
         {
+            using (var rawDoc = JsonDocument.Parse(bytes))
+            {
+                if (rawDoc.RootElement.ValueKind != JsonValueKind.Object ||
+                    !rawDoc.RootElement.TryGetProperty("schemaVersion", out var versionElement) ||
+                    versionElement.ValueKind != JsonValueKind.Number ||
+                    !versionElement.TryGetInt32(out var rawVersion))
+                {
+                    return new CatalogParseOutcome(
+                        CatalogParseStatus.Corrupt,
+                        null,
+                        "shortcuts.json is missing a valid numeric schemaVersion property.");
+                }
+
+                if (rawVersion > ShortcutsDocument.CurrentSchemaVersion)
+                {
+                    return new CatalogParseOutcome(
+                        CatalogParseStatus.UnsupportedSchema,
+                        null,
+                        $"shortcuts.json uses unsupported schema version {rawVersion}.");
+                }
+
+                if (rawVersion <= 0)
+                {
+                    return new CatalogParseOutcome(
+                        CatalogParseStatus.Corrupt,
+                        null,
+                        $"shortcuts.json contains invalid schema version {rawVersion}.");
+                }
+            }
+
             var document = JsonSerializer.Deserialize(bytes, LauncherJsonContext.Default.ShortcutsDocument);
             if (document is null || document.Items is null)
             {
                 return new CatalogParseOutcome(CatalogParseStatus.Corrupt, null, "shortcuts.json deserialized to null.");
             }
 
-            if (document.SchemaVersion > ShortcutsDocument.CurrentSchemaVersion)
-            {
-                return new CatalogParseOutcome(
-                    CatalogParseStatus.UnsupportedSchema,
-                    null,
-                    $"shortcuts.json uses unsupported schema version {document.SchemaVersion}.");
-            }
+            var seenAliasIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenAliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            if (document.SchemaVersion <= 0)
+            if (document.Items.Any(item =>
+                item is null ||
+                string.IsNullOrWhiteSpace(item.AliasId) ||
+                !AliasCollisionDetector.IsValidAliasSyntax(item.Alias) ||
+                string.IsNullOrWhiteSpace(item.TargetPath) ||
+                !Enum.IsDefined(item.Owner) ||
+                !Enum.IsDefined(item.Kind) ||
+                !seenAliasIds.Add(item.AliasId) ||
+                !seenAliases.Add(item.Alias)))
             {
                 return new CatalogParseOutcome(
                     CatalogParseStatus.Corrupt,
                     null,
-                    $"shortcuts.json contains invalid schema version {document.SchemaVersion}.");
-            }
-
-            if (document.Items.Any(static item =>
-                    item is null ||
-                    string.IsNullOrWhiteSpace(item.AliasId) ||
-                    string.IsNullOrWhiteSpace(item.Alias) ||
-                    string.IsNullOrWhiteSpace(item.TargetPath) ||
-                    !Enum.IsDefined(item.Owner) ||
-                    !Enum.IsDefined(item.Kind)))
-            {
-                return new CatalogParseOutcome(
-                    CatalogParseStatus.Corrupt,
-                    null,
-                    "shortcuts.json contains malformed item entries.");
+                    "shortcuts.json contains invalid or duplicate alias entries.");
             }
 
             return new CatalogParseOutcome(CatalogParseStatus.Valid, document, null);
@@ -963,7 +1227,7 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
         }
     }
 
-    private string BackupCorruptFileUnderLock(string shortcutsPath)
+    private WinRackResult<string> BackupCorruptFileUnderLock(string shortcutsPath)
     {
         var directory = Path.GetDirectoryName(shortcutsPath) ?? _pathProvider.DataRoot;
         var timestamp = _timeProvider.GetUtcNow().ToUniversalTime().ToString(TimestampFormat, CultureInfo.InvariantCulture);
@@ -975,8 +1239,15 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
             suffix++;
         }
 
-        File.Move(shortcutsPath, backupPath, overwrite: false);
-        return backupPath;
+        try
+        {
+            File.Move(shortcutsPath, backupPath, overwrite: false);
+            return WinRackResult.Ok(backupPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return WinRackResult.Fail<string>(WinRackErrorCode.GeneralError, ex.Message);
+        }
     }
 
     private string? FindLatestCorruptBackupPath()
@@ -991,21 +1262,45 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
             .FirstOrDefault();
     }
 
-    private static bool TargetExistsOnSystem(ShortcutEntry entry)
+    private static ShortcutHealthStatus ProbeTargetStatus(ShortcutEntry entry)
     {
         if (entry.Kind == ShortcutTargetKind.Url)
         {
-            return NativeShortcutFileService.TryValidateHttpUrl(entry.TargetPath, out _);
+            return NativeShortcutFileService.TryValidateHttpUrl(entry.TargetPath, out _)
+                ? ShortcutHealthStatus.Healthy
+                : ShortcutHealthStatus.TargetMissing;
         }
 
         if (!LocalPathGuard.TryNormalizeLocalPath(entry.TargetPath, out var safeTarget))
         {
-            return false;
+            return ShortcutHealthStatus.TargetMissing;
         }
 
-        return entry.Kind == ShortcutTargetKind.Directory
-            ? Directory.Exists(safeTarget)
-            : File.Exists(safeTarget);
+        try
+        {
+            var drive = new DriveInfo(safeTarget[..1]);
+            if (!drive.IsReady)
+            {
+                return ShortcutHealthStatus.TargetInaccessible;
+            }
+
+            var attrs = File.GetAttributes(safeTarget);
+            var isDirectory = (attrs & FileAttributes.Directory) != 0;
+            if (entry.Kind == ShortcutTargetKind.Directory)
+            {
+                return isDirectory ? ShortcutHealthStatus.Healthy : ShortcutHealthStatus.TargetMissing;
+            }
+
+            return !isDirectory ? ShortcutHealthStatus.Healthy : ShortcutHealthStatus.TargetMissing;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return ShortcutHealthStatus.TargetMissing;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or SecurityException)
+        {
+            return ShortcutHealthStatus.TargetInaccessible;
+        }
     }
 
     private static string NormalizeComparisonTarget(ShortcutTargetKind kind, string targetPath)
@@ -1074,35 +1369,54 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
         }
     }
 
-    private static async ValueTask<(bool Success, byte[]? Bytes)> TryReadBoundedBytesAsync(
-        Stream stream,
+    private static async ValueTask<WinRackResult<byte[]>> TryReadBoundedFileBytesAsync(
+        string filePath,
         int maxBytes,
         CancellationToken cancellationToken)
     {
-        var buffer = new byte[Math.Min(maxBytes + 1, 16 * 1024)];
-        using var memory = new MemoryStream();
-        var total = 0;
-
-        while (true)
+        try
         {
-            var remaining = maxBytes + 1 - total;
-            var toRead = Math.Min(buffer.Length, remaining);
-            var read = await stream.ReadAsync(buffer.AsMemory(0, toRead), cancellationToken).ConfigureAwait(false);
-            if (read == 0)
+            await using var stream = new FileStream(
+                filePath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
+
+            var buffer = new byte[Math.Min(maxBytes + 1, 16 * 1024)];
+            using var memory = new MemoryStream();
+            var total = 0;
+
+            while (true)
             {
-                break;
+                var remaining = maxBytes + 1 - total;
+                var toRead = Math.Min(buffer.Length, remaining);
+                var read = await stream.ReadAsync(buffer.AsMemory(0, toRead), cancellationToken).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                total += read;
+                if (total > maxBytes)
+                {
+                    return WinRackResult.Fail<byte[]>(
+                        WinRackErrorCode.ConfigCorrupted,
+                        $"File '{Path.GetFileName(filePath)}' exceeds the {maxBytes}-byte safety limit.");
+                }
+
+                await memory.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
             }
 
-            total += read;
-            if (total > maxBytes)
-            {
-                return (false, null);
-            }
-
-            await memory.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+            return WinRackResult.Ok(memory.ToArray());
         }
-
-        return (true, memory.ToArray());
+        catch (IOException ex)
+        {
+            return WinRackResult.Fail<byte[]>(WinRackErrorCode.GeneralError, ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return WinRackResult.Fail<byte[]>(WinRackErrorCode.GeneralError, ex.Message);
+        }
     }
 
     private static void TryDeleteFileSilent(string filePath)
@@ -1116,11 +1430,11 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
         }
         catch (IOException)
         {
-            // Best-effort cleanup of managed shortcut file.
+            // Best-effort cleanup of staged/uncommitted shortcut file.
         }
         catch (UnauthorizedAccessException)
         {
-            // Best-effort cleanup of managed shortcut file.
+            // Best-effort cleanup of staged/uncommitted shortcut file.
         }
     }
 

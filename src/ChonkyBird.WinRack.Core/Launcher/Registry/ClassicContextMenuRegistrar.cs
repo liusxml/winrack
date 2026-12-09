@@ -3,6 +3,7 @@ using System.Security;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
+using ChonkyBird.WinRack.Core.Foundation.Localization;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using Microsoft.Win32;
@@ -31,13 +32,9 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
     /// </summary>
     public const string MultiSelectModelSingle = "Single";
 
-    /// <summary>
-    /// Default menu caption displayed when no localized label override is supplied.
-    /// </summary>
-    public const string DefaultMenuLabel = "Add to WinRack";
-
     private const string VerbKeyName = "AddToWinRack";
     private const string AddLaunchToken = "--add-launch";
+    private const string TargetPlaceholderToken = "%1";
     private const string FileVerbRelativeSubKey = @"*\shell\" + VerbKeyName;
     private const string DirectoryVerbRelativeSubKey = @"Directory\shell\" + VerbKeyName;
     private static readonly SearchValues<char> ForbiddenPathChars = SearchValues.Create("\"\r\n\0");
@@ -104,9 +101,11 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
                 "Executable path for classic context menu registration must be a valid local path.");
         }
 
-        var effectiveLabel = string.IsNullOrWhiteSpace(menuLabel) ? DefaultMenuLabel : menuLabel.Trim();
+        var effectiveLabel = string.IsNullOrWhiteSpace(menuLabel)
+            ? CoreErrorMessageProvider.GetString("LauncherContextMenuDefaultLabel")
+            : menuLabel.Trim();
         var expectedIcon = $"{normalizedExePath},0";
-        var expectedCommand = $"\"{normalizedExePath}\" {AddLaunchToken} \"%1\"";
+        var expectedCommand = $"\"{normalizedExePath}\" {AddLaunchToken} \"{TargetPlaceholderToken}\"";
 
         var lockResult = await _lockManager.AcquireAsync(
             LockDomain.Launcher,
@@ -123,70 +122,73 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
 
         await using (lease.ConfigureAwait(false))
         {
-            try
+            var hkcuLease = await HkcuRegistryLock.TryAcquireAsync(
+                HkcuRegistryLock.ResolveScopeToken(_classesSubKey),
+                LauncherRegistryHelper.GetRegistryLockTimeout(_lockManager),
+                cancellationToken).ConfigureAwait(false);
+            if (hkcuLease is null)
             {
-                var fileVerbKey = GetVerbSubKey(FileVerbRelativeSubKey);
-                var directoryVerbKey = GetVerbSubKey(DirectoryVerbRelativeSubKey);
-
-                if (VerbMatchesExpected(fileVerbKey, effectiveLabel, expectedIcon, expectedCommand) &&
-                    VerbMatchesExpected(directoryVerbKey, effectiveLabel, expectedIcon, expectedCommand))
-                {
-                    return WinRackResult.Ok(new ContextMenuMutationResult(Changed: false, SnapshotId: null));
-                }
-
-                ChangeSnapshot? snapshot = null;
-                if (_changeJournal is not null)
-                {
-                    var entries = CaptureAllVerbSnapshotEntries(fileVerbKey, directoryVerbKey);
-                    var recordResult = await _changeJournal.RecordSnapshotAsync(
-                        ChangeTrigger.LauncherRegistry,
-                        "Register AddToWinRack single-select Explorer context menu",
-                        entries,
-                        cancellationToken: cancellationToken).ConfigureAwait(false);
-                    if (!recordResult.TryGetSuccess(out snapshot))
-                    {
-                        recordResult.TryGetFailure(out var snapFailure);
-                        return WinRackResult.Fail<ContextMenuMutationResult>(
-                            snapFailure.Code,
-                            snapFailure.Detail,
-                            snapFailure.Parameters);
-                    }
-                }
-
-                WriteVerbEntries(fileVerbKey, effectiveLabel, expectedIcon, expectedCommand);
-                WriteVerbEntries(directoryVerbKey, effectiveLabel, expectedIcon, expectedCommand);
-
-                var snapshotId = await LauncherRegistryHelper.TryFinalizeSnapshotAsync(
-                    _changeJournal,
-                    snapshot,
-                    cancellationToken).ConfigureAwait(false);
-
-                await LauncherRegistryHelper.WriteAuditBestEffortAsync(
-                    _auditLogWriter,
-                    _lockManager,
-                    _timeProvider,
-                    "launcher.context-menu.register",
-                    normalizedExePath,
-                    AuditOutcome.Success,
-                    WinRackErrorCode.None,
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
-
-                return WinRackResult.Ok(new ContextMenuMutationResult(Changed: true, snapshotId));
+                return WinRackResult.Fail<ContextMenuMutationResult>(
+                    WinRackErrorCode.LockBusy,
+                    $"Another WinRack instance holds the HKCU lock for '{_classesSubKey}'.");
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
-            {
-                await LauncherRegistryHelper.WriteAuditBestEffortAsync(
-                    _auditLogWriter,
-                    _lockManager,
-                    _timeProvider,
-                    "launcher.context-menu.register",
-                    normalizedExePath,
-                    AuditOutcome.Failed,
-                    WinRackErrorCode.GeneralError,
-                    ex.Message,
-                    cancellationToken).ConfigureAwait(false);
 
-                return WinRackResult.Fail<ContextMenuMutationResult>(WinRackErrorCode.GeneralError, ex.Message);
+            await using (hkcuLease.ConfigureAwait(false))
+            {
+                try
+                {
+                    var fileVerbKey = GetVerbSubKey(FileVerbRelativeSubKey);
+                    var directoryVerbKey = GetVerbSubKey(DirectoryVerbRelativeSubKey);
+
+                    if (VerbMatchesExpected(fileVerbKey, effectiveLabel, expectedIcon, expectedCommand) &&
+                        VerbMatchesExpected(directoryVerbKey, effectiveLabel, expectedIcon, expectedCommand))
+                    {
+                        return WinRackResult.Ok(new ContextMenuMutationResult(Changed: false, SnapshotId: null));
+                    }
+
+                    ChangeSnapshot? snapshot = null;
+                    if (_changeJournal is not null)
+                    {
+                        var entries = CaptureVerbSnapshotEntries(fileVerbKey, directoryVerbKey, includeAllExistingValues: false);
+                        var recordResult = await _changeJournal.RecordSnapshotAsync(
+                            ChangeTrigger.LauncherRegistry,
+                            "Register AddToWinRack single-select Explorer context menu",
+                            entries,
+                            cancellationToken: cancellationToken).ConfigureAwait(false);
+                        if (!recordResult.TryGetSuccess(out snapshot))
+                        {
+                            recordResult.TryGetFailure(out var snapFailure);
+                            return WinRackResult.Fail<ContextMenuMutationResult>(
+                                snapFailure.Code,
+                                snapFailure.Detail,
+                                snapFailure.Parameters);
+                        }
+                    }
+
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    WriteVerbEntries(fileVerbKey, effectiveLabel, expectedIcon, expectedCommand);
+                    WriteVerbEntries(directoryVerbKey, effectiveLabel, expectedIcon, expectedCommand);
+
+                    return await FinalizeAndAuditMutationAsync(
+                        snapshot,
+                        "launcher.context-menu.register",
+                        normalizedExePath).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+                {
+                    await LauncherRegistryHelper.WriteAuditBestEffortAsync(
+                        _auditLogWriter,
+                        _lockManager,
+                        _timeProvider,
+                        "launcher.context-menu.register",
+                        normalizedExePath,
+                        AuditOutcome.Failed,
+                        WinRackErrorCode.GeneralError,
+                        ex.Message).ConfigureAwait(false);
+
+                    return WinRackResult.Fail<ContextMenuMutationResult>(WinRackErrorCode.GeneralError, ex.Message);
+                }
             }
         }
     }
@@ -210,71 +212,116 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
 
         await using (lease.ConfigureAwait(false))
         {
-            try
+            var hkcuLease = await HkcuRegistryLock.TryAcquireAsync(
+                HkcuRegistryLock.ResolveScopeToken(_classesSubKey),
+                LauncherRegistryHelper.GetRegistryLockTimeout(_lockManager),
+                cancellationToken).ConfigureAwait(false);
+            if (hkcuLease is null)
             {
-                var fileVerbKey = GetVerbSubKey(FileVerbRelativeSubKey);
-                var directoryVerbKey = GetVerbSubKey(DirectoryVerbRelativeSubKey);
-
-                if (!SubKeyExists(fileVerbKey) && !SubKeyExists(directoryVerbKey))
-                {
-                    return WinRackResult.Ok(new ContextMenuMutationResult(Changed: false, SnapshotId: null));
-                }
-
-                ChangeSnapshot? snapshot = null;
-                if (_changeJournal is not null)
-                {
-                    var entries = CaptureAllVerbSnapshotEntries(fileVerbKey, directoryVerbKey);
-                    var recordResult = await _changeJournal.RecordSnapshotAsync(
-                        ChangeTrigger.LauncherRegistry,
-                        "Unregister AddToWinRack Explorer context menu",
-                        entries,
-                        cancellationToken: cancellationToken).ConfigureAwait(false);
-                    if (!recordResult.TryGetSuccess(out snapshot))
-                    {
-                        recordResult.TryGetFailure(out var snapFailure);
-                        return WinRackResult.Fail<ContextMenuMutationResult>(
-                            snapFailure.Code,
-                            snapFailure.Detail,
-                            snapFailure.Parameters);
-                    }
-                }
-
-                Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(fileVerbKey, throwOnMissingSubKey: false);
-                Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(directoryVerbKey, throwOnMissingSubKey: false);
-
-                var snapshotId = await LauncherRegistryHelper.TryFinalizeSnapshotAsync(
-                    _changeJournal,
-                    snapshot,
-                    cancellationToken).ConfigureAwait(false);
-
-                await LauncherRegistryHelper.WriteAuditBestEffortAsync(
-                    _auditLogWriter,
-                    _lockManager,
-                    _timeProvider,
-                    "launcher.context-menu.unregister",
-                    VerbKeyName,
-                    AuditOutcome.Success,
-                    WinRackErrorCode.None,
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
-
-                return WinRackResult.Ok(new ContextMenuMutationResult(Changed: true, snapshotId));
+                return WinRackResult.Fail<ContextMenuMutationResult>(
+                    WinRackErrorCode.LockBusy,
+                    $"Another WinRack instance holds the HKCU lock for '{_classesSubKey}'.");
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
-            {
-                await LauncherRegistryHelper.WriteAuditBestEffortAsync(
-                    _auditLogWriter,
-                    _lockManager,
-                    _timeProvider,
-                    "launcher.context-menu.unregister",
-                    VerbKeyName,
-                    AuditOutcome.Failed,
-                    WinRackErrorCode.GeneralError,
-                    ex.Message,
-                    cancellationToken).ConfigureAwait(false);
 
-                return WinRackResult.Fail<ContextMenuMutationResult>(WinRackErrorCode.GeneralError, ex.Message);
+            await using (hkcuLease.ConfigureAwait(false))
+            {
+                try
+                {
+                    var fileVerbKey = GetVerbSubKey(FileVerbRelativeSubKey);
+                    var directoryVerbKey = GetVerbSubKey(DirectoryVerbRelativeSubKey);
+
+                    if (!SubKeyExists(fileVerbKey) && !SubKeyExists(directoryVerbKey))
+                    {
+                        return WinRackResult.Ok(new ContextMenuMutationResult(Changed: false, SnapshotId: null));
+                    }
+
+                    ChangeSnapshot? snapshot = null;
+                    if (_changeJournal is not null)
+                    {
+                        var entries = CaptureVerbSnapshotEntries(fileVerbKey, directoryVerbKey, includeAllExistingValues: true);
+                        if (entries.Count > 0)
+                        {
+                            var recordResult = await _changeJournal.RecordSnapshotAsync(
+                                ChangeTrigger.LauncherRegistry,
+                                "Unregister AddToWinRack Explorer context menu",
+                                entries,
+                                cancellationToken: cancellationToken).ConfigureAwait(false);
+                            if (!recordResult.TryGetSuccess(out snapshot))
+                            {
+                                recordResult.TryGetFailure(out var snapFailure);
+                                return WinRackResult.Fail<ContextMenuMutationResult>(
+                                    snapFailure.Code,
+                                    snapFailure.Detail,
+                                    snapFailure.Parameters);
+                            }
+                        }
+                    }
+
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    DeleteOwnedVerbKeys(fileVerbKey);
+                    DeleteOwnedVerbKeys(directoryVerbKey);
+
+                    return await FinalizeAndAuditMutationAsync(
+                        snapshot,
+                        "launcher.context-menu.unregister",
+                        VerbKeyName).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+                {
+                    await LauncherRegistryHelper.WriteAuditBestEffortAsync(
+                        _auditLogWriter,
+                        _lockManager,
+                        _timeProvider,
+                        "launcher.context-menu.unregister",
+                        VerbKeyName,
+                        AuditOutcome.Failed,
+                        WinRackErrorCode.GeneralError,
+                        ex.Message).ConfigureAwait(false);
+
+                    return WinRackResult.Fail<ContextMenuMutationResult>(WinRackErrorCode.GeneralError, ex.Message);
+                }
             }
         }
+    }
+
+    private async ValueTask<WinRackResult<ContextMenuMutationResult>> FinalizeAndAuditMutationAsync(
+        ChangeSnapshot? snapshot,
+        string auditAction,
+        string auditTarget)
+    {
+        var finalizeResult = await LauncherRegistryHelper.FinalizeSnapshotPostWriteAsync(
+            _changeJournal,
+            snapshot).ConfigureAwait(false);
+        if (!finalizeResult.TryGetSuccess(out var snapshotId))
+        {
+            finalizeResult.TryGetFailure(out var finFailure);
+            await LauncherRegistryHelper.WriteAuditBestEffortAsync(
+                _auditLogWriter,
+                _lockManager,
+                _timeProvider,
+                auditAction,
+                auditTarget,
+                AuditOutcome.Failed,
+                finFailure.Code,
+                finFailure.Detail).ConfigureAwait(false);
+
+            return WinRackResult.Fail<ContextMenuMutationResult>(
+                finFailure.Code,
+                finFailure.Detail,
+                finFailure.Parameters);
+        }
+
+        await LauncherRegistryHelper.WriteAuditBestEffortAsync(
+            _auditLogWriter,
+            _lockManager,
+            _timeProvider,
+            auditAction,
+            auditTarget,
+            AuditOutcome.Success,
+            WinRackErrorCode.None).ConfigureAwait(false);
+
+        return WinRackResult.Ok(new ContextMenuMutationResult(Changed: true, snapshotId));
     }
 
     private string GetVerbSubKey(string relativeVerbSubKey)
@@ -303,7 +350,8 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
         return string.Equals(multiSelect, MultiSelectModelSingle, StringComparison.Ordinal) &&
                !string.IsNullOrWhiteSpace(icon) &&
                !string.IsNullOrWhiteSpace(command) &&
-               command.Contains(AddLaunchToken, StringComparison.OrdinalIgnoreCase);
+               command.Contains(AddLaunchToken, StringComparison.OrdinalIgnoreCase) &&
+               command.Contains(TargetPlaceholderToken, StringComparison.Ordinal);
     }
 
     private static bool VerbMatchesExpected(
@@ -338,23 +386,82 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
                string.Equals(actualCommand, expectedCommand, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static List<ChangeSnapshotEntry> CaptureAllVerbSnapshotEntries(
+    private static List<ChangeSnapshotEntry> CaptureVerbSnapshotEntries(
         string fileVerbSubKey,
-        string directoryVerbSubKey)
+        string directoryVerbSubKey,
+        bool includeAllExistingValues)
     {
         List<ChangeSnapshotEntry> entries = [];
-        AppendVerbSnapshotEntries(entries, fileVerbSubKey);
-        AppendVerbSnapshotEntries(entries, directoryVerbSubKey);
+        AppendVerbSnapshotEntries(entries, fileVerbSubKey, includeAllExistingValues);
+        AppendVerbSnapshotEntries(entries, directoryVerbSubKey, includeAllExistingValues);
         return entries;
     }
 
-    private static void AppendVerbSnapshotEntries(List<ChangeSnapshotEntry> entries, string verbSubKey)
+    private static void AppendVerbSnapshotEntries(
+        List<ChangeSnapshotEntry> entries,
+        string verbSubKey,
+        bool includeAllExistingValues)
     {
         var commandSubKey = $"{verbSubKey}\\command";
+        if (includeAllExistingValues)
+        {
+            AppendExistingKeyValues(entries, verbSubKey);
+            AppendExistingKeyValues(entries, commandSubKey);
+            return;
+        }
+
         entries.Add(LauncherRegistryHelper.CaptureHkcuSnapshotEntry(verbSubKey, string.Empty));
         entries.Add(LauncherRegistryHelper.CaptureHkcuSnapshotEntry(verbSubKey, MultiSelectModelValueName));
         entries.Add(LauncherRegistryHelper.CaptureHkcuSnapshotEntry(verbSubKey, "Icon"));
         entries.Add(LauncherRegistryHelper.CaptureHkcuSnapshotEntry(commandSubKey, string.Empty));
+        entries.Add(LauncherRegistryHelper.CaptureHkcuSnapshotEntry(commandSubKey, MultiSelectModelValueName));
+    }
+
+    private static void AppendExistingKeyValues(List<ChangeSnapshotEntry> entries, string subKey)
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(subKey, writable: false);
+        if (key is null)
+        {
+            return;
+        }
+
+        var valueNames = key.GetValueNames();
+        Array.Sort(valueNames, StringComparer.OrdinalIgnoreCase);
+        foreach (var valueName in valueNames)
+        {
+            entries.Add(LauncherRegistryHelper.CaptureHkcuSnapshotEntry(subKey, valueName));
+        }
+    }
+
+    private static void DeleteOwnedVerbKeys(string verbSubKey)
+    {
+        var commandSubKey = $"{verbSubKey}\\command";
+        DeleteAllValuesAndPruneIfEmpty(commandSubKey);
+        DeleteAllValuesAndPruneIfEmpty(verbSubKey);
+    }
+
+    private static void DeleteAllValuesAndPruneIfEmpty(string subKey)
+    {
+        var canDeleteSubKey = false;
+        using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(subKey, writable: true))
+        {
+            if (key is null)
+            {
+                return;
+            }
+
+            foreach (var valueName in key.GetValueNames())
+            {
+                key.DeleteValue(valueName, throwOnMissingValue: false);
+            }
+
+            canDeleteSubKey = key.ValueCount == 0 && key.SubKeyCount == 0;
+        }
+
+        if (canDeleteSubKey)
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKey(subKey, throwOnMissingSubKey: false);
+        }
     }
 
     private static void WriteVerbEntries(

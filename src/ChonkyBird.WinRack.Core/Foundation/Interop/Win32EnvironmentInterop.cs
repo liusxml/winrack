@@ -77,11 +77,12 @@ public static partial class Win32EnvironmentInterop
     }
 
     /// <summary>
-    /// Broadcasts <c>WM_SETTINGCHANGE</c> (<c>"Environment"</c>) to all top-level windows so new shells and processes
-    /// observe updated user environment variables without terminating or restarting running apps.
+    /// Sends an asynchronous notification (<c>WM_SETTINGCHANGE</c> / <c>"Environment"</c>) to top-level windows so
+    /// listeners that handle environment change messages can reload registry variables. Already-running processes
+    /// that do not process this message will continue inheriting their existing process environment blocks.
     /// </summary>
     /// <param name="timeoutMs">Per-window timeout in milliseconds before hung windows are skipped.</param>
-    /// <returns><see langword="true"/> if the broadcast succeeded; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> if the notification call succeeded; otherwise, <see langword="false"/>.</returns>
     public static bool BroadcastEnvironmentChange(uint timeoutMs = 5000)
         => SendMessageTimeoutW(
             HwndBroadcast,
