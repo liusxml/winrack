@@ -594,6 +594,13 @@ public sealed class SdksViewModelTests
         await vm.DetectExternalSdksCommand.ExecuteAsync(null);
         Assert.True(vm.HasErrorBanner);
 
+        service.OnListInstalled = static _ => WinRackResult.Ok<IReadOnlyList<VfoxInstalledSdk>>(
+            [new VfoxInstalledSdk("nodejs", null, [])]);
+        service.OnListAliases = static (_, _) => WinRackResult.Fail<IReadOnlyList<VfoxAliasEntry>>(WinRackErrorCode.GeneralError, "alias-err");
+        await vm.LoadCommand.ExecuteAsync(null);
+        Assert.Empty(vm.SelectedSdkAliases);
+        Assert.True(vm.HasErrorBanner);
+
         service.OnListInstalled = static _ => WinRackResult.Ok<IReadOnlyList<VfoxInstalledSdk>>([]);
         await vm.LoadCommand.ExecuteAsync(null);
         Assert.Null(vm.SelectedInstalledSdk);

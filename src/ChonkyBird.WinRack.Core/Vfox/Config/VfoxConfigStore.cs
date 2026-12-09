@@ -888,7 +888,15 @@ public sealed class VfoxConfigStore
             return -1;
         }
 
-        return entry.IndexOf(':');
+        for (var i = 0; i < entry.Length; i++)
+        {
+            if (entry[i] == ':' && (i + 1 == entry.Length || char.IsWhiteSpace(entry[i + 1])))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private static void AppendSequenceEntryLines(

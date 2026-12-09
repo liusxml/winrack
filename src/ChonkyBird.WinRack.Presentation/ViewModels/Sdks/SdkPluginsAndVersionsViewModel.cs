@@ -1111,28 +1111,26 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             return;
         }
 
-        CancellationTokenSource? aliasCts = null;
-        long version = 0;
-
-        await _uiDispatcher.EnqueueAsync(() =>
+        var (aliasCts, version) = await _uiDispatcher.EnqueueAsync<(CancellationTokenSource? Cts, long Version)>(() =>
         {
             if (_disposed || !string.Equals(SelectedInstalledSdk?.SdkName, sdkName, StringComparison.OrdinalIgnoreCase))
             {
-                return;
+                return (null, 0);
             }
 
             if (string.IsNullOrWhiteSpace(sdkName))
             {
                 SelectedSdkAliases.Clear();
-                return;
+                return (null, 0);
             }
 
-            (aliasCts, version) = VfoxTaskExecutionHelper.BeginOperation(
+            var started = VfoxTaskExecutionHelper.BeginOperation(
                 _syncLock,
                 ref _aliasesCts,
                 ref _aliasesVersion,
                 ref _disposed,
                 cancellationToken);
+            return (started.Cts, started.Generation);
         }).ConfigureAwait(false);
 
         if (aliasCts is null)
@@ -1159,6 +1157,10 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                 else
                 {
                     SelectedSdkAliases.Clear();
+                    if (aliasResult.TryGetFailure(out var aliasFailure))
+                    {
+                        ErrorBanner = _errorCodeLocalizer.FormatFailure(aliasFailure);
+                    }
                 }
             }).ConfigureAwait(false);
         }

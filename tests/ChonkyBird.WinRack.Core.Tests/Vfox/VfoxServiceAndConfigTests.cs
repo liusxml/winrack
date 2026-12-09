@@ -1518,7 +1518,7 @@ public sealed class VfoxServiceAndConfigTests
         // Flow-mapping sections preserve sibling fields on list/enable/reset edits, and interstitial sequence comments survive cleanly.
         const string flowAndCommentYaml =
             "path: {\"mode\":\"aggressive\", \"preserve\":[\"C:\\\\old\"]}\n" +
-            "registry: {address: 'https://mirror.example/vfox'}\n" +
+            "registry: {address: 'https://mirror.example/vfox', custom:key: value}\n" +
             "proxy: {enable: false, url: 'http://bob:FlowPass@127.0.0.1:8890'}\n" +
             "diagnostics:\n" +
             "  ignore:\n" +
@@ -1547,6 +1547,7 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True(clearInterstitialDoc.Document is not null, $"{clearInterstitialDoc.ReloadFailure?.Code}: {clearInterstitialDoc.ReloadFailure?.Detail}\nYAML:\n{afterClearYaml}");
         Assert.Empty(clearInterstitialDoc.Document.DiagnosticsIgnore);
         Assert.Contains("# note between sequence items", afterClearYaml, StringComparison.Ordinal);
+        Assert.Contains("custom:key: value", afterClearYaml, StringComparison.Ordinal);
         Assert.DoesNotContain("path.shadowed", afterClearYaml, StringComparison.Ordinal);
     }
 
