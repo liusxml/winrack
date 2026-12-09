@@ -388,7 +388,6 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
         // Step 4: Apply selected non-elevated baseline rules and persist completion.
         var step4 = await ExecuteApplyBaselinesStepAsync(
             effectiveOptions,
-            currentSettings,
             proxyEnv,
             warnings,
             cancellationToken).ConfigureAwait(false);
@@ -830,25 +829,20 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
         }
 
         ReportProgress(options.OnProgress, BootstrapStepKind.PrerequisitesAndVfox, "Installing Git via Scoop (main/git)...");
-        var installResult = await _scoopCommandExecutor.ExecuteAsync(
+        var (gitCancelled, installResult) = await TryExecuteScoopWriteAsync(
             ["install", "main/git"],
-            new ScoopCommandExecutionOptions
-            {
-                IsWriteOperation = true,
-                Settings = currentSettings,
-                AdditionalEnvironmentVariables = proxyEnv,
-                OnOutputLine = options.OnOutputLine,
-            },
+            currentSettings,
+            proxyEnv,
+            options.OnOutputLine,
             cancellationToken).ConfigureAwait(false);
+        if (gitCancelled)
+        {
+            return true;
+        }
 
         if (!installResult.TryGetSuccess(out var completed))
         {
             installResult.TryGetFailure(out var failure);
-            if (failure.Code == WinRackErrorCode.Cancelled && cancellationToken.IsCancellationRequested)
-            {
-                return true;
-            }
-
             warnings.Add(new BootstrapWarning(
                 BootstrapStepKind.PrerequisitesAndVfox,
                 failure.Code,
@@ -1025,25 +1019,20 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
                 return (false, true, false);
             }
 
-            var installResult = await _scoopCommandExecutor.ExecuteAsync(
+            var (installCancelled, installResult) = await TryExecuteScoopWriteAsync(
                 ["install", "main/vfox"],
-                new ScoopCommandExecutionOptions
-                {
-                    IsWriteOperation = true,
-                    Settings = currentSettings,
-                    AdditionalEnvironmentVariables = proxyEnv,
-                    OnOutputLine = options.OnOutputLine,
-                },
+                currentSettings,
+                proxyEnv,
+                options.OnOutputLine,
                 cancellationToken).ConfigureAwait(false);
+            if (installCancelled)
+            {
+                return (false, true, true);
+            }
 
             if (!installResult.TryGetSuccess(out var installCompleted))
             {
                 installResult.TryGetFailure(out var installFailure);
-                if (installFailure.Code == WinRackErrorCode.Cancelled && cancellationToken.IsCancellationRequested)
-                {
-                    return (false, true, true);
-                }
-
                 warnings.Add(new BootstrapWarning(
                     BootstrapStepKind.PrerequisitesAndVfox,
                     WinRackErrorCode.VfoxNotFound,
@@ -1083,20 +1072,13 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
 
         if (!vfoxEnv.IsVersionSupported && vfoxEnv.IsScoopManaged && options.UpgradeOutdatedVfox && scoopReady)
         {
-            var upgradeResult = await _scoopCommandExecutor.ExecuteAsync(
+            var (upgradeCancelled, _) = await TryExecuteScoopWriteAsync(
                 ["update", "vfox"],
-                new ScoopCommandExecutionOptions
-                {
-                    IsWriteOperation = true,
-                    Settings = currentSettings,
-                    AdditionalEnvironmentVariables = proxyEnv,
-                    OnOutputLine = options.OnOutputLine,
-                },
+                currentSettings,
+                proxyEnv,
+                options.OnOutputLine,
                 cancellationToken).ConfigureAwait(false);
-
-            if (upgradeResult.TryGetFailure(out var upgradeFailure) &&
-                upgradeFailure.Code == WinRackErrorCode.Cancelled &&
-                cancellationToken.IsCancellationRequested)
+            if (upgradeCancelled)
             {
                 return (false, true, true);
             }
@@ -1133,9 +1115,42 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
         return (true, false, false);
     }
 
+    private async ValueTask<(bool Cancelled, WinRackResult<ScoopCommandExecutionResult> Result)> TryExecuteScoopWriteAsync(
+        IReadOnlyList<string> scoopArgs,
+        WinRackSettings currentSettings,
+        IReadOnlyDictionary<string, string?>? proxyEnv,
+        Action<ProcessOutputLine>? onOutputLine,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _scoopCommandExecutor.ExecuteAsync(
+                scoopArgs,
+                new ScoopCommandExecutionOptions
+                {
+                    IsWriteOperation = true,
+                    Settings = currentSettings,
+                    AdditionalEnvironmentVariables = proxyEnv,
+                    OnOutputLine = onOutputLine,
+                },
+                cancellationToken).ConfigureAwait(false);
+            if (result.TryGetFailure(out var failure) &&
+                failure.Code == WinRackErrorCode.Cancelled &&
+                cancellationToken.IsCancellationRequested)
+            {
+                return (true, result);
+            }
+
+            return (false, result);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return (true, WinRackResult.Fail<ScoopCommandExecutionResult>(WinRackErrorCode.Cancelled, "Cancelled."));
+        }
+    }
+
     private async ValueTask<(bool Cancelled, BootstrapStepResult Result)> ExecuteApplyBaselinesStepAsync(
         BootstrapOptions options,
-        WinRackSettings currentSettings,
         IReadOnlyDictionary<string, string?>? proxyEnv,
         List<BootstrapWarning> warnings,
         CancellationToken cancellationToken)
@@ -1162,8 +1177,7 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
         WinRackResult<CheckupReport> checkupResult;
         try
         {
-            checkupResult = await _checkupEngine.RunWithSettingsAsync(
-                    currentSettings,
+            checkupResult = await _checkupEngine.RunAsync(
                     includeExternalScoopCheckup: false,
                     cancellationToken)
                 .ConfigureAwait(false);

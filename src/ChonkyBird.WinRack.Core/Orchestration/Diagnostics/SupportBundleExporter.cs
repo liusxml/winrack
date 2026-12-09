@@ -322,12 +322,10 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
 
     private async ValueTask<WinRackSettings> TryLoadSettingsWithoutBlockingAsync(CancellationToken cancellationToken)
     {
-        if (_settingsStore is null)
-        {
-            return WinRackSettings.CreateDefault();
-        }
-
-        var loadResult = await _settingsStore.LoadReadOnlyNoRepairAsync(cancellationToken).ConfigureAwait(false);
+        var loadResult = _settingsStore is not null
+            ? await _settingsStore.LoadReadOnlyNoRepairAsync(cancellationToken).ConfigureAwait(false)
+            : await WinRackSettingsStore.LoadReadOnlyNoRepairFromPathAsync(_pathProvider.SettingsFilePath, cancellationToken)
+                .ConfigureAwait(false);
         if (loadResult.TryGetSuccess(out var loaded))
         {
             return loaded.Settings;
@@ -649,32 +647,17 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
 
             var read = await TryReadBoundedTextSharedAsync(safePath, MaxConfigFileBytes, cancellationToken)
                 .ConfigureAwait(false);
-            if (read is null)
+            if (read is null || read.Value.WasTruncated)
             {
                 continue;
             }
 
-            string? sanitized;
-            if (entryName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            string? sanitized = entryName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+                ? TrySanitizeJsonConfig(read.Value.Text)
+                : SanitizeForBundle(read.Value.Text);
+            if (sanitized is null)
             {
-                if (read.Value.WasTruncated)
-                {
-                    continue;
-                }
-
-                sanitized = TrySanitizeJsonConfig(read.Value.Text);
-                if (sanitized is null)
-                {
-                    continue;
-                }
-            }
-            else
-            {
-                sanitized = SanitizeForBundle(read.Value.Text);
-                if (read.Value.WasTruncated)
-                {
-                    sanitized += "\n# [TRUNCATED TO 1 MB DIAGNOSTIC CAP]\n";
-                }
+                continue;
             }
 
             await WriteZipTextEntryAsync(archive, entryName, sanitized, includedEntries, cancellationToken)
@@ -696,6 +679,7 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
                 {
                     AllowTrailingCommas = true,
                     CommentHandling = JsonCommentHandling.Skip,
+                    AllowDuplicateProperties = false,
                 });
         }
         catch (JsonException)
@@ -783,7 +767,7 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
         var maxBackwardDays = todayDate.DayNumber - DateOnly.MinValue.DayNumber;
         var daysToSubtract = Math.Min(logWindowDays - 1, maxBackwardDays);
         var minDate = todayDate.AddDays(-daysToSubtract);
-        var candidates = DiscoverWindowedLogsNewestFirst(safeLogsDir, minDate);
+        var candidates = DiscoverWindowedLogsNewestFirst(safeLogsDir, minDate, todayDate);
 
         var includedCount = 0;
         var skippedCount = 0;
@@ -839,7 +823,7 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
         return (includedCount, skippedCount, logsTruncated, totalRawBytes);
     }
 
-    private static List<LogCandidate> DiscoverWindowedLogsNewestFirst(string safeLogsDir, DateOnly minDate)
+    private static List<LogCandidate> DiscoverWindowedLogsNewestFirst(string safeLogsDir, DateOnly minDate, DateOnly maxDate)
     {
         var candidates = new List<LogCandidate>();
 
@@ -855,7 +839,8 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
                 }
 
                 if (!DateOnly.TryParseExact(match.Groups[1].Value, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fileDate) ||
-                    fileDate < minDate)
+                    fileDate < minDate ||
+                    fileDate > maxDate)
                 {
                     continue;
                 }

@@ -145,10 +145,14 @@ public sealed class WinRackSettingsStore
     /// Loaded settings (or default settings when the file is absent), or <see cref="WinRackErrorCode.ConfigCorrupted"/>
     /// / <see cref="WinRackErrorCode.UnsupportedSchemaVersion"/> without modifying disk state.
     /// </returns>
-    public async ValueTask<WinRackResult<SettingsLoadResult>> LoadReadOnlyNoRepairAsync(
+    public ValueTask<WinRackResult<SettingsLoadResult>> LoadReadOnlyNoRepairAsync(
+        CancellationToken cancellationToken = default)
+        => LoadReadOnlyNoRepairFromPathAsync(_pathProvider.SettingsFilePath, cancellationToken);
+
+    internal static async ValueTask<WinRackResult<SettingsLoadResult>> LoadReadOnlyNoRepairFromPathAsync(
+        string? settingsPath,
         CancellationToken cancellationToken = default)
     {
-        var settingsPath = _pathProvider.SettingsFilePath;
         if (!LocalPathGuard.TryNormalizeLocalPath(settingsPath, out var safePath))
         {
             return WinRackResult.Fail<SettingsLoadResult>(

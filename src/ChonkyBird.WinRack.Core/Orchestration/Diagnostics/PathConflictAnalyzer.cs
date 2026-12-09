@@ -132,8 +132,7 @@ public interface IPathConflictAnalyzer
     ValueTask<WinRackResult<PathConflictAnalysisReport>> AnalyzeWithSettingsAsync(
         WinRackSettings? settings,
         IReadOnlyCollection<string>? additionalCommands = null,
-        CancellationToken cancellationToken = default) =>
-        AnalyzeAsync(additionalCommands, cancellationToken);
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -582,6 +581,7 @@ public sealed class PathConflictAnalyzer : IPathConflictAnalyzer
             extensions.AddRange(
                 rawPathExt.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                     .Select(static token => token.StartsWith('.') ? token : $".{token}")
+                    .Where(static ext => IsSafeExtensionSuffix(ext))
                     .Where(seen.Add));
         }
 
@@ -665,6 +665,12 @@ public sealed class PathConflictAnalyzer : IPathConflictAnalyzer
         return trimmed.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
     }
 
+    private static bool IsSafeExtensionSuffix(string? suffix)
+        => !string.IsNullOrWhiteSpace(suffix)
+           && suffix.Length > 1
+           && suffix[0] == '.'
+           && IsSafeFilenameComponent(suffix);
+
     private static PathExecutableCandidate? TryFindExecutableInDirectory(
         EffectivePathDirectory dir,
         string command,
@@ -689,9 +695,15 @@ public sealed class PathConflictAnalyzer : IPathConflictAnalyzer
         var normalizedBaseDir = Path.EndsInDirectorySeparator(baseDirFullPath)
             ? baseDirFullPath
             : baseDirFullPath + Path.DirectorySeparatorChar;
+        var expectedParentCompare = NormalizeDirForCompare(baseDirFullPath);
 
         foreach (var ext in extensions)
         {
+            if (!IsSafeExtensionSuffix(ext))
+            {
+                continue;
+            }
+
             string candidatePath;
             try
             {
@@ -702,7 +714,8 @@ public sealed class PathConflictAnalyzer : IPathConflictAnalyzer
                 continue;
             }
 
-            if (!candidatePath.StartsWith(normalizedBaseDir, StringComparison.OrdinalIgnoreCase))
+            if (!candidatePath.StartsWith(normalizedBaseDir, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(Path.GetDirectoryName(candidatePath), expectedParentCompare, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }

@@ -420,12 +420,12 @@ public sealed class HeadlessPolicyGuard
     /// </summary>
     /// <param name="sdkName">Target <c>vfox</c> SDK plugin identifier.</param>
     /// <param name="exactVersion">Exact non-wildcard version string.</param>
-    /// <param name="officialPlugins">Optional discovered official <c>vfox</c> plugin catalog.</param>
+    /// <param name="officialPlugins">Discovered official <c>vfox</c> plugin catalog, or explicitly <see langword="null"/> when unavailable (which fails closed).</param>
     /// <returns>Success when valid or structured argument/policy failure.</returns>
     public static WinRackResult EvaluateSdkInstall(
         string? sdkName,
         string? exactVersion,
-        IReadOnlyList<VfoxPluginInfo>? officialPlugins = null)
+        IReadOnlyList<VfoxPluginInfo>? officialPlugins)
     {
         if (!VfoxCommandRunner.TryValidateIdentifier(sdkName, out var normalizedSdk))
         {
@@ -533,8 +533,16 @@ public sealed class HeadlessPolicyGuard
                 officialFailure.Parameters);
         }
 
-        var nonOfficialMatch = FindPackageInNonOfficialBucket(bucketsRoot, packageName);
-        if (nonOfficialMatch is not null)
+        var nonOfficialLookup = FindPackageInNonOfficialBucket(bucketsRoot, packageName);
+        if (nonOfficialLookup.TryGetFailure(out var enumerationFailure))
+        {
+            return WinRackResult.Fail<HeadlessAppInstallDecision>(
+                enumerationFailure.Code,
+                enumerationFailure.Detail,
+                enumerationFailure.Parameters);
+        }
+
+        if (nonOfficialLookup.TryGetSuccess(out var nonOfficialMatch) && nonOfficialMatch is not null)
         {
             return BuildInteractiveGuiFailure<HeadlessAppInstallDecision>(
                 HeadlessL3Operation.ThirdPartyBucket,
@@ -572,31 +580,40 @@ public sealed class HeadlessPolicyGuard
         return true;
     }
 
-    private static string? FindPackageInNonOfficialBucket(
+    private static WinRackResult<string?> FindPackageInNonOfficialBucket(
         string bucketsRoot,
         string packageName)
     {
         if (!LocalPathGuard.TryNormalizeLocalPath(bucketsRoot, out var safeBucketsRoot) ||
             !Directory.Exists(safeBucketsRoot))
         {
-            return null;
+            return WinRackResult.Ok<string?>(null);
         }
 
-        foreach (var bucketDir in Directory.EnumerateDirectories(safeBucketsRoot))
+        try
         {
-            var bucketName = Path.GetFileName(bucketDir);
-            if (string.IsNullOrEmpty(bucketName) || IsOfficialBucketName(bucketName))
+            foreach (var bucketDir in Directory.EnumerateDirectories(safeBucketsRoot))
             {
-                continue;
-            }
+                var bucketName = Path.GetFileName(bucketDir);
+                if (string.IsNullOrEmpty(bucketName) || IsOfficialBucketName(bucketName))
+                {
+                    continue;
+                }
 
-            if (BucketContainsManifest(safeBucketsRoot, bucketName, packageName, catalog: null))
-            {
-                return bucketName;
+                if (BucketContainsManifest(safeBucketsRoot, bucketName, packageName, catalog: null))
+                {
+                    return WinRackResult.Ok<string?>(bucketName);
+                }
             }
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
+        {
+            return WinRackResult.Fail<string?>(
+                WinRackErrorCode.GeneralError,
+                $"Failed to enumerate local Scoop buckets under '{safeBucketsRoot}': {ex.Message}");
+        }
 
-        return null;
+        return WinRackResult.Ok<string?>(null);
     }
 
     private static WinRackResult CheckForbiddenFlags(
