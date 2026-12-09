@@ -192,13 +192,16 @@ public sealed class VfoxConfigStore
                 {
                     finResult = await _changeJournal.FinalizePostChangeStateAsync(recordedSnapshotId, ct).ConfigureAwait(false);
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or OperationCanceledException)
                 {
                     var throwParameters = new Dictionary<string, string>(StringComparer.Ordinal)
                     {
                         ["snapshotId"] = recordedSnapshotId,
                     };
-                    return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message, throwParameters);
+                    var failureCode = ex is OperationCanceledException
+                        ? WinRackErrorCode.Cancelled
+                        : WinRackErrorCode.GeneralError;
+                    return WinRackResult.Fail(failureCode, ex.Message, throwParameters);
                 }
 
                 if (!finResult.TryGetSuccess(out _))
@@ -221,9 +224,7 @@ public sealed class VfoxConfigStore
             return WinRackResult.Fail<VfoxConfigMutationResult>(runFailure.Code, runFailure.Detail, runFailure.Parameters);
         }
 
-        var loadResult = resolvedEnv is not null
-            ? await LoadFromEnvironmentAsync(resolvedEnv, cancellationToken).ConfigureAwait(false)
-            : await LoadAsync(cancellationToken).ConfigureAwait(false);
+        var loadResult = await ReloadCommittedConfigBestEffortAsync(resolvedEnv, cancellationToken).ConfigureAwait(false);
 
         var pendingId = !cmdResult.SnapshotFinalized
             ? cmdResult.PendingSnapshotId ?? recordedSnapshotId
@@ -364,18 +365,7 @@ public sealed class VfoxConfigStore
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                if (recordedSnapshotId is not null && _changeJournal is not null)
-                {
-                    try
-                    {
-                        await _changeJournal.FinalizePostChangeStateAsync(recordedSnapshotId, CancellationToken.None).ConfigureAwait(false);
-                    }
-                    catch (Exception finEx) when (finEx is IOException or UnauthorizedAccessException or InvalidOperationException)
-                    {
-                        // Best-effort alignment to unchanged disk state when atomic write failed before commit.
-                    }
-                }
-
+                // Leave pre-bound expected hash untouched so pre-change tolerance holds without binding to concurrent external edits.
                 return WinRackResult.Fail<VfoxConfigMutationResult>(WinRackErrorCode.GeneralError, ex.Message);
             }
         }
@@ -386,7 +376,7 @@ public sealed class VfoxConfigStore
             AuditOutcome.Success,
             WinRackErrorCode.None).ConfigureAwait(false);
 
-        var loaded = await LoadFromEnvironmentAsync(env, cancellationToken).ConfigureAwait(false);
+        var loaded = await ReloadCommittedConfigBestEffortAsync(env, cancellationToken).ConfigureAwait(false);
         return BuildCommittedMutationResult(loaded, snapshotFinalized: true, pendingSnapshotId: null);
     }
 
@@ -556,18 +546,33 @@ public sealed class VfoxConfigStore
                 break;
             }
 
+            var closingQuoteIndex = continuationKind switch
+            {
+                ScalarContinuationKind.DoubleQuoted => ScanDoubleQuotedLine(candidate, 0),
+                ScalarContinuationKind.SingleQuoted => ScanSingleQuotedLine(candidate, 0),
+                _ => -1,
+            };
+
+            if (closingQuoteIndex >= 0)
+            {
+                var afterClosingQuote = candidate.AsSpan(closingQuoteIndex + 1);
+                if (afterClosingQuote.Length > 0 &&
+                    char.IsWhiteSpace(afterClosingQuote[0]) &&
+                    afterClosingQuote.TrimStart().StartsWith('#'))
+                {
+                    lines[probe] = string.Concat(candidate.AsSpan(0, candidateIndent), afterClosingQuote.TrimStart());
+                    removeCount = probe - keyLineIndex - 1;
+                }
+                else
+                {
+                    removeCount = probe - keyLineIndex;
+                }
+
+                break;
+            }
+
             removeCount = probe - keyLineIndex;
             scanIdx = probe + 1;
-
-            if (continuationKind == ScalarContinuationKind.DoubleQuoted && ScanDoubleQuotedLine(candidate, 0))
-            {
-                break;
-            }
-
-            if (continuationKind == ScalarContinuationKind.SingleQuoted && ScanSingleQuotedLine(candidate, 0))
-            {
-                break;
-            }
         }
 
         if (removeCount > 0)
@@ -593,14 +598,14 @@ public sealed class VfoxConfigStore
 
         if (rawScalarPart.StartsWith('"'))
         {
-            return ScanDoubleQuotedLine(rawScalarPart, 1)
+            return ScanDoubleQuotedLine(rawScalarPart, 1) >= 0
                 ? ScalarContinuationKind.None
                 : ScalarContinuationKind.DoubleQuoted;
         }
 
         if (rawScalarPart.StartsWith('\''))
         {
-            return ScanSingleQuotedLine(rawScalarPart, 1)
+            return ScanSingleQuotedLine(rawScalarPart, 1) >= 0
                 ? ScalarContinuationKind.None
                 : ScalarContinuationKind.SingleQuoted;
         }
@@ -614,7 +619,7 @@ public sealed class VfoxConfigStore
         return ScalarContinuationKind.Plain;
     }
 
-    private static bool ScanDoubleQuotedLine(ReadOnlySpan<char> line, int startIndex)
+    private static int ScanDoubleQuotedLine(ReadOnlySpan<char> line, int startIndex)
     {
         var escaped = false;
         for (var i = startIndex; i < line.Length; i++)
@@ -633,14 +638,14 @@ public sealed class VfoxConfigStore
 
             if (line[i] == '"')
             {
-                return true;
+                return i;
             }
         }
 
-        return false;
+        return -1;
     }
 
-    private static bool ScanSingleQuotedLine(ReadOnlySpan<char> line, int startIndex)
+    private static int ScanSingleQuotedLine(ReadOnlySpan<char> line, int startIndex)
     {
         var i = startIndex;
         while (i < line.Length)
@@ -653,13 +658,13 @@ public sealed class VfoxConfigStore
                     continue;
                 }
 
-                return true;
+                return i;
             }
 
             i++;
         }
 
-        return false;
+        return -1;
     }
 
     private static int FindTopLevelSectionHeaderIndex(List<string> lines, string sectionName)
@@ -1241,6 +1246,22 @@ public sealed class VfoxConfigStore
         }
 
         return WinRackResult.Ok(snapshot.SnapshotId);
+    }
+
+    private async ValueTask<WinRackResult<VfoxConfigDocument>> ReloadCommittedConfigBestEffortAsync(
+        VfoxEnvironmentInfo? resolvedEnv,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return resolvedEnv is not null
+                ? await LoadFromEnvironmentAsync(resolvedEnv, cancellationToken).ConfigureAwait(false)
+                : await LoadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex)
+        {
+            return WinRackResult.Fail<VfoxConfigDocument>(WinRackErrorCode.Cancelled, ex.Message);
+        }
     }
 
     private static WinRackResult<VfoxConfigMutationResult> BuildCommittedMutationResult(

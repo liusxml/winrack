@@ -453,7 +453,13 @@ public sealed partial class VfoxService : IVfoxService
             return PropagateFailure<IReadOnlyList<VfoxLinkCandidate>>(result);
         }
 
-        var candidates = ParseLinkCandidates(cmd.StandardOutput, normalizedSdk);
+        if (!ParseLinkCandidates(cmd.StandardOutput, normalizedSdk, out var candidates, out var ambiguousError))
+        {
+            return WinRackResult.Fail<IReadOnlyList<VfoxLinkCandidate>>(
+                WinRackErrorCode.ValidationFailed,
+                ambiguousError!);
+        }
+
         var isNonInteractivePromptExit = cmd.ExitCode == 1 &&
             (candidates.Count > 0 ||
              cmd.StandardOutput.Contains("Use the -y flag", StringComparison.OrdinalIgnoreCase) ||
@@ -1264,9 +1270,14 @@ public sealed partial class VfoxService : IVfoxService
         return entries;
     }
 
-    private static List<VfoxLinkCandidate> ParseLinkCandidates(string output, string requestedSdk)
+    private static bool ParseLinkCandidates(
+        string output,
+        string requestedSdk,
+        out List<VfoxLinkCandidate> candidates,
+        out string? ambiguousError)
     {
-        var candidates = new List<VfoxLinkCandidate>();
+        candidates = [];
+        ambiguousError = null;
         foreach (var rawLine in SplitLines(output))
         {
             var trimmed = rawLine.Trim();
@@ -1289,19 +1300,42 @@ public sealed partial class VfoxService : IVfoxService
 
             // Upstream `vfox link --detect` prints `  <sdk>@<version>  <path>  (<note>)`.
             var rawMatchedPath = pathMatch.Value.Trim();
+            var strippedPath = TrailingNoteRegex().Replace(rawMatchedPath, string.Empty).Trim();
+            var hasStrippedSuffix = !string.Equals(rawMatchedPath, strippedPath, StringComparison.Ordinal);
+
+            var directValid = LocalPathGuard.TryNormalizeLocalPath(rawMatchedPath, out var directPath);
+            var directExists = directValid && Directory.Exists(directPath);
+            var strippedNormalized = string.Empty;
+            var strippedValid = hasStrippedSuffix && LocalPathGuard.TryNormalizeLocalPath(strippedPath, out strippedNormalized);
+            var strippedExists = strippedValid && Directory.Exists(strippedNormalized);
+
+            if (directExists && strippedExists)
+            {
+                ambiguousError = $"Ambiguous vfox link path '{rawMatchedPath}': both '{directPath}' and '{strippedNormalized}' exist on disk.";
+                return false;
+            }
+
             string normalizedPath;
-            if (LocalPathGuard.TryNormalizeLocalPath(rawMatchedPath, out var directPath) &&
-                Directory.Exists(directPath))
+            if (directExists)
+            {
+                normalizedPath = directPath;
+            }
+            else if (hasStrippedSuffix)
+            {
+                if (!strippedValid)
+                {
+                    continue;
+                }
+
+                normalizedPath = strippedNormalized;
+            }
+            else if (directValid)
             {
                 normalizedPath = directPath;
             }
             else
             {
-                var strippedPath = TrailingNoteRegex().Replace(rawMatchedPath, string.Empty).Trim();
-                if (!LocalPathGuard.TryNormalizeLocalPath(strippedPath, out normalizedPath))
-                {
-                    continue;
-                }
+                continue;
             }
 
             var prefix = cleaned[..pathMatch.Index].Trim();
@@ -1319,7 +1353,7 @@ public sealed partial class VfoxService : IVfoxService
             candidates.Add(new VfoxLinkCandidate(sdkName, normalizedPath, detectedVersion));
         }
 
-        return candidates;
+        return true;
     }
 
     private static VfoxDoctorReport ParseDoctorTextOutput(string rawOutput)
@@ -1537,11 +1571,25 @@ public sealed partial class VfoxService : IVfoxService
             }
             catch (JsonException)
             {
-                return false;
+                return !IsNumberedTextDiagnosticLine(afterBracket);
             }
         }
 
         return false;
+    }
+
+    private static bool IsNumberedTextDiagnosticLine(ReadOnlySpan<char> afterBracket)
+    {
+        var digitCount = 0;
+        while (digitCount < afterBracket.Length && char.IsAsciiDigit(afterBracket[digitCount]))
+        {
+            digitCount++;
+        }
+
+        return digitCount > 0 &&
+               digitCount + 1 < afterBracket.Length &&
+               afterBracket[digitCount] == ']' &&
+               char.IsWhiteSpace(afterBracket[digitCount + 1]);
     }
 
     private static bool IsJsonKeywordToken(ReadOnlySpan<char> span, string keyword)

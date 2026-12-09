@@ -270,6 +270,15 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True(postWriteThrow.TryGetSuccess(out var postThrowCmd));
         Assert.False(postThrowCmd.SnapshotFinalized);
 
+        // Cancellation during post-write journal finalization must still preserve exit-0 committed result.
+        var postWriteCancel = await harness.CommandRunner.RunWriteAsync(
+            "vfox.test.postcancel",
+            ["use", "-g", "nodejs@20.11.0"],
+            afterWriteSuccessUnderLock: static (_, _) => throw new OperationCanceledException("Simulated post-write cancellation."),
+            cancellationToken: ct);
+        Assert.True(postWriteCancel.TryGetSuccess(out var postCancelCmd));
+        Assert.False(postCancelCmd.SnapshotFinalized);
+
         // Post-lock exception must not mask completed mutation or abort audit logging.
         var throwingBroadcastRes = await harness.CommandRunner.RunWriteAsync(
             "vfox.test.throwpost",
@@ -598,6 +607,16 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True((await service.LinkExternalSdkAsync("nodejs", "bad@ver", externalNodeDir, cancellationToken: ct)).IsFailure);
         Assert.True((await service.LinkExternalSdkAsync("nodejs", "20.10.0", @"\\unc\bad", cancellationToken: ct)).IsFailure);
 
+        // When both stripped base directory and full `  (note)` directory exist, link detection must fail as ambiguous.
+        var dualBaseDir = Path.Combine(sandbox.RootDirectory, "SDKs", "Dual");
+        var dualFullDir = Path.Combine(sandbox.RootDirectory, "SDKs", "Dual  (preinstalled)");
+        Directory.CreateDirectory(dualBaseDir);
+        Directory.CreateDirectory(dualFullDir);
+        WriteFixture(harness.FixturesDir, "linkdetect.txt", $"Found:\n  nodejs@20.10.0  {dualBaseDir}  (preinstalled)\n");
+        var ambiguousLink = await service.DetectExternalSdksAsync("nodejs", ct);
+        Assert.True(ambiguousLink.TryGetFailure(out var ambiguousLinkFail));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, ambiguousLinkFail.Code);
+
         Assert.Equal(2, broadcastCount);
         Assert.False(lockHeldDuringBroadcast);
 
@@ -635,8 +654,8 @@ public sealed class VfoxServiceAndConfigTests
         Assert.Contains(textReport.Issues, static i => i.Severity == VfoxDoctorSeverity.Ok);
         Assert.Contains(textReport.Issues, static i => i.Message.StartsWith("[1]", StringComparison.Ordinal));
 
-        // JSON arrays with invalid finding primitives ([0], [true], [false], [null]) must fail with ConfigCorrupted rather than falling back to healthy text.
-        foreach (var invalidArrayPayload in (string[])["[0]", "[true]", "[false]", "[null]"])
+        // JSON arrays with invalid finding primitives or truncated arrays ([0], [0,, [true], [false], [null]) must fail with ConfigCorrupted rather than falling back to healthy text.
+        foreach (var invalidArrayPayload in (string[])["[0]", "[0,", "[true]", "[false]", "[null]"])
         {
             WriteFixture(harness.FixturesDir, "doctor.txt", invalidArrayPayload);
             var invalidArrayRes = await service.RunDoctorAsync(ct);
@@ -1278,19 +1297,20 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True(exactCapRes.TryGetSuccess(out var exactCapMutation));
         Assert.True(exactCapMutation.Committed);
 
-        // 3. Multi-line double-quoted, single-quoted, and backslash-escaped inline comment preservation.
+        // 3. Multi-line double-quoted, single-quoted, and backslash-escaped inline/closing-quote comment preservation.
         const string doubleQuotedYaml =
             "proxy:\n" +
             "  enable: true\n" +
             "  url: \"http://old.example/path\\\n" +
             "    #frag\\\n" +
-            "    ment\"\n" +
+            "    ment\" # keep closing dq comment\n" +
             "    # keep deeper double-quoted trailing comment\n";
         await File.WriteAllTextAsync(harness.UserConfigFilePath, doubleQuotedYaml, utf8NoBom, ct);
         var dqRes = await harness.ConfigStore.SetValueAsync("proxy.url", "http://alice:DqPass1@127.0.0.1:7001", ct);
         Assert.True(dqRes.TryGetSuccess(out var dqMutation));
         Assert.Equal("http://alice:DqPass1@127.0.0.1:7001", dqMutation.Document!.ProxyUrl);
         var dqAfter = await File.ReadAllTextAsync(harness.UserConfigFilePath, ct);
+        Assert.Contains("# keep closing dq comment", dqAfter, StringComparison.Ordinal);
         Assert.Contains("# keep deeper double-quoted trailing comment", dqAfter, StringComparison.Ordinal);
         Assert.DoesNotContain("#frag", dqAfter, StringComparison.Ordinal);
         Assert.DoesNotContain("ment\"", dqAfter, StringComparison.Ordinal);
@@ -1300,7 +1320,7 @@ public sealed class VfoxServiceAndConfigTests
             "  enable: false\n" +
             "  url: 'http://old.example/''single''\n" +
             "    #single-frag\n" +
-            "    end'\n" +
+            "    end' # keep closing sq comment\n" +
             "    # keep deeper single-quoted trailing comment\n" +
             "path:\n" +
             "  mode: baseline # path note\n";
@@ -1309,6 +1329,7 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True(sqRes.TryGetSuccess(out var sqMutation));
         Assert.Equal("http://alice:SqPass1@127.0.0.1:7002", sqMutation.Document!.ProxyUrl);
         var sqAfter = await File.ReadAllTextAsync(harness.UserConfigFilePath, ct);
+        Assert.Contains("# keep closing sq comment", sqAfter, StringComparison.Ordinal);
         Assert.Contains("# keep deeper single-quoted trailing comment", sqAfter, StringComparison.Ordinal);
         Assert.DoesNotContain("#single-frag", sqAfter, StringComparison.Ordinal);
         Assert.DoesNotContain("end'", sqAfter, StringComparison.Ordinal);
@@ -1323,7 +1344,24 @@ public sealed class VfoxServiceAndConfigTests
         var ebAfter = await File.ReadAllTextAsync(harness.UserConfigFilePath, ct);
         Assert.Contains("# keep escaped inline comment", ebAfter, StringComparison.Ordinal);
 
-        // 4. Post-commit reload failure preserves Committed = true, ReloadFailure, and PendingSnapshotId (when finalization fails).
+        // 4. Write failure while file handle holds read lock without FileShare.Delete must not re-bind the pre-bound snapshot to current disk content.
+        const string heldYaml = "path:\n  mode: baseline\n";
+        await File.WriteAllTextAsync(harness.UserConfigFilePath, heldYaml, utf8NoBom, ct);
+        using (new FileStream(harness.UserConfigFilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var writeBlockedRes = await harness.ConfigStore.SyncProxyAsync(true, "http://alice:Held1@127.0.0.1:7009", ct);
+            Assert.True(writeBlockedRes.IsFailure);
+        }
+
+        var latestAfterBlocked = (await harness.ChangeJournal.ListSnapshotsAsync(ct)).TryGetSuccess(out var blockedSnaps) ? blockedSnaps[0] : null;
+        Assert.NotNull(latestAfterBlocked);
+        Assert.NotEqual(FileChangeJournal.ComputeSha256Hex(utf8NoBom.GetBytes(heldYaml)), latestAfterBlocked.Entries[0].PostChangeHash);
+        await File.WriteAllTextAsync(harness.UserConfigFilePath, "path:\n  mode: external\n", utf8NoBom, ct);
+        var conflictAfterBlocked = await harness.ChangeJournal.RollbackAsync(latestAfterBlocked.SnapshotId, forceOnConflict: false, ct);
+        Assert.True(conflictAfterBlocked.TryGetFailure(out var conflictBlockedFailure));
+        Assert.Equal(WinRackErrorCode.SnapshotConflict, conflictBlockedFailure.Code);
+
+        // 5. Post-commit reload failure/cancellation preserves Committed = true, ReloadFailure, and PendingSnapshotId (when finalization fails or cancels).
         await File.WriteAllTextAsync(harness.UserConfigFilePath, "path:\n  mode: aggressive\n", utf8NoBom, ct);
         await File.WriteAllTextAsync(harness.SharedConfigFilePath, "path: [\n", utf8NoBom, ct);
 
@@ -1336,7 +1374,9 @@ public sealed class VfoxServiceAndConfigTests
         Assert.Equal(WinRackErrorCode.ConfigCorrupted, committedBadMutation.ReloadFailure.Value.Code);
         Assert.Contains("127.0.0.1:7004", await File.ReadAllTextAsync(harness.UserConfigFilePath, ct), StringComparison.Ordinal);
 
-        var throwJournal = new ThrowingFinalizeChangeJournal(harness.ChangeJournal);
+        var throwJournal = new HookedFinalizeChangeJournal(
+            harness.ChangeJournal,
+            static (_, _) => throw new IOException("Simulated journal sharing violation during finalization."));
         var throwStore = new VfoxConfigStore(
             harness.PathResolver,
             harness.CommandRunner,
@@ -1355,11 +1395,47 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True(throwMutation.ReloadFailure.HasValue);
         Assert.Equal(WinRackErrorCode.ConfigCorrupted, throwMutation.ReloadFailure.Value.Code);
 
+        // Cancellation triggered after commit (during journal finalization and post-commit reload) preserves Committed = true and ReloadFailure.Code = Cancelled.
+        File.Delete(harness.SharedConfigFilePath);
+        using var postCommitCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var cancelJournal = new HookedFinalizeChangeJournal(
+            harness.ChangeJournal,
+            (_, _) =>
+            {
+                postCommitCts.Cancel();
+                throw new OperationCanceledException(postCommitCts.Token);
+            });
+        var cancelStore = new VfoxConfigStore(
+            harness.PathResolver,
+            harness.CommandRunner,
+            harness.LockManager,
+            AtomicFileWriter.Default,
+            harness.SettingsStore,
+            cancelJournal,
+            harness.AuditLogWriter,
+            sandbox.TimeProvider);
+        var cancelAfterCommitRes = await cancelStore.SetValueAsync("path.mode", "baseline", postCommitCts.Token);
+        Assert.True(cancelAfterCommitRes.TryGetSuccess(out var cancelAfterMutation));
+        Assert.True(cancelAfterMutation.Committed);
+        Assert.False(cancelAfterMutation.SnapshotFinalized);
+        Assert.False(string.IsNullOrWhiteSpace(cancelAfterMutation.PendingSnapshotId));
+        Assert.Null(cancelAfterMutation.Document);
+        Assert.True(cancelAfterMutation.ReloadFailure.HasValue);
+        Assert.Equal(WinRackErrorCode.Cancelled, cancelAfterMutation.ReloadFailure.Value.Code);
+
+        // Pre-commit cancellation remains uncaught and does not report Committed.
+        using var preCancelCts = new CancellationTokenSource();
+        await preCancelCts.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            async () => await cancelStore.SetValueAsync("path.mode", "baseline", preCancelCts.Token));
+
         // Pre-commit validation error still fails cleanly without reporting Committed.
         Assert.True((await throwStore.SetValueAsync("unknown.key", "val", ct)).IsFailure);
     }
 
-    private sealed class ThrowingFinalizeChangeJournal(IChangeJournal inner) : IChangeJournal
+    private sealed class HookedFinalizeChangeJournal(
+        IChangeJournal inner,
+        Func<string, CancellationToken, ValueTask<WinRackResult<ChangeSnapshot>>> onFinalize) : IChangeJournal
     {
         public ValueTask<WinRackResult<ChangeSnapshot>> RecordSnapshotAsync(
             ChangeTrigger trigger,
@@ -1372,7 +1448,7 @@ public sealed class VfoxServiceAndConfigTests
         public ValueTask<WinRackResult<ChangeSnapshot>> FinalizePostChangeStateAsync(
             string snapshotId,
             CancellationToken cancellationToken = default)
-            => throw new IOException("Simulated journal sharing violation during finalization.");
+            => onFinalize(snapshotId, cancellationToken);
 
         public ValueTask<WinRackResult<IReadOnlyList<ChangeSnapshot>>> ListSnapshotsAsync(CancellationToken cancellationToken = default)
             => inner.ListSnapshotsAsync(cancellationToken);

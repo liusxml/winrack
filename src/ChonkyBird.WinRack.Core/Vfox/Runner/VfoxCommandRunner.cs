@@ -402,9 +402,11 @@ public sealed class VfoxCommandRunner
             {
                 postResult = await afterSuccessAsync(env, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or OperationCanceledException)
             {
-                postResult = WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+                postResult = WinRackResult.Fail(
+                    ex is OperationCanceledException ? WinRackErrorCode.Cancelled : WinRackErrorCode.GeneralError,
+                    ex.Message);
             }
 
             if (!postResult.IsSuccess)
