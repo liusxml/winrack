@@ -5,7 +5,9 @@ using ArchUnitNET.Fluent;
 using ArchUnitNET.Fluent.Conditions;
 using ArchUnitNET.Loader;
 using ArchUnitNET.xUnitV3;
+using ChonkyBird.WinRack.Cli;
 using ChonkyBird.WinRack.Core;
+using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Presentation;
 using Xunit;
 using IType = ArchUnitNET.Domain.IType;
@@ -329,6 +331,88 @@ public sealed class ArchitectureBoundaryTests
         {
             Assert.Contains(expectedName, actualTypeNames);
         }
+    }
+
+    [Fact]
+    public void PackagingArtifactsAndSkillGuideShouldRespectReleaseContracts()
+    {
+        var repoRoot = FindRepositoryRoot();
+
+        var skillPath = Path.Combine(repoRoot, "packaging", "skill", "SKILL.md");
+        Assert.True(File.Exists(skillPath), $"Expected packaged SKILL.md at '{skillPath}'.");
+        var skillBytes = File.ReadAllBytes(skillPath);
+        Assert.False(
+            skillBytes is [0xEF, 0xBB, 0xBF, ..],
+            "packaging/skill/SKILL.md must not emit a UTF-8 BOM.");
+        Assert.True(skillBytes.Length <= 256 * 1024, "packaging/skill/SKILL.md exceeds 256 KB asset budget.");
+
+        var skillText = File.ReadAllText(skillPath);
+        string[] requiredSkillTokens =
+        [
+            "env-check",
+            "summary",
+            "find",
+            "doctor",
+            "launch",
+            "app install",
+            "sdk install",
+            "run reconcile",
+            "run cleanup-host",
+            "journal list",
+            "LOCK_BUSY",
+            "REQUIRES_INTERACTIVE_GUI"
+        ];
+        foreach (var token in requiredSkillTokens)
+        {
+            Assert.Contains(token, skillText, StringComparison.Ordinal);
+        }
+
+        // Verify SKILL.md exit-code table rows match every WinRackErrorCode -> CliExitCodes mapping.
+        var skillLines = skillText.Split('\n');
+        var rowsByExitCode = skillLines
+            .Where(static l => l.StartsWith("| `", StringComparison.Ordinal))
+            .ToDictionary(
+                static l => l.Split('|', StringSplitOptions.TrimEntries)[1].Trim('`'),
+                static l => l,
+                StringComparer.Ordinal);
+        foreach (var errorCode in Enum.GetValues<WinRackErrorCode>())
+        {
+            var expectedExit = CliExitCodes.FromErrorCode(errorCode).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var expectedToken = $"`{errorCode.ToCodeString()}`";
+            Assert.True(rowsByExitCode.TryGetValue(expectedExit, out var row), $"Missing SKILL.md exit-code row `{expectedExit}`.");
+            Assert.Contains(expectedToken, row, StringComparison.Ordinal);
+        }
+
+        var scoopManifestPath = Path.Combine(repoRoot, "packaging", "winrack.json");
+        Assert.True(File.Exists(scoopManifestPath), $"Expected Scoop manifest at '{scoopManifestPath}'.");
+        using var scoopDoc = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(scoopManifestPath));
+        var scoopRoot = scoopDoc.RootElement;
+        Assert.Equal("Apache-2.0", scoopRoot.GetProperty("license").GetString());
+        Assert.Equal("https://winrack.chonkybird.com", scoopRoot.GetProperty("homepage").GetString());
+        Assert.Equal("data", scoopRoot.GetProperty("persist").GetString());
+        Assert.False(scoopRoot.TryGetProperty("uninstaller", out _), "Scoop manifest must not define uninstaller cleanup.");
+        Assert.False(scoopRoot.TryGetProperty("pre_uninstall", out _), "Scoop manifest must not define pre_uninstall cleanup.");
+        Assert.False(scoopRoot.TryGetProperty("post_uninstall", out _), "Scoop manifest must not define post_uninstall cleanup.");
+        var binEntries = scoopRoot.GetProperty("bin").EnumerateArray().Select(static e => e.GetString()).ToArray();
+        Assert.Contains("winrack.exe", binEntries);
+        Assert.Contains("WinRack.App.exe", binEntries);
+
+        var issPath = Path.Combine(repoRoot, "packaging", "WinRack.iss");
+        Assert.True(File.Exists(issPath), $"Expected Inno Setup script at '{issPath}'.");
+        var issText = File.ReadAllText(issPath);
+        Assert.Contains("PrivilegesRequired=lowest", issText, StringComparison.Ordinal);
+        Assert.Contains("AppPublisherURL=https://winrack.chonkybird.com", issText, StringComparison.Ordinal);
+        Assert.Contains("AddToWinRack", issText, StringComparison.Ordinal);
+        Assert.DoesNotContain("PATHEXT", issText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("CurrentVersion\\Run", issText, StringComparison.OrdinalIgnoreCase);
+
+        var appCsprojText = File.ReadAllText(Path.Combine(repoRoot, "src", "ChonkyBird.WinRack.App", "ChonkyBird.WinRack.App.csproj"));
+        Assert.Contains("RemoveUnneededPublishDiagnosticBinaries", appCsprojText, StringComparison.Ordinal);
+        Assert.Contains("PruneUnusedWinUiMuiLocales", appCsprojText, StringComparison.Ordinal);
+        Assert.Contains(@"Assets\SKILL.md", appCsprojText, StringComparison.Ordinal);
+
+        Assert.True(File.Exists(Path.Combine(repoRoot, "scripts", "publish.ps1")));
+        Assert.True(File.Exists(Path.Combine(repoRoot, ".github", "workflows", "release.yml")));
     }
 
     private static string FindRepositoryRoot()

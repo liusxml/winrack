@@ -25,6 +25,10 @@
     <Content Include="Assets\WinRack.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <None Include="..\..\packaging\skill\SKILL.md" Link="Assets\SKILL.md">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
   </ItemGroup>
 
   <ItemGroup>
@@ -39,4 +43,61 @@
     <PackageReference Include="CommunityToolkit.WinUI.Converters" />
     <PackageReference Include="WinUIEx" />
   </ItemGroup>
+
+  <Target Name="IncludeWinUiPriAndXbfInPublish"
+          AfterTargets="ComputeResolvedFilesToPublishList"
+          Condition="'$(WindowsPackageType)' == 'None'">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(ProjectPriFullPath)"
+                             Condition="'$(ProjectPriFullPath)' != '' and Exists('$(ProjectPriFullPath)') and '@(ResolvedFileToPublish->WithMetadataValue('RelativePath', '$(ProjectPriFileName)'))' == ''">
+        <RelativePath>$(ProjectPriFileName)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+      <_ProjectPublishXbfFiles Include="$(OutDir)**\*.xbf"
+                               Exclude="$(OutDir)Microsoft.UI.Xaml\**;@(ResolvedFileToPublish)" />
+      <ResolvedFileToPublish Include="@(_ProjectPublishXbfFiles)"
+                             Condition="'@(_ProjectPublishXbfFiles)' != ''">
+        <RelativePath>%(RecursiveDir)%(Filename)%(Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="RemoveUnneededPublishDiagnosticBinaries"
+          AfterTargets="Publish"
+          Condition="'$(PublishDir)' != ''">
+    <PropertyGroup>
+      <_NormalizedPublishDir>$([MSBuild]::EnsureTrailingSlash('$(PublishDir)'))</_NormalizedPublishDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_UnneededDiagnosticBinary Include="$(_NormalizedPublishDir)createdump.exe" />
+      <_UnneededDiagnosticBinary Include="$(_NormalizedPublishDir)mscordaccore.dll" />
+      <_UnneededDiagnosticBinary Include="$(_NormalizedPublishDir)mscordaccore_*.dll" />
+      <_UnneededDiagnosticBinary Include="$(_NormalizedPublishDir)mscordbi.dll" />
+      <_UnneededDiagnosticBinary Include="$(_NormalizedPublishDir)clretwrc.dll" />
+      <_UnneededDiagnosticBinary Include="$(_NormalizedPublishDir)dbgshim.dll" />
+      <_UnneededDiagnosticBinary Include="$(_NormalizedPublishDir)Microsoft.DiaSymReader.Native.*.dll" />
+      <_UnneededDiagnosticBinary Include="$(_NormalizedPublishDir)**\*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(_UnneededDiagnosticBinary)" />
+  </Target>
+
+  <Target Name="PruneUnusedWinUiMuiLocales"
+          AfterTargets="Publish"
+          Condition="'$(PublishDir)' != ''">
+    <PropertyGroup>
+      <_NormalizedPublishDir>$([MSBuild]::EnsureTrailingSlash('$(PublishDir)'))</_NormalizedPublishDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_UnusedLocaleResourceFile
+          Include="$(_NormalizedPublishDir)*\*.mui;$(_NormalizedPublishDir)*\*.resources.dll"
+          Exclude="$(_NormalizedPublishDir)en-US\**;$(_NormalizedPublishDir)zh-CN\**;$(_NormalizedPublishDir)zh-TW\**;$(_NormalizedPublishDir)Assets\**;$(_NormalizedPublishDir)Microsoft.UI.Xaml\**;$(_NormalizedPublishDir)runtimes\**;$(_NormalizedPublishDir)Styles\**;$(_NormalizedPublishDir)Views\**" />
+      <_UnusedLocaleDirectoryRaw Include="@(_UnusedLocaleResourceFile->'%(RootDir)%(Directory)')" />
+    </ItemGroup>
+    <RemoveDuplicates Inputs="@(_UnusedLocaleDirectoryRaw)">
+      <Output TaskParameter="Filtered" ItemName="_UnusedLocaleDirectory" />
+    </RemoveDuplicates>
+    <Delete Files="@(_UnusedLocaleResourceFile)" Condition="'@(_UnusedLocaleResourceFile)' != ''" />
+    <RemoveDir Directories="@(_UnusedLocaleDirectory)" Condition="'@(_UnusedLocaleDirectory)' != ''" />
+  </Target>
 </Project>
