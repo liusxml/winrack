@@ -389,6 +389,25 @@ public sealed class WinRackSettingsStore
             cancellationToken);
     }
 
+    /// <summary>
+    /// Atomically updates <see cref="WinRackSettings.HasCompletedOnboarding"/> under <see cref="LockDomain.Settings"/>,
+    /// preserving concurrent edits such as window placement and baseline dismissals.
+    /// </summary>
+    /// <param name="completed">Whether cold-start onboarding has finished.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The updated settings document or structured failure.</returns>
+    public ValueTask<WinRackResult<WinRackSettings>> SetOnboardingCompletedAsync(
+        bool completed,
+        CancellationToken cancellationToken = default)
+    {
+        return MutateSettingsUnderLockAsync(
+            "settings.set-onboarding-completed",
+            current => current with { HasCompletedOnboarding = completed },
+            recordSnapshot: false,
+            sourceSummary: null,
+            cancellationToken);
+    }
+
     private async ValueTask<WinRackResult<WinRackSettings>> MutateSettingsUnderLockAsync(
         string lockOperation,
         Func<WinRackSettings, WinRackSettings> mutator,
