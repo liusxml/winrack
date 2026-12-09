@@ -1,6 +1,9 @@
 using ChonkyBird.WinRack.App.Services;
+using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
+using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Foundation.Updates;
+using ChonkyBird.WinRack.Core.Orchestration.Bootstrap;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Vfox.Models;
@@ -265,4 +268,94 @@ public static class ViewBindHelpers
     /// <returns><see cref="Visibility.Visible"/> when null; otherwise <see cref="Visibility.Collapsed"/>.</returns>
     public static Visibility VisibleWhenNull(object? value)
         => value is null ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when <paramref name="count"/> equals zero;
+    /// otherwise <see cref="Visibility.Collapsed"/>.
+    /// </summary>
+    /// <param name="count">Collection item count.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenZero(int count)
+        => count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Maps <c>winrack.exe</c> readiness status onto a Segoe Fluent Icons glyph codepoint.
+    /// </summary>
+    /// <param name="isReady">Whether headless CLI readiness checks passed.</param>
+    /// <returns>Unicode glyph character string.</returns>
+    public static string CliStatusGlyph(bool isReady)
+        => isReady ? "\uE73E" : "\uE7BA";
+
+    /// <summary>
+    /// Maps a <see cref="BootstrapStepStatus"/> outcome onto a Segoe Fluent Icons glyph codepoint.
+    /// </summary>
+    /// <param name="status">Bootstrap step execution outcome.</param>
+    /// <returns>Unicode glyph character string.</returns>
+    public static string BootstrapStepStatusGlyph(BootstrapStepStatus status) => status switch
+    {
+        BootstrapStepStatus.Succeeded => "\uE73E",
+        BootstrapStepStatus.Skipped => "\uE72A",
+        BootstrapStepStatus.Degraded => "\uE7BA",
+        BootstrapStepStatus.Failed => "\uEA39",
+        _ => "\uE946",
+    };
+
+    /// <summary>
+    /// Resolves a localized display title for a <see cref="BootstrapStepKind"/> phase.
+    /// </summary>
+    /// <param name="step">Cold-start bootstrap step kind.</param>
+    /// <returns>Localized step heading.</returns>
+    public static string BootstrapStepLabel(BootstrapStepKind step)
+    {
+        var localization = TryGetLocalizationService();
+        return step switch
+        {
+            BootstrapStepKind.ProxySetup => localization?.GetStringOrFallback("Onboarding_Step_ProxySetup", "Step 1 · Transient Proxy") ?? "Step 1 · Transient Proxy",
+            BootstrapStepKind.InstallScoop => localization?.GetStringOrFallback("Onboarding_Step_InstallScoop", "Step 2 · Scoop Environment") ?? "Step 2 · Scoop Environment",
+            BootstrapStepKind.PrerequisitesAndVfox => localization?.GetStringOrFallback("Onboarding_Step_PrerequisitesAndVfox", "Step 3 · Windows Prerequisites & vfox") ?? "Step 3 · Windows Prerequisites & vfox",
+            BootstrapStepKind.ApplyBaselines => localization?.GetStringOrFallback("Onboarding_Step_ApplyBaselines", "Step 4 · Scoop Baselines") ?? "Step 4 · Scoop Baselines",
+            _ => step.ToString(),
+        };
+    }
+
+    /// <summary>
+    /// Maps an <see cref="AuditOutcome"/> value onto a Segoe Fluent Icons glyph codepoint.
+    /// </summary>
+    /// <param name="outcome">Audit entry execution outcome.</param>
+    /// <returns>Unicode glyph character string.</returns>
+    public static string AuditOutcomeGlyph(AuditOutcome outcome) => outcome switch
+    {
+        AuditOutcome.Success => "\uE73E",
+        AuditOutcome.Rejected => "\uE7BA",
+        AuditOutcome.Failed => "\uEA39",
+        _ => "\uE946",
+    };
+
+    /// <summary>
+    /// Formats an audit record's local timestamp, process role, outcome, and optional error code into a metadata summary.
+    /// </summary>
+    /// <param name="timestampUtc">UTC event timestamp.</param>
+    /// <param name="role">Source process role.</param>
+    /// <param name="outcome">Operation outcome status.</param>
+    /// <param name="errorCode">Canonical WinRack error code, if non-none.</param>
+    /// <returns>Single-line metadata summary string.</returns>
+    public static string FormatAuditEntryMeta(
+        DateTimeOffset timestampUtc,
+        ProcessRole role,
+        AuditOutcome outcome,
+        WinRackErrorCode errorCode)
+    {
+        var roleToken = role switch
+        {
+            ProcessRole.Gui => "GUI",
+            ProcessRole.Cli => "CLI",
+            ProcessRole.Uac => "UAC",
+            _ => role.ToString(),
+        };
+
+        var baseText = $"{timestampUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} · {roleToken} · {outcome}";
+        return errorCode == WinRackErrorCode.None
+            ? baseText
+            : $"{baseText} · {errorCode}";
+    }
 }

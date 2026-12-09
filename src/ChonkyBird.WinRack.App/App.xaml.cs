@@ -27,6 +27,7 @@ public sealed partial class App : Application
 {
     private readonly ServiceProvider _services;
     private readonly GlobalExceptionRecorder _exceptionRecorder;
+    private OnboardingWindow? _onboardingWindow;
     private bool _disposed;
 
     /// <summary>
@@ -120,7 +121,31 @@ public sealed partial class App : Application
         });
     }
 
-    private static async Task InitializeMainWindowAsync(
+    /// <summary>
+    /// Opens the cold-start onboarding wizard window (or focuses an already open instance).
+    /// </summary>
+    internal void ShowOnboardingWindow()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (_onboardingWindow is { } existing)
+        {
+            WinUIEx.WindowExtensions.Restore(existing);
+            WinUIEx.WindowExtensions.SetForegroundWindow(existing);
+            return;
+        }
+
+        var onboarding = _services.GetRequiredService<OnboardingWindow>();
+        _onboardingWindow = onboarding;
+        _services.GetRequiredService<ThemeService>().ConfigureSecondaryWindow(onboarding);
+        onboarding.Closed += OnOnboardingWindowClosed;
+        onboarding.Activate();
+    }
+
+    private async Task InitializeMainWindowAsync(
         MainWindow window,
         WinRackResult<SettingsLoadResult>? initialSettingsResult)
     {
@@ -128,6 +153,26 @@ public sealed partial class App : Application
         if (!string.IsNullOrWhiteSpace(Program.InitialAddLaunchTarget))
         {
             window.EnqueueAddLaunchTarget(Program.InitialAddLaunchTarget);
+            return;
+        }
+
+        if (initialSettingsResult is { } settingsResult &&
+            settingsResult.TryGetSuccess(out var loaded) &&
+            !loaded.Settings.HasCompletedOnboarding)
+        {
+            ShowOnboardingWindow();
+        }
+    }
+
+    private void OnOnboardingWindowClosed(object sender, WindowEventArgs args)
+    {
+        if (sender is OnboardingWindow closedWindow)
+        {
+            closedWindow.Closed -= OnOnboardingWindowClosed;
+            if (ReferenceEquals(_onboardingWindow, closedWindow))
+            {
+                _onboardingWindow = null;
+            }
         }
     }
 
@@ -153,6 +198,7 @@ public sealed partial class App : Application
         services.AddWinRackCoreScoop();
         services.AddWinRackCoreLauncher();
         services.AddWinRackCoreVfox();
+        services.AddWinRackCoreOrchestration();
         services.AddLogging(builder => builder.AddWinRackFileLogging(ProcessRole.Gui));
 
         services.TryAddSingleton<UiDispatcherService>();
@@ -182,6 +228,7 @@ public sealed partial class App : Application
 
         services.AddWinRackPresentation();
         services.TryAddSingleton<MainWindow>();
+        services.TryAddTransient<OnboardingWindow>();
     }
 
     private void OnMainWindowClosed(object sender, WindowEventArgs args)
@@ -197,6 +244,12 @@ public sealed partial class App : Application
         }
 
         _disposed = true;
+        if (_onboardingWindow is { } onboarding)
+        {
+            onboarding.Closed -= OnOnboardingWindowClosed;
+            _onboardingWindow = null;
+            onboarding.Close();
+        }
         UnhandledException -= OnXamlUnhandledException;
         AppDomain.CurrentDomain.UnhandledException -= OnDomainUnhandledException;
         TaskScheduler.UnobservedTaskException -= OnUnobservedTaskException;

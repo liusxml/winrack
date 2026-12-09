@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+  x:Class="ChonkyBird.WinRack.App.Views.Pages.AiCliPage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:aicli="using:ChonkyBird.WinRack.Presentation.ViewModels.AiCli"
+  xmlns:diagnostics="using:ChonkyBird.WinRack.Core.Foundation.Diagnostics"
+  xmlns:pages="using:ChonkyBird.WinRack.App.Views.Pages"
+  xmlns:views="using:ChonkyBird.WinRack.App.Views"
+  Background="Transparent">
+  <ScrollViewer Padding="24,16,24,24" Background="Transparent" VerticalScrollBarVisibility="Auto">
+    <StackPanel MaxWidth="1040" HorizontalAlignment="Left" Spacing="14">
+      <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock
+          x:Uid="AiCliPageTitle"
+          Grid.Column="0"
+          Style="{ThemeResource TitleTextBlockStyle}"
+          VerticalAlignment="Center" />
+        <Button
+          x:Uid="AiCliRefreshButton"
+          Grid.Column="1"
+          Command="{x:Bind ViewModel.LoadCommand}"
+          VerticalAlignment="Center" />
+      </Grid>
+
+      <ProgressBar
+        IsIndeterminate="True"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsBusy), Mode=OneWay}" />
+
+      <InfoBar
+        IsClosable="False"
+        IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.StatusMessage), Mode=OneWay}"
+        Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+        Severity="Success" />
+
+      <InfoBar
+        IsClosable="False"
+        IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
+        Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
+        Severity="Error" />
+
+      <!-- 1. Synchronous CLI Readiness -->
+      <Border
+        Padding="14"
+        Background="{ThemeResource WinRackCardBackgroundBrush}"
+        BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="6">
+        <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <FontIcon
+            Grid.Column="0"
+            FontFamily="{ThemeResource SymbolThemeFontFamily}"
+            FontSize="20"
+            Glyph="{x:Bind views:ViewBindHelpers.CliStatusGlyph(ViewModel.IsCliReady), Mode=OneWay}"
+            VerticalAlignment="Top" />
+          <StackPanel Grid.Column="1" Spacing="4">
+            <TextBlock x:Uid="AiCliReadinessHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+            <TextBlock
+              Text="{x:Bind ViewModel.CliStatusSummary, Mode=OneWay}"
+              TextWrapping="WrapWholeWords" />
+            <TextBlock
+              FontFamily="Cascadia Mono, Consolas, monospace"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+              IsTextSelectionEnabled="True"
+              Style="{ThemeResource CaptionTextBlockStyle}"
+              Text="{x:Bind ViewModel.CliExecutablePath, Mode=OneWay}"
+              TextWrapping="WrapWholeWords"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.CliExecutablePath), Mode=OneWay}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- 2. SKILL.md Reference & Export -->
+      <Border
+        Padding="14"
+        Background="{ThemeResource WinRackCardBackgroundBrush}"
+        BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="6">
+        <StackPanel Spacing="10">
+          <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Spacing="2">
+              <TextBlock x:Uid="AiCliSkillHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.SkillSourceSummary, Mode=OneWay}"
+                TextWrapping="WrapWholeWords" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button
+                x:Uid="AiCliCopySkillButton"
+                Command="{x:Bind ViewModel.CopySkillCommand}"
+                Style="{ThemeResource AccentButtonStyle}" />
+              <Button
+                x:Uid="AiCliExportSkillButton"
+                Command="{x:Bind ViewModel.ExportSkillCommand}" />
+            </StackPanel>
+          </Grid>
+
+          <Expander
+            x:Uid="AiCliSkillPreviewExpander"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Stretch">
+            <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+              <TextBlock
+                FontFamily="Cascadia Mono, Consolas, monospace"
+                FontSize="12"
+                IsTextSelectionEnabled="True"
+                Text="{x:Bind ViewModel.SkillPreviewText, Mode=OneWay}"
+                TextWrapping="WrapWholeWords" />
+            </ScrollViewer>
+          </Expander>
+        </StackPanel>
+      </Border>
+
+      <!-- 3. Headless Security Policy Guardrails (L0-L3) -->
+      <TextBlock x:Uid="AiCliPolicyHeading" Margin="0,6,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" />
+      <ItemsRepeater ItemsSource="{x:Bind ViewModel.PolicyTiers}">
+        <ItemsRepeater.Layout>
+          <StackLayout Spacing="8" />
+        </ItemsRepeater.Layout>
+        <ItemsRepeater.ItemTemplate>
+          <DataTemplate x:DataType="aicli:HeadlessPolicyTierItem">
+            <Border
+              Padding="12"
+              Background="{ThemeResource WinRackCardBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="6">
+              <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border
+                  Grid.Column="0"
+                  MinWidth="42"
+                  Padding="8,4"
+                  Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                  CornerRadius="4"
+                  VerticalAlignment="Top">
+                  <TextBlock
+                    HorizontalAlignment="Center"
+                    Style="{ThemeResource BodyStrongTextBlockStyle}"
+                    Text="{x:Bind TierCode}" />
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="4">
+                  <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind Title}" />
+                  <TextBlock Text="{x:Bind Description}" TextWrapping="WrapWholeWords" />
+                  <TextBlock
+                    FontFamily="Cascadia Mono, Consolas, monospace"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind Examples}"
+                    TextWrapping="WrapWholeWords" />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsRepeater.ItemTemplate>
+      </ItemsRepeater>
+
+      <!-- 4. Cross-Role Audit Trail -->
+      <Grid Margin="0,6,0,0" ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock
+          x:Uid="AiCliAuditHeading"
+          Grid.Column="0"
+          Style="{ThemeResource SubtitleTextBlockStyle}"
+          VerticalAlignment="Center" />
+        <Button
+          x:Uid="AiCliOpenAuditFolderButton"
+          Grid.Column="1"
+          Command="{x:Bind ViewModel.OpenAuditFolderCommand}" />
+      </Grid>
+
+      <Grid ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBox
+          x:Name="AuditSearchBox"
+          x:Uid="AiCliAuditSearchBox"
+          Grid.Column="0"
+          Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <ComboBox
+          x:Name="RoleFilterComboBox"
+          x:Uid="AiCliAuditRoleFilterCombo"
+          Grid.Column="1"
+          MinWidth="170"
+          ItemsSource="{x:Bind RoleFilterOptions}"
+          SelectionChanged="OnRoleFilterSelectionChanged">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="pages:AuditRoleFilterOption">
+              <TextBlock Text="{x:Bind Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <Button
+          x:Uid="AiCliClearFiltersButton"
+          Grid.Column="2"
+          Command="{x:Bind ViewModel.ClearFiltersCommand}"
+          VerticalAlignment="Center" />
+      </Grid>
+
+      <TextBlock
+        x:Uid="AiCliAuditEmptyState"
+        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+        TextWrapping="WrapWholeWords"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenZero(ViewModel.FilteredAuditCount), Mode=OneWay}" />
+
+      <ItemsRepeater ItemsSource="{x:Bind ViewModel.FilteredAuditEntries, Mode=OneWay}">
+        <ItemsRepeater.Layout>
+          <StackLayout Spacing="8" />
+        </ItemsRepeater.Layout>
+        <ItemsRepeater.ItemTemplate>
+          <DataTemplate x:DataType="diagnostics:AuditLogEntry">
+            <Border
+              Padding="12"
+              Background="{ThemeResource WinRackCardBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="6">
+              <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon
+                  Grid.Column="0"
+                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                  FontSize="16"
+                  Glyph="{x:Bind views:ViewBindHelpers.AuditOutcomeGlyph(Outcome)}"
+                  VerticalAlignment="Top" />
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind Operation}" />
+                    <TextBlock
+                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                      Text="{x:Bind Target}" />
+                  </StackPanel>
+                  <TextBlock
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind views:ViewBindHelpers.FormatAuditEntryMeta(TimestampUtc, Role, Outcome, ErrorCode)}" />
+                  <TextBlock
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind Detail}"
+                    TextWrapping="WrapWholeWords"
+                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Detail)}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsRepeater.ItemTemplate>
+      </ItemsRepeater>
+    </StackPanel>
+  </ScrollViewer>
+</Page>

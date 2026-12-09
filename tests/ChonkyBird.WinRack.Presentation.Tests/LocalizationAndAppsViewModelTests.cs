@@ -301,13 +301,20 @@ public sealed class LocalizationAndAppsViewModelTests
         Assert.Null(shell.StatusBannerMessage);
 
         shell.NavigateToCommand.Execute(AppPageKey.Sdks);
-        Assert.Equal(AppPageKey.Placeholder, navigation.CurrentPage);
-        var sdksReq = Assert.IsType<PlaceholderNavigationRequest>(navigation.CurrentParameter);
-        Assert.Equal("Sdks", sdksReq.FeatureDomainKey);
-        Assert.Equal("Phase 3", sdksReq.TargetPhaseLabel);
+        Assert.Equal(AppPageKey.Sdks, navigation.CurrentPage);
+        Assert.Null(navigation.CurrentParameter);
         Assert.Equal(AppPageKey.Sdks, shell.SelectedPage);
 
-        var placeholderVm = new PlaceholderPageViewModel(sdksReq.FeatureDomainKey, sdksReq.TargetPhaseLabel, localization);
+        shell.NavigateToCommand.Execute(AppPageKey.AiCli);
+        Assert.Equal(AppPageKey.AiCli, navigation.CurrentPage);
+        Assert.Null(navigation.CurrentParameter);
+        Assert.Equal(AppPageKey.AiCli, shell.SelectedPage);
+
+        var placeholderRequest = new PlaceholderNavigationRequest("Sdks", "Phase 3");
+        Assert.True(navigation.NavigateTo(AppPageKey.Placeholder, placeholderRequest));
+        Assert.Equal(AppPageKey.Sdks, shell.SelectedPage);
+
+        var placeholderVm = new PlaceholderPageViewModel(placeholderRequest.FeatureDomainKey, placeholderRequest.TargetPhaseLabel, localization);
         Assert.Equal("SDK Manager", placeholderVm.Title);
         Assert.Equal("Target: Phase 3", placeholderVm.BadgeText);
         Assert.Contains("Phase 3", placeholderVm.Description, StringComparison.Ordinal);

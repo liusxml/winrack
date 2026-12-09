@@ -19,6 +19,11 @@ public sealed class ThemeService : IDisposable
     private bool _disposed;
 
     /// <summary>
+    /// Gets the currently configured <see cref="WinRackTheme"/> preference.
+    /// </summary>
+    public WinRackTheme ActiveTheme => _activeTheme;
+
+    /// <summary>
     /// Attaches the host window and configures system backdrop support.
     /// </summary>
     /// <param name="window">Desktop shell window.</param>
@@ -36,7 +41,25 @@ public sealed class ThemeService : IDisposable
         }
 
         ApplySystemBackdrop(window);
-        UpdateTitleBarCaptionColors();
+        UpdateTitleBarCaptionColors(_window, _rootElement, _activeTheme);
+    }
+
+    /// <summary>
+    /// Applies backdrop, active <see cref="WinRackTheme"/>, and transparent caption bar styling to a secondary window.
+    /// </summary>
+    /// <param name="window">Secondary desktop window such as the onboarding wizard.</param>
+    public void ConfigureSecondaryWindow(Window window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+
+        ApplySystemBackdrop(window);
+        var root = window.Content as FrameworkElement;
+        if (root is not null)
+        {
+            root.RequestedTheme = ToElementTheme(_activeTheme);
+        }
+
+        UpdateTitleBarCaptionColors(window, root, _activeTheme);
     }
 
     /// <summary>
@@ -59,15 +82,10 @@ public sealed class ThemeService : IDisposable
 
         if (_rootElement is not null)
         {
-            _rootElement.RequestedTheme = theme switch
-            {
-                WinRackTheme.Light => ElementTheme.Light,
-                WinRackTheme.Dark => ElementTheme.Dark,
-                _ => ElementTheme.Default,
-            };
+            _rootElement.RequestedTheme = ToElementTheme(theme);
         }
 
-        UpdateTitleBarCaptionColors();
+        UpdateTitleBarCaptionColors(_window, _rootElement, _activeTheme);
     }
 
     /// <inheritdoc />
@@ -101,24 +119,34 @@ public sealed class ThemeService : IDisposable
     }
 
     private void OnRootActualThemeChanged(FrameworkElement sender, object args)
-        => UpdateTitleBarCaptionColors();
+        => UpdateTitleBarCaptionColors(_window, _rootElement, _activeTheme);
 
-    private void UpdateTitleBarCaptionColors()
+    private static ElementTheme ToElementTheme(WinRackTheme theme) => theme switch
     {
-        if (_window is null || !AppWindowTitleBar.IsCustomizationSupported())
+        WinRackTheme.Light => ElementTheme.Light,
+        WinRackTheme.Dark => ElementTheme.Dark,
+        _ => ElementTheme.Default,
+    };
+
+    private static void UpdateTitleBarCaptionColors(
+        Window? window,
+        FrameworkElement? rootElement,
+        WinRackTheme activeTheme)
+    {
+        if (window is null || !AppWindowTitleBar.IsCustomizationSupported())
         {
             return;
         }
 
-        var titleBar = _window.AppWindow.TitleBar;
+        var titleBar = window.AppWindow.TitleBar;
         titleBar.ButtonBackgroundColor = Colors.Transparent;
         titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
 
-        var effectiveTheme = _activeTheme switch
+        var effectiveTheme = activeTheme switch
         {
             WinRackTheme.Light => ElementTheme.Light,
             WinRackTheme.Dark => ElementTheme.Dark,
-            _ => _rootElement?.ActualTheme ?? ElementTheme.Default,
+            _ => rootElement?.ActualTheme ?? ElementTheme.Default,
         };
 
         titleBar.ButtonForegroundColor = effectiveTheme switch
