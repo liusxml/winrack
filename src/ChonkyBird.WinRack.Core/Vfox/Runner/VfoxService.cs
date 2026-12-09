@@ -1288,10 +1288,20 @@ public sealed partial class VfoxService : IVfoxService
             }
 
             // Upstream `vfox link --detect` prints `  <sdk>@<version>  <path>  (<note>)`.
-            var candidatePath = TrailingNoteRegex().Replace(pathMatch.Value, string.Empty).Trim();
-            if (!LocalPathGuard.TryNormalizeLocalPath(candidatePath, out var normalizedPath))
+            var rawMatchedPath = pathMatch.Value.Trim();
+            string normalizedPath;
+            if (LocalPathGuard.TryNormalizeLocalPath(rawMatchedPath, out var directPath) &&
+                Directory.Exists(directPath))
             {
-                continue;
+                normalizedPath = directPath;
+            }
+            else
+            {
+                var strippedPath = TrailingNoteRegex().Replace(rawMatchedPath, string.Empty).Trim();
+                if (!LocalPathGuard.TryNormalizeLocalPath(strippedPath, out normalizedPath))
+                {
+                    continue;
+                }
             }
 
             var prefix = cleaned[..pathMatch.Index].Trim();
@@ -1507,10 +1517,38 @@ public sealed partial class VfoxService : IVfoxService
         }
 
         var afterBracket = trimmed.AsSpan(1).TrimStart();
-        return afterBracket.IsEmpty ||
-               afterBracket[0] is '{' or ']' or '"' or '[' ||
-               afterBracket.StartsWith("null", StringComparison.Ordinal);
+        if (afterBracket.IsEmpty ||
+            afterBracket[0] is '{' or ']' or '"' or '[' ||
+            IsJsonKeywordToken(afterBracket, "null") ||
+            IsJsonKeywordToken(afterBracket, "true") ||
+            IsJsonKeywordToken(afterBracket, "false"))
+        {
+            return true;
+        }
+
+        if (afterBracket[0] is '-' || char.IsAsciiDigit(afterBracket[0]))
+        {
+            try
+            {
+                using (JsonDocument.Parse(trimmed))
+                {
+                    return true;
+                }
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+
+        return false;
     }
+
+    private static bool IsJsonKeywordToken(ReadOnlySpan<char> span, string keyword)
+        => span.StartsWith(keyword, StringComparison.Ordinal) &&
+           (span.Length == keyword.Length ||
+            span[keyword.Length] is ',' or ']' ||
+            char.IsWhiteSpace(span[keyword.Length]));
 
     private static VfoxDoctorSeverity ClassifyDoctorSeverity(string text, string? explicitSeverity)
     {

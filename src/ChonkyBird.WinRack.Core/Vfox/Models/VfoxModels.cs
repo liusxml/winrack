@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
+using ChonkyBird.WinRack.Core.Foundation.Errors;
 
 namespace ChonkyBird.WinRack.Core.Vfox.Models;
 
@@ -509,10 +510,6 @@ public enum VfoxLegacyVersionStrategy
 /// <param name="LegacyVersionFileStrategy">Configured <c>legacyVersionFile.strategy</c>.</param>
 /// <param name="RegistryAddress">Configured plugin registry mirror address (<c>registry.address</c>).</param>
 /// <param name="DiagnosticsIgnore">Ignored diagnostic codes listed under <c>diagnostics.ignore</c>.</param>
-/// <param name="PendingSnapshotId">
-/// Retained pre-change snapshot identifier if the configuration change succeeded on disk but post-change
-/// journal finalization failed.
-/// </param>
 public sealed record VfoxConfigDocument(
     string? ConfigFilePath,
     bool ConfigFileExists,
@@ -524,8 +521,7 @@ public sealed record VfoxConfigDocument(
     bool LegacyVersionFileEnable,
     VfoxLegacyVersionStrategy LegacyVersionFileStrategy,
     string? RegistryAddress,
-    IReadOnlyList<string> DiagnosticsIgnore,
-    string? PendingSnapshotId = null)
+    IReadOnlyList<string> DiagnosticsIgnore)
 {
     /// <summary>
     /// Gets the proxy URL sanitized with <see cref="SensitiveDataRedactor.Redact(string?)"/> for safe display/logging.
@@ -552,6 +548,32 @@ public sealed record VfoxConfigDocument(
             LegacyVersionFileStrategy: VfoxLegacyVersionStrategy.LatestInstalled,
             RegistryAddress: null,
             DiagnosticsIgnore: []);
+}
+
+/// <summary>
+/// Captures the commit outcome, snapshot finalization state, and refreshed configuration after a <c>config.yaml</c> write.
+/// </summary>
+/// <param name="Document">Refreshed configuration snapshot when post-commit reload succeeded; otherwise <see langword="null"/>.</param>
+/// <param name="SnapshotFinalized">
+/// <see langword="true"/> when any rollback snapshot succeeded or was not requested;
+/// <see langword="false"/> when the configuration change committed on disk but post-change journal finalization failed.
+/// </param>
+/// <param name="PendingSnapshotId">
+/// Retained pre-change snapshot identifier when <paramref name="SnapshotFinalized"/> is <see langword="false"/>.
+/// </param>
+/// <param name="ReloadFailure">
+/// Structured failure encountered while reloading the merged configuration after a committed disk mutation.
+/// </param>
+public sealed record VfoxConfigMutationResult(
+    VfoxConfigDocument? Document,
+    bool SnapshotFinalized = true,
+    string? PendingSnapshotId = null,
+    WinRackFailure? ReloadFailure = null)
+{
+    /// <summary>
+    /// Gets a value indicating whether the configuration mutation committed to disk.
+    /// </summary>
+    public bool Committed { get; } = true;
 }
 
 /// <summary>

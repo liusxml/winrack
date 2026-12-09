@@ -261,6 +261,15 @@ public sealed class VfoxServiceAndConfigTests
         Assert.False(postFailCmd.SnapshotFinalized);
         Assert.Equal("snap-pending-1", postFailCmd.PendingSnapshotId);
 
+        // Throwing journal finalization after exit 0 must still return a committed result with SnapshotFinalized = false.
+        var postWriteThrow = await harness.CommandRunner.RunWriteAsync(
+            "vfox.test.postthrow",
+            ["use", "-g", "nodejs@20.11.0"],
+            afterWriteSuccessUnderLock: static (_, _) => throw new IOException("Simulated post-write journal I/O error."),
+            cancellationToken: ct);
+        Assert.True(postWriteThrow.TryGetSuccess(out var postThrowCmd));
+        Assert.False(postThrowCmd.SnapshotFinalized);
+
         // Post-lock exception must not mask completed mutation or abort audit logging.
         var throwingBroadcastRes = await harness.CommandRunner.RunWriteAsync(
             "vfox.test.throwpost",
@@ -415,9 +424,11 @@ public sealed class VfoxServiceAndConfigTests
             "nodejs@lts -> nodejs@20.11.0\n" +
             "nodejs@work -> nodejs@18.20.4\n");
         var linkWithParensDir = Path.Combine(sandbox.RootDirectory, "SDKs", "JDK (x64)");
+        var linkWithTwoSpaceParensDir = Path.Combine(sandbox.RootDirectory, "SDKs", "JDK  (x64)");
         Directory.CreateDirectory(linkWithParensDir);
+        Directory.CreateDirectory(linkWithTwoSpaceParensDir);
         WriteFixture(harness.FixturesDir, "linkdetect.txt",
-            $"Found:\n  nodejs@20.10.0  {externalNodeDir}  (preinstalled)\n  java@21.0.2  {linkWithParensDir}\nUse the -y flag to link what was found in non-interactive environments\n");
+            $"Found:\n  nodejs@20.10.0  {externalNodeDir}  (preinstalled)\n  java@21.0.2  {linkWithParensDir}\n  rust@1.80.0  {linkWithTwoSpaceParensDir}\nUse the -y flag to link what was found in non-interactive environments\n");
         WriteFixture(
             harness.FixturesDir,
             "doctor.txt",
@@ -571,15 +582,17 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True((await service.RemovePluginAsync("nodejs", cancellationToken: ct)).IsSuccess);
         Assert.True((await service.AdoptDoctorReceiptsAsync(cancellationToken: ct)).IsSuccess);
 
-        // Scoped `vfox link --detect <sdk>` handles exit code 1 discovery and preserves trailing parentheses on directory names like `JDK (x64)`.
+        // Scoped `vfox link --detect <sdk>` handles exit code 1 discovery and preserves trailing parentheses on existing directory names including double spaces (`JDK  (x64)`).
         var detected = await service.DetectExternalSdksAsync("nodejs", ct);
         Assert.True(detected.TryGetSuccess(out var linkCandidates));
-        Assert.Equal(2, linkCandidates.Count);
+        Assert.Equal(3, linkCandidates.Count);
         var firstCandidate = Assert.Single(linkCandidates, static c => c.SdkName == "nodejs");
         Assert.Equal("20.10.0", firstCandidate.DetectedVersion);
         Assert.Equal(externalNodeDir, firstCandidate.DirectoryPath);
         var parensCandidate = Assert.Single(linkCandidates, static c => c.SdkName == "java");
         Assert.Equal(linkWithParensDir, parensCandidate.DirectoryPath);
+        var twoSpaceParensCandidate = Assert.Single(linkCandidates, static c => c.SdkName == "rust");
+        Assert.Equal(linkWithTwoSpaceParensDir, twoSpaceParensCandidate.DirectoryPath);
 
         Assert.True((await service.LinkExternalSdkAsync("nodejs", "20.10.0-custom", externalNodeDir, cancellationToken: ct)).IsSuccess);
         Assert.True((await service.LinkExternalSdkAsync("nodejs", "bad@ver", externalNodeDir, cancellationToken: ct)).IsFailure);
@@ -604,14 +617,15 @@ public sealed class VfoxServiceAndConfigTests
         Assert.Equal(WinRackErrorCode.GeneralError, updateFailure.Code);
         Assert.Contains("broken", updateFailure.Detail, StringComparison.Ordinal);
 
-        // Text fallback doctor when exit code 0 prints plain diagnostics.
+        // Text fallback doctor when exit code 0 prints plain diagnostics (including numbered `[1]` bullets).
         WriteDispatchVfoxCmd(harness.VfoxExePath, harness.FixturesDir, harness.ArgsLogPath, linkDetectExitCode: 0, doctorExitCode: 0);
         WriteFixture(
             harness.FixturesDir,
             "doctor.txt",
             "[WARN] sdk.drift detected in flutter; run vfox install --reinstall\n" +
             "[ERROR] shadowed binary on PATH\n" +
-            "[OK] registry reachable\n");
+            "[OK] registry reachable\n" +
+            "[1] PATH check passed\n");
         var textDoctor = await service.RunDoctorAsync(ct);
         Assert.True(textDoctor.TryGetSuccess(out var textReport));
         Assert.False(textReport.ParsedFromJson);
@@ -619,6 +633,16 @@ public sealed class VfoxServiceAndConfigTests
         Assert.Contains(textReport.Issues, static i => i.IsSdkDrift && i.Severity == VfoxDoctorSeverity.Warning);
         Assert.Contains(textReport.Issues, static i => i.Severity == VfoxDoctorSeverity.Error);
         Assert.Contains(textReport.Issues, static i => i.Severity == VfoxDoctorSeverity.Ok);
+        Assert.Contains(textReport.Issues, static i => i.Message.StartsWith("[1]", StringComparison.Ordinal));
+
+        // JSON arrays with invalid finding primitives ([0], [true], [false], [null]) must fail with ConfigCorrupted rather than falling back to healthy text.
+        foreach (var invalidArrayPayload in (string[])["[0]", "[true]", "[false]", "[null]"])
+        {
+            WriteFixture(harness.FixturesDir, "doctor.txt", invalidArrayPayload);
+            var invalidArrayRes = await service.RunDoctorAsync(ct);
+            Assert.True(invalidArrayRes.TryGetFailure(out var invalidArrayFailure));
+            Assert.Equal(WinRackErrorCode.ConfigCorrupted, invalidArrayFailure.Code);
+        }
 
         // Array-root JSON doctor output & validation failure branches across IVfoxService.
         WriteFixture(
@@ -753,8 +777,11 @@ public sealed class VfoxServiceAndConfigTests
         }
 
         var defaultDisabledProxy = await harness.ConfigStore.SetValueAsync("proxy.url", "http://alice:OnlySecret@127.0.0.1:7891", ct);
-        Assert.True(defaultDisabledProxy.TryGetSuccess(out var defaultDisabledDoc));
-        Assert.False(defaultDisabledDoc.ProxyEnable);
+        Assert.True(defaultDisabledProxy.TryGetSuccess(out var defaultDisabledMutation));
+        Assert.True(defaultDisabledMutation.Committed);
+        Assert.True(defaultDisabledMutation.SnapshotFinalized);
+        Assert.NotNull(defaultDisabledMutation.Document);
+        Assert.False(defaultDisabledMutation.Document.ProxyEnable);
 
         if (savedShared is not null)
         {
@@ -785,7 +812,11 @@ public sealed class VfoxServiceAndConfigTests
         // Credential-bearing proxy via SetValueAsync bypasses vfox CLI, strips folded scalar continuation, preserves enable & quoted section!
         const string secretProxy = "http://alice:S3cr3tPass@127.0.0.1:7890";
         var syncRes = await harness.ConfigStore.SetValueAsync("proxy.url", secretProxy, ct);
-        Assert.True(syncRes.TryGetSuccess(out var syncedDoc));
+        Assert.True(syncRes.TryGetSuccess(out var syncMutation));
+        Assert.True(syncMutation.Committed);
+        Assert.True(syncMutation.SnapshotFinalized);
+        var syncedDoc = syncMutation.Document!;
+        Assert.NotNull(syncedDoc);
         Assert.True(syncedDoc.ProxyEnable);
         Assert.Equal(secretProxy, syncedDoc.ProxyUrl);
         Assert.NotNull(syncedDoc.RedactedProxyUrl);
@@ -1193,6 +1224,168 @@ public sealed class VfoxServiceAndConfigTests
             Path.Combine(fixturesDir, name),
             content.Replace("\r\n", "\n", StringComparison.Ordinal),
             new UTF8Encoding(false));
+
+    [Fact]
+    public async Task VfoxConfigStoreHandlesMutationOutcomesSizeCapQuotedScalarsAndDirectProxyRollback()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var ct = TestContext.Current.CancellationToken;
+        var harness = CreateHarness(sandbox);
+        WriteDispatchVfoxCmd(harness.VfoxExePath, harness.FixturesDir, harness.ArgsLogPath);
+        var utf8NoBom = new UTF8Encoding(false);
+
+        // 1. Direct proxy write pre-binds PostChangeHash so normal non-force rollback restores cleanly and rejects external edits.
+        const string originalYaml = "path:\n  mode: baseline\n";
+        await File.WriteAllTextAsync(harness.UserConfigFilePath, originalYaml, utf8NoBom, ct);
+        var directProxyRes = await harness.ConfigStore.SyncProxyAsync(true, "http://bob:Secret1@127.0.0.1:9000", ct);
+        Assert.True(directProxyRes.TryGetSuccess(out var directMutation));
+        Assert.True(directMutation.Committed);
+        Assert.True(directMutation.SnapshotFinalized);
+        Assert.NotNull(directMutation.Document);
+        Assert.Null(directMutation.ReloadFailure);
+
+        var snapshotsAfterDirect = await harness.ChangeJournal.ListSnapshotsAsync(ct);
+        Assert.True(snapshotsAfterDirect.TryGetSuccess(out var directSnapList));
+        var directSnap = directSnapList[0];
+        Assert.False(string.IsNullOrEmpty(directSnap.Entries[0].PostChangeHash));
+        Assert.True((await harness.ChangeJournal.RollbackAsync(directSnap.SnapshotId, forceOnConflict: false, ct)).IsSuccess);
+        Assert.Equal(originalYaml, await File.ReadAllTextAsync(harness.UserConfigFilePath, ct));
+
+        var reappliedRes = await harness.ConfigStore.SyncProxyAsync(true, "http://bob:Secret2@127.0.0.1:9001", ct);
+        Assert.True(reappliedRes.IsSuccess);
+        var latestSnapId = (await harness.ChangeJournal.ListSnapshotsAsync(ct)).TryGetSuccess(out var snapsAfterReapply) ? snapsAfterReapply[0].SnapshotId : string.Empty;
+        await File.WriteAllTextAsync(harness.UserConfigFilePath, "path:\n  mode: legacy\n", utf8NoBom, ct);
+        var conflictRollback = await harness.ChangeJournal.RollbackAsync(latestSnapId, forceOnConflict: false, ct);
+        Assert.True(conflictRollback.TryGetFailure(out var conflictFailure));
+        Assert.Equal(WinRackErrorCode.SnapshotConflict, conflictFailure.Code);
+
+        // 2. Output size guard rejects output > 1 MiB before snapshot/write while allowing exact 1 MiB boundary output.
+        const int maxBytes = 1024 * 1024;
+        await File.WriteAllTextAsync(harness.UserConfigFilePath, "# " + new string('a', maxBytes - 12) + "\n", utf8NoBom, ct);
+        var snapCountBeforeCap = (await harness.ChangeJournal.ListSnapshotsAsync(ct)).TryGetSuccess(out var beforeCapList) ? beforeCapList.Count : 0;
+        var capFailRes = await harness.ConfigStore.SyncProxyAsync(true, "http://127.0.0.1:8080", ct);
+        Assert.True(capFailRes.TryGetFailure(out var capFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, capFailure.Code);
+        var snapCountAfterCap = (await harness.ChangeJournal.ListSnapshotsAsync(ct)).TryGetSuccess(out var afterCapList) ? afterCapList.Count : 0;
+        Assert.Equal(snapCountBeforeCap, snapCountAfterCap);
+
+        const string boundaryProxyTail = "proxy:\n  enable: true\n  url: \"http://127.0.0.1:8080\"\n";
+        var prefixPad = "# " + new string('b', maxBytes - Encoding.UTF8.GetByteCount(boundaryProxyTail) - 3) + "\n";
+        var exactCapYaml = prefixPad + boundaryProxyTail;
+        Assert.Equal(maxBytes, Encoding.UTF8.GetByteCount(exactCapYaml));
+        await File.WriteAllTextAsync(harness.UserConfigFilePath, exactCapYaml, utf8NoBom, ct);
+        var exactCapRes = await harness.ConfigStore.SyncProxyAsync(true, "http://127.0.0.1:8080", ct);
+        Assert.True(exactCapRes.TryGetSuccess(out var exactCapMutation));
+        Assert.True(exactCapMutation.Committed);
+
+        // 3. Multi-line double-quoted, single-quoted, and backslash-escaped inline comment preservation.
+        const string doubleQuotedYaml =
+            "proxy:\n" +
+            "  enable: true\n" +
+            "  url: \"http://old.example/path\\\n" +
+            "    #frag\\\n" +
+            "    ment\"\n" +
+            "    # keep deeper double-quoted trailing comment\n";
+        await File.WriteAllTextAsync(harness.UserConfigFilePath, doubleQuotedYaml, utf8NoBom, ct);
+        var dqRes = await harness.ConfigStore.SetValueAsync("proxy.url", "http://alice:DqPass1@127.0.0.1:7001", ct);
+        Assert.True(dqRes.TryGetSuccess(out var dqMutation));
+        Assert.Equal("http://alice:DqPass1@127.0.0.1:7001", dqMutation.Document!.ProxyUrl);
+        var dqAfter = await File.ReadAllTextAsync(harness.UserConfigFilePath, ct);
+        Assert.Contains("# keep deeper double-quoted trailing comment", dqAfter, StringComparison.Ordinal);
+        Assert.DoesNotContain("#frag", dqAfter, StringComparison.Ordinal);
+        Assert.DoesNotContain("ment\"", dqAfter, StringComparison.Ordinal);
+
+        const string singleQuotedYaml =
+            "proxy:\n" +
+            "  enable: false\n" +
+            "  url: 'http://old.example/''single''\n" +
+            "    #single-frag\n" +
+            "    end'\n" +
+            "    # keep deeper single-quoted trailing comment\n" +
+            "path:\n" +
+            "  mode: baseline # path note\n";
+        await File.WriteAllTextAsync(harness.UserConfigFilePath, singleQuotedYaml, utf8NoBom, ct);
+        var sqRes = await harness.ConfigStore.SetValueAsync("proxy.url", "http://alice:SqPass1@127.0.0.1:7002", ct);
+        Assert.True(sqRes.TryGetSuccess(out var sqMutation));
+        Assert.Equal("http://alice:SqPass1@127.0.0.1:7002", sqMutation.Document!.ProxyUrl);
+        var sqAfter = await File.ReadAllTextAsync(harness.UserConfigFilePath, ct);
+        Assert.Contains("# keep deeper single-quoted trailing comment", sqAfter, StringComparison.Ordinal);
+        Assert.DoesNotContain("#single-frag", sqAfter, StringComparison.Ordinal);
+        Assert.DoesNotContain("end'", sqAfter, StringComparison.Ordinal);
+
+        const string escapedBackslashYaml =
+            "proxy:\n" +
+            "  enable: true\n" +
+            "  url: \"http://escaped.example\\\\\" # keep escaped inline comment\n";
+        await File.WriteAllTextAsync(harness.UserConfigFilePath, escapedBackslashYaml, utf8NoBom, ct);
+        var ebRes = await harness.ConfigStore.SetValueAsync("proxy.url", "http://alice:EbPass1@127.0.0.1:7003", ct);
+        Assert.True(ebRes.IsSuccess);
+        var ebAfter = await File.ReadAllTextAsync(harness.UserConfigFilePath, ct);
+        Assert.Contains("# keep escaped inline comment", ebAfter, StringComparison.Ordinal);
+
+        // 4. Post-commit reload failure preserves Committed = true, ReloadFailure, and PendingSnapshotId (when finalization fails).
+        await File.WriteAllTextAsync(harness.UserConfigFilePath, "path:\n  mode: aggressive\n", utf8NoBom, ct);
+        await File.WriteAllTextAsync(harness.SharedConfigFilePath, "path: [\n", utf8NoBom, ct);
+
+        var committedBadReload = await harness.ConfigStore.SyncProxyAsync(true, "http://alice:ReloadFail@127.0.0.1:7004", ct);
+        Assert.True(committedBadReload.TryGetSuccess(out var committedBadMutation));
+        Assert.True(committedBadMutation.Committed);
+        Assert.True(committedBadMutation.SnapshotFinalized);
+        Assert.Null(committedBadMutation.Document);
+        Assert.True(committedBadMutation.ReloadFailure.HasValue);
+        Assert.Equal(WinRackErrorCode.ConfigCorrupted, committedBadMutation.ReloadFailure.Value.Code);
+        Assert.Contains("127.0.0.1:7004", await File.ReadAllTextAsync(harness.UserConfigFilePath, ct), StringComparison.Ordinal);
+
+        var throwJournal = new ThrowingFinalizeChangeJournal(harness.ChangeJournal);
+        var throwStore = new VfoxConfigStore(
+            harness.PathResolver,
+            harness.CommandRunner,
+            harness.LockManager,
+            AtomicFileWriter.Default,
+            harness.SettingsStore,
+            throwJournal,
+            harness.AuditLogWriter,
+            sandbox.TimeProvider);
+        var throwSetRes = await throwStore.SetValueAsync("path.mode", "baseline", ct);
+        Assert.True(throwSetRes.TryGetSuccess(out var throwMutation));
+        Assert.True(throwMutation.Committed);
+        Assert.False(throwMutation.SnapshotFinalized);
+        Assert.False(string.IsNullOrWhiteSpace(throwMutation.PendingSnapshotId));
+        Assert.Null(throwMutation.Document);
+        Assert.True(throwMutation.ReloadFailure.HasValue);
+        Assert.Equal(WinRackErrorCode.ConfigCorrupted, throwMutation.ReloadFailure.Value.Code);
+
+        // Pre-commit validation error still fails cleanly without reporting Committed.
+        Assert.True((await throwStore.SetValueAsync("unknown.key", "val", ct)).IsFailure);
+    }
+
+    private sealed class ThrowingFinalizeChangeJournal(IChangeJournal inner) : IChangeJournal
+    {
+        public ValueTask<WinRackResult<ChangeSnapshot>> RecordSnapshotAsync(
+            ChangeTrigger trigger,
+            string sourceSummary,
+            IReadOnlyList<ChangeSnapshotEntry> entries,
+            string? snapshotId = null,
+            CancellationToken cancellationToken = default)
+            => inner.RecordSnapshotAsync(trigger, sourceSummary, entries, snapshotId, cancellationToken);
+
+        public ValueTask<WinRackResult<ChangeSnapshot>> FinalizePostChangeStateAsync(
+            string snapshotId,
+            CancellationToken cancellationToken = default)
+            => throw new IOException("Simulated journal sharing violation during finalization.");
+
+        public ValueTask<WinRackResult<IReadOnlyList<ChangeSnapshot>>> ListSnapshotsAsync(CancellationToken cancellationToken = default)
+            => inner.ListSnapshotsAsync(cancellationToken);
+
+        public ValueTask<WinRackResult<ChangeSnapshot>> GetSnapshotAsync(string snapshotId, CancellationToken cancellationToken = default)
+            => inner.GetSnapshotAsync(snapshotId, cancellationToken);
+
+        public ValueTask<WinRackResult<IReadOnlyList<RollbackConflict>>> CheckRollbackConflictsAsync(string snapshotId, CancellationToken cancellationToken = default)
+            => inner.CheckRollbackConflictsAsync(snapshotId, cancellationToken);
+
+        public ValueTask<WinRackResult> RollbackAsync(string snapshotId, bool forceOnConflict = false, CancellationToken cancellationToken = default)
+            => inner.RollbackAsync(snapshotId, forceOnConflict, cancellationToken);
+    }
 
     private sealed class StaticFreshEnvProvider(IReadOnlyDictionary<string, string> env) : IFreshEnvironmentProvider
     {

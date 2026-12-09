@@ -397,7 +397,16 @@ public sealed class VfoxCommandRunner
 
         if (afterSuccessAsync is not null)
         {
-            var postResult = await afterSuccessAsync(env, cancellationToken).ConfigureAwait(false);
+            WinRackResult postResult;
+            try
+            {
+                postResult = await afterSuccessAsync(env, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                postResult = WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+            }
+
             if (!postResult.IsSuccess)
             {
                 postResult.TryGetFailure(out var postFailure);
