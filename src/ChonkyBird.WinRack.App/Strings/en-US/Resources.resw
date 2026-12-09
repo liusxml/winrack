@@ -841,7 +841,7 @@
     <value>Plugin name</value>
   </data>
   <data name="SdksCustomPluginUrlBox.PlaceholderText" xml:space="preserve">
-    <value>Optional source URL (https://)</value>
+    <value>Optional .zip/.lua source URL or local path</value>
   </data>
   <data name="SdksDetectExternalButton.Content" xml:space="preserve">
     <value>Detect Local SDKs</value>

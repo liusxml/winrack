@@ -436,7 +436,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     private Task AddPluginAsync(VfoxPluginInfo? plugin, CancellationToken cancellationToken = default)
         => plugin is null
             ? Task.CompletedTask
-            : ExecuteAddPluginAsync(plugin.Name, plugin.SourceUrl, cancellationToken);
+            : ExecuteAddPluginAsync(plugin.Name, sourceUrl: null, cancellationToken);
 
     [RelayCommand]
     private async Task AddCustomPluginAsync(CancellationToken cancellationToken = default)
