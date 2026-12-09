@@ -88,6 +88,27 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
         var readOutcome = await ReadAndValidateCatalogFileAsync(shortcutsPath, cancellationToken).ConfigureAwait(false);
         if (readOutcome.Status == CatalogParseStatus.Valid)
         {
+            if (HasOrphanedStagedFiles())
+            {
+                var recoverLock = await _lockManager.AcquireAsync(
+                    LockDomain.Launcher,
+                    "launcher.shortcut.recover-staged",
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (recoverLock.TryGetSuccess(out var recoverLease))
+                {
+                    await using (recoverLease.ConfigureAwait(false))
+                    {
+                        var reloadOutcome = await ReadAndValidateCatalogFileAsync(shortcutsPath, cancellationToken)
+                            .ConfigureAwait(false);
+                        if (reloadOutcome.Status == CatalogParseStatus.Valid)
+                        {
+                            RecoverOrphanedStagedFilesUnlocked(reloadOutcome.Document!);
+                            return WinRackResult.Ok(new ShortcutCatalogLoadResult(reloadOutcome.Document!));
+                        }
+                    }
+                }
+            }
+
             return WinRackResult.Ok(new ShortcutCatalogLoadResult(readOutcome.Document!));
         }
 
@@ -729,6 +750,7 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
         var readOutcome = await ReadAndValidateCatalogFileAsync(shortcutsPath, cancellationToken).ConfigureAwait(false);
         if (readOutcome.Status == CatalogParseStatus.Valid)
         {
+            RecoverOrphanedStagedFilesUnlocked(readOutcome.Document!);
             return WinRackResult.Ok(readOutcome.Document!);
         }
 
@@ -943,6 +965,106 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
         {
             TryDeleteFileSilent(staged);
         }
+    }
+
+    internal static bool DoesShortcutFileMatchEntry(
+        ShortcutEntry entry,
+        string shortcutFilePath,
+        out string? actualTarget)
+    {
+        actualTarget = null;
+        var readResult = NativeShortcutFileService.ReadShortcut(shortcutFilePath);
+        if (!readResult.TryGetSuccess(out var metadata))
+        {
+            return false;
+        }
+
+        actualTarget = metadata.TargetPath;
+        var expectedTarget = NormalizeComparisonTarget(entry.Kind, entry.TargetPath);
+        var parsedTarget = NormalizeComparisonTarget(metadata.Kind, metadata.TargetPath);
+        var comparison = entry.Kind == ShortcutTargetKind.Url
+            ? StringComparison.Ordinal
+            : StringComparison.OrdinalIgnoreCase;
+
+        return entry.Kind == metadata.Kind && string.Equals(expectedTarget, parsedTarget, comparison);
+    }
+
+    internal void RecoverOrphanedStagedFilesUnlocked(ShortcutsDocument document)
+    {
+        var runDir = _pathProvider.RunDirectory;
+        if (!Directory.Exists(runDir))
+        {
+            return;
+        }
+
+        var referencedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in document.Items)
+        {
+            if (TryGetContainedShortcutFilePath(item.Alias, item.Kind, out var containedPath))
+            {
+                referencedPaths.Add(containedPath);
+            }
+        }
+
+        const string stagedExtension = ".deltmp";
+        const int suffixLength = 1 + 32 + 7; // ".<32hex>.deltmp"
+        foreach (var stagedPath in Directory.EnumerateFiles(runDir, "*.deltmp", SearchOption.TopDirectoryOnly))
+        {
+            var fileName = Path.GetFileName(stagedPath);
+            if (fileName.Length <= suffixLength)
+            {
+                TryDeleteFileSilent(stagedPath);
+                continue;
+            }
+
+            var hexSpan = fileName.AsSpan(fileName.Length - 32 - stagedExtension.Length, 32);
+            var dotBeforeHex = fileName[fileName.Length - suffixLength];
+            if (dotBeforeHex != '.' || !IsLowerHex(hexSpan))
+            {
+                continue;
+            }
+
+            var originalPath = stagedPath[..^suffixLength];
+            if (referencedPaths.Contains(originalPath) && !File.Exists(originalPath))
+            {
+                try
+                {
+                    File.Move(stagedPath, originalPath, overwrite: false);
+                }
+                catch (IOException)
+                {
+                    // Best-effort crash recovery for staged shortcut file.
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // Best-effort crash recovery for staged shortcut file.
+                }
+            }
+            else
+            {
+                TryDeleteFileSilent(stagedPath);
+            }
+        }
+    }
+
+    private bool HasOrphanedStagedFiles()
+    {
+        var runDir = _pathProvider.RunDirectory;
+        return Directory.Exists(runDir) &&
+               Directory.EnumerateFiles(runDir, "*.deltmp", SearchOption.TopDirectoryOnly).Any();
+    }
+
+    private static bool IsLowerHex(ReadOnlySpan<char> span)
+    {
+        foreach (var ch in span)
+        {
+            if (!char.IsAsciiHexDigitLower(ch))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private WinRackResult<ShortcutEntry> PrepareValidatedEntry(
@@ -1210,6 +1332,10 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                 string.IsNullOrWhiteSpace(item.TargetPath) ||
                 !Enum.IsDefined(item.Owner) ||
                 !Enum.IsDefined(item.Kind) ||
+                (item.Owner == ShortcutOwner.ScoopManaged &&
+                 (item.ScoopScope is null ||
+                  !Enum.IsDefined(item.ScoopScope.Value) ||
+                  string.IsNullOrWhiteSpace(item.ScoopAppName))) ||
                 !seenAliasIds.Add(item.AliasId) ||
                 !seenAliases.Add(item.Alias)))
             {

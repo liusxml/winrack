@@ -874,18 +874,64 @@ public sealed class NativeShortcutAndReconcilerTests
             Assert.True(semiReg.TryGetFailure(out var semiFailure));
             Assert.Equal(WinRackErrorCode.ValidationFailed, semiFailure.Code);
 
-            // Two independent DataRoots serialize shared HKCU updates without losing either entry.
-            using var otherSandbox = new IsolatedWinRackSandbox();
-            var otherPaths = otherSandbox.CreatePathProvider(allowCustomHome: true);
-            otherPaths.EnsureDirectoriesExist();
-            var otherLock = new FileCrossProcessLockManager(otherPaths, ProcessRole.Gui, otherSandbox.TimeProvider);
-            var registrarA = new UserPathRegistrar(paths, lockManager, environmentSubKey: freshEnvSubKey, broadcastEnvironmentChange: false);
-            var registrarB = new UserPathRegistrar(otherPaths, otherLock, environmentSubKey: freshEnvSubKey, broadcastEnvironmentChange: false);
-            await Task.WhenAll(
-                registrarA.EnsureRunDirectoryRegisteredAsync(TestContext.Current.CancellationToken).AsTask(),
-                registrarB.EnsureRunDirectoryRegisteredAsync(TestContext.Current.CancellationToken).AsTask());
-            Assert.True((await registrarA.IsRunDirectoryRegisteredAsync(TestContext.Current.CancellationToken)).TryGetSuccess(out var hasA) && hasA);
-            Assert.True((await registrarB.IsRunDirectoryRegisteredAsync(TestContext.Current.CancellationToken)).TryGetSuccess(out var hasB) && hasB);
+            // Four independent DataRoots starting absent from PATH serialize shared HKCU updates concurrently without losing any entry.
+            using (var resetEnvKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(freshEnvSubKey, writable: true))
+            {
+                resetEnvKey.SetValue("Path", @"C:\ExistingOnly", RegistryValueKind.ExpandString);
+            }
+
+            var sandboxes = new[]
+            {
+                new IsolatedWinRackSandbox(),
+                new IsolatedWinRackSandbox(),
+                new IsolatedWinRackSandbox(),
+                new IsolatedWinRackSandbox(),
+            };
+            try
+            {
+                var registrars = new UserPathRegistrar[sandboxes.Length];
+                var expectedDirs = new string[sandboxes.Length];
+                for (var i = 0; i < sandboxes.Length; i++)
+                {
+                    var itemPaths = sandboxes[i].CreatePathProvider(allowCustomHome: true);
+                    itemPaths.EnsureDirectoriesExist();
+                    var itemLock = new FileCrossProcessLockManager(itemPaths, ProcessRole.Gui, sandboxes[i].TimeProvider);
+                    registrars[i] = new UserPathRegistrar(itemPaths, itemLock, environmentSubKey: freshEnvSubKey, broadcastEnvironmentChange: false);
+                    expectedDirs[i] = itemPaths.RunDirectory;
+                }
+
+                var ctSerial = TestContext.Current.CancellationToken;
+                var gateStart = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var pendingTasks = registrars.Select(r => Task.Run(async () =>
+                {
+                    await gateStart.Task.ConfigureAwait(false);
+                    return await r.EnsureRunDirectoryRegisteredAsync(ctSerial).ConfigureAwait(false);
+                }, ctSerial)).ToArray();
+                gateStart.TrySetResult();
+
+                var concurrentResults = await Task.WhenAll(pendingTasks);
+                Assert.All(concurrentResults, static res =>
+                    Assert.True(res.TryGetSuccess(out var delta) && delta.Changed));
+
+                foreach (var r in registrars)
+                {
+                    Assert.True((await r.IsRunDirectoryRegisteredAsync(ctSerial)).TryGetSuccess(out var isReg) && isReg);
+                }
+
+                using var finalEnvKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(freshEnvSubKey, writable: false);
+                var combinedRaw = finalEnvKey!.GetValue("Path", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? string.Empty;
+                foreach (var dir in expectedDirs)
+                {
+                    Assert.Contains(dir, combinedRaw, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            finally
+            {
+                foreach (var sb in sandboxes)
+                {
+                    sb.Dispose();
+                }
+            }
 
             // ClassicContextMenuRegistrar overwrites misplaced MultiSelectModel under command and updates exe path.
             var exeV1 = Path.Combine(sandbox.AppDirectory, "v1.exe");
@@ -1093,17 +1139,38 @@ public sealed class NativeShortcutAndReconcilerTests
             Assert.True(emptyKeyCheck.TryGetSuccess(out var emptyRegistered));
             Assert.False(emptyRegistered);
 
-            // Appending a RunDirectory containing '%' into an existing REG_SZ Path is rejected cleanly.
-            using (var regSzKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(envSubKey, writable: true))
+            // Literal '%' RunDirectory is rejected when appending to REG_EXPAND_SZ, allowed literally on REG_SZ, and creates REG_SZ when absent.
+            using (var expandEnvKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(envSubKey, writable: true))
             {
-                regSzKey.SetValue("Path", @"C:\ExistingOnly", RegistryValueKind.String);
+                expandEnvKey.SetValue("Path", @"C:\ExistingOnly", RegistryValueKind.ExpandString);
             }
 
             var pctHome = Path.Combine(sandbox.RootDirectory, "%PCT%Home", "WinRack");
             var pctPaths = sandbox.CreatePathProvider(allowCustomHome: true, customHome: pctHome);
             var pctUserPath = new UserPathRegistrar(pctPaths, lockManager, environmentSubKey: envSubKey, broadcastEnvironmentChange: false);
-            Assert.True((await pctUserPath.EnsureRunDirectoryRegisteredAsync(ct)).TryGetFailure(out var pctFail));
-            Assert.Equal(WinRackErrorCode.ValidationFailed, pctFail.Code);
+            Assert.True((await pctUserPath.EnsureRunDirectoryRegisteredAsync(ct)).TryGetFailure(out var pctExpandFail));
+            Assert.Equal(WinRackErrorCode.ValidationFailed, pctExpandFail.Code);
+
+            using (var regSzKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(envSubKey, writable: true))
+            {
+                regSzKey.SetValue("Path", @"C:\ExistingOnly", RegistryValueKind.String);
+            }
+
+            Assert.True((await pctUserPath.EnsureRunDirectoryRegisteredAsync(ct)).TryGetSuccess(out var pctSzDelta) && pctSzDelta.Changed);
+            Assert.True((await pctUserPath.IsRunDirectoryRegisteredAsync(ct)).TryGetSuccess(out var pctSzPresent) && pctSzPresent);
+
+            using (var freshClearKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(envSubKey, writable: true))
+            {
+                freshClearKey.DeleteValue("Path", throwOnMissingValue: false);
+            }
+
+            Assert.True((await pctUserPath.EnsureRunDirectoryRegisteredAsync(ct)).TryGetSuccess(out var pctFreshDelta) && pctFreshDelta.Changed);
+            using (var createdPctKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(envSubKey, writable: false))
+            {
+                Assert.Equal(RegistryValueKind.String, createdPctKey!.GetValueKind("Path"));
+            }
+
+            Assert.True((await pctUserPath.IsRunDirectoryRegisteredAsync(ct)).TryGetSuccess(out var pctFreshPresent) && pctFreshPresent);
 
             // IOException during RunDirectory creation triggers audit + GeneralError without writing HKCU.
             using var ioSandbox = new IsolatedWinRackSandbox();
@@ -1334,6 +1401,141 @@ public sealed class NativeShortcutAndReconcilerTests
                 File.SetAttributes(paths.ShortcutsFilePath, FileAttributes.Normal);
             }
         }
+    }
+
+    [Fact]
+    public async Task HardenFixesCoverHkcuLockStoreErrorsNoJunctionManifestVersionsVerbCompensationAndOrphanedDelsafe()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider(allowCustomHome: true);
+        paths.EnsureDirectoriesExist();
+
+        var fileService = new NativeShortcutFileService();
+        var lockManager = new FileCrossProcessLockManager(paths, ProcessRole.Gui, sandbox.TimeProvider);
+        var detector = new AliasCollisionDetector(paths, environmentOverride: static () => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+        var catalog = new ShortcutCatalogService(paths, lockManager, fileService, detector, AtomicFileWriter.Default, timeProvider: sandbox.TimeProvider);
+        var reconciler = new ShortcutReconciler(lockManager, catalog, timeProvider: sandbox.TimeProvider);
+
+        // 1. HkcuRegistryLock returns structured GeneralError (not unhandled exception) when lock root path is inaccessible.
+        var blockedLockRoot = Path.Combine(sandbox.RootDirectory, "blocked-lock-root");
+        await File.WriteAllTextAsync(blockedLockRoot, "not-a-directory", ct);
+        var blockedSingle = await HkcuRegistryLock.TryAcquireAsync("scope-a", TimeSpan.FromMilliseconds(50), ct, blockedLockRoot);
+        Assert.True(blockedSingle.TryGetFailure(out var blockedSingleFail));
+        Assert.Equal(WinRackErrorCode.GeneralError, blockedSingleFail.Code);
+
+        var blockedMany = await HkcuRegistryLock.TryAcquireManyAsync(["scope-a", "scope-b"], TimeSpan.FromMilliseconds(50), ct, blockedLockRoot);
+        Assert.True(blockedMany.TryGetFailure(out var blockedManyFail));
+        Assert.Equal(WinRackErrorCode.GeneralError, blockedManyFail.Code);
+
+        // 2. no_junction Scoop install verifies matching vs mismatched manifest.json versions before normalizing to 'current'.
+        var noJuncAppDir = Path.Combine(sandbox.RootDirectory, "scoop", "apps", "njtool");
+        var njV1Dir = Path.Combine(noJuncAppDir, "1.0.0");
+        var njV2Dir = Path.Combine(noJuncAppDir, "2.0.0");
+        var njCurrentDir = Path.Combine(noJuncAppDir, "current");
+        Directory.CreateDirectory(njV1Dir);
+        Directory.CreateDirectory(njV2Dir);
+        Directory.CreateDirectory(njCurrentDir);
+        var njV1Exe = Path.Combine(njV1Dir, "nj.exe");
+        var njV2Exe = Path.Combine(njV2Dir, "nj.exe");
+        await File.WriteAllTextAsync(njV1Exe, "1", ct);
+        await File.WriteAllTextAsync(njV2Exe, "2", ct);
+        await File.WriteAllTextAsync(Path.Combine(njV1Dir, "manifest.json"), "{\"version\":\"1.0.0\"}", ct);
+        await File.WriteAllTextAsync(Path.Combine(njV2Dir, "manifest.json"), "{\"version\":\"2.0.0\"}", ct);
+        await File.WriteAllTextAsync(Path.Combine(njCurrentDir, "manifest.json"), "{\"version\":\"2.0.0\"}", ct);
+
+        Assert.Equal(njV1Exe, NativeShortcutFileService.NormalizeScoopVersionedPath(njV1Exe, out var mismatchNorm), ignoreCase: true);
+        Assert.False(mismatchNorm);
+        Assert.Equal(Path.Combine(njCurrentDir, "nj.exe"), NativeShortcutFileService.NormalizeScoopVersionedPath(njV2Exe, out var matchNorm), ignoreCase: true);
+        Assert.True(matchNorm);
+
+        // 3. ContextMenuRegistrar rejects embedded '%1' inside unrelated command argument and restores file verb on compensation.
+        var testRootSubKey = $@"Software\WinRackTests\{Guid.NewGuid():N}";
+        var classesSubKey = $@"{testRootSubKey}\Classes";
+        try
+        {
+            var appExe = Path.Combine(sandbox.AppDirectory, "WinRack.App.exe");
+            await File.WriteAllTextAsync(appExe, "exe", ct);
+            var menu = new ClassicContextMenuRegistrar(lockManager, classesSubKey: classesSubKey);
+            Assert.True((await menu.RegisterAsync(appExe, "Add", ct)).IsSuccess);
+
+            using (var cmdKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey($@"{classesSubKey}\*\shell\AddToWinRack\command", writable: true))
+            {
+                cmdKey!.SetValue(string.Empty, $"\"{appExe}\" --add-launch \"C:\\labels%1.txt\"");
+            }
+
+            Assert.True((await menu.IsRegisteredAsync(ct)).TryGetSuccess(out var embeddedPlaceholder) && !embeddedPlaceholder);
+
+            var fileVerbKey = $@"{classesSubKey}\*\shell\AddToWinRack";
+            var capturedBefore = ClassicContextMenuRegistrar.CaptureFileVerbEntriesForCompensation(fileVerbKey);
+            using (var mutateKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(fileVerbKey, writable: true))
+            {
+                mutateKey!.SetValue(string.Empty, "TamperedLabel");
+                mutateKey.SetValue("ExtraValue", "Extra");
+            }
+
+            ClassicContextMenuRegistrar.RestoreCapturedEntriesBestEffort(fileVerbKey, capturedBefore);
+            using (var restoredKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(fileVerbKey, writable: false))
+            {
+                Assert.Equal("Add", restoredKey!.GetValue(string.Empty) as string);
+                Assert.Null(restoredKey.GetValue("ExtraValue"));
+            }
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(testRootSubKey, throwOnMissingSubKey: false);
+        }
+
+        // 4. Persisted ScoopManaged entry without ScoopAppName/ScoopScope is rejected as ConfigCorrupted on Load/Inspect.
+        await File.WriteAllTextAsync(
+            paths.ShortcutsFilePath,
+            "{\"schemaVersion\":1,\"items\":[{\"aliasId\":\"abc1\",\"alias\":\"badscoop\",\"owner\":\"ScoopManaged\",\"kind\":\"Executable\",\"targetPath\":\"C:\\\\a.exe\",\"createdAtUtc\":\"2026-12-08T00:00:00Z\"}]}",
+            ct);
+        var badScoopInspect = await catalog.InspectHealthAsync(ct);
+        Assert.True(badScoopInspect.TryGetFailure(out var badScoopFail));
+        Assert.Equal(WinRackErrorCode.ConfigCorrupted, badScoopFail.Code);
+        Assert.True((await catalog.ResetCorruptCatalogAsync(ct)).IsSuccess);
+
+        // 5. Orphaned .deltmp recovery on LoadAsync + Reconciler preserving manually replaced dead Scoop shortcut.
+        var liveTarget = Path.Combine(sandbox.RootDirectory, "live.exe");
+        var deadTarget = Path.Combine(sandbox.RootDirectory, "dead.exe");
+        var manualReplacementTarget = Path.Combine(sandbox.RootDirectory, "manual-other.exe");
+        await File.WriteAllTextAsync(liveTarget, "l", ct);
+        await File.WriteAllTextAsync(deadTarget, "d", ct);
+        await File.WriteAllTextAsync(manualReplacementTarget, "m", ct);
+
+        var liveAdd = await catalog.AddAsync(new ShortcutUpsertRequest("livetool", ShortcutTargetKind.Executable, liveTarget), ct);
+        Assert.True(liveAdd.IsSuccess);
+        var scoopAdd = await catalog.AddAsync(
+            new ShortcutUpsertRequest("replacedscoop", ShortcutTargetKind.Executable, deadTarget, ShortcutOwner.ScoopManaged, ShortcutScoopScope.User, "deadpkg"),
+            ct);
+        Assert.True(scoopAdd.IsSuccess);
+
+        var liveLnk = Path.Combine(paths.RunDirectory, "livetool.lnk");
+        var recoveredDeltmp = $"{liveLnk}.{Guid.NewGuid():N}.deltmp";
+        File.Move(liveLnk, recoveredDeltmp);
+        var unreferencedDeltmp = Path.Combine(paths.RunDirectory, $"stale.lnk.{Guid.NewGuid():N}.deltmp");
+        await File.WriteAllTextAsync(unreferencedDeltmp, "stale", ct);
+
+        var recoveredLoad = await catalog.LoadAsync(ct);
+        Assert.True(recoveredLoad.TryGetSuccess(out var recDoc) && recDoc.Document.Items.Count == 2);
+        Assert.True(File.Exists(liveLnk));
+        Assert.False(File.Exists(recoveredDeltmp));
+        Assert.False(File.Exists(unreferencedDeltmp));
+
+        // Replace dead Scoop shortcut with a valid manual shortcut to another program, then delete deadTarget.
+        var scoopLnk = Path.Combine(paths.RunDirectory, "replacedscoop.lnk");
+        Assert.True(fileService.CreateOrUpdateShortcut(scoopLnk, ShortcutTargetKind.Executable, manualReplacementTarget).IsSuccess);
+        File.Delete(deadTarget);
+
+        var reconcileResult = await reconciler.ReconcileAsync(ct);
+        Assert.True(reconcileResult.TryGetSuccess(out var recSummary));
+        Assert.Empty(recSummary.RemovedScoopManagedEntries);
+        Assert.NotNull(recSummary.PreservedManagedDiscrepancies);
+        var preserved = Assert.Single(recSummary.PreservedManagedDiscrepancies);
+        Assert.Equal("replacedscoop", preserved.Entry.Alias);
+        Assert.Equal(ShortcutHealthStatus.TargetMismatch, preserved.Status);
+        Assert.True(File.Exists(scoopLnk));
     }
 
     private static async Task SpliceExtraDataBlockAsync(

@@ -80,6 +80,7 @@ public sealed class ShortcutReconciler
             List<ShortcutEntry> removedScoop = [];
             List<ShortcutEntry> keptEntries = [];
             List<ShortcutDiagnosticItem> preservedBrokenUser = [];
+            List<ShortcutDiagnosticItem> preservedManagedDiscrepancies = [];
             List<string> filesToStage = [];
             var healthyCount = 0;
 
@@ -96,6 +97,19 @@ public sealed class ShortcutReconciler
                         return WinRackResult.Fail<ShortcutReconcileResult>(
                             WinRackErrorCode.InvalidAlias,
                             "Derived shortcut path escaped WinRack run directory.");
+                    }
+
+                    if (File.Exists(containedPath) &&
+                        !ShortcutCatalogService.DoesShortcutFileMatchEntry(entry, containedPath, out var actualFileTarget))
+                    {
+                        keptEntries.Add(entry);
+                        preservedManagedDiscrepancies.Add(new ShortcutDiagnosticItem(
+                            entry,
+                            ShortcutHealthStatus.TargetMismatch,
+                            containedPath,
+                            ActualFileTarget: actualFileTarget,
+                            Detail: $"Existing shortcut file '{containedPath}' does not match missing Scoop-managed target '{entry.TargetPath}' and was preserved."));
+                        continue;
                     }
 
                     removedScoop.Add(entry);
@@ -162,7 +176,8 @@ public sealed class ShortcutReconciler
             return WinRackResult.Ok(new ShortcutReconcileResult(
                 removedScoop,
                 preservedBrokenUser,
-                healthyCount));
+                healthyCount,
+                preservedManagedDiscrepancies));
         }
     }
 }

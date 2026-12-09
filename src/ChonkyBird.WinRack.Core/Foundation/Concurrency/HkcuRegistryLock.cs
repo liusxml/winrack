@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Security;
 using System.Security.Cryptography;
 using System.Text;
+using ChonkyBird.WinRack.Core.Foundation.Errors;
 
 namespace ChonkyBird.WinRack.Core.Foundation.Concurrency;
 
@@ -38,53 +40,69 @@ internal static class HkcuRegistryLock
             : normalized;
     }
 
-    public static async ValueTask<IAsyncDisposable?> TryAcquireAsync(
+    public static async ValueTask<WinRackResult<IAsyncDisposable>> TryAcquireAsync(
         string scopeToken,
         TimeSpan timeout,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? lockRootDirectory = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(scopeToken);
 
-        Directory.CreateDirectory(LockRootDirectory);
+        var effectiveRoot = string.IsNullOrWhiteSpace(lockRootDirectory)
+            ? LockRootDirectory
+            : lockRootDirectory;
+
         var hashHex = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(scopeToken)))[..24];
-        var lockPath = Path.Combine(LockRootDirectory, $"hkcu-{hashHex}.lock");
+        var lockPath = Path.Combine(effectiveRoot, $"hkcu-{hashHex}.lock");
         var startTimestamp = Stopwatch.GetTimestamp();
 
-        while (true)
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            Directory.CreateDirectory(effectiveRoot);
 
-            try
+            while (true)
             {
-                var stream = new FileStream(
-                    lockPath,
-                    FileMode.OpenOrCreate,
-                    FileAccess.ReadWrite,
-                    FileShare.None,
-                    bufferSize: 1,
-                    FileOptions.None);
-                return new ScopeLease(stream);
-            }
-            catch (IOException ex) when (ex.HResult == HResultSharingViolation || ex.HResult == HResultLockViolation)
-            {
-                if (Stopwatch.GetElapsedTime(startTimestamp) >= timeout)
+                cancellationToken.ThrowIfCancellationRequested();
+
+                try
                 {
-                    return null;
+                    var stream = new FileStream(
+                        lockPath,
+                        FileMode.OpenOrCreate,
+                        FileAccess.ReadWrite,
+                        FileShare.None,
+                        bufferSize: 1,
+                        FileOptions.None);
+                    return WinRackResult.Ok<IAsyncDisposable>(new ScopeLease(stream));
                 }
+                catch (IOException ex) when (ex.HResult == HResultSharingViolation || ex.HResult == HResultLockViolation)
+                {
+                    if (Stopwatch.GetElapsedTime(startTimestamp) >= timeout)
+                    {
+                        return WinRackResult.Fail<IAsyncDisposable>(
+                            WinRackErrorCode.LockBusy,
+                            $"Another WinRack instance holds the HKCU lock for scope '{scopeToken}'.");
+                    }
 
-                await Task.Delay(RetryPollInterval, cancellationToken).ConfigureAwait(false);
+                    await Task.Delay(RetryPollInterval, cancellationToken).ConfigureAwait(false);
+                }
             }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            return WinRackResult.Fail<IAsyncDisposable>(WinRackErrorCode.GeneralError, ex.Message);
         }
     }
 
-    public static async ValueTask<IAsyncDisposable?> TryAcquireManyAsync(
+    public static async ValueTask<WinRackResult<IAsyncDisposable>> TryAcquireManyAsync(
         IReadOnlyList<string> scopeTokens,
         TimeSpan timeout,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? lockRootDirectory = null)
     {
         if (scopeTokens.Count == 0)
         {
-            return new CompositeLease([]);
+            return WinRackResult.Ok<IAsyncDisposable>(new CompositeLease([]));
         }
 
         var orderedDistinct = scopeTokens
@@ -95,10 +113,11 @@ internal static class HkcuRegistryLock
         var acquired = new List<IAsyncDisposable>(orderedDistinct.Length);
         foreach (var token in orderedDistinct)
         {
-            IAsyncDisposable? lease;
+            WinRackResult<IAsyncDisposable> leaseResult;
             try
             {
-                lease = await TryAcquireAsync(token, timeout, cancellationToken).ConfigureAwait(false);
+                leaseResult = await TryAcquireAsync(token, timeout, cancellationToken, lockRootDirectory)
+                    .ConfigureAwait(false);
             }
             catch
             {
@@ -106,16 +125,17 @@ internal static class HkcuRegistryLock
                 throw;
             }
 
-            if (lease is null)
+            if (!leaseResult.TryGetSuccess(out var lease))
             {
                 await DisposeAllAsync(acquired).ConfigureAwait(false);
-                return null;
+                leaseResult.TryGetFailure(out var failure);
+                return WinRackResult.Fail<IAsyncDisposable>(failure.Code, failure.Detail, failure.Parameters);
             }
 
             acquired.Add(lease);
         }
 
-        return new CompositeLease(acquired);
+        return WinRackResult.Ok<IAsyncDisposable>(new CompositeLease(acquired));
     }
 
     private static async ValueTask DisposeAllAsync(List<IAsyncDisposable> leases)

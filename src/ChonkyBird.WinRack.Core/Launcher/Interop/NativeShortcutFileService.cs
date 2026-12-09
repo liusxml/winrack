@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using System.Text;
+using System.Text.Json;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
@@ -16,6 +17,7 @@ namespace ChonkyBird.WinRack.Core.Launcher.Interop;
 public sealed class NativeShortcutFileService
 {
     private const int MaxUrlFileBytes = 64 * 1024;
+    private const int MaxScoopManifestBytes = 256 * 1024;
     private const string AppsFolderClsid = "{4234D49B-0245-4DF3-B780-3893943456E1}";
     private const string AddLaunchFlag = "--add-launch";
 
@@ -1076,10 +1078,54 @@ public sealed class NativeShortcutFileService
                 return false;
             }
 
-            return File.Exists(Path.Combine(currentDirectory, "manifest.json")) &&
-                   File.Exists(Path.Combine(versionDirectory, "manifest.json"));
+            return TryReadScoopManifestVersion(Path.Combine(currentDirectory, "manifest.json"), out var currentVersion) &&
+                   TryReadScoopManifestVersion(Path.Combine(versionDirectory, "manifest.json"), out var pinnedVersion) &&
+                   string.Equals(currentVersion, pinnedVersion, StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryReadScoopManifestVersion(string manifestPath, out string version)
+    {
+        version = string.Empty;
+        if (!File.Exists(manifestPath))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var stream = new FileStream(
+                manifestPath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
+            if (!TryReadBoundedText(stream, MaxScoopManifestBytes, out var json))
+            {
+                return false;
+            }
+
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+                !doc.RootElement.TryGetProperty("version", out var versionProp) ||
+                versionProp.ValueKind != JsonValueKind.String)
+            {
+                return false;
+            }
+
+            var raw = versionProp.GetString();
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return false;
+            }
+
+            version = raw.Trim();
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             return false;
         }

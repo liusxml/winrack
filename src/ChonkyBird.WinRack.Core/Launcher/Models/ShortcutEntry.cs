@@ -213,10 +213,15 @@ public sealed record ShortcutDiagnosticItem(
 /// <param name="RemovedScoopManagedEntries">Broken Scoop-managed entries removed from the catalog and <c>run/</c>.</param>
 /// <param name="PreservedBrokenUserEntries">Broken user-custom entries intentionally preserved for manual inspection.</param>
 /// <param name="HealthyCount">Count of healthy entries remaining in the catalog.</param>
+/// <param name="PreservedManagedDiscrepancies">
+/// Scoop-managed entries whose target was missing but whose shortcut file in <c>run/</c> was modified or unreadable
+/// and therefore preserved instead of deleted.
+/// </param>
 public sealed record ShortcutReconcileResult(
     IReadOnlyList<ShortcutEntry> RemovedScoopManagedEntries,
     IReadOnlyList<ShortcutDiagnosticItem> PreservedBrokenUserEntries,
-    int HealthyCount);
+    int HealthyCount,
+    IReadOnlyList<ShortcutDiagnosticItem>? PreservedManagedDiscrepancies = null);
 
 /// <summary>
 /// Parsed metadata extracted from an on-disk <c>.lnk</c> or <c>.url</c> file.

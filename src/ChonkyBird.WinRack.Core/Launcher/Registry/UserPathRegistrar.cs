@@ -126,15 +126,17 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
         await using (domainLease.ConfigureAwait(false))
         {
             var hkcuScope = HkcuRegistryLock.ResolveScopeToken(_environmentSubKey);
-            var hkcuLease = await HkcuRegistryLock.TryAcquireAsync(
+            var hkcuResult = await HkcuRegistryLock.TryAcquireAsync(
                 hkcuScope,
                 LauncherRegistryHelper.GetRegistryLockTimeout(_lockManager),
                 cancellationToken).ConfigureAwait(false);
-            if (hkcuLease is null)
+            if (!hkcuResult.TryGetSuccess(out var hkcuLease))
             {
+                hkcuResult.TryGetFailure(out var hkcuFailure);
                 return WinRackResult.Fail<UserPathMutationResult>(
-                    WinRackErrorCode.LockBusy,
-                    $"Another WinRack instance holds the HKCU lock for '{_environmentSubKey}'.");
+                    hkcuFailure.Code,
+                    hkcuFailure.Detail,
+                    hkcuFailure.Parameters);
             }
 
             await using (hkcuLease.ConfigureAwait(false))
@@ -168,6 +170,10 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
             string lockOperation,
             CancellationToken cancellationToken)
     {
+        var registryCommitted = false;
+        var shouldBroadcast = _broadcastEnvironmentChange &&
+                              string.Equals(_environmentSubKey, DefaultEnvironmentSubKey, StringComparison.OrdinalIgnoreCase);
+
         try
         {
             if (addRunDirectory)
@@ -176,7 +182,7 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
             }
 
             var (existed, rawPath, existingKind) = ReadRawUserPath();
-            var expandExisting = !existed || existingKind == RegistryValueKind.ExpandString;
+            var expandExisting = existed && existingKind == RegistryValueKind.ExpandString;
             var segments = ParsePathEntries(rawPath);
             var containsEntry = ContainsDirectoryEntry(segments, normalizedRunComparison, expandExisting);
 
@@ -192,25 +198,27 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
                     false);
             }
 
+            var hasPercent = normalizedRunComparison.Contains('%', StringComparison.Ordinal);
+            if (addRunDirectory &&
+                existed &&
+                existingKind == RegistryValueKind.ExpandString &&
+                hasPercent)
+            {
+                return (
+                    WinRackResult.Fail<UserPathMutationResult>(
+                        WinRackErrorCode.ValidationFailed,
+                        "Cannot append '%' variables into an existing REG_EXPAND_SZ Path because Windows would expand them."),
+                    false,
+                    false);
+            }
+
             var updatedSegments = addRunDirectory
                 ? [.. segments, normalizedRunComparison]
                 : segments
                     .Where(segment => !SegmentsMatch(segment, normalizedRunComparison, expandExisting))
                     .ToList();
 
-            var valueKindToWrite = ResolveRegistryValueKind(existed, existingKind);
-            if (addRunDirectory &&
-                existed &&
-                valueKindToWrite == RegistryValueKind.String &&
-                normalizedRunComparison.Contains('%', StringComparison.Ordinal))
-            {
-                return (
-                    WinRackResult.Fail<UserPathMutationResult>(
-                        WinRackErrorCode.ValidationFailed,
-                        "Cannot append '%' variables to an existing REG_SZ Path without altering literal entries."),
-                    false,
-                    false);
-            }
+            var valueKindToWrite = ResolveRegistryValueKind(existed, existingKind, hasPercent);
 
             ChangeSnapshot? snapshot = null;
             if (_changeJournal is not null)
@@ -240,13 +248,11 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
             cancellationToken.ThrowIfCancellationRequested();
 
             ApplyUpdatedPathToRegistry(valueKindToWrite, updatedSegments);
+            registryCommitted = true;
 
             var finalizeResult = await LauncherRegistryHelper.FinalizeSnapshotPostWriteAsync(
                 _changeJournal,
                 snapshot).ConfigureAwait(false);
-
-            var shouldBroadcast = _broadcastEnvironmentChange &&
-                                  string.Equals(_environmentSubKey, DefaultEnvironmentSubKey, StringComparison.OrdinalIgnoreCase);
 
             if (!finalizeResult.TryGetSuccess(out var snapshotId))
             {
@@ -302,8 +308,8 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
 
             return (
                 WinRackResult.Fail<UserPathMutationResult>(WinRackErrorCode.GeneralError, ex.Message),
-                false,
-                false);
+                registryCommitted,
+                registryCommitted && shouldBroadcast);
         }
     }
 
@@ -362,11 +368,12 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
 
     private static RegistryValueKind ResolveRegistryValueKind(
         bool existedBefore,
-        RegistryValueKind existingKind)
+        RegistryValueKind existingKind,
+        bool runDirectoryContainsPercent)
     {
         if (!existedBefore)
         {
-            return RegistryValueKind.ExpandString;
+            return runDirectoryContainsPercent ? RegistryValueKind.String : RegistryValueKind.ExpandString;
         }
 
         return existingKind is RegistryValueKind.String or RegistryValueKind.ExpandString

@@ -6,6 +6,7 @@ using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Localization;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
+using ChonkyBird.WinRack.Core.Launcher.Interop;
 using Microsoft.Win32;
 
 namespace ChonkyBird.WinRack.Core.Launcher.Registry;
@@ -122,24 +123,29 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
 
         await using (lease.ConfigureAwait(false))
         {
-            var hkcuLease = await HkcuRegistryLock.TryAcquireAsync(
+            var hkcuResult = await HkcuRegistryLock.TryAcquireAsync(
                 HkcuRegistryLock.ResolveScopeToken(_classesSubKey),
                 LauncherRegistryHelper.GetRegistryLockTimeout(_lockManager),
                 cancellationToken).ConfigureAwait(false);
-            if (hkcuLease is null)
+            if (!hkcuResult.TryGetSuccess(out var hkcuLease))
             {
+                hkcuResult.TryGetFailure(out var hkcuFailure);
                 return WinRackResult.Fail<ContextMenuMutationResult>(
-                    WinRackErrorCode.LockBusy,
-                    $"Another WinRack instance holds the HKCU lock for '{_classesSubKey}'.");
+                    hkcuFailure.Code,
+                    hkcuFailure.Detail,
+                    hkcuFailure.Parameters);
             }
 
             await using (hkcuLease.ConfigureAwait(false))
             {
+                var fileVerbKey = GetVerbSubKey(FileVerbRelativeSubKey);
+                var directoryVerbKey = GetVerbSubKey(DirectoryVerbRelativeSubKey);
+                var preChangeFileEntries = CaptureFileVerbEntriesForCompensation(fileVerbKey);
+                var fileVerbMutated = false;
+                var allWritesCompleted = false;
+
                 try
                 {
-                    var fileVerbKey = GetVerbSubKey(FileVerbRelativeSubKey);
-                    var directoryVerbKey = GetVerbSubKey(DirectoryVerbRelativeSubKey);
-
                     if (VerbMatchesExpected(fileVerbKey, effectiveLabel, expectedIcon, expectedCommand) &&
                         VerbMatchesExpected(directoryVerbKey, effectiveLabel, expectedIcon, expectedCommand))
                     {
@@ -168,7 +174,9 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
                     cancellationToken.ThrowIfCancellationRequested();
 
                     WriteVerbEntries(fileVerbKey, effectiveLabel, expectedIcon, expectedCommand);
+                    fileVerbMutated = true;
                     WriteVerbEntries(directoryVerbKey, effectiveLabel, expectedIcon, expectedCommand);
+                    allWritesCompleted = true;
 
                     return await FinalizeAndAuditMutationAsync(
                         snapshot,
@@ -177,6 +185,11 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
                 {
+                    if (fileVerbMutated && !allWritesCompleted)
+                    {
+                        RestoreCapturedEntriesBestEffort(fileVerbKey, preChangeFileEntries);
+                    }
+
                     await LauncherRegistryHelper.WriteAuditBestEffortAsync(
                         _auditLogWriter,
                         _lockManager,
@@ -212,55 +225,59 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
 
         await using (lease.ConfigureAwait(false))
         {
-            var hkcuLease = await HkcuRegistryLock.TryAcquireAsync(
+            var hkcuResult = await HkcuRegistryLock.TryAcquireAsync(
                 HkcuRegistryLock.ResolveScopeToken(_classesSubKey),
                 LauncherRegistryHelper.GetRegistryLockTimeout(_lockManager),
                 cancellationToken).ConfigureAwait(false);
-            if (hkcuLease is null)
+            if (!hkcuResult.TryGetSuccess(out var hkcuLease))
             {
+                hkcuResult.TryGetFailure(out var hkcuFailure);
                 return WinRackResult.Fail<ContextMenuMutationResult>(
-                    WinRackErrorCode.LockBusy,
-                    $"Another WinRack instance holds the HKCU lock for '{_classesSubKey}'.");
+                    hkcuFailure.Code,
+                    hkcuFailure.Detail,
+                    hkcuFailure.Parameters);
             }
 
             await using (hkcuLease.ConfigureAwait(false))
             {
+                var fileVerbKey = GetVerbSubKey(FileVerbRelativeSubKey);
+                var directoryVerbKey = GetVerbSubKey(DirectoryVerbRelativeSubKey);
+                var allPreChangeEntries = CaptureVerbSnapshotEntries(fileVerbKey, directoryVerbKey, includeAllExistingValues: true);
+                var preChangeFileEntries = CaptureFileVerbEntriesForCompensation(fileVerbKey);
+                var fileVerbMutated = false;
+                var allWritesCompleted = false;
+
                 try
                 {
-                    var fileVerbKey = GetVerbSubKey(FileVerbRelativeSubKey);
-                    var directoryVerbKey = GetVerbSubKey(DirectoryVerbRelativeSubKey);
-
                     if (!SubKeyExists(fileVerbKey) && !SubKeyExists(directoryVerbKey))
                     {
                         return WinRackResult.Ok(new ContextMenuMutationResult(Changed: false, SnapshotId: null));
                     }
 
                     ChangeSnapshot? snapshot = null;
-                    if (_changeJournal is not null)
+                    if (_changeJournal is not null && allPreChangeEntries.Count > 0)
                     {
-                        var entries = CaptureVerbSnapshotEntries(fileVerbKey, directoryVerbKey, includeAllExistingValues: true);
-                        if (entries.Count > 0)
+                        var recordResult = await _changeJournal.RecordSnapshotAsync(
+                            ChangeTrigger.LauncherRegistry,
+                            "Unregister AddToWinRack Explorer context menu",
+                            allPreChangeEntries,
+                            cancellationToken: cancellationToken).ConfigureAwait(false);
+                        if (!recordResult.TryGetSuccess(out snapshot))
                         {
-                            var recordResult = await _changeJournal.RecordSnapshotAsync(
-                                ChangeTrigger.LauncherRegistry,
-                                "Unregister AddToWinRack Explorer context menu",
-                                entries,
-                                cancellationToken: cancellationToken).ConfigureAwait(false);
-                            if (!recordResult.TryGetSuccess(out snapshot))
-                            {
-                                recordResult.TryGetFailure(out var snapFailure);
-                                return WinRackResult.Fail<ContextMenuMutationResult>(
-                                    snapFailure.Code,
-                                    snapFailure.Detail,
-                                    snapFailure.Parameters);
-                            }
+                            recordResult.TryGetFailure(out var snapFailure);
+                            return WinRackResult.Fail<ContextMenuMutationResult>(
+                                snapFailure.Code,
+                                snapFailure.Detail,
+                                snapFailure.Parameters);
                         }
                     }
 
                     cancellationToken.ThrowIfCancellationRequested();
 
                     DeleteOwnedVerbKeys(fileVerbKey);
+                    fileVerbMutated = true;
                     DeleteOwnedVerbKeys(directoryVerbKey);
+                    allWritesCompleted = true;
 
                     return await FinalizeAndAuditMutationAsync(
                         snapshot,
@@ -269,6 +286,11 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
                 {
+                    if (fileVerbMutated && !allWritesCompleted)
+                    {
+                        RestoreCapturedEntriesBestEffort(fileVerbKey, preChangeFileEntries);
+                    }
+
                     await LauncherRegistryHelper.WriteAuditBestEffortAsync(
                         _auditLogWriter,
                         _lockManager,
@@ -350,8 +372,8 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
         return string.Equals(multiSelect, MultiSelectModelSingle, StringComparison.Ordinal) &&
                !string.IsNullOrWhiteSpace(icon) &&
                !string.IsNullOrWhiteSpace(command) &&
-               command.Contains(AddLaunchToken, StringComparison.OrdinalIgnoreCase) &&
-               command.Contains(TargetPlaceholderToken, StringComparison.Ordinal);
+               NativeShortcutFileService.TryExtractAddLaunchTarget(command, out var extractedTarget) &&
+               string.Equals(extractedTarget, TargetPlaceholderToken, StringComparison.Ordinal);
     }
 
     private static bool VerbMatchesExpected(
@@ -478,5 +500,42 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
         using var commandKey = verbKey.CreateSubKey("command", writable: true);
         commandKey.DeleteValue(MultiSelectModelValueName, throwOnMissingValue: false);
         commandKey.SetValue(string.Empty, commandValue, RegistryValueKind.String);
+    }
+
+    internal static List<ChangeSnapshotEntry> CaptureFileVerbEntriesForCompensation(string fileVerbSubKey)
+    {
+        List<ChangeSnapshotEntry> entries = [];
+        AppendVerbSnapshotEntries(entries, fileVerbSubKey, includeAllExistingValues: true);
+        return entries;
+    }
+
+    internal static void RestoreCapturedEntriesBestEffort(
+        string fileVerbSubKey,
+        IReadOnlyList<ChangeSnapshotEntry> entries)
+    {
+        try
+        {
+            DeleteOwnedVerbKeys(fileVerbSubKey);
+            foreach (var entry in entries)
+            {
+                if (!entry.ExistedBefore ||
+                    entry.RegistryKey is null ||
+                    entry.ValueName is null ||
+                    !entry.RegistryKey.StartsWith("HKCU\\", StringComparison.OrdinalIgnoreCase) ||
+                    !FileChangeJournal.TryParseValueKind(entry.ValueKind, out var kind) ||
+                    !FileChangeJournal.TryDeserializeRegistryValue(kind, entry.PreviousContent, out var value))
+                {
+                    continue;
+                }
+
+                var subKey = entry.RegistryKey[5..];
+                using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(subKey, writable: true);
+                key.SetValue(entry.ValueName, value!, kind);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            // Best-effort partial write compensation before returning error result.
+        }
     }
 }

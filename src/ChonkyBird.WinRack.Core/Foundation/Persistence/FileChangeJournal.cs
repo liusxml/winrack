@@ -380,66 +380,83 @@ public sealed partial class FileChangeJournal : IChangeJournal
             return WinRackResult.Fail(failure.Code, failure.Detail, failure.Parameters);
         }
 
-        await using (state.Lease.ConfigureAwait(false))
+        var shouldBroadcastEnvironment = false;
+        try
         {
-            var snapshot = state.Snapshot;
-            if (SnapshotTargetsSettings(snapshot.Entries))
+            await using (state.Lease.ConfigureAwait(false))
             {
-                var schemaGuard = WinRackSettingsStore.EnsureSupportedSchemaOnDisk(_normalizedSettingsPath);
-                if (schemaGuard.IsFailure)
+                var snapshot = state.Snapshot;
+                if (SnapshotTargetsSettings(snapshot.Entries))
                 {
-                    return schemaGuard;
-                }
-            }
-
-            HashSet<int>? alreadyAtPreChangeIndices = null;
-            if (!forceOnConflict)
-            {
-                alreadyAtPreChangeIndices = [];
-                var conflictCheck = DetectConflicts(snapshot, ignoreAlreadyAtPreChange: true, alreadyAtPreChangeIndices);
-                if (!conflictCheck.TryGetSuccess(out var conflicts))
-                {
-                    conflictCheck.TryGetFailure(out var conflictReadFailure);
-                    return WinRackResult.Fail(
-                        conflictReadFailure.Code,
-                        conflictReadFailure.Detail,
-                        conflictReadFailure.Parameters);
-                }
-
-                if (conflicts.Count > 0)
-                {
-                    var metadata = new Dictionary<string, string>(StringComparer.Ordinal)
+                    var schemaGuard = WinRackSettingsStore.EnsureSupportedSchemaOnDisk(_normalizedSettingsPath);
+                    if (schemaGuard.IsFailure)
                     {
-                        ["snapshotId"] = snapshot.SnapshotId,
-                        ["conflictCount"] = conflicts.Count.ToString(CultureInfo.InvariantCulture),
-                        ["firstConflictTarget"] = conflicts[0].TargetDisplay,
-                    };
-
-                    return WinRackResult.Fail(
-                        WinRackErrorCode.SnapshotConflict,
-                        $"Detected {conflicts.Count} external modification conflict(s) since snapshot '{snapshot.SnapshotId}'.",
-                        metadata);
-                }
-            }
-
-            for (var i = snapshot.Entries.Count - 1; i >= 0; i--)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                if (alreadyAtPreChangeIndices is not null && alreadyAtPreChangeIndices.Contains(i))
-                {
-                    continue;
+                        return schemaGuard;
+                    }
                 }
 
-                var entry = snapshot.Entries[i];
-                var applyResult = await ApplyRollbackEntryAsync(snapshot.Trigger, entry, cancellationToken).ConfigureAwait(false);
-                if (applyResult.IsFailure)
+                HashSet<int>? alreadyAtPreChangeIndices = null;
+                if (!forceOnConflict)
                 {
-                    return applyResult;
+                    alreadyAtPreChangeIndices = [];
+                    var conflictCheck = DetectConflicts(snapshot, ignoreAlreadyAtPreChange: true, alreadyAtPreChangeIndices);
+                    if (!conflictCheck.TryGetSuccess(out var conflicts))
+                    {
+                        conflictCheck.TryGetFailure(out var conflictReadFailure);
+                        return WinRackResult.Fail(
+                            conflictReadFailure.Code,
+                            conflictReadFailure.Detail,
+                            conflictReadFailure.Parameters);
+                    }
+
+                    if (conflicts.Count > 0)
+                    {
+                        var metadata = new Dictionary<string, string>(StringComparer.Ordinal)
+                        {
+                            ["snapshotId"] = snapshot.SnapshotId,
+                            ["conflictCount"] = conflicts.Count.ToString(CultureInfo.InvariantCulture),
+                            ["firstConflictTarget"] = conflicts[0].TargetDisplay,
+                        };
+
+                        return WinRackResult.Fail(
+                            WinRackErrorCode.SnapshotConflict,
+                            $"Detected {conflicts.Count} external modification conflict(s) since snapshot '{snapshot.SnapshotId}'.",
+                            metadata);
+                    }
+                }
+
+                for (var i = snapshot.Entries.Count - 1; i >= 0; i--)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    if (alreadyAtPreChangeIndices is not null && alreadyAtPreChangeIndices.Contains(i))
+                    {
+                        continue;
+                    }
+
+                    var entry = snapshot.Entries[i];
+                    var applyResult = await ApplyRollbackEntryAsync(snapshot.Trigger, entry, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (applyResult.TryGetFailure(out var applyFailure))
+                    {
+                        return WinRackResult.Fail(applyFailure.Code, applyFailure.Detail, applyFailure.Parameters);
+                    }
+
+                    if (applyResult.TryGetSuccess(out var envMutated) && envMutated)
+                    {
+                        shouldBroadcastEnvironment = true;
+                    }
                 }
             }
 
             return WinRackResult.Ok();
+        }
+        finally
+        {
+            if (shouldBroadcastEnvironment)
+            {
+                _ = Win32EnvironmentInterop.BroadcastEnvironmentChange();
+            }
         }
     }
 
@@ -725,14 +742,16 @@ public sealed partial class FileChangeJournal : IChangeJournal
                     var timeout = _lockManager?.ProcessRole == ProcessRole.Cli
                         ? TimeSpan.FromSeconds(2)
                         : TimeSpan.FromSeconds(10);
-                    hkcuLease = await HkcuRegistryLock.TryAcquireManyAsync(hkcuScopes, timeout, cancellationToken)
+                    var hkcuResult = await HkcuRegistryLock.TryAcquireManyAsync(hkcuScopes, timeout, cancellationToken)
                         .ConfigureAwait(false);
-                    if (hkcuLease is null)
+                    if (!hkcuResult.TryGetSuccess(out hkcuLease))
                     {
                         await DisposeLeaseAsync(domainLease).ConfigureAwait(false);
+                        hkcuResult.TryGetFailure(out var hkcuFailure);
                         return WinRackResult.Fail<(ChangeSnapshot, IAsyncDisposable)>(
-                            WinRackErrorCode.LockBusy,
-                            "HKCU registry lock timed out while preparing snapshot operation.");
+                            hkcuFailure.Code,
+                            hkcuFailure.Detail,
+                            hkcuFailure.Parameters);
                     }
                 }
 
@@ -985,7 +1004,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
         }
     }
 
-    private async ValueTask<WinRackResult> ApplyRollbackEntryAsync(
+    private async ValueTask<WinRackResult<bool>> ApplyRollbackEntryAsync(
         ChangeTrigger trigger,
         ChangeSnapshotEntry entry,
         CancellationToken cancellationToken)
@@ -1002,29 +1021,29 @@ public sealed partial class FileChangeJournal : IChangeJournal
                         File.Delete(fullPath);
                     }
 
-                    return WinRackResult.Ok();
+                    return WinRackResult.Ok(false);
                 }
 
                 await _atomicFileWriter.WriteAllTextAsync(
                     fullPath,
                     entry.PreviousContent ?? string.Empty,
                     cancellationToken).ConfigureAwait(false);
-                return WinRackResult.Ok();
+                return WinRackResult.Ok(false);
             }
             catch (IOException ex)
             {
-                return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+                return WinRackResult.Fail<bool>(WinRackErrorCode.GeneralError, ex.Message);
             }
             catch (UnauthorizedAccessException ex)
             {
-                return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+                return WinRackResult.Fail<bool>(WinRackErrorCode.GeneralError, ex.Message);
             }
         }
 
         if (!TryParseRegistryPath(entry.RegistryKey, out var hive, out var subKey) ||
             IsInvalidRegistryValueName(entry.ValueName))
         {
-            return WinRackResult.Fail(
+            return WinRackResult.Fail<bool>(
                 WinRackErrorCode.ValidationFailed,
                 "Invalid registry target in snapshot entry.");
         }
@@ -1035,16 +1054,21 @@ public sealed partial class FileChangeJournal : IChangeJournal
         {
             if (_hklmRollbackHandler is null)
             {
-                return WinRackResult.Fail(
+                return WinRackResult.Fail<bool>(
                     WinRackErrorCode.RequiresInteractiveGui,
                     $"Rolling back HKLM registry key '{subKey}\\{valueName}' requires an elevated UAC channel.");
             }
 
-            return await _hklmRollbackHandler.ApplyHklmRollbackAsync(entry, cancellationToken).ConfigureAwait(false);
+            var hklmResult = await _hklmRollbackHandler.ApplyHklmRollbackAsync(entry, cancellationToken)
+                .ConfigureAwait(false);
+            return hklmResult.TryGetFailure(out var hklmFailure)
+                ? WinRackResult.Fail<bool>(hklmFailure.Code, hklmFailure.Detail, hklmFailure.Parameters)
+                : WinRackResult.Ok(false);
         }
 
         try
         {
+            var isEnvironment = string.Equals(subKey, "Environment", StringComparison.OrdinalIgnoreCase);
             using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
             if (!entry.ExistedBefore)
             {
@@ -1066,18 +1090,13 @@ public sealed partial class FileChangeJournal : IChangeJournal
                     baseKey.DeleteSubKey(subKey, throwOnMissingSubKey: false);
                 }
 
-                if (string.Equals(subKey, "Environment", StringComparison.OrdinalIgnoreCase))
-                {
-                    Win32EnvironmentInterop.BroadcastEnvironmentChange();
-                }
-
-                return WinRackResult.Ok();
+                return WinRackResult.Ok(isEnvironment);
             }
 
             if (!TryParseValueKind(entry.ValueKind, out var kind) ||
                 !TryDeserializeRegistryValue(kind, entry.PreviousContent, out var deserializedValue))
             {
-                return WinRackResult.Fail(
+                return WinRackResult.Fail<bool>(
                     WinRackErrorCode.ValidationFailed,
                     $"Invalid registry rollback payload for '{subKey}\\{valueName}'.");
             }
@@ -1087,24 +1106,19 @@ public sealed partial class FileChangeJournal : IChangeJournal
                 writableKey.SetValue(valueName, deserializedValue!, kind);
             }
 
-            if (string.Equals(subKey, "Environment", StringComparison.OrdinalIgnoreCase))
-            {
-                Win32EnvironmentInterop.BroadcastEnvironmentChange();
-            }
-
-            return WinRackResult.Ok();
+            return WinRackResult.Ok(isEnvironment);
         }
         catch (SecurityException ex)
         {
-            return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+            return WinRackResult.Fail<bool>(WinRackErrorCode.GeneralError, ex.Message);
         }
         catch (UnauthorizedAccessException ex)
         {
-            return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+            return WinRackResult.Fail<bool>(WinRackErrorCode.GeneralError, ex.Message);
         }
         catch (IOException ex)
         {
-            return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+            return WinRackResult.Fail<bool>(WinRackErrorCode.GeneralError, ex.Message);
         }
     }
 
@@ -1356,7 +1370,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
         return false;
     }
 
-    private static bool TryParseValueKind(string? rawKind, out RegistryValueKind kind)
+    internal static bool TryParseValueKind(string? rawKind, out RegistryValueKind kind)
     {
         kind = RegistryValueKind.None;
         if (string.IsNullOrWhiteSpace(rawKind) || !Enum.TryParse(rawKind, ignoreCase: true, out kind))
@@ -1397,7 +1411,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    private static bool TryDeserializeRegistryValue(RegistryValueKind kind, string? content, out object? value)
+    internal static bool TryDeserializeRegistryValue(RegistryValueKind kind, string? content, out object? value)
     {
         value = null;
         if (content is null)
