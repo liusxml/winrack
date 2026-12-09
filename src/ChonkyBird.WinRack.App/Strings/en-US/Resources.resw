@@ -471,6 +471,348 @@
   <data name="TaskDrawer_Succeeded" xml:space="preserve">
     <value>Completed</value>
   </data>
+  <data name="Dialog_CleanupHost_Message" xml:space="preserve">
+    <value>Remove WinRack's run/ directory from User PATH and unregister the classic Explorer context menu? Your WinRack settings, shortcuts, and Scoop apps remain intact on disk.</value>
+  </data>
+  <data name="Dialog_CleanupHost_Title" xml:space="preserve">
+    <value>Clean up Windows host registration</value>
+  </data>
+  <data name="Run_Batch_DesktopTitle" xml:space="preserve">
+    <value>Import Desktop shortcuts</value>
+  </data>
+  <data name="Run_Batch_DropTitle" xml:space="preserve">
+    <value>Batch add dropped shortcuts</value>
+  </data>
+  <data name="Run_Batch_SummaryFormat" xml:space="preserve">
+    <value>{0} selected ({1} unsupported)</value>
+  </data>
+  <data name="Run_Dialog_AddTitle" xml:space="preserve">
+    <value>Add shortcut alias</value>
+  </data>
+  <data name="Run_Dialog_DeleteMessage" xml:space="preserve">
+    <value>Remove Win+R alias '{0}' and delete its shortcut file?</value>
+  </data>
+  <data name="Run_Dialog_DeleteTitle" xml:space="preserve">
+    <value>Delete shortcut alias</value>
+  </data>
+  <data name="Run_Dialog_EditTitle" xml:space="preserve">
+    <value>Edit shortcut alias</value>
+  </data>
+  <data name="Run_Dialog_ResetCatalogMessage" xml:space="preserve">
+    <value>Create a fresh empty shortcuts.json catalog? The corrupt file backup has already been preserved.</value>
+  </data>
+  <data name="Run_Dialog_ResetCatalogTitle" xml:space="preserve">
+    <value>Reset corrupt shortcuts catalog</value>
+  </data>
+  <data name="Run_Drop_Caption" xml:space="preserve">
+    <value>Add to WinRack Run</value>
+  </data>
+  <data name="Run_Error_ReadOnlyDegraded" xml:space="preserve">
+    <value>Shortcuts catalog is in read-only recovery mode. Reset the corrupt catalog before saving changes.</value>
+  </data>
+  <data name="Run_Filter_All" xml:space="preserve">
+    <value>All Sources</value>
+  </data>
+  <data name="Run_Filter_ScoopManaged" xml:space="preserve">
+    <value>Scoop Managed</value>
+  </data>
+  <data name="Run_Filter_UserCustom" xml:space="preserve">
+    <value>User Custom</value>
+  </data>
+  <data name="Run_Health_Healthy" xml:space="preserve">
+    <value>Healthy</value>
+  </data>
+  <data name="Run_Health_ShortcutMissing" xml:space="preserve">
+    <value>File missing</value>
+  </data>
+  <data name="Run_Health_TargetInaccessible" xml:space="preserve">
+    <value>Inaccessible</value>
+  </data>
+  <data name="Run_Health_TargetMismatch" xml:space="preserve">
+    <value>Target mismatch</value>
+  </data>
+  <data name="Run_Health_TargetMissing" xml:space="preserve">
+    <value>Target missing</value>
+  </data>
+  <data name="Run_Health_Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Run_Kind_Directory" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="Run_Kind_Executable" xml:space="preserve">
+    <value>Executable</value>
+  </data>
+  <data name="Run_Kind_Url" xml:space="preserve">
+    <value>URL</value>
+  </data>
+  <data name="Run_Notice_ScoopCurrentNormalized" xml:space="preserve">
+    <value>Scoop versioned path was normalized to the stable current junction.</value>
+  </data>
+  <data name="Run_Notice_ShortcutAndScoopNormalized" xml:space="preserve">
+    <value>Parsed shortcut file and normalized Scoop versioned path to the current junction.</value>
+  </data>
+  <data name="Run_Notice_ShortcutParsed" xml:space="preserve">
+    <value>Extracted target metadata from the shortcut file.</value>
+  </data>
+  <data name="Run_Owner_ScoopManaged" xml:space="preserve">
+    <value>Scoop</value>
+  </data>
+  <data name="Run_Owner_UserCustom" xml:space="preserve">
+    <value>User</value>
+  </data>
+  <data name="Run_Status_BatchAdded" xml:space="preserve">
+    <value>Added {0} shortcut(s).</value>
+  </data>
+  <data name="Run_Status_CatalogReset" xml:space="preserve">
+    <value>Initialized a fresh shortcuts catalog.</value>
+  </data>
+  <data name="Run_Status_DeletedShortcut" xml:space="preserve">
+    <value>Deleted Win+R alias '{0}'.</value>
+  </data>
+  <data name="Run_Status_PathRegistered" xml:space="preserve">
+    <value>Added WinRack run/ directory to User PATH.</value>
+  </data>
+  <data name="Run_Status_Reconciled" xml:space="preserve">
+    <value>Reconciled shortcuts: removed {0} dead Scoop link(s), preserved {1} broken user shortcut(s).</value>
+  </data>
+  <data name="Run_Status_SavedShortcut" xml:space="preserve">
+    <value>Saved Win+R alias '{0}'.</value>
+  </data>
+  <data name="Run_Uipi_ElevatedHint" xml:space="preserve">
+    <value>Win+R executes commands with your standard Explorer token; tools launched from Win+R still honor Windows UAC.</value>
+  </data>
+  <data name="Run_Uipi_StandardHint" xml:space="preserve">
+    <value>Win+R aliases launch immediately without requiring elevation; administrative targets still prompt UAC when needed.</value>
+  </data>
+  <data name="Run_Validation_DuplicateAlias" xml:space="preserve">
+    <value>Alias '{0}' is already registered in WinRack.</value>
+  </data>
+  <data name="Run_Validation_DuplicateBatchAlias" xml:space="preserve">
+    <value>Duplicate alias selected in this batch. Rename one entry or uncheck it.</value>
+  </data>
+  <data name="Run_Validation_InvalidAliasFormat" xml:space="preserve">
+    <value>Alias must be 1-32 ASCII letters, digits, '.', '_', or '-', starting with a letter or digit and not ending with '.'.</value>
+  </data>
+  <data name="Run_Validation_InvalidIconPath" xml:space="preserve">
+    <value>Icon path must be a valid local drive-rooted path.</value>
+  </data>
+  <data name="Run_Validation_InvalidTarget" xml:space="preserve">
+    <value>Target must be a valid local drive-rooted path or an http(s) URL.</value>
+  </data>
+  <data name="Run_Validation_InvalidUrl" xml:space="preserve">
+    <value>Enter a valid http:// or https:// URL.</value>
+  </data>
+  <data name="Run_Validation_InvalidWorkingDirectory" xml:space="preserve">
+    <value>Working directory must be a valid local drive-rooted path.</value>
+  </data>
+  <data name="Run_Validation_ReservedCommand" xml:space="preserve">
+    <value>'{0}' conflicts with a reserved Windows command name.</value>
+  </data>
+  <data name="Run_Validation_ShadowedByPath" xml:space="preserve">
+    <value>'{0}' is already present on Windows PATH ({1}).</value>
+  </data>
+  <data name="Run_Validation_TargetRequired" xml:space="preserve">
+    <value>Enter an executable path, folder path, or HTTP(S) URL.</value>
+  </data>
+  <data name="Run_Validation_UnsupportedTarget" xml:space="preserve">
+    <value>UWP apps (shell:AppsFolder) and Windows Installer advertised shortcuts are not supported.</value>
+  </data>
+  <data name="RunAddAliasTextBox.Header" xml:space="preserve">
+    <value>Win+R Alias</value>
+  </data>
+  <data name="RunAddAliasTextBox.PlaceholderText" xml:space="preserve">
+    <value>e.g. code, docs, wt-dev</value>
+  </data>
+  <data name="RunAddArgumentsTextBox.Header" xml:space="preserve">
+    <value>Arguments (optional)</value>
+  </data>
+  <data name="RunAddArgumentsTextBox.PlaceholderText" xml:space="preserve">
+    <value>Optional command-line flags</value>
+  </data>
+  <data name="RunAddBrowseIconButton.Content" xml:space="preserve">
+    <value>Browse...</value>
+  </data>
+  <data name="RunAddBrowseTargetButton.Content" xml:space="preserve">
+    <value>Browse...</value>
+  </data>
+  <data name="RunAddBrowseWorkingDirButton.Content" xml:space="preserve">
+    <value>Browse...</value>
+  </data>
+  <data name="RunAddDialog.CloseButtonText" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="RunAddDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="RunAddIconPathTextBox.Header" xml:space="preserve">
+    <value>Custom Icon Path (optional)</value>
+  </data>
+  <data name="RunAddIconPathTextBox.PlaceholderText" xml:space="preserve">
+    <value>Path to .ico, .exe, or .dll</value>
+  </data>
+  <data name="RunAddKindCombo.Header" xml:space="preserve">
+    <value>Target Kind</value>
+  </data>
+  <data name="RunAddOverrideShadowCheckBox.Content" xml:space="preserve">
+    <value>Allow shadowing existing command on Windows PATH</value>
+  </data>
+  <data name="RunAddShortcutButton.Content" xml:space="preserve">
+    <value>Add Shortcut</value>
+  </data>
+  <data name="RunAddTargetTextBox.Header" xml:space="preserve">
+    <value>Target Path or URL</value>
+  </data>
+  <data name="RunAddTargetTextBox.PlaceholderText" xml:space="preserve">
+    <value>C:\Tools\app.exe, folder path, .lnk file, or https://...</value>
+  </data>
+  <data name="RunAddWorkingDirTextBox.Header" xml:space="preserve">
+    <value>Working Directory (optional)</value>
+  </data>
+  <data name="RunAddWorkingDirTextBox.PlaceholderText" xml:space="preserve">
+    <value>Default startup directory</value>
+  </data>
+  <data name="RunBatchAliasBox.PlaceholderText" xml:space="preserve">
+    <value>alias</value>
+  </data>
+  <data name="RunBatchDialog.CloseButtonText" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="RunBatchDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Import Selected</value>
+  </data>
+  <data name="RunBatchEmptyText.Text" xml:space="preserve">
+    <value>No supported .exe, .cmd, .bat, .ps1, .lnk, .url, or folder targets were found.</value>
+  </data>
+  <data name="RunDegradedCatalogInfoBar.Message" xml:space="preserve">
+    <value>Your previous shortcuts.json could not be parsed and was backed up. Reset the catalog to re-enable saving.</value>
+  </data>
+  <data name="RunDegradedCatalogInfoBar.Title" xml:space="preserve">
+    <value>Catalog in read-only recovery mode</value>
+  </data>
+  <data name="RunDetailArgsLabel.Text" xml:space="preserve">
+    <value>Arguments</value>
+  </data>
+  <data name="RunDetailDeleteButton.Content" xml:space="preserve">
+    <value>Delete Alias</value>
+  </data>
+  <data name="RunDetailEditButton.Content" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="RunDetailEmptyPrompt.Text" xml:space="preserve">
+    <value>Select a shortcut alias on the left to inspect its target, link file, and health status.</value>
+  </data>
+  <data name="RunDetailOpenTargetButton.Content" xml:space="preserve">
+    <value>Open Target</value>
+  </data>
+  <data name="RunDetailScoopSourceLabel.Text" xml:space="preserve">
+    <value>Scoop Source</value>
+  </data>
+  <data name="RunDetailShortcutFileLabel.Text" xml:space="preserve">
+    <value>Managed Shortcut File</value>
+  </data>
+  <data name="RunDetailTargetLabel.Text" xml:space="preserve">
+    <value>Target</value>
+  </data>
+  <data name="RunDetailWorkingDirLabel.Text" xml:space="preserve">
+    <value>Working Directory</value>
+  </data>
+  <data name="RunDropHintText.Text" xml:space="preserve">
+    <value>Tip: Drag and drop .exe, .lnk, .url files or folders anywhere onto this page to register Win+R aliases.</value>
+  </data>
+  <data name="RunEmptyStateSubtitle.Text" xml:space="preserve">
+    <value>Click Add Shortcut, Import Desktop, or drag files and folders onto this page to create Win+R commands.</value>
+  </data>
+  <data name="RunEmptyStateTitle.Text" xml:space="preserve">
+    <value>No Win+R aliases match</value>
+  </data>
+  <data name="RunImportDesktopButton.Content" xml:space="preserve">
+    <value>Import Desktop</value>
+  </data>
+  <data name="RunMissingPathInfoBar.Message" xml:space="preserve">
+    <value>WinRack's run/ folder is not on User PATH yet, so aliases will not resolve in Win+R until registered.</value>
+  </data>
+  <data name="RunMissingPathInfoBar.Title" xml:space="preserve">
+    <value>User PATH integration not registered</value>
+  </data>
+  <data name="RunOpenFolderButton.Content" xml:space="preserve">
+    <value>Open run/</value>
+  </data>
+  <data name="RunOwnerFilterCombo.PlaceholderText" xml:space="preserve">
+    <value>Filter by source</value>
+  </data>
+  <data name="RunPageTitle.Text" xml:space="preserve">
+    <value>Win+R Run Aliases</value>
+  </data>
+  <data name="RunReconcileButton.Content" xml:space="preserve">
+    <value>Reconcile Dead Links</value>
+  </data>
+  <data name="RunRefreshButton.Content" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="RunRegisterPathButton.Content" xml:space="preserve">
+    <value>Add run/ to PATH</value>
+  </data>
+  <data name="RunResetCatalogButton.Content" xml:space="preserve">
+    <value>Reset Catalog</value>
+  </data>
+  <data name="RunRowDeleteButton.Content" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="RunRowEditButton.Content" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="RunSearchBox.PlaceholderText" xml:space="preserve">
+    <value>Search alias, target path, arguments, or Scoop package... (Ctrl+F)</value>
+  </data>
+  <data name="RunUipiGuidanceInfoBar.Title" xml:space="preserve">
+    <value>Win+R Launch Behavior</value>
+  </data>
+  <data name="Settings_ClassicContextMenu_VerbLabel" xml:space="preserve">
+    <value>Add to WinRack</value>
+  </data>
+  <data name="Settings_HostIntegration_CleanedUp" xml:space="preserve">
+    <value>Removed WinRack User PATH and Explorer context menu registrations.</value>
+  </data>
+  <data name="Settings_HostIntegration_ContextMenuDisabled" xml:space="preserve">
+    <value>Classic Explorer context menu verb removed.</value>
+  </data>
+  <data name="Settings_HostIntegration_ContextMenuEnabled" xml:space="preserve">
+    <value>Classic Explorer context menu verb registered.</value>
+  </data>
+  <data name="Settings_HostIntegration_ContextMenuNotRegistered" xml:space="preserve">
+    <value>Not registered in HKCU Explorer context menus.</value>
+  </data>
+  <data name="Settings_HostIntegration_ContextMenuRegistered" xml:space="preserve">
+    <value>Registered in HKCU for files, folders, and directory backgrounds.</value>
+  </data>
+  <data name="Settings_HostIntegration_MissingAppPath" xml:space="preserve">
+    <value>Could not determine WinRack.App.exe path for Explorer context menu registration.</value>
+  </data>
+  <data name="Settings_HostIntegration_RunPathNotRegistered" xml:space="preserve">
+    <value>WinRack run/ directory is not currently on User PATH.</value>
+  </data>
+  <data name="Settings_HostIntegration_RunPathRegistered" xml:space="preserve">
+    <value>WinRack run/ directory is active on User PATH.</value>
+  </data>
+  <data name="SettingsClassicContextMenuCard.Header" xml:space="preserve">
+    <value>Classic Explorer context menu ("Add to WinRack")</value>
+  </data>
+  <data name="SettingsClassicContextMenuToggle.OffContent" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="SettingsClassicContextMenuToggle.OnContent" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="SettingsCleanupHostButton.Content" xml:space="preserve">
+    <value>Clean Up Registry</value>
+  </data>
+  <data name="SettingsHostCleanupCard.Header" xml:space="preserve">
+    <value>Windows PATH and context menu cleanup</value>
+  </data>
+  <data name="SettingsHostIntegrationHeading.Text" xml:space="preserve">
+    <value>Windows Host Integration</value>
+  </data>
   <data name="TaskDrawerCancelButton.Content" xml:space="preserve">
     <value>Cancel</value>
   </data>

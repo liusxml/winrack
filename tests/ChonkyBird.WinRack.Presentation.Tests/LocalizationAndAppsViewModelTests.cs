@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using ChonkyBird.WinRack.Core.DependencyInjection;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Elevation;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
@@ -18,6 +19,7 @@ using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.Tests.Infrastructure;
 using ChonkyBird.WinRack.Presentation.ViewModels.Apps;
+using ChonkyBird.WinRack.Presentation.ViewModels.Run;
 using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using Microsoft.Extensions.DependencyInjection;
@@ -311,9 +313,8 @@ public sealed class LocalizationAndAppsViewModelTests
         Assert.Contains("Phase 3", placeholderVm.Description, StringComparison.Ordinal);
 
         shell.SelectedPage = AppPageKey.Run;
-        Assert.Equal(AppPageKey.Placeholder, navigation.CurrentPage);
-        var runReq = Assert.IsType<PlaceholderNavigationRequest>(navigation.CurrentParameter);
-        Assert.Equal("Phase 2", runReq.TargetPhaseLabel);
+        Assert.Equal(AppPageKey.Run, navigation.CurrentPage);
+        Assert.Null(navigation.CurrentParameter);
 
         shell.NavigateToCommand.Execute(AppPageKey.Settings);
         Assert.Equal(AppPageKey.Settings, navigation.CurrentPage);
@@ -914,6 +915,14 @@ public sealed class LocalizationAndAppsViewModelTests
         services.AddSingleton<IUiDispatcher>(dispatcher);
         services.AddSingleton<IClipboardService>(new FakeClipboardService());
         services.AddSingleton<IShellLauncher>(shellLauncher);
+        services.AddSingleton<IFilePickerService>(new FakeFilePickerService());
+        services.AddSingleton<ChonkyBird.WinRack.Core.Launcher.Registry.IUserPathRegistrar>(sandbox.UserPathRegistrar);
+        services.AddSingleton<ChonkyBird.WinRack.Core.Launcher.Registry.IContextMenuRegistrar>(sandbox.ContextMenuRegistrar);
+        services.AddSingleton(sandbox.CollisionDetector);
+        services.AddSingleton(sandbox.ShortcutFileService);
+        services.AddSingleton<ChonkyBird.WinRack.Core.Launcher.Services.IShortcutCatalogService>(sandbox.ShortcutCatalogService);
+        services.AddSingleton(sandbox.ShortcutReconciler);
+        services.AddWinRackCoreLauncher();
         services.AddWinRackPresentation();
 
         using var provider = services.BuildServiceProvider();
@@ -922,6 +931,7 @@ public sealed class LocalizationAndAppsViewModelTests
         Assert.NotNull(provider.GetRequiredService<AppsExploreViewModel>());
         Assert.NotNull(provider.GetRequiredService<AppsBucketsViewModel>());
         Assert.NotNull(provider.GetRequiredService<AppsMaintenanceViewModel>());
+        Assert.NotNull(provider.GetRequiredService<RunViewModel>());
         Assert.NotNull(provider.GetRequiredService<SettingsViewModel>());
     }
 

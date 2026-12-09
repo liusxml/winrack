@@ -341,6 +341,26 @@ public sealed class WinRackSettingsStore
             cancellationToken);
     }
 
+    /// <summary>
+    /// Updates the persisted classic Explorer context menu preference in <c>settings.json</c>.
+    /// </summary>
+    /// <param name="enabled">Whether the classic context menu verb is enabled.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The updated settings document or structured failure.</returns>
+    public ValueTask<WinRackResult<WinRackSettings>> SetClassicContextMenuEnabledAsync(
+        bool enabled,
+        CancellationToken cancellationToken = default)
+    {
+        return MutateSettingsUnderLockAsync(
+            "settings.set-classic-context-menu",
+            current => current with { EnableClassicContextMenu = enabled },
+            recordSnapshot: true,
+            sourceSummary: enabled
+                ? "Enable classic Explorer context menu preference"
+                : "Disable classic Explorer context menu preference",
+            cancellationToken);
+    }
+
     private async ValueTask<WinRackResult<WinRackSettings>> MutateSettingsUnderLockAsync(
         string lockOperation,
         Func<WinRackSettings, WinRackSettings> mutator,

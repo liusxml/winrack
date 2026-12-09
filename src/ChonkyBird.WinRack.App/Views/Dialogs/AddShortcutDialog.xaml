@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+  x:Class="ChonkyBird.WinRack.App.Views.Dialogs.AddShortcutDialog"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:dialogs="using:ChonkyBird.WinRack.App.Views.Dialogs"
+  xmlns:views="using:ChonkyBird.WinRack.App.Views"
+  x:Uid="RunAddDialog"
+  Title="{x:Bind ViewModel.DialogTitle}"
+  DefaultButton="Primary"
+  IsPrimaryButtonEnabled="{x:Bind ViewModel.CanConfirm, Mode=OneWay}">
+  <ScrollViewer
+    MaxHeight="480"
+    HorizontalScrollMode="Disabled"
+    VerticalScrollBarVisibility="Auto">
+    <StackPanel MinWidth="460" MaxWidth="540" Spacing="12">
+      <InfoBar
+        IsClosable="False"
+        IsOpen="{x:Bind ViewModel.HasSaveError, Mode=OneWay}"
+        Message="{x:Bind ViewModel.SaveErrorMessage, Mode=OneWay}"
+        Severity="Error" />
+
+      <ComboBox
+        x:Name="KindComboBox"
+        x:Uid="RunAddKindCombo"
+        HorizontalAlignment="Stretch"
+        ItemsSource="{x:Bind KindOptions}"
+        SelectionChanged="OnKindSelectionChanged">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="dialogs:TargetKindOption">
+            <TextBlock Text="{x:Bind Label}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+
+      <Grid ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBox
+          x:Uid="RunAddTargetTextBox"
+          Grid.Column="0"
+          Text="{x:Bind ViewModel.TargetPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <Button
+          x:Uid="RunAddBrowseTargetButton"
+          Grid.Column="1"
+          VerticalAlignment="Bottom"
+          Command="{x:Bind ViewModel.BrowseTargetCommand}"
+          IsEnabled="{x:Bind ViewModel.CanBrowseTarget, Mode=OneWay}" />
+      </Grid>
+
+      <TextBlock
+        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+        Style="{ThemeResource CaptionTextBlockStyle}"
+        Text="{x:Bind ViewModel.TargetValidationMessage, Mode=OneWay}"
+        TextWrapping="WrapWholeWords"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasTargetValidationMessage), Mode=OneWay}" />
+
+      <InfoBar
+        IsClosable="False"
+        IsOpen="{x:Bind ViewModel.HasNormalizationNotice, Mode=OneWay}"
+        Message="{x:Bind ViewModel.NormalizationNotice, Mode=OneWay}"
+        Severity="Informational" />
+
+      <TextBox
+        x:Uid="RunAddAliasTextBox"
+        FontFamily="Cascadia Mono, Consolas"
+        MaxLength="32"
+        Text="{x:Bind ViewModel.Alias, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+      <TextBlock
+        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+        Style="{ThemeResource CaptionTextBlockStyle}"
+        Text="{x:Bind ViewModel.AliasValidationMessage, Mode=OneWay}"
+        TextWrapping="WrapWholeWords"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasHardAliasError), Mode=OneWay}" />
+
+      <Border
+        Padding="10"
+        Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
+        BorderBrush="{ThemeResource SystemFillColorCautionBrush}"
+        BorderThickness="1"
+        CornerRadius="4"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsShadowedByPathWarning), Mode=OneWay}">
+        <StackPanel Spacing="6">
+          <TextBlock
+            Style="{ThemeResource CaptionTextBlockStyle}"
+            Text="{x:Bind ViewModel.AliasValidationMessage, Mode=OneWay}"
+            TextWrapping="WrapWholeWords" />
+          <CheckBox
+            x:Uid="RunAddOverrideShadowCheckBox"
+            Click="OnForceShadowedOverrideClick"
+            IsChecked="{x:Bind ViewModel.ForceShadowedOverride, Mode=OneWay}" />
+        </StackPanel>
+      </Border>
+
+      <StackPanel
+        Spacing="10"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowExecutableOptions), Mode=OneWay}">
+        <TextBox
+          x:Uid="RunAddArgumentsTextBox"
+          Text="{x:Bind ViewModel.Arguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+        <Grid ColumnSpacing="8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBox
+            x:Uid="RunAddWorkingDirTextBox"
+            Grid.Column="0"
+            Text="{x:Bind ViewModel.WorkingDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+          <Button
+            x:Uid="RunAddBrowseWorkingDirButton"
+            Grid.Column="1"
+            VerticalAlignment="Bottom"
+            Command="{x:Bind ViewModel.BrowseWorkingDirectoryCommand}" />
+        </Grid>
+      </StackPanel>
+
+      <Grid ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBox
+          x:Uid="RunAddIconPathTextBox"
+          Grid.Column="0"
+          Text="{x:Bind ViewModel.IconPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <Button
+          x:Uid="RunAddBrowseIconButton"
+          Grid.Column="1"
+          VerticalAlignment="Bottom"
+          Command="{x:Bind ViewModel.BrowseIconCommand}" />
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</ContentDialog>

@@ -471,6 +471,348 @@
   <data name="TaskDrawer_Succeeded" xml:space="preserve">
     <value>已完成</value>
   </data>
+  <data name="Dialog_CleanupHost_Message" xml:space="preserve">
+    <value>確定要從使用者 PATH 移除 WinRack 的 run/ 目錄，並註銷傳統檔案總管右鍵選單嗎？您的 WinRack 設定、捷徑與 Scoop 應用程式會完整保留於磁碟。</value>
+  </data>
+  <data name="Dialog_CleanupHost_Title" xml:space="preserve">
+    <value>清理 Windows 主機登錄項目</value>
+  </data>
+  <data name="Run_Batch_DesktopTitle" xml:space="preserve">
+    <value>從桌面批次匯入捷徑</value>
+  </data>
+  <data name="Run_Batch_DropTitle" xml:space="preserve">
+    <value>批次新增拖放捷徑</value>
+  </data>
+  <data name="Run_Batch_SummaryFormat" xml:space="preserve">
+    <value>已選取 {0} 項（{1} 項不支援）</value>
+  </data>
+  <data name="Run_Dialog_AddTitle" xml:space="preserve">
+    <value>新增捷徑別名</value>
+  </data>
+  <data name="Run_Dialog_DeleteMessage" xml:space="preserve">
+    <value>確定要移除 Win+R 別名「{0}」並刪除其捷徑檔案嗎？</value>
+  </data>
+  <data name="Run_Dialog_DeleteTitle" xml:space="preserve">
+    <value>刪除捷徑別名</value>
+  </data>
+  <data name="Run_Dialog_EditTitle" xml:space="preserve">
+    <value>編輯捷徑別名</value>
+  </data>
+  <data name="Run_Dialog_ResetCatalogMessage" xml:space="preserve">
+    <value>確定要重建空白的 shortcuts.json 目錄以恢復寫入嗎？原損毀檔案的備份已保留於資料目錄。</value>
+  </data>
+  <data name="Run_Dialog_ResetCatalogTitle" xml:space="preserve">
+    <value>重設損毀的捷徑目錄</value>
+  </data>
+  <data name="Run_Drop_Caption" xml:space="preserve">
+    <value>新增至 WinRack 啟動器</value>
+  </data>
+  <data name="Run_Error_ReadOnlyDegraded" xml:space="preserve">
+    <value>捷徑目錄處於唯讀降級恢復模式。儲存變更前請先重設已損毀的目錄。</value>
+  </data>
+  <data name="Run_Filter_All" xml:space="preserve">
+    <value>全部來源</value>
+  </data>
+  <data name="Run_Filter_ScoopManaged" xml:space="preserve">
+    <value>Scoop 託管</value>
+  </data>
+  <data name="Run_Filter_UserCustom" xml:space="preserve">
+    <value>使用者自訂</value>
+  </data>
+  <data name="Run_Health_Healthy" xml:space="preserve">
+    <value>正常</value>
+  </data>
+  <data name="Run_Health_ShortcutMissing" xml:space="preserve">
+    <value>檔案遺失</value>
+  </data>
+  <data name="Run_Health_TargetInaccessible" xml:space="preserve">
+    <value>無法存取</value>
+  </data>
+  <data name="Run_Health_TargetMismatch" xml:space="preserve">
+    <value>目標不一致</value>
+  </data>
+  <data name="Run_Health_TargetMissing" xml:space="preserve">
+    <value>目標失效</value>
+  </data>
+  <data name="Run_Health_Unknown" xml:space="preserve">
+    <value>未知</value>
+  </data>
+  <data name="Run_Kind_Directory" xml:space="preserve">
+    <value>資料夾</value>
+  </data>
+  <data name="Run_Kind_Executable" xml:space="preserve">
+    <value>執行檔</value>
+  </data>
+  <data name="Run_Kind_Url" xml:space="preserve">
+    <value>網頁連結</value>
+  </data>
+  <data name="Run_Notice_ScoopCurrentNormalized" xml:space="preserve">
+    <value>已自動將 Scoop 版本路徑正規化為穩定的 current 聯接路徑。</value>
+  </data>
+  <data name="Run_Notice_ShortcutAndScoopNormalized" xml:space="preserve">
+    <value>已解析捷徑檔案並正規化 Scoop 的 current 聯接路徑。</value>
+  </data>
+  <data name="Run_Notice_ShortcutParsed" xml:space="preserve">
+    <value>已從捷徑檔案自動擷取目標、參數與工作目錄資訊。</value>
+  </data>
+  <data name="Run_Owner_ScoopManaged" xml:space="preserve">
+    <value>Scoop</value>
+  </data>
+  <data name="Run_Owner_UserCustom" xml:space="preserve">
+    <value>自訂</value>
+  </data>
+  <data name="Run_Status_BatchAdded" xml:space="preserve">
+    <value>已成功新增 {0} 個捷徑。</value>
+  </data>
+  <data name="Run_Status_CatalogReset" xml:space="preserve">
+    <value>已初始化新的捷徑目錄。</value>
+  </data>
+  <data name="Run_Status_DeletedShortcut" xml:space="preserve">
+    <value>已刪除 Win+R 別名「{0}」。</value>
+  </data>
+  <data name="Run_Status_PathRegistered" xml:space="preserve">
+    <value>已將 WinRack run/ 目錄登錄至使用者 PATH。</value>
+  </data>
+  <data name="Run_Status_Reconciled" xml:space="preserve">
+    <value>校驗完成：已清除 {0} 個失效 Scoop 捷徑，保留 {1} 個失效的使用者自訂項目。</value>
+  </data>
+  <data name="Run_Status_SavedShortcut" xml:space="preserve">
+    <value>已儲存 Win+R 別名「{0}」。</value>
+  </data>
+  <data name="Run_Uipi_ElevatedHint" xml:space="preserve">
+    <value>透過 Win+R 執行的別名使用標準檔案總管權限權杖；若目標需要系統管理員權限，系統仍會依 UAC 規則提示。</value>
+  </data>
+  <data name="Run_Uipi_StandardHint" xml:space="preserve">
+    <value>Win+R 別名可直接快速啟動；需要系統管理員權限的目標在啟動時仍會依 UAC 規則請求提升權限。</value>
+  </data>
+  <data name="Run_Validation_DuplicateAlias" xml:space="preserve">
+    <value>別名「{0}」已在 WinRack 中登錄。</value>
+  </data>
+  <data name="Run_Validation_DuplicateBatchAlias" xml:space="preserve">
+    <value>此批次中選取了重複別名，請修改別名或取消勾選。</value>
+  </data>
+  <data name="Run_Validation_InvalidAliasFormat" xml:space="preserve">
+    <value>別名須為 1–32 個 ASCII 字母、數字、「.」、「_」或「-」，且須以字母或數字開頭、不以「.」結尾。</value>
+  </data>
+  <data name="Run_Validation_InvalidIconPath" xml:space="preserve">
+    <value>圖示路徑必須是有效的本機磁碟機根路徑。</value>
+  </data>
+  <data name="Run_Validation_InvalidTarget" xml:space="preserve">
+    <value>目標必須是有效的本機磁碟機根路徑或 http(s) 網址。</value>
+  </data>
+  <data name="Run_Validation_InvalidUrl" xml:space="preserve">
+    <value>請輸入有效的 http:// 或 https:// 網址。</value>
+  </data>
+  <data name="Run_Validation_InvalidWorkingDirectory" xml:space="preserve">
+    <value>工作目錄必須是有效的本機磁碟機根路徑。</value>
+  </data>
+  <data name="Run_Validation_ReservedCommand" xml:space="preserve">
+    <value>「{0}」與 Windows 系統保留命令衝突。</value>
+  </data>
+  <data name="Run_Validation_ShadowedByPath" xml:space="preserve">
+    <value>系統 PATH 中已存在「{0}」（{1}）。</value>
+  </data>
+  <data name="Run_Validation_TargetRequired" xml:space="preserve">
+    <value>請輸入執行檔路徑、資料夾路徑或 HTTP(S) 網址。</value>
+  </data>
+  <data name="Run_Validation_UnsupportedTarget" xml:space="preserve">
+    <value>不支援 UWP 應用程式（shell:AppsFolder）及 Windows Installer 宣傳捷徑。</value>
+  </data>
+  <data name="RunAddAliasTextBox.Header" xml:space="preserve">
+    <value>Win+R 別名</value>
+  </data>
+  <data name="RunAddAliasTextBox.PlaceholderText" xml:space="preserve">
+    <value>例如 code、docs、wt-dev</value>
+  </data>
+  <data name="RunAddArgumentsTextBox.Header" xml:space="preserve">
+    <value>啟動參數（選用）</value>
+  </data>
+  <data name="RunAddArgumentsTextBox.PlaceholderText" xml:space="preserve">
+    <value>選用命令列參數</value>
+  </data>
+  <data name="RunAddBrowseIconButton.Content" xml:space="preserve">
+    <value>瀏覽...</value>
+  </data>
+  <data name="RunAddBrowseTargetButton.Content" xml:space="preserve">
+    <value>瀏覽...</value>
+  </data>
+  <data name="RunAddBrowseWorkingDirButton.Content" xml:space="preserve">
+    <value>瀏覽...</value>
+  </data>
+  <data name="RunAddDialog.CloseButtonText" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="RunAddDialog.PrimaryButtonText" xml:space="preserve">
+    <value>儲存</value>
+  </data>
+  <data name="RunAddIconPathTextBox.Header" xml:space="preserve">
+    <value>自訂圖示路徑（選用）</value>
+  </data>
+  <data name="RunAddIconPathTextBox.PlaceholderText" xml:space="preserve">
+    <value>.ico、.exe 或 .dll 路徑</value>
+  </data>
+  <data name="RunAddKindCombo.Header" xml:space="preserve">
+    <value>目標類型</value>
+  </data>
+  <data name="RunAddOverrideShadowCheckBox.Content" xml:space="preserve">
+    <value>仍要覆蓋系統 PATH 中已存在的同名命令</value>
+  </data>
+  <data name="RunAddShortcutButton.Content" xml:space="preserve">
+    <value>新增捷徑</value>
+  </data>
+  <data name="RunAddTargetTextBox.Header" xml:space="preserve">
+    <value>目標路徑或網址</value>
+  </data>
+  <data name="RunAddTargetTextBox.PlaceholderText" xml:space="preserve">
+    <value>C:\Tools\app.exe、資料夾路徑、.lnk 或 https://...</value>
+  </data>
+  <data name="RunAddWorkingDirTextBox.Header" xml:space="preserve">
+    <value>工作目錄（選用）</value>
+  </data>
+  <data name="RunAddWorkingDirTextBox.PlaceholderText" xml:space="preserve">
+    <value>啟動工作目錄</value>
+  </data>
+  <data name="RunBatchAliasBox.PlaceholderText" xml:space="preserve">
+    <value>別名</value>
+  </data>
+  <data name="RunBatchDialog.CloseButtonText" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="RunBatchDialog.PrimaryButtonText" xml:space="preserve">
+    <value>匯入選取項目</value>
+  </data>
+  <data name="RunBatchEmptyText.Text" xml:space="preserve">
+    <value>未找到可匯入的 .exe、.cmd、.bat、.ps1、.lnk、.url 檔案或資料夾。</value>
+  </data>
+  <data name="RunDegradedCatalogInfoBar.Message" xml:space="preserve">
+    <value>原有 shortcuts.json 解析失敗並已備份。重設目錄後方可重新儲存變更。</value>
+  </data>
+  <data name="RunDegradedCatalogInfoBar.Title" xml:space="preserve">
+    <value>目錄處於唯讀恢復模式</value>
+  </data>
+  <data name="RunDetailArgsLabel.Text" xml:space="preserve">
+    <value>啟動參數</value>
+  </data>
+  <data name="RunDetailDeleteButton.Content" xml:space="preserve">
+    <value>刪除別名</value>
+  </data>
+  <data name="RunDetailEditButton.Content" xml:space="preserve">
+    <value>編輯</value>
+  </data>
+  <data name="RunDetailEmptyPrompt.Text" xml:space="preserve">
+    <value>在左側選取一個捷徑別名，即可檢視其目標、捷徑路徑與健康診斷狀態。</value>
+  </data>
+  <data name="RunDetailOpenTargetButton.Content" xml:space="preserve">
+    <value>開啟目標</value>
+  </data>
+  <data name="RunDetailScoopSourceLabel.Text" xml:space="preserve">
+    <value>Scoop 來源</value>
+  </data>
+  <data name="RunDetailShortcutFileLabel.Text" xml:space="preserve">
+    <value>託管捷徑檔案</value>
+  </data>
+  <data name="RunDetailTargetLabel.Text" xml:space="preserve">
+    <value>目標位置</value>
+  </data>
+  <data name="RunDetailWorkingDirLabel.Text" xml:space="preserve">
+    <value>工作目錄</value>
+  </data>
+  <data name="RunDropHintText.Text" xml:space="preserve">
+    <value>提示：可將 .exe、.lnk、.url 檔案或資料夾直接拖放至此頁面，快速建立 Win+R 別名。</value>
+  </data>
+  <data name="RunEmptyStateSubtitle.Text" xml:space="preserve">
+    <value>點擊「新增捷徑」、「匯入桌面」，或直接拖放檔案與資料夾至此頁面即可新增 Win+R 命令。</value>
+  </data>
+  <data name="RunEmptyStateTitle.Text" xml:space="preserve">
+    <value>尚無符合的 Win+R 別名</value>
+  </data>
+  <data name="RunImportDesktopButton.Content" xml:space="preserve">
+    <value>匯入桌面</value>
+  </data>
+  <data name="RunMissingPathInfoBar.Message" xml:space="preserve">
+    <value>WinRack 的 run/ 目錄尚未加入使用者 PATH，登錄後即可在 Win+R 中直接輸入別名啟動。</value>
+  </data>
+  <data name="RunMissingPathInfoBar.Title" xml:space="preserve">
+    <value>使用者 PATH 尚未登錄</value>
+  </data>
+  <data name="RunOpenFolderButton.Content" xml:space="preserve">
+    <value>開啟 run/</value>
+  </data>
+  <data name="RunOwnerFilterCombo.PlaceholderText" xml:space="preserve">
+    <value>依來源篩選</value>
+  </data>
+  <data name="RunPageTitle.Text" xml:space="preserve">
+    <value>Win+R 捷徑啟動管理</value>
+  </data>
+  <data name="RunReconcileButton.Content" xml:space="preserve">
+    <value>清理失效死鏈</value>
+  </data>
+  <data name="RunRefreshButton.Content" xml:space="preserve">
+    <value>重新整理</value>
+  </data>
+  <data name="RunRegisterPathButton.Content" xml:space="preserve">
+    <value>登錄 run/ 至 PATH</value>
+  </data>
+  <data name="RunResetCatalogButton.Content" xml:space="preserve">
+    <value>重設目錄</value>
+  </data>
+  <data name="RunRowDeleteButton.Content" xml:space="preserve">
+    <value>刪除</value>
+  </data>
+  <data name="RunRowEditButton.Content" xml:space="preserve">
+    <value>編輯</value>
+  </data>
+  <data name="RunSearchBox.PlaceholderText" xml:space="preserve">
+    <value>搜尋別名、目標路徑、參數或 Scoop 套件名... (Ctrl+F)</value>
+  </data>
+  <data name="RunUipiGuidanceInfoBar.Title" xml:space="preserve">
+    <value>Win+R 啟動權限說明</value>
+  </data>
+  <data name="Settings_ClassicContextMenu_VerbLabel" xml:space="preserve">
+    <value>新增至 WinRack 啟動</value>
+  </data>
+  <data name="Settings_HostIntegration_CleanedUp" xml:space="preserve">
+    <value>已移除 WinRack 的使用者 PATH 項目與傳統右鍵選單登錄。</value>
+  </data>
+  <data name="Settings_HostIntegration_ContextMenuDisabled" xml:space="preserve">
+    <value>已註銷傳統檔案總管右鍵選單項目。</value>
+  </data>
+  <data name="Settings_HostIntegration_ContextMenuEnabled" xml:space="preserve">
+    <value>已登錄傳統檔案總管右鍵選單項目。</value>
+  </data>
+  <data name="Settings_HostIntegration_ContextMenuNotRegistered" xml:space="preserve">
+    <value>尚未於目前使用者 HKCU 檔案總管右鍵選單中登錄。</value>
+  </data>
+  <data name="Settings_HostIntegration_ContextMenuRegistered" xml:space="preserve">
+    <value>已為檔案、資料夾與目錄背景登錄 HKCU 右鍵選單。</value>
+  </data>
+  <data name="Settings_HostIntegration_MissingAppPath" xml:space="preserve">
+    <value>無法取得 WinRack.App.exe 路徑，無法登錄右鍵選單。</value>
+  </data>
+  <data name="Settings_HostIntegration_RunPathNotRegistered" xml:space="preserve">
+    <value>WinRack run/ 目錄目前未在使用者 PATH 中。</value>
+  </data>
+  <data name="Settings_HostIntegration_RunPathRegistered" xml:space="preserve">
+    <value>WinRack run/ 目錄已在使用者 PATH 中生效。</value>
+  </data>
+  <data name="SettingsClassicContextMenuCard.Header" xml:space="preserve">
+    <value>檔案總管傳統右鍵選單（新增至 WinRack 啟動）</value>
+  </data>
+  <data name="SettingsClassicContextMenuToggle.OffContent" xml:space="preserve">
+    <value>關閉</value>
+  </data>
+  <data name="SettingsClassicContextMenuToggle.OnContent" xml:space="preserve">
+    <value>開啟</value>
+  </data>
+  <data name="SettingsCleanupHostButton.Content" xml:space="preserve">
+    <value>清理登錄項目</value>
+  </data>
+  <data name="SettingsHostCleanupCard.Header" xml:space="preserve">
+    <value>Windows PATH 與右鍵選單清理</value>
+  </data>
+  <data name="SettingsHostIntegrationHeading.Text" xml:space="preserve">
+    <value>Windows 主機整合</value>
+  </data>
   <data name="TaskDrawerCancelButton.Content" xml:space="preserve">
     <value>取消</value>
   </data>

@@ -14,6 +14,9 @@ using ChonkyBird.WinRack.Core.Scoop.Paths;
 using ChonkyBird.WinRack.Core.Scoop.Scanner;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
+using ChonkyBird.WinRack.Core.Launcher.Interop;
+using ChonkyBird.WinRack.Core.Launcher.Registry;
+using ChonkyBird.WinRack.Core.Launcher.Services;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ChonkyBird.WinRack.Presentation.Tests.Infrastructure;
@@ -160,12 +163,26 @@ public sealed class FakeFilePickerService : IFilePickerService
 {
     public string? NextFolder { get; set; }
 
+    public string? NextFile { get; set; }
+
+    public Queue<string?> FileQueue { get; } = new();
+
     public string? NextSaveFile { get; set; }
 
     public Task<string?> PickFolderAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(NextFolder);
+    }
+
+    public Task<string?> PickFileAsync(
+        IReadOnlyList<string>? fileTypeFilters = null,
+        CancellationToken cancellationToken = default)
+    {
+        _ = fileTypeFilters;
+        cancellationToken.ThrowIfCancellationRequested();
+        var next = FileQueue.Count > 0 ? FileQueue.Dequeue() : NextFile;
+        return Task.FromResult(next);
     }
 
     public Task<string?> PickSaveFileAsync(
@@ -274,11 +291,14 @@ public sealed class PresentationSandbox : IDisposable
         DataHomeDirectory = Path.Combine(RootDirectory, "winrack-home");
         ScoopUserRoot = Path.Combine(RootDirectory, "scoop-user");
         ScoopGlobalRoot = Path.Combine(RootDirectory, "scoop-global");
+        FakePathBinDirectory = Path.Combine(RootDirectory, "fake-path-bin");
         CommandCaptureFilePath = Path.Combine(RootDirectory, "scoop-commands.log");
+        TestRegistryRootSubKey = $@"Software\ChonkyBirdWinRackTest\Pres-{Guid.NewGuid():N}";
 
         Directory.CreateDirectory(AppDirectory);
         Directory.CreateDirectory(UserProfileDirectory);
         Directory.CreateDirectory(DataHomeDirectory);
+        Directory.CreateDirectory(FakePathBinDirectory);
 
         TimeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero));
         PathProvider = new WinRackPathProvider(
@@ -301,6 +321,38 @@ public sealed class PresentationSandbox : IDisposable
             LockManager,
             timeProvider: TimeProvider,
             currentExecutablePath: Path.Combine(AppDirectory, "WinRack.App.exe"));
+
+        ShortcutFileService = new NativeShortcutFileService(AtomicFileWriter.Default);
+        UserPathRegistrar = new UserPathRegistrar(
+            PathProvider,
+            LockManager,
+            ChangeJournal,
+            timeProvider: TimeProvider,
+            environmentSubKey: $@"{TestRegistryRootSubKey}\Environment",
+            broadcastEnvironmentChange: false);
+        ContextMenuRegistrar = new ClassicContextMenuRegistrar(
+            LockManager,
+            ChangeJournal,
+            timeProvider: TimeProvider,
+            classesSubKey: $@"{TestRegistryRootSubKey}\Classes");
+        CollisionDetector = new AliasCollisionDetector(
+            PathProvider,
+            environmentOverride: () => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["PATH"] = FakePathBinDirectory,
+                ["PATHEXT"] = ".COM;.EXE;.BAT;.CMD",
+            });
+        ShortcutCatalogService = new ShortcutCatalogService(
+            PathProvider,
+            LockManager,
+            ShortcutFileService,
+            CollisionDetector,
+            AtomicFileWriter.Default,
+            timeProvider: TimeProvider);
+        ShortcutReconciler = new ShortcutReconciler(
+            LockManager,
+            ShortcutCatalogService,
+            timeProvider: TimeProvider);
     }
 
     public string RootDirectory { get; }
@@ -308,6 +360,10 @@ public sealed class PresentationSandbox : IDisposable
     public string AppDirectory { get; }
 
     public string UserProfileDirectory { get; }
+
+    public string FakePathBinDirectory { get; }
+
+    public string TestRegistryRootSubKey { get; }
 
     public string DataHomeDirectory { get; }
 
@@ -338,6 +394,18 @@ public sealed class PresentationSandbox : IDisposable
     public IProcessRunner ProcessRunner { get; }
 
     public IScoopCommandExecutor ScoopCommandExecutor { get; }
+
+    public NativeShortcutFileService ShortcutFileService { get; }
+
+    public UserPathRegistrar UserPathRegistrar { get; }
+
+    public ClassicContextMenuRegistrar ContextMenuRegistrar { get; }
+
+    public AliasCollisionDetector CollisionDetector { get; }
+
+    public ShortcutCatalogService ShortcutCatalogService { get; }
+
+    public ShortcutReconciler ShortcutReconciler { get; }
 
     public async Task SeedScoopWorkspaceAsync(CancellationToken cancellationToken)
     {
@@ -453,6 +521,15 @@ public sealed class PresentationSandbox : IDisposable
 
     public void Dispose()
     {
+        try
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(TestRegistryRootSubKey, throwOnMissingSubKey: false);
+        }
+        catch (Exception)
+        {
+            // Best-effort isolated HKCU test subtree cleanup.
+        }
+
         for (var i = 0; i < 5; i++)
         {
             try

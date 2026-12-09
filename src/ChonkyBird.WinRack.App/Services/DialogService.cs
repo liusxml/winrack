@@ -114,6 +114,32 @@ public sealed class DialogService : IDialogService, IDisposable
         }
     }
 
+    /// <summary>
+    /// Presents a custom modal <see cref="ContentDialog"/> strictly serialized behind the host dialog gate.
+    /// </summary>
+    /// <param name="dialogFactory">Factory invoked on the UI thread to construct the dialog instance.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The user action result returned by WinUI <see cref="ContentDialog.ShowAsync()"/>.</returns>
+    internal async Task<ContentDialogResult> ShowContentDialogAsync(
+        Func<ContentDialog> dialogFactory,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(dialogFactory);
+
+        await _dialogGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await ShowOnUiThreadAsync(
+                dialogFactory,
+                static result => result,
+                cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _dialogGate.Release();
+        }
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {

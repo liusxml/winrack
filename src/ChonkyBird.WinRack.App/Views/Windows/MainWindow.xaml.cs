@@ -34,11 +34,14 @@ public sealed partial class MainWindow : Window
     private readonly IDialogService _dialogService;
     private readonly ILocalizationService _localizationService;
 
+    private readonly Queue<string> _pendingAddLaunchTargets = new();
     private OverlappedPresenter? _presenter;
     private RectInt32? _lastNormalBounds;
     private bool _isSyncingNavigation;
     private bool _isCloseConfirmationOpen;
     private bool _isClosingDrainInProgress;
+    private bool _isShellInitialized;
+    private bool _isDrainingAddLaunchQueue;
     private bool _allowClose;
     private bool _unhooked;
 
@@ -140,6 +143,75 @@ public sealed partial class MainWindow : Window
                     ? resolved.UserRoot
                     : null;
             _watcherController.ApplyRoot(resolvedUserRoot, expectedGeneration: watcherGen);
+            _isShellInitialized = true;
+            if (_pendingAddLaunchTargets.Count > 0)
+            {
+                await DrainAddLaunchQueueAsync().ConfigureAwait(true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Enqueues a target passed via Explorer <c>--add-launch</c> activation so the Run add-shortcut modal
+    /// opens sequentially after any active modal completes.
+    /// </summary>
+    /// <param name="targetPath">Normalized local file, shortcut, or directory path.</param>
+    internal void EnqueueAddLaunchTarget(string targetPath)
+    {
+        if (_allowClose || _isClosingDrainInProgress || string.IsNullOrWhiteSpace(targetPath))
+        {
+            return;
+        }
+
+        _pendingAddLaunchTargets.Enqueue(targetPath.Trim());
+        if (_isShellInitialized && !_isDrainingAddLaunchQueue)
+        {
+            _ = DrainAddLaunchQueueAsync();
+        }
+    }
+
+    private async Task DrainAddLaunchQueueAsync()
+    {
+        if (_isDrainingAddLaunchQueue)
+        {
+            return;
+        }
+
+        _isDrainingAddLaunchQueue = true;
+        try
+        {
+            while (!_allowClose &&
+                   !_isClosingDrainInProgress &&
+                   _pendingAddLaunchTargets.TryPeek(out var targetPath))
+            {
+                if (ContentFrame.Content is not RunPage)
+                {
+                    ViewModel.NavigateToCommand.Execute(AppPageKey.Run);
+                }
+
+                if (ContentFrame.Content is not RunPage runPage)
+                {
+                    break;
+                }
+
+                var presented = await runPage.PresentAddShortcutDialogAsync(targetPath).ConfigureAwait(true);
+                if (presented)
+                {
+                    _pendingAddLaunchTargets.TryDequeue(out _);
+                    continue;
+                }
+
+                if (ContentFrame.Content is RunPage currentRunPage && !ReferenceEquals(currentRunPage, runPage))
+                {
+                    continue;
+                }
+
+                break;
+            }
+        }
+        finally
+        {
+            _isDrainingAddLaunchQueue = false;
         }
     }
 
@@ -371,7 +443,16 @@ public sealed partial class MainWindow : Window
     }
 
     private void OnNavigationServiceNavigated(object? sender, AppNavigationEventArgs e)
-        => SyncNavigationSelection(e.PageKey);
+    {
+        SyncNavigationSelection(e.PageKey);
+        if (e.PageKey == AppPageKey.Run &&
+            _isShellInitialized &&
+            !_isDrainingAddLaunchQueue &&
+            _pendingAddLaunchTargets.Count > 0)
+        {
+            _ = DrainAddLaunchQueueAsync();
+        }
+    }
 
     private void SyncNavigationSelection(AppPageKey pageKey)
     {

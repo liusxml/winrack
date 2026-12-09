@@ -1385,6 +1385,36 @@ public sealed class AtomicFileWriterAndJournalTests
         Assert.Equal(placementB, reverted.Settings.WindowPlacement);
     }
 
+    [Fact]
+    public async Task SetClassicContextMenuEnabledAsyncPersistsAndRecordsJournalSnapshot()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider(allowCustomHome: true);
+        paths.EnsureDirectoriesExist();
+
+        var lockManager = new FileCrossProcessLockManager(paths, ProcessRole.Gui, sandbox.TimeProvider);
+        var journal = new FileChangeJournal(paths, AtomicFileWriter.Default, sandbox.TimeProvider, lockManager: lockManager);
+        var store = new WinRackSettingsStore(paths, lockManager, AtomicFileWriter.Default, journal, sandbox.TimeProvider);
+
+        var enableResult = await store.SetClassicContextMenuEnabledAsync(true, ct);
+        Assert.True(enableResult.TryGetSuccess(out var enabledSettings));
+        Assert.True(enabledSettings.EnableClassicContextMenu);
+
+        var disableResult = await store.SetClassicContextMenuEnabledAsync(false, ct);
+        Assert.True(disableResult.TryGetSuccess(out var disabledSettings));
+        Assert.False(disabledSettings.EnableClassicContextMenu);
+
+        var loaded = await store.LoadAsync(ct);
+        Assert.True(loaded.TryGetSuccess(out var loadedState));
+        Assert.False(loadedState.Settings.EnableClassicContextMenu);
+
+        var snapshotsResult = await journal.ListSnapshotsAsync(ct);
+        Assert.True(snapshotsResult.TryGetSuccess(out var snapshots));
+        Assert.Contains(snapshots, static s => s.SourceSummary == "Enable classic Explorer context menu preference");
+        Assert.Contains(snapshots, static s => s.SourceSummary == "Disable classic Explorer context menu preference");
+    }
+
     public sealed class StubHklmRollbackHandler : IHklmRegistryRollbackHandler
     {
         public WinRackErrorCode? FailureToReturn { get; set; }

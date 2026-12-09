@@ -5,6 +5,7 @@ using ChonkyBird.WinRack.Core.Foundation.Localization;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Foundation.Updates;
+using ChonkyBird.WinRack.Core.Launcher.Registry;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Scoop.Paths;
 using ChonkyBird.WinRack.Presentation.Localization;
@@ -30,6 +31,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly ErrorCodeLocalizer _errorCodeLocalizer;
     private readonly IUiDispatcher _uiDispatcher;
     private readonly TaskDrawerViewModel? _taskDrawer;
+    private readonly IContextMenuRegistrar? _contextMenuRegistrar;
+    private readonly IUserPathRegistrar? _userPathRegistrar;
+    private readonly string? _appExecutablePath;
+    private readonly Func<bool> _isProcessElevated;
     private readonly bool _isInitializing;
 
     private WinRackLanguage? _startupLanguage;
@@ -48,6 +53,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <param name="uiDispatcher">UI thread dispatcher.</param>
     /// <param name="appVersion">Installed application semantic version string.</param>
     /// <param name="taskDrawer">Optional shared drawer tracker registering settings writes for window-close protection.</param>
+    /// <param name="contextMenuRegistrar">Optional Explorer classic context menu registrar.</param>
+    /// <param name="userPathRegistrar">Optional WinRack <c>run/</c> User <c>PATH</c> registrar.</param>
+    /// <param name="appExecutablePath">Optional host <c>WinRack.App.exe</c> path for context menu registration.</param>
+    /// <param name="isProcessElevated">Optional elevation probe override for testing.</param>
     public SettingsViewModel(
         WinRackSettingsStore settingsStore,
         IChangeJournal changeJournal,
@@ -59,7 +68,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         ErrorCodeLocalizer errorCodeLocalizer,
         IUiDispatcher uiDispatcher,
         string appVersion = "1.0.0",
-        TaskDrawerViewModel? taskDrawer = null)
+        TaskDrawerViewModel? taskDrawer = null,
+        IContextMenuRegistrar? contextMenuRegistrar = null,
+        IUserPathRegistrar? userPathRegistrar = null,
+        string? appExecutablePath = null,
+        Func<bool>? isProcessElevated = null)
     {
         ArgumentNullException.ThrowIfNull(settingsStore);
         ArgumentNullException.ThrowIfNull(changeJournal);
@@ -81,6 +94,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         _errorCodeLocalizer = errorCodeLocalizer;
         _uiDispatcher = uiDispatcher;
         _taskDrawer = taskDrawer;
+        _contextMenuRegistrar = contextMenuRegistrar;
+        _userPathRegistrar = userPathRegistrar;
+        _appExecutablePath = string.IsNullOrWhiteSpace(appExecutablePath) ? Environment.ProcessPath : appExecutablePath;
+        _isProcessElevated = isProcessElevated ?? (static () => Environment.IsPrivilegedProcess);
 
         DataRoot = pathProvider.DataRoot;
         LogsDirectory = pathProvider.LogsDirectory;
@@ -92,6 +109,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         CustomScoopRoot = null;
         ResolvedScoopRoot = null;
         ResolvedScoopRootSource = ScoopRootSource.None;
+        EnableClassicContextMenu = false;
+        IsContextMenuRegistered = false;
+        IsRunDirectoryOnPath = false;
         LanguageRestartNoticeVisible = false;
         LatestUpdate = null;
         UpdateStatusMessage = null;
@@ -207,9 +227,81 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial bool HasLoaded { get; set; }
 
     /// <summary>
+    /// Gets or sets whether the Explorer classic context menu verb is enabled in settings.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool EnableClassicContextMenu { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether WinRack's Explorer classic context menu verb is currently registered in HKCU.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsContextMenuRegistered { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether WinRack's <c>run/</c> directory is registered on User <c>PATH</c>.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsRunDirectoryOnPath { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether host integration registrars are wired in DI.
+    /// </summary>
+    public bool CanManageHostIntegration => _contextMenuRegistrar is not null && _userPathRegistrar is not null;
+
+    /// <summary>
+    /// Gets a value indicating whether the current session is elevated.
+    /// </summary>
+    public bool IsRunningElevated => _isProcessElevated();
+
+    /// <summary>
     /// Gets a value indicating whether settings controls may edit and save preferences.
     /// </summary>
     public bool CanEditSettings => HasLoaded && !IsBusy;
+
+    /// <summary>
+    /// Gets a value indicating whether the classic Explorer context menu verb can be toggled right now.
+    /// </summary>
+    public bool CanToggleClassicContextMenu => CanEditSettings && _contextMenuRegistrar is not null;
+
+    /// <summary>
+    /// Gets a value indicating whether host PATH/context menu cleanup can execute right now.
+    /// </summary>
+    public bool CanCleanupHostEnvironment => CanEditSettings && _userPathRegistrar is not null;
+
+    /// <summary>
+    /// Gets localized live registration state text for Explorer classic context menu integration.
+    /// </summary>
+    public string ClassicContextMenuStatusText => IsContextMenuRegistered
+        ? _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Settings_HostIntegration_ContextMenuRegistered",
+            "Registered in HKCU for files, folders, and directory backgrounds.")
+        : _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Settings_HostIntegration_ContextMenuNotRegistered",
+            "Not registered in HKCU Explorer context menus.");
+
+    /// <summary>
+    /// Gets localized live registration state text for User <c>PATH</c> integration.
+    /// </summary>
+    public string RunPathStatusText => IsRunDirectoryOnPath
+        ? _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Settings_HostIntegration_RunPathRegistered",
+            "WinRack run/ directory is active on User PATH.")
+        : _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Settings_HostIntegration_RunPathNotRegistered",
+            "WinRack run/ directory is not currently on User PATH.");
+
+    partial void OnIsContextMenuRegisteredChanged(bool value)
+    {
+        _ = value;
+        OnPropertyChanged(nameof(ClassicContextMenuStatusText));
+    }
+
+    partial void OnIsRunDirectoryOnPathChanged(bool value)
+    {
+        _ = value;
+        OnPropertyChanged(nameof(RunPathStatusText));
+    }
 
     partial void OnIsBusyChanged(bool value)
     {
@@ -230,10 +322,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     private void NotifyEditableCommandStates()
     {
         OnPropertyChanged(nameof(CanEditSettings));
+        OnPropertyChanged(nameof(CanToggleClassicContextMenu));
+        OnPropertyChanged(nameof(CanCleanupHostEnvironment));
         SaveSettingsCommand.NotifyCanExecuteChanged();
         BrowseCustomScoopRootCommand.NotifyCanExecuteChanged();
         ClearCustomScoopRootCommand.NotifyCanExecuteChanged();
         RollbackSnapshotCommand.NotifyCanExecuteChanged();
+        SetClassicContextMenuCommand.NotifyCanExecuteChanged();
+        CleanupHostEnvironmentCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnSelectedLanguageChanged(WinRackLanguage value)
@@ -257,14 +353,23 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         try
         {
-            var (settingsResult, snapshotsResult) = await Task.Run(
+            var (settingsResult, snapshotsResult, contextMenuResult, runPathResult) = await Task.Run(
                 async () =>
                 {
                     var loadedSettings = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
                     var loadedSnapshots = await _changeJournal.ListSnapshotsAsync(cancellationToken).ConfigureAwait(false);
-                    return (loadedSettings, loadedSnapshots);
+                    var ctxResult = _contextMenuRegistrar is not null
+                        ? await _contextMenuRegistrar.IsRegisteredAsync(cancellationToken).ConfigureAwait(false)
+                        : WinRackResult.Ok(false);
+                    var pathResult = _userPathRegistrar is not null
+                        ? await _userPathRegistrar.IsRunDirectoryRegisteredAsync(cancellationToken).ConfigureAwait(false)
+                        : WinRackResult.Ok(false);
+                    return (loadedSettings, loadedSnapshots, ctxResult, pathResult);
                 },
                 cancellationToken).ConfigureAwait(false);
+
+            var contextMenuRegistered = contextMenuResult.TryGetSuccess(out var ctxReg) && ctxReg;
+            var runPathRegistered = runPathResult.TryGetSuccess(out var pathReg) && pathReg;
 
             await _uiDispatcher.EnqueueAsync(() =>
             {
@@ -277,6 +382,8 @@ public sealed partial class SettingsViewModel : ObservableObject
                     ErrorBanner = _errorCodeLocalizer.FormatFailure(loadFailure);
                 }
 
+                IsContextMenuRegistered = contextMenuRegistered;
+                IsRunDirectoryOnPath = runPathRegistered;
                 ApplySnapshotsResult(snapshotsResult);
             }).ConfigureAwait(false);
         }
@@ -558,6 +665,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         SelectedTheme = settings.Theme;
         SelectedLanguage = settings.Language;
         CustomScoopRoot = settings.CustomScoopRoot;
+        EnableClassicContextMenu = settings.EnableClassicContextMenu;
         LanguageRestartNoticeVisible = _startupLanguage != settings.Language;
 
         var resolved = _scoopPathResolver.Resolve(settings);
@@ -586,6 +694,210 @@ public sealed partial class SettingsViewModel : ObservableObject
         foreach (var snapshot in list)
         {
             Snapshots.Add(snapshot);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanToggleClassicContextMenu))]
+    private async Task SetClassicContextMenuAsync(bool enabled, CancellationToken cancellationToken = default)
+    {
+        if (_contextMenuRegistrar is null)
+        {
+            return;
+        }
+
+        var previousPreference = EnableClassicContextMenu;
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            IsBusy = true;
+            ErrorBanner = null;
+            StatusMessage = null;
+        }).ConfigureAwait(false);
+
+        try
+        {
+            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var writeScope = _taskDrawer?.TrackWriteOperation(writeCts);
+
+            WinRackResult<ContextMenuMutationResult> registryResult;
+            if (enabled)
+            {
+                if (string.IsNullOrWhiteSpace(_appExecutablePath))
+                {
+                    await _uiDispatcher.EnqueueAsync(() =>
+                    {
+                        EnableClassicContextMenu = previousPreference;
+                        ErrorBanner = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                            "Settings_HostIntegration_MissingAppPath",
+                            "Could not determine WinRack.App.exe path for Explorer context menu registration.");
+                    }).ConfigureAwait(false);
+                    return;
+                }
+
+                var verbLabel = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                    "Settings_ClassicContextMenu_VerbLabel",
+                    "Add to WinRack");
+                registryResult = await _contextMenuRegistrar.RegisterAsync(
+                    _appExecutablePath,
+                    verbLabel,
+                    writeCts.Token).ConfigureAwait(false);
+            }
+            else
+            {
+                registryResult = await _contextMenuRegistrar.UnregisterAsync(writeCts.Token).ConfigureAwait(false);
+            }
+
+            if (registryResult.TryGetFailure(out var regFailure))
+            {
+                var actualRegisteredResult = await _contextMenuRegistrar.IsRegisteredAsync(writeCts.Token).ConfigureAwait(false);
+                var actualRegistered = actualRegisteredResult.TryGetSuccess(out var isReg) && isReg;
+                await _uiDispatcher.EnqueueAsync(() =>
+                {
+                    EnableClassicContextMenu = previousPreference;
+                    IsContextMenuRegistered = actualRegistered;
+                    ErrorBanner = _errorCodeLocalizer.FormatFailure(regFailure);
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            var saveResult = await _settingsStore.SetClassicContextMenuEnabledAsync(enabled, writeCts.Token)
+                .ConfigureAwait(false);
+            var snapshotsResult = await _changeJournal.ListSnapshotsAsync(writeCts.Token).ConfigureAwait(false);
+            var registeredNowResult = await _contextMenuRegistrar.IsRegisteredAsync(writeCts.Token).ConfigureAwait(false);
+            var registeredNow = registeredNowResult.TryGetSuccess(out var regFlag) && regFlag;
+
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                IsContextMenuRegistered = registeredNow;
+                if (saveResult.TryGetSuccess(out var saved))
+                {
+                    EnableClassicContextMenu = saved.EnableClassicContextMenu;
+                    StatusMessage = enabled
+                        ? _errorCodeLocalizer.Localization.GetStringOrFallback(
+                            "Settings_HostIntegration_ContextMenuEnabled",
+                            "Classic Explorer context menu verb registered.")
+                        : _errorCodeLocalizer.Localization.GetStringOrFallback(
+                            "Settings_HostIntegration_ContextMenuDisabled",
+                            "Classic Explorer context menu verb removed.");
+                }
+                else if (saveResult.TryGetFailure(out var saveFailure))
+                {
+                    EnableClassicContextMenu = previousPreference;
+                    ErrorBanner = _errorCodeLocalizer.FormatFailure(saveFailure);
+                }
+
+                ApplySnapshotsResult(snapshotsResult);
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation triggered by shutdown confirmation while applying registry integration.
+        }
+        finally
+        {
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsBusy = false).ConfigureAwait(false);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCleanupHostEnvironment))]
+    private async Task CleanupHostEnvironmentAsync(CancellationToken cancellationToken = default)
+    {
+        if (_userPathRegistrar is null)
+        {
+            return;
+        }
+
+        var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Dialog_CleanupHost_Title",
+            "Clean up Windows host registration");
+        var confirmMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Dialog_CleanupHost_Message",
+            "Remove WinRack's run/ directory from User PATH and unregister the classic Explorer context menu? Your WinRack settings, shortcuts, and Scoop apps remain intact on disk.");
+
+        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+            .ConfigureAwait(false);
+        if (!confirmed)
+        {
+            return;
+        }
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            IsBusy = true;
+            ErrorBanner = null;
+            StatusMessage = null;
+        }).ConfigureAwait(false);
+
+        try
+        {
+            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var writeScope = _taskDrawer?.TrackWriteOperation(writeCts);
+
+            string? failureMessage = null;
+
+            var pathResult = await _userPathRegistrar.RemoveRunDirectoryAsync(writeCts.Token).ConfigureAwait(false);
+            if (pathResult.TryGetFailure(out var pathFailure))
+            {
+                failureMessage = _errorCodeLocalizer.FormatFailure(pathFailure);
+            }
+
+            if (_contextMenuRegistrar is not null)
+            {
+                var ctxResult = await _contextMenuRegistrar.UnregisterAsync(writeCts.Token).ConfigureAwait(false);
+                if (ctxResult.TryGetFailure(out var ctxFailure))
+                {
+                    failureMessage ??= _errorCodeLocalizer.FormatFailure(ctxFailure);
+                }
+                else
+                {
+                    var saveResult = await _settingsStore.SetClassicContextMenuEnabledAsync(false, writeCts.Token)
+                        .ConfigureAwait(false);
+                    if (saveResult.TryGetFailure(out var saveFailure))
+                    {
+                        failureMessage ??= _errorCodeLocalizer.FormatFailure(saveFailure);
+                    }
+                }
+            }
+
+            var pathRegisteredResult = await _userPathRegistrar.IsRunDirectoryRegisteredAsync(writeCts.Token)
+                .ConfigureAwait(false);
+            var pathRegisteredNow = pathRegisteredResult.TryGetSuccess(out var pathFlag) && pathFlag;
+            var ctxRegisteredResult = _contextMenuRegistrar is not null
+                ? await _contextMenuRegistrar.IsRegisteredAsync(writeCts.Token).ConfigureAwait(false)
+                : WinRackResult.Ok(false);
+            var ctxRegisteredNow = ctxRegisteredResult.TryGetSuccess(out var ctxFlag) && ctxFlag;
+            var loadedSettings = await _settingsStore.LoadAsync(writeCts.Token).ConfigureAwait(false);
+            var snapshotsResult = await _changeJournal.ListSnapshotsAsync(writeCts.Token).ConfigureAwait(false);
+
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                IsRunDirectoryOnPath = pathRegisteredNow;
+                IsContextMenuRegistered = ctxRegisteredNow;
+                if (loadedSettings.TryGetSuccess(out var loaded))
+                {
+                    EnableClassicContextMenu = loaded.Settings.EnableClassicContextMenu;
+                }
+
+                if (failureMessage is not null)
+                {
+                    ErrorBanner = failureMessage;
+                }
+                else
+                {
+                    StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                        "Settings_HostIntegration_CleanedUp",
+                        "Removed WinRack User PATH and Explorer context menu registrations.");
+                }
+
+                ApplySnapshotsResult(snapshotsResult);
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation triggered by shutdown confirmation while cleaning host registration.
+        }
+        finally
+        {
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsBusy = false).ConfigureAwait(false);
         }
     }
 }

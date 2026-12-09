@@ -229,4 +229,12 @@ public static class ViewBindHelpers
     /// <returns><see langword="true"/> when an update is available; otherwise <see langword="false"/>.</returns>
     public static bool CanOpenReleaseLink(UpdateCheckResult? result)
         => result?.IsUpdateAvailable == true;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when an arbitrary bound object is <see langword="null"/>.
+    /// </summary>
+    /// <param name="value">Nullable bound reference.</param>
+    /// <returns><see cref="Visibility.Visible"/> when null; otherwise <see cref="Visibility.Collapsed"/>.</returns>
+    public static Visibility VisibleWhenNull(object? value)
+        => value is null ? Visibility.Visible : Visibility.Collapsed;
 }

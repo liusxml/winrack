@@ -63,6 +63,7 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
         InitializeComponent();
         SyncThemeSelection();
         SyncLanguageSelection();
+        SyncClassicContextMenuToggle();
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
     }
@@ -131,6 +132,13 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
         if (string.Equals(e.PropertyName, nameof(SettingsViewModel.ResolvedScoopRoot), StringComparison.Ordinal))
         {
             _watcherController.ApplyRoot(ViewModel.ResolvedScoopRoot);
+            return;
+        }
+
+        if (string.Equals(e.PropertyName, nameof(SettingsViewModel.IsContextMenuRegistered), StringComparison.Ordinal) ||
+            string.Equals(e.PropertyName, nameof(SettingsViewModel.EnableClassicContextMenu), StringComparison.Ordinal))
+        {
+            SyncClassicContextMenuToggle();
         }
     }
 
@@ -187,6 +195,43 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
             ViewModel.RollbackSnapshotCommand.CanExecute(snapshot))
         {
             _ = ViewModel.RollbackSnapshotCommand.ExecuteAsync(snapshot);
+        }
+    }
+
+    private void SyncClassicContextMenuToggle()
+    {
+        _isSyncingSelectors = true;
+        try
+        {
+            ClassicContextMenuToggle.IsOn = ViewModel.IsContextMenuRegistered;
+        }
+        finally
+        {
+            _isSyncingSelectors = false;
+        }
+    }
+
+    private async void OnClassicContextMenuToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingSelectors || !ViewModel.HasLoaded)
+        {
+            return;
+        }
+
+        var desired = ClassicContextMenuToggle.IsOn;
+        if (desired == ViewModel.IsContextMenuRegistered)
+        {
+            return;
+        }
+
+        if (ViewModel.SetClassicContextMenuCommand.CanExecute(desired))
+        {
+            await ViewModel.SetClassicContextMenuCommand.ExecuteAsync(desired).ConfigureAwait(true);
+        }
+
+        if (_subscribed)
+        {
+            SyncClassicContextMenuToggle();
         }
     }
 }
