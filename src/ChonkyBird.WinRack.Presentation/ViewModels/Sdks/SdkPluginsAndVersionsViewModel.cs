@@ -266,6 +266,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         VfoxTaskExecutionHelper.CancelOperation(_syncLock, ref _searchCts, ref _searchVersion);
         VfoxTaskExecutionHelper.CancelOperation(_syncLock, ref _detectCts, ref _detectVersion);
         VfoxTaskExecutionHelper.CancelOperation(_syncLock, ref _aliasesCts, ref _aliasesVersion);
+        IsSearchingVersions = false;
+        IsDetectingExternal = false;
 
         VfoxTaskExecutionHelper.ReplaceCollection(SelectedInstalledVersions, value?.Versions ?? []);
         AvailableVersions.Clear();
@@ -1109,28 +1111,40 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             return;
         }
 
-        var (aliasCts, version) = VfoxTaskExecutionHelper.BeginOperation(
-            _syncLock,
-            ref _aliasesCts,
-            ref _aliasesVersion,
-            ref _disposed,
-            cancellationToken);
+        CancellationTokenSource? aliasCts = null;
+        long version = 0;
+        var shouldFetch = false;
 
-        try
+        await _uiDispatcher.EnqueueAsync(() =>
         {
-            if (string.IsNullOrWhiteSpace(sdkName))
+            if (_disposed || !string.Equals(SelectedInstalledSdk?.SdkName, sdkName, StringComparison.OrdinalIgnoreCase))
             {
-                await _uiDispatcher.EnqueueAsync(() =>
-                {
-                    if (!_disposed && version == Volatile.Read(ref _aliasesVersion))
-                    {
-                        SelectedSdkAliases.Clear();
-                    }
-                }).ConfigureAwait(false);
                 return;
             }
 
-            var aliasResult = await _vfoxService.ListAliasesAsync(sdkName, aliasCts.Token).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(sdkName))
+            {
+                SelectedSdkAliases.Clear();
+                return;
+            }
+
+            (aliasCts, version) = VfoxTaskExecutionHelper.BeginOperation(
+                _syncLock,
+                ref _aliasesCts,
+                ref _aliasesVersion,
+                ref _disposed,
+                cancellationToken);
+            shouldFetch = true;
+        }).ConfigureAwait(false);
+
+        if (!shouldFetch || aliasCts is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var aliasResult = await _vfoxService.ListAliasesAsync(sdkName!, aliasCts.Token).ConfigureAwait(false);
             await _uiDispatcher.EnqueueAsync(() =>
             {
                 if (_disposed ||

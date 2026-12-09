@@ -564,6 +564,10 @@ public sealed class SdksViewModelTests
             return WinRackResult.Ok<IReadOnlyList<string>>(sdkName == "nodejs" ? ["22.9.9"] : []);
         };
         await vm.SearchVersionsCommand.ExecuteAsync(null);
+        Assert.False(vm.IsSearchingVersions);
+        Assert.False(vm.IsDetectingExternal);
+        Assert.True(vm.SearchVersionsCommand.CanExecute(null));
+        Assert.True(vm.DetectExternalSdksCommand.CanExecute(null));
         Assert.Empty(vm.AvailableVersions);
         Assert.Empty(vm.SelectedSdkAliases);
         Assert.Equal(string.Empty, vm.ManualLinkDirectoryPath);

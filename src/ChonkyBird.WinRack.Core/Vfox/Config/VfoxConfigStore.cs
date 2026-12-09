@@ -478,10 +478,19 @@ public sealed class VfoxConfigStore
                 existingText = Utf8NoBom.GetString(stripped.Span);
             }
 
-            var (updatedYaml, rawSummary) = await transformAsync(env, existingText, cancellationToken).ConfigureAwait(false);
-            redactedSummary = SensitiveDataRedactor.Redact(rawSummary);
+            byte[] newBytes;
+            try
+            {
+                var (updatedYaml, rawSummary) = await transformAsync(env, existingText, cancellationToken).ConfigureAwait(false);
+                redactedSummary = SensitiveDataRedactor.Redact(rawSummary);
 
-            var newBytes = Utf8NoBom.GetBytes(updatedYaml);
+                newBytes = Utf8NoBom.GetBytes(updatedYaml);
+            }
+            catch (FormatException ex)
+            {
+                return WinRackResult.Fail<VfoxConfigMutationResult>(WinRackErrorCode.ValidationFailed, ex.Message);
+            }
+
             if (newBytes.Length > MaxConfigBytes)
             {
                 return WinRackResult.Fail<VfoxConfigMutationResult>(
@@ -577,7 +586,7 @@ public sealed class VfoxConfigStore
             return string.Join('\n', lines) + '\n';
         }
 
-        NormalizeSectionHeaderLine(lines, headerIndex, sectionName);
+        NormalizeSectionHeaderToBlock(lines, headerIndex, sectionName);
         var sectionEndExclusive = FindSectionEndIndex(lines, headerIndex + 1);
         var indent = DetectChildIndent(lines, headerIndex + 1, sectionEndExclusive);
 
@@ -614,8 +623,22 @@ public sealed class VfoxConfigStore
             _ = StripUnquotedInlineComment(keyLine, out var trailingComment);
 
             var spanEndExclusive = FindListValueEndExclusive(lines, keyIndex, keyIndentCount, sectionEndExclusive);
+            var preservedComments = new List<string>();
+            for (var i = keyIndex + 1; i < spanEndExclusive; i++)
+            {
+                if (lines[i].TrimStart().StartsWith('#'))
+                {
+                    preservedComments.Add(lines[i]);
+                }
+            }
+
             lines.RemoveRange(keyIndex, spanEndExclusive - keyIndex);
             AppendSequenceEntryLines(lines, keyIndent, childKey, items, trailingComment, keyIndex);
+            var commentInsertIndex = keyIndex + (items.Count == 0 ? 1 : 1 + items.Count);
+            for (var i = 0; i < preservedComments.Count; i++)
+            {
+                lines.Insert(commentInsertIndex + i, preservedComments[i]);
+            }
         }
 
         return string.Join('\n', lines) + '\n';
@@ -633,6 +656,7 @@ public sealed class VfoxConfigStore
             return lines.Count == 0 ? "\n" : string.Join('\n', lines) + '\n';
         }
 
+        NormalizeSectionHeaderToBlock(lines, headerIndex, sectionName);
         var sectionEndExclusive = FindSectionEndIndex(lines, headerIndex + 1);
         for (var i = headerIndex + 1; i < sectionEndExclusive; i++)
         {
@@ -669,20 +693,168 @@ public sealed class VfoxConfigStore
         return lines;
     }
 
-    private static void NormalizeSectionHeaderLine(List<string> lines, int headerIndex, string sectionName)
+    private static void NormalizeSectionHeaderToBlock(List<string> lines, int headerIndex, string sectionName)
     {
         var headerLine = lines[headerIndex];
-        var headerTrimmed = StripUnquotedInlineComment(headerLine, out var headerComment).TrimEnd();
-        if (!headerTrimmed.Equals($"{sectionName}:", StringComparison.Ordinal) &&
-            !headerTrimmed.Equals($"\"{sectionName}\":", StringComparison.Ordinal) &&
-            !headerTrimmed.Equals($"'{sectionName}':", StringComparison.Ordinal))
+        var headerWithoutComment = StripUnquotedInlineComment(headerLine, out var headerComment).TrimEnd();
+        if (headerWithoutComment.Equals($"{sectionName}:", StringComparison.Ordinal) ||
+            headerWithoutComment.Equals($"\"{sectionName}\":", StringComparison.Ordinal) ||
+            headerWithoutComment.Equals($"'{sectionName}':", StringComparison.Ordinal))
         {
-            var colonIdx = headerTrimmed.IndexOf(':');
-            var keyPrefix = colonIdx > 0 ? headerTrimmed[..(colonIdx + 1)] : $"{sectionName}:";
+            return;
+        }
+
+        var colonIdx = headerWithoutComment.IndexOf(':');
+        var keyPrefix = colonIdx > 0 ? headerWithoutComment[..(colonIdx + 1)] : $"{sectionName}:";
+        var afterColon = colonIdx >= 0 ? headerWithoutComment[(colonIdx + 1)..].Trim() : string.Empty;
+
+        if (afterColon.Length == 0 ||
+            afterColon.Equals("{}", StringComparison.Ordinal) ||
+            afterColon.Equals("~", StringComparison.Ordinal) ||
+            afterColon.Equals("null", StringComparison.OrdinalIgnoreCase))
+        {
             lines[headerIndex] = string.IsNullOrEmpty(headerComment)
                 ? keyPrefix
                 : $"{keyPrefix}{headerComment}";
+            return;
         }
+
+        if (!afterColon.StartsWith('{') || !afterColon.EndsWith('}'))
+        {
+            throw new FormatException(
+                $"Section '{sectionName}' uses a YAML representation that cannot be safely rewritten in-place.");
+        }
+
+        var inner = afterColon[1..^1].Trim();
+        var entries = SplitTopLevelFlowMappingEntries(inner);
+        lines[headerIndex] = string.IsNullOrEmpty(headerComment)
+            ? keyPrefix
+            : $"{keyPrefix}{headerComment}";
+
+        for (var i = 0; i < entries.Count; i++)
+        {
+            lines.Insert(headerIndex + 1 + i, $"  {entries[i]}");
+        }
+    }
+
+    private static List<string> SplitTopLevelFlowMappingEntries(string inner)
+    {
+        var result = new List<string>();
+        if (string.IsNullOrWhiteSpace(inner))
+        {
+            return result;
+        }
+
+        var bracketDepth = 0;
+        var braceDepth = 0;
+        var inSingle = false;
+        var skipNextSingleQuote = false;
+        var inDouble = false;
+        var escaped = false;
+        var start = 0;
+
+        for (var i = 0; i < inner.Length; i++)
+        {
+            var ch = inner[i];
+            if (inDouble)
+            {
+                if (escaped)
+                {
+                    escaped = false;
+                }
+                else if (ch == '\\')
+                {
+                    escaped = true;
+                }
+                else if (ch == '"')
+                {
+                    inDouble = false;
+                }
+
+                continue;
+            }
+
+            if (inSingle)
+            {
+                if (skipNextSingleQuote)
+                {
+                    skipNextSingleQuote = false;
+                }
+                else if (ch == '\'')
+                {
+                    if (i + 1 < inner.Length && inner[i + 1] == '\'')
+                    {
+                        skipNextSingleQuote = true;
+                    }
+                    else
+                    {
+                        inSingle = false;
+                    }
+                }
+
+                continue;
+            }
+
+            switch (ch)
+            {
+                case '"':
+                    inDouble = true;
+                    break;
+                case '\'':
+                    inSingle = true;
+                    break;
+                case '[':
+                    bracketDepth++;
+                    break;
+                case ']':
+                    bracketDepth--;
+                    if (bracketDepth < 0)
+                    {
+                        throw new FormatException("Malformed YAML flow bracket inside mapping.");
+                    }
+
+                    break;
+                case '{':
+                    braceDepth++;
+                    break;
+                case '}':
+                    braceDepth--;
+                    if (braceDepth < 0)
+                    {
+                        throw new FormatException("Malformed YAML flow brace inside mapping.");
+                    }
+
+                    break;
+                case ',' when bracketDepth == 0 && braceDepth == 0:
+                    AddValidatedFlowEntry(inner.AsSpan(start, i - start), result);
+                    start = i + 1;
+                    break;
+            }
+        }
+
+        if (inSingle || inDouble || bracketDepth != 0 || braceDepth != 0)
+        {
+            throw new FormatException("Unterminated YAML flow mapping in config.yaml.");
+        }
+
+        AddValidatedFlowEntry(inner.AsSpan(start), result);
+        return result;
+    }
+
+    private static void AddValidatedFlowEntry(ReadOnlySpan<char> slice, List<string> entries)
+    {
+        var trimmed = slice.Trim();
+        if (trimmed.Length == 0)
+        {
+            return;
+        }
+
+        if (trimmed.IndexOf(':') <= 0)
+        {
+            throw new FormatException("Malformed key-value entry inside YAML flow mapping.");
+        }
+
+        entries.Add(trimmed.ToString());
     }
 
     private static void AppendSequenceEntryLines(
@@ -741,13 +913,21 @@ public sealed class VfoxConfigStore
                                  (candidateTrimmed.StartsWith("- ", StringComparison.Ordinal) ||
                                   candidateTrimmed.Equals("-", StringComparison.Ordinal));
 
-            if (isSequenceItem || candidateIndent > keyIndentCount)
+            if (candidateTrimmed.StartsWith('#'))
             {
-                if (!isSequenceItem && continuationKind == ScalarContinuationKind.None && candidateTrimmed.StartsWith('#'))
+                if (HasFollowingSequenceItem(lines, probe + 1, keyIndentCount, sectionEndExclusive) ||
+                    (candidateIndent > keyIndentCount && continuationKind == ScalarContinuationKind.Block))
                 {
-                    break;
+                    scanEnd = probe + 1;
+                    scanIdx = probe + 1;
+                    continue;
                 }
 
+                break;
+            }
+
+            if (isSequenceItem || candidateIndent > keyIndentCount)
+            {
                 scanEnd = probe + 1;
                 scanIdx = probe + 1;
                 continue;
@@ -757,6 +937,29 @@ public sealed class VfoxConfigStore
         }
 
         return scanEnd;
+    }
+
+    private static bool HasFollowingSequenceItem(
+        List<string> lines,
+        int startIndex,
+        int keyIndentCount,
+        int sectionEndExclusive)
+    {
+        for (var i = startIndex; i < sectionEndExclusive; i++)
+        {
+            var trimmed = lines[i].TrimStart();
+            if (trimmed.Length == 0 || trimmed.StartsWith('#'))
+            {
+                continue;
+            }
+
+            var indent = lines[i].Length - trimmed.Length;
+            return indent >= keyIndentCount &&
+                   (trimmed.StartsWith("- ", StringComparison.Ordinal) ||
+                    trimmed.Equals("-", StringComparison.Ordinal));
+        }
+
+        return false;
     }
 
     private static string[] SplitListTokens(string? rawValue)
@@ -771,6 +974,7 @@ public sealed class VfoxConfigStore
         string quotedUrl,
         bool preserveExistingUrl)
     {
+        NormalizeSectionHeaderToBlock(lines, proxyHeaderIndex, "proxy");
         var sectionEndExclusive = FindSectionEndIndex(lines, proxyHeaderIndex + 1);
         var indent = DetectChildIndent(lines, proxyHeaderIndex + 1, sectionEndExclusive);
 
@@ -801,8 +1005,6 @@ public sealed class VfoxConfigStore
                 _ = removedCount;
             }
         }
-
-        NormalizeSectionHeaderLine(lines, proxyHeaderIndex, "proxy");
 
         var insertCursor = lastChildLineIndex + 1;
         if (enableIndex < 0)

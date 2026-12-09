@@ -38,6 +38,7 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage
     private bool _pluginsLoaded;
     private bool _settingsLoaded;
     private bool _isSyncingCombos;
+    private bool _overviewSubscribed;
     private bool _settingsSubscribed;
     private bool _pluginsSubscribed;
     private bool _disposed;
@@ -75,6 +76,8 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage
 
         InitializeComponent();
         SyncSettingsCombos();
+        OverviewViewModel.PropertyChanged += OnOverviewViewModelPropertyChanged;
+        _overviewSubscribed = true;
         SettingsViewModel.PropertyChanged += OnSettingsViewModelPropertyChanged;
         _settingsSubscribed = true;
         PluginsViewModel.InventoryChanged += OnPluginsInventoryChanged;
@@ -182,6 +185,12 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage
     {
         Loaded -= OnPageLoaded;
         Unloaded -= OnPageUnloaded;
+        if (_overviewSubscribed)
+        {
+            _overviewSubscribed = false;
+            OverviewViewModel.PropertyChanged -= OnOverviewViewModelPropertyChanged;
+        }
+
         if (_settingsSubscribed)
         {
             _settingsSubscribed = false;
@@ -220,10 +229,9 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage
             return;
         }
 
-        if (selectedTag == "Overview" && _overviewDirty && OverviewViewModel.LoadCommand.CanExecute(null))
+        if (selectedTag == "Overview")
         {
-            _overviewDirty = false;
-            _ = OverviewViewModel.LoadCommand.ExecuteAsync(null);
+            TryReloadOverviewIfDirty();
         }
         else if (selectedTag == "Plugins" && !_pluginsLoaded && PluginsViewModel.LoadCommand.CanExecute(null))
         {
@@ -238,7 +246,33 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage
     }
 
     private void OnPluginsInventoryChanged(object? sender, EventArgs e)
-        => _overviewDirty = true;
+    {
+        _overviewDirty = true;
+        if (!_disposed && OverviewPanel.Visibility == Visibility.Visible)
+        {
+            TryReloadOverviewIfDirty();
+        }
+    }
+
+    private void OnOverviewViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SdksOverviewViewModel.IsLoading) &&
+            !OverviewViewModel.IsLoading &&
+            !_disposed &&
+            OverviewPanel.Visibility == Visibility.Visible)
+        {
+            TryReloadOverviewIfDirty();
+        }
+    }
+
+    private void TryReloadOverviewIfDirty()
+    {
+        if (!_disposed && _overviewDirty && OverviewViewModel.LoadCommand.CanExecute(null))
+        {
+            _overviewDirty = false;
+            _ = OverviewViewModel.LoadCommand.ExecuteAsync(null);
+        }
+    }
 
     private void OnExportTomlClick(object sender, RoutedEventArgs e)
         => _ = PresentExportTomlDialogAsync();
