@@ -1370,7 +1370,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
         return false;
     }
 
-    internal static bool TryParseValueKind(string? rawKind, out RegistryValueKind kind)
+    private static bool TryParseValueKind(string? rawKind, out RegistryValueKind kind)
     {
         kind = RegistryValueKind.None;
         if (string.IsNullOrWhiteSpace(rawKind) || !Enum.TryParse(rawKind, ignoreCase: true, out kind))
@@ -1411,7 +1411,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    internal static bool TryDeserializeRegistryValue(RegistryValueKind kind, string? content, out object? value)
+    private static bool TryDeserializeRegistryValue(RegistryValueKind kind, string? content, out object? value)
     {
         value = null;
         if (content is null)

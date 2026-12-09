@@ -77,11 +77,11 @@ public sealed class ShortcutReconciler
                     docFailure.Parameters);
             }
 
-            List<ShortcutEntry> removedScoop = [];
+            List<ShortcutEntry> removedAbsentScoop = [];
+            List<(ShortcutEntry Entry, string Path)> candidateExistingScoop = [];
             List<ShortcutEntry> keptEntries = [];
             List<ShortcutDiagnosticItem> preservedBrokenUser = [];
             List<ShortcutDiagnosticItem> preservedManagedDiscrepancies = [];
-            List<string> filesToStage = [];
             var healthyCount = 0;
 
             foreach (var entry in document.Items)
@@ -99,21 +99,16 @@ public sealed class ShortcutReconciler
                             "Derived shortcut path escaped WinRack run directory.");
                     }
 
-                    if (File.Exists(containedPath) &&
-                        !ShortcutCatalogService.DoesShortcutFileMatchEntry(entry, containedPath, out var actualFileTarget))
+                    if (!File.Exists(containedPath))
                     {
-                        keptEntries.Add(entry);
-                        preservedManagedDiscrepancies.Add(new ShortcutDiagnosticItem(
-                            entry,
-                            ShortcutHealthStatus.TargetMismatch,
-                            containedPath,
-                            ActualFileTarget: actualFileTarget,
-                            Detail: $"Existing shortcut file '{containedPath}' does not match missing Scoop-managed target '{entry.TargetPath}' and was preserved."));
-                        continue;
+                        // Target and shortcut file are both already absent; prune manifest without staging/deleting any new file at containedPath.
+                        removedAbsentScoop.Add(entry);
+                    }
+                    else
+                    {
+                        candidateExistingScoop.Add((entry, containedPath));
                     }
 
-                    removedScoop.Add(entry);
-                    filesToStage.Add(containedPath);
                     continue;
                 }
 
@@ -128,9 +123,13 @@ public sealed class ShortcutReconciler
                 }
             }
 
-            if (removedScoop.Count > 0)
+            List<ShortcutEntry> removedScoop = [.. removedAbsentScoop];
+            List<(string Original, string Staged)> confirmedStagedFiles = [];
+
+            if (candidateExistingScoop.Count > 0)
             {
-                var stageResult = ShortcutCatalogService.TryStageFilesForDeletion(filesToStage, out var stagedFiles);
+                var candidatePaths = candidateExistingScoop.Select(static c => c.Path).ToArray();
+                var stageResult = _catalogService.TryStageFilesForDeletion(candidatePaths, out var stagedAll);
                 if (stageResult.TryGetFailure(out var stageFailure))
                 {
                     return WinRackResult.Fail<ShortcutReconcileResult>(
@@ -139,6 +138,58 @@ public sealed class ShortcutReconciler
                         stageFailure.Parameters);
                 }
 
+                var stagedByOriginal = stagedAll.ToDictionary(static s => s.Original, static s => s.Staged, StringComparer.OrdinalIgnoreCase);
+                foreach (var (entry, path) in candidateExistingScoop)
+                {
+                    if (!stagedByOriginal.TryGetValue(path, out var stagedPath))
+                    {
+                        removedScoop.Add(entry);
+                        continue;
+                    }
+
+                    var matchStatus = ShortcutCatalogService.InspectStagedFileMatch(
+                        entry,
+                        stagedPath,
+                        out var actualTarget,
+                        out var readError);
+
+                    if (matchStatus == ShortcutCatalogService.ShortcutFileMatchStatus.Matches)
+                    {
+                        removedScoop.Add(entry);
+                        confirmedStagedFiles.Add((path, stagedPath));
+                    }
+                    else
+                    {
+                        _ = ShortcutCatalogService.TryRestoreSingleStagedFile((path, stagedPath));
+                        keptEntries.Add(entry);
+                        if (matchStatus == ShortcutCatalogService.ShortcutFileMatchStatus.Unreadable)
+                        {
+                            preservedManagedDiscrepancies.Add(new ShortcutDiagnosticItem(
+                                entry,
+                                ShortcutHealthStatus.ShortcutFileMissing,
+                                path,
+                                Detail: readError ?? $"Shortcut file '{path}' could not be read and was preserved."));
+                        }
+                        else
+                        {
+                            preservedManagedDiscrepancies.Add(new ShortcutDiagnosticItem(
+                                entry,
+                                ShortcutHealthStatus.TargetMismatch,
+                                path,
+                                ActualFileTarget: actualTarget,
+                                Detail: $"Existing shortcut file '{path}' does not match missing Scoop-managed target '{entry.TargetPath}' and was preserved."));
+                        }
+                    }
+                }
+
+                if (confirmedStagedFiles.Count != stagedAll.Count)
+                {
+                    _catalogService.WriteStagedDeletesTracker(confirmedStagedFiles);
+                }
+            }
+
+            if (removedScoop.Count > 0)
+            {
                 WinRackResult saveResult;
                 try
                 {
@@ -148,20 +199,20 @@ public sealed class ShortcutReconciler
                 }
                 catch (OperationCanceledException)
                 {
-                    ShortcutCatalogService.RestoreStagedFiles(stagedFiles);
+                    _catalogService.RestoreStagedFiles(confirmedStagedFiles);
                     throw;
                 }
 
                 if (saveResult.TryGetFailure(out var saveFailure))
                 {
-                    ShortcutCatalogService.RestoreStagedFiles(stagedFiles);
+                    _catalogService.RestoreStagedFiles(confirmedStagedFiles);
                     return WinRackResult.Fail<ShortcutReconcileResult>(
                         saveFailure.Code,
                         saveFailure.Detail,
                         saveFailure.Parameters);
                 }
 
-                ShortcutCatalogService.CleanupStagedFiles(stagedFiles);
+                _catalogService.CleanupStagedFiles(confirmedStagedFiles);
             }
 
             await LauncherRegistryHelper.WriteAuditBestEffortAsync(

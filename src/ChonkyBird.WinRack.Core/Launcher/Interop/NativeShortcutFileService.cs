@@ -263,11 +263,13 @@ public sealed class NativeShortcutFileService
 
             var versionDirectory = string.Join(Path.DirectorySeparatorChar, segments[..(i + 3)]);
             var currentDirectory = string.Join(Path.DirectorySeparatorChar, [.. segments[..(i + 2)], "current"]);
-            if (IsVerifiedScoopVersionCurrentPair(versionDirectory, currentDirectory))
+            var candidateNormalizedPath = string.Join(
+                Path.DirectorySeparatorChar,
+                [.. segments[..(i + 2)], "current", .. segments[(i + 3)..]]);
+            if (IsVerifiedScoopVersionCurrentPair(versionDirectory, currentDirectory, candidateNormalizedPath))
             {
-                segments[i + 2] = "current";
                 wasNormalized = true;
-                return string.Join(Path.DirectorySeparatorChar, segments);
+                return candidateNormalizedPath;
             }
         }
 
@@ -1038,7 +1040,10 @@ public sealed class NativeShortcutFileService
                trimmed.Contains($"\\{AppsFolderClsid}", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool IsVerifiedScoopVersionCurrentPair(string versionDirectory, string currentDirectory)
+    private static bool IsVerifiedScoopVersionCurrentPair(
+        string versionDirectory,
+        string currentDirectory,
+        string candidateNormalizedPath)
     {
         if (!Directory.Exists(currentDirectory) || !LocalPathGuard.IsSafeLocalDirectoryTarget(currentDirectory))
         {
@@ -1080,7 +1085,8 @@ public sealed class NativeShortcutFileService
 
             return TryReadScoopManifestVersion(Path.Combine(currentDirectory, "manifest.json"), out var currentVersion) &&
                    TryReadScoopManifestVersion(Path.Combine(versionDirectory, "manifest.json"), out var pinnedVersion) &&
-                   string.Equals(currentVersion, pinnedVersion, StringComparison.OrdinalIgnoreCase);
+                   string.Equals(currentVersion, pinnedVersion, StringComparison.OrdinalIgnoreCase) &&
+                   (File.Exists(candidateNormalizedPath) || Directory.Exists(candidateNormalizedPath));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
@@ -1125,7 +1131,7 @@ public sealed class NativeShortcutFileService
             version = raw.Trim();
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
             return false;
         }

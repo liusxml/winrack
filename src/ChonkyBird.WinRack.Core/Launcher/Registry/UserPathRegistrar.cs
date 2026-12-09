@@ -1,4 +1,6 @@
+using System.Collections.Frozen;
 using System.Security;
+using System.Text.RegularExpressions;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
@@ -13,7 +15,7 @@ namespace ChonkyBird.WinRack.Core.Launcher.Registry;
 /// Manages registration and cleanup of WinRack's <c>&lt;WinRackHome&gt;\run\</c> directory in
 /// <c>HKCU\Environment\Path</c>, strictly leaving <c>HKCU\Environment\PATHEXT</c> untouched.
 /// </summary>
-public sealed class UserPathRegistrar : IUserPathRegistrar
+public sealed partial class UserPathRegistrar : IUserPathRegistrar
 {
     /// <summary>
     /// Default HKCU registry subkey storing per-user environment variables.
@@ -21,6 +23,29 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
     public const string DefaultEnvironmentSubKey = "Environment";
 
     private const string PathValueName = "Path";
+    private const string SystemEnvironmentSubKey = @"SYSTEM\CurrentControlSet\Control\Session Manager\Environment";
+
+    private static readonly FrozenSet<string> StandardEnvironmentVariables = FrozenSet.ToFrozenSet(
+        [
+            "USERPROFILE",
+            "LOCALAPPDATA",
+            "APPDATA",
+            "HOMEDRIVE",
+            "HOMEPATH",
+            "USERNAME",
+            "SystemDrive",
+            "SystemRoot",
+            "windir",
+            "ProgramFiles",
+            "ProgramFiles(x86)",
+            "CommonProgramFiles",
+            "TEMP",
+            "TMP",
+        ],
+        StringComparer.OrdinalIgnoreCase);
+
+    [GeneratedRegex("%([^%]+)%", RegexOptions.CultureInvariant)]
+    private static partial Regex EnvVarRegex();
 
     private readonly IWinRackPathProvider _pathProvider;
     private readonly ICrossProcessLockManager _lockManager;
@@ -74,10 +99,20 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
 
         try
         {
-            var (_, rawPath, existingKind) = ReadRawUserPath();
+            var (existed, rawPath, existingKind) = ReadRawUserPath();
+            if (existed && existingKind is not (RegistryValueKind.String or RegistryValueKind.ExpandString))
+            {
+                return ValueTask.FromResult(WinRackResult.Fail<bool>(
+                    WinRackErrorCode.ValidationFailed,
+                    $"Existing HKCU Path uses unsupported registry value kind '{existingKind}'."));
+            }
+
             var entries = ParsePathEntries(rawPath);
+            var persistedEnv = existingKind == RegistryValueKind.ExpandString
+                ? ReadPersistedEnvironmentMap()
+                : null;
             return ValueTask.FromResult(WinRackResult.Ok(
-                ContainsDirectoryEntry(entries, normalizedRunDir, existingKind == RegistryValueKind.ExpandString)));
+                ContainsDirectoryEntry(entries, normalizedRunDir, persistedEnv)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
         {
@@ -182,9 +217,21 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
             }
 
             var (existed, rawPath, existingKind) = ReadRawUserPath();
-            var expandExisting = existed && existingKind == RegistryValueKind.ExpandString;
+            if (existed && existingKind is not (RegistryValueKind.String or RegistryValueKind.ExpandString))
+            {
+                return (
+                    WinRackResult.Fail<UserPathMutationResult>(
+                        WinRackErrorCode.ValidationFailed,
+                        $"Existing HKCU Path uses unsupported registry value kind '{existingKind}'."),
+                    false,
+                    false);
+            }
+
+            var persistedEnv = existed && existingKind == RegistryValueKind.ExpandString
+                ? ReadPersistedEnvironmentMap()
+                : null;
             var segments = ParsePathEntries(rawPath);
-            var containsEntry = ContainsDirectoryEntry(segments, normalizedRunComparison, expandExisting);
+            var containsEntry = ContainsDirectoryEntry(segments, normalizedRunComparison, persistedEnv);
 
             if ((addRunDirectory && containsEntry) || (!addRunDirectory && !containsEntry))
             {
@@ -215,7 +262,7 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
             var updatedSegments = addRunDirectory
                 ? [.. segments, normalizedRunComparison]
                 : segments
-                    .Where(segment => !SegmentsMatch(segment, normalizedRunComparison, expandExisting))
+                    .Where(segment => !SegmentsMatch(segment, normalizedRunComparison, persistedEnv))
                     .ToList();
 
             var valueKindToWrite = ResolveRegistryValueKind(existed, existingKind, hasPercent);
@@ -397,16 +444,86 @@ public sealed class UserPathRegistrar : IUserPathRegistrar
     private static bool ContainsDirectoryEntry(
         IEnumerable<string> segments,
         string normalizedTarget,
-        bool expandVariables)
+        IReadOnlyDictionary<string, string>? persistedEnv)
     {
         var targetCompare = NormalizeLiteralSegment(normalizedTarget);
-        return segments.Any(segment => SegmentsMatch(segment, targetCompare, expandVariables));
+        return segments.Any(segment => SegmentsMatch(segment, targetCompare, persistedEnv));
     }
 
-    private static bool SegmentsMatch(string segment, string normalizedTarget, bool expandVariables)
+    private static bool SegmentsMatch(
+        string segment,
+        string normalizedTarget,
+        IReadOnlyDictionary<string, string>? persistedEnv)
     {
-        var candidate = expandVariables ? Environment.ExpandEnvironmentVariables(segment) : segment;
+        var candidate = persistedEnv is not null
+            ? ExpandTokenString(segment, persistedEnv)
+            : segment;
         return string.Equals(NormalizeLiteralSegment(candidate), normalizedTarget, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private Dictionary<string, string> ReadPersistedEnvironmentMap()
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        LoadEnvironmentKey(Microsoft.Win32.Registry.LocalMachine, SystemEnvironmentSubKey, map);
+        LoadEnvironmentKey(Microsoft.Win32.Registry.CurrentUser, _environmentSubKey, map);
+        return map;
+    }
+
+    private static void LoadEnvironmentKey(
+        RegistryKey rootHive,
+        string subKey,
+        Dictionary<string, string> target)
+    {
+        using var key = rootHive.OpenSubKey(subKey, writable: false);
+        if (key is null)
+        {
+            return;
+        }
+
+        foreach (var name in key.GetValueNames())
+        {
+            if (string.IsNullOrWhiteSpace(name) ||
+                string.Equals(name, PathValueName, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var raw = key.GetValue(name, defaultValue: null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
+            if (raw is null)
+            {
+                continue;
+            }
+
+            var kind = key.GetValueKind(name);
+            target[name] = kind == RegistryValueKind.ExpandString
+                ? ExpandTokenString(raw, target)
+                : raw;
+        }
+    }
+
+    private static string ExpandTokenString(
+        string raw,
+        IReadOnlyDictionary<string, string> persistedEnv)
+    {
+        return EnvVarRegex().Replace(raw, match =>
+        {
+            var varName = match.Groups[1].Value;
+            if (persistedEnv.TryGetValue(varName, out var persistedValue))
+            {
+                return persistedValue;
+            }
+
+            if (StandardEnvironmentVariables.Contains(varName))
+            {
+                var fallback = Environment.GetEnvironmentVariable(varName);
+                if (fallback is not null)
+                {
+                    return fallback;
+                }
+            }
+
+            return match.Value;
+        });
     }
 
     private static string NormalizeLiteralSegment(string segment)

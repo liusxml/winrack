@@ -138,14 +138,14 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
 
             await using (hkcuLease.ConfigureAwait(false))
             {
-                var fileVerbKey = GetVerbSubKey(FileVerbRelativeSubKey);
-                var directoryVerbKey = GetVerbSubKey(DirectoryVerbRelativeSubKey);
-                var preChangeFileEntries = CaptureFileVerbEntriesForCompensation(fileVerbKey);
-                var fileVerbMutated = false;
-                var allWritesCompleted = false;
+                var undoLog = new List<RegistryUndoRecord>();
+                var writesCommitted = false;
 
                 try
                 {
+                    var fileVerbKey = GetVerbSubKey(FileVerbRelativeSubKey);
+                    var directoryVerbKey = GetVerbSubKey(DirectoryVerbRelativeSubKey);
+
                     if (VerbMatchesExpected(fileVerbKey, effectiveLabel, expectedIcon, expectedCommand) &&
                         VerbMatchesExpected(directoryVerbKey, effectiveLabel, expectedIcon, expectedCommand))
                     {
@@ -173,10 +173,9 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
 
                     cancellationToken.ThrowIfCancellationRequested();
 
-                    WriteVerbEntries(fileVerbKey, effectiveLabel, expectedIcon, expectedCommand);
-                    fileVerbMutated = true;
-                    WriteVerbEntries(directoryVerbKey, effectiveLabel, expectedIcon, expectedCommand);
-                    allWritesCompleted = true;
+                    WriteVerbEntries(fileVerbKey, effectiveLabel, expectedIcon, expectedCommand, undoLog);
+                    WriteVerbEntries(directoryVerbKey, effectiveLabel, expectedIcon, expectedCommand, undoLog);
+                    writesCommitted = true;
 
                     return await FinalizeAndAuditMutationAsync(
                         snapshot,
@@ -185,9 +184,9 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
                 {
-                    if (fileVerbMutated && !allWritesCompleted)
+                    if (!writesCommitted && undoLog.Count > 0)
                     {
-                        RestoreCapturedEntriesBestEffort(fileVerbKey, preChangeFileEntries);
+                        ReplayUndoLogBestEffort(undoLog);
                     }
 
                     await LauncherRegistryHelper.WriteAuditBestEffortAsync(
@@ -240,44 +239,46 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
 
             await using (hkcuLease.ConfigureAwait(false))
             {
-                var fileVerbKey = GetVerbSubKey(FileVerbRelativeSubKey);
-                var directoryVerbKey = GetVerbSubKey(DirectoryVerbRelativeSubKey);
-                var allPreChangeEntries = CaptureVerbSnapshotEntries(fileVerbKey, directoryVerbKey, includeAllExistingValues: true);
-                var preChangeFileEntries = CaptureFileVerbEntriesForCompensation(fileVerbKey);
-                var fileVerbMutated = false;
-                var allWritesCompleted = false;
+                var undoLog = new List<RegistryUndoRecord>();
+                var writesCommitted = false;
 
                 try
                 {
+                    var fileVerbKey = GetVerbSubKey(FileVerbRelativeSubKey);
+                    var directoryVerbKey = GetVerbSubKey(DirectoryVerbRelativeSubKey);
+
                     if (!SubKeyExists(fileVerbKey) && !SubKeyExists(directoryVerbKey))
                     {
                         return WinRackResult.Ok(new ContextMenuMutationResult(Changed: false, SnapshotId: null));
                     }
 
                     ChangeSnapshot? snapshot = null;
-                    if (_changeJournal is not null && allPreChangeEntries.Count > 0)
+                    if (_changeJournal is not null)
                     {
-                        var recordResult = await _changeJournal.RecordSnapshotAsync(
-                            ChangeTrigger.LauncherRegistry,
-                            "Unregister AddToWinRack Explorer context menu",
-                            allPreChangeEntries,
-                            cancellationToken: cancellationToken).ConfigureAwait(false);
-                        if (!recordResult.TryGetSuccess(out snapshot))
+                        var allPreChangeEntries = CaptureVerbSnapshotEntries(fileVerbKey, directoryVerbKey, includeAllExistingValues: true);
+                        if (allPreChangeEntries.Count > 0)
                         {
-                            recordResult.TryGetFailure(out var snapFailure);
-                            return WinRackResult.Fail<ContextMenuMutationResult>(
-                                snapFailure.Code,
-                                snapFailure.Detail,
-                                snapFailure.Parameters);
+                            var recordResult = await _changeJournal.RecordSnapshotAsync(
+                                ChangeTrigger.LauncherRegistry,
+                                "Unregister AddToWinRack Explorer context menu",
+                                allPreChangeEntries,
+                                cancellationToken: cancellationToken).ConfigureAwait(false);
+                            if (!recordResult.TryGetSuccess(out snapshot))
+                            {
+                                recordResult.TryGetFailure(out var snapFailure);
+                                return WinRackResult.Fail<ContextMenuMutationResult>(
+                                    snapFailure.Code,
+                                    snapFailure.Detail,
+                                    snapFailure.Parameters);
+                            }
                         }
                     }
 
                     cancellationToken.ThrowIfCancellationRequested();
 
-                    DeleteOwnedVerbKeys(fileVerbKey);
-                    fileVerbMutated = true;
-                    DeleteOwnedVerbKeys(directoryVerbKey);
-                    allWritesCompleted = true;
+                    DeleteOwnedVerbKeys(fileVerbKey, undoLog);
+                    DeleteOwnedVerbKeys(directoryVerbKey, undoLog);
+                    writesCommitted = true;
 
                     return await FinalizeAndAuditMutationAsync(
                         snapshot,
@@ -286,9 +287,9 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
                 {
-                    if (fileVerbMutated && !allWritesCompleted)
+                    if (!writesCommitted && undoLog.Count > 0)
                     {
-                        RestoreCapturedEntriesBestEffort(fileVerbKey, preChangeFileEntries);
+                        ReplayUndoLogBestEffort(undoLog);
                     }
 
                     await LauncherRegistryHelper.WriteAuditBestEffortAsync(
@@ -455,14 +456,14 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
         }
     }
 
-    private static void DeleteOwnedVerbKeys(string verbSubKey)
+    private static void DeleteOwnedVerbKeys(string verbSubKey, List<RegistryUndoRecord> undoLog)
     {
         var commandSubKey = $"{verbSubKey}\\command";
-        DeleteAllValuesAndPruneIfEmpty(commandSubKey);
-        DeleteAllValuesAndPruneIfEmpty(verbSubKey);
+        DeleteAllValuesAndPruneIfEmpty(commandSubKey, undoLog);
+        DeleteAllValuesAndPruneIfEmpty(verbSubKey, undoLog);
     }
 
-    private static void DeleteAllValuesAndPruneIfEmpty(string subKey)
+    private static void DeleteAllValuesAndPruneIfEmpty(string subKey, List<RegistryUndoRecord> undoLog)
     {
         var canDeleteSubKey = false;
         using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(subKey, writable: true))
@@ -474,7 +475,7 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
 
             foreach (var valueName in key.GetValueNames())
             {
-                key.DeleteValue(valueName, throwOnMissingValue: false);
+                DeleteValueWithUndo(key, subKey, valueName, undoLog);
             }
 
             canDeleteSubKey = key.ValueCount == 0 && key.SubKeyCount == 0;
@@ -490,47 +491,82 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
         string verbSubKey,
         string menuLabel,
         string iconValue,
-        string commandValue)
+        string commandValue,
+        List<RegistryUndoRecord> undoLog)
     {
+        var verbExisted = SubKeyExists(verbSubKey);
         using var verbKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(verbSubKey, writable: true);
-        verbKey.SetValue(string.Empty, menuLabel, RegistryValueKind.String);
-        verbKey.SetValue(MultiSelectModelValueName, MultiSelectModelSingle, RegistryValueKind.String);
-        verbKey.SetValue("Icon", iconValue, RegistryValueKind.String);
+        SetValueWithUndo(verbKey, verbSubKey, verbExisted, string.Empty, menuLabel, RegistryValueKind.String, undoLog);
+        SetValueWithUndo(verbKey, verbSubKey, verbExisted, MultiSelectModelValueName, MultiSelectModelSingle, RegistryValueKind.String, undoLog);
+        SetValueWithUndo(verbKey, verbSubKey, verbExisted, "Icon", iconValue, RegistryValueKind.String, undoLog);
 
+        var commandSubKey = $"{verbSubKey}\\command";
+        var commandExisted = SubKeyExists(commandSubKey);
         using var commandKey = verbKey.CreateSubKey("command", writable: true);
-        commandKey.DeleteValue(MultiSelectModelValueName, throwOnMissingValue: false);
-        commandKey.SetValue(string.Empty, commandValue, RegistryValueKind.String);
+        DeleteValueWithUndo(commandKey, commandSubKey, MultiSelectModelValueName, undoLog, commandExisted);
+        SetValueWithUndo(commandKey, commandSubKey, commandExisted, string.Empty, commandValue, RegistryValueKind.String, undoLog);
     }
 
-    internal static List<ChangeSnapshotEntry> CaptureFileVerbEntriesForCompensation(string fileVerbSubKey)
+    internal static void SetValueWithUndo(
+        RegistryKey key,
+        string subKey,
+        bool subKeyExistedBefore,
+        string valueName,
+        object value,
+        RegistryValueKind kind,
+        List<RegistryUndoRecord> undoLog)
     {
-        List<ChangeSnapshotEntry> entries = [];
-        AppendVerbSnapshotEntries(entries, fileVerbSubKey, includeAllExistingValues: true);
-        return entries;
+        var existingRaw = key.GetValue(valueName, defaultValue: null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        var existedBefore = existingRaw is not null;
+        var priorKind = existedBefore ? key.GetValueKind(valueName) : RegistryValueKind.None;
+        undoLog.Add(new RegistryUndoRecord(subKey, valueName, subKeyExistedBefore, existedBefore, priorKind, existingRaw));
+        key.SetValue(valueName, value, kind);
     }
 
-    internal static void RestoreCapturedEntriesBestEffort(
-        string fileVerbSubKey,
-        IReadOnlyList<ChangeSnapshotEntry> entries)
+    internal static void DeleteValueWithUndo(
+        RegistryKey key,
+        string subKey,
+        string valueName,
+        List<RegistryUndoRecord> undoLog,
+        bool subKeyExistedBefore = true)
+    {
+        var existingRaw = key.GetValue(valueName, defaultValue: null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        if (existingRaw is not null)
+        {
+            var priorKind = key.GetValueKind(valueName);
+            undoLog.Add(new RegistryUndoRecord(subKey, valueName, subKeyExistedBefore, ValueExistedBefore: true, priorKind, existingRaw));
+        }
+
+        key.DeleteValue(valueName, throwOnMissingValue: false);
+    }
+
+    internal static void ReplayUndoLogBestEffort(IReadOnlyList<RegistryUndoRecord> undoLog)
     {
         try
         {
-            DeleteOwnedVerbKeys(fileVerbSubKey);
-            foreach (var entry in entries)
+            for (var i = undoLog.Count - 1; i >= 0; i--)
             {
-                if (!entry.ExistedBefore ||
-                    entry.RegistryKey is null ||
-                    entry.ValueName is null ||
-                    !entry.RegistryKey.StartsWith("HKCU\\", StringComparison.OrdinalIgnoreCase) ||
-                    !FileChangeJournal.TryParseValueKind(entry.ValueKind, out var kind) ||
-                    !FileChangeJournal.TryDeserializeRegistryValue(kind, entry.PreviousContent, out var value))
+                var record = undoLog[i];
+                var pruneEmptySubKey = false;
+                if (record.ValueExistedBefore)
                 {
-                    continue;
+                    using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(record.SubKey, writable: true);
+                    key.SetValue(record.ValueName, record.Value!, record.Kind);
+                }
+                else
+                {
+                    using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(record.SubKey, writable: true);
+                    if (key is not null)
+                    {
+                        key.DeleteValue(record.ValueName, throwOnMissingValue: false);
+                        pruneEmptySubKey = !record.SubKeyExistedBefore && key.ValueCount == 0 && key.SubKeyCount == 0;
+                    }
                 }
 
-                var subKey = entry.RegistryKey[5..];
-                using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(subKey, writable: true);
-                key.SetValue(entry.ValueName, value!, kind);
+                if (pruneEmptySubKey)
+                {
+                    Microsoft.Win32.Registry.CurrentUser.DeleteSubKey(record.SubKey, throwOnMissingSubKey: false);
+                }
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
@@ -538,4 +574,12 @@ public sealed class ClassicContextMenuRegistrar : IContextMenuRegistrar
             // Best-effort partial write compensation before returning error result.
         }
     }
+
+    internal sealed record RegistryUndoRecord(
+        string SubKey,
+        string ValueName,
+        bool SubKeyExistedBefore,
+        bool ValueExistedBefore,
+        RegistryValueKind Kind,
+        object? Value);
 }

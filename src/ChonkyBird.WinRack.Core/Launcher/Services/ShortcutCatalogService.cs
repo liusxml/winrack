@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security;
+using System.Text;
 using System.Text.Json;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
@@ -75,41 +76,57 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
         var shortcutsPath = _pathProvider.ShortcutsFilePath;
         if (!File.Exists(shortcutsPath))
         {
-            var existingBackup = FindLatestCorruptBackupPath();
-            return existingBackup is not null
-                ? WinRackResult.Ok(new ShortcutCatalogLoadResult(
-                    ShortcutsDocument.CreateEmpty(),
-                    IsReadOnlyDegraded: true,
-                    CorruptBackupPath: existingBackup,
-                    DiagnosticDetail: "Catalog is in read-only recovery mode after previous corruption backup."))
-                : WinRackResult.Ok(new ShortcutCatalogLoadResult(ShortcutsDocument.CreateEmpty()));
+            return WinRackResult.Ok(BuildMissingManifestLoadResult());
         }
 
         var readOutcome = await ReadAndValidateCatalogFileAsync(shortcutsPath, cancellationToken).ConfigureAwait(false);
         if (readOutcome.Status == CatalogParseStatus.Valid)
         {
-            if (HasOrphanedStagedFiles())
+            if (!HasPendingStagedRecovery())
             {
-                var recoverLock = await _lockManager.AcquireAsync(
-                    LockDomain.Launcher,
-                    "launcher.shortcut.recover-staged",
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
-                if (recoverLock.TryGetSuccess(out var recoverLease))
-                {
-                    await using (recoverLease.ConfigureAwait(false))
-                    {
-                        var reloadOutcome = await ReadAndValidateCatalogFileAsync(shortcutsPath, cancellationToken)
-                            .ConfigureAwait(false);
-                        if (reloadOutcome.Status == CatalogParseStatus.Valid)
-                        {
-                            RecoverOrphanedStagedFilesUnlocked(reloadOutcome.Document!);
-                            return WinRackResult.Ok(new ShortcutCatalogLoadResult(reloadOutcome.Document!));
-                        }
-                    }
-                }
+                return WinRackResult.Ok(new ShortcutCatalogLoadResult(readOutcome.Document!));
             }
 
-            return WinRackResult.Ok(new ShortcutCatalogLoadResult(readOutcome.Document!));
+            var recoverLock = await _lockManager.AcquireAsync(
+                LockDomain.Launcher,
+                "launcher.shortcut.recover-staged",
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (!recoverLock.TryGetSuccess(out var recoverLease))
+            {
+                recoverLock.TryGetFailure(out var recoverLockFailure);
+                return WinRackResult.Fail<ShortcutCatalogLoadResult>(
+                    recoverLockFailure.Code,
+                    recoverLockFailure.Detail,
+                    recoverLockFailure.Parameters);
+            }
+
+            await using (recoverLease.ConfigureAwait(false))
+            {
+                if (!File.Exists(shortcutsPath))
+                {
+                    return WinRackResult.Ok(BuildMissingManifestLoadResult());
+                }
+
+                var reloadOutcome = await ReadAndValidateCatalogFileAsync(shortcutsPath, cancellationToken)
+                    .ConfigureAwait(false);
+                if (reloadOutcome.Status == CatalogParseStatus.Valid)
+                {
+                    var recoverResult = await RecoverOrphanedStagedFilesUnlockedAsync(
+                        reloadOutcome.Document!,
+                        cancellationToken).ConfigureAwait(false);
+                    if (recoverResult.TryGetFailure(out var recoverFailure))
+                    {
+                        return WinRackResult.Fail<ShortcutCatalogLoadResult>(
+                            recoverFailure.Code,
+                            recoverFailure.Detail,
+                            recoverFailure.Parameters);
+                    }
+
+                    return WinRackResult.Ok(new ShortcutCatalogLoadResult(reloadOutcome.Document!));
+                }
+
+                return ResolveCorruptOrErrorUnderLock(shortcutsPath, reloadOutcome);
+            }
         }
 
         if (readOutcome.Status == CatalogParseStatus.UnsupportedSchema)
@@ -128,6 +145,53 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
 
         return await RecoverCorruptWithLockAsync(shortcutsPath, readOutcome.Reason!, cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    private ShortcutCatalogLoadResult BuildMissingManifestLoadResult()
+    {
+        var existingBackup = FindLatestCorruptBackupPath();
+        return existingBackup is not null
+            ? new ShortcutCatalogLoadResult(
+                ShortcutsDocument.CreateEmpty(),
+                IsReadOnlyDegraded: true,
+                CorruptBackupPath: existingBackup,
+                DiagnosticDetail: "Catalog is in read-only recovery mode after previous corruption backup.")
+            : new ShortcutCatalogLoadResult(ShortcutsDocument.CreateEmpty());
+    }
+
+    private WinRackResult<ShortcutCatalogLoadResult> ResolveCorruptOrErrorUnderLock(
+        string shortcutsPath,
+        CatalogParseOutcome outcome)
+    {
+        if (outcome.Status == CatalogParseStatus.UnsupportedSchema)
+        {
+            return WinRackResult.Fail<ShortcutCatalogLoadResult>(
+                WinRackErrorCode.UnsupportedSchemaVersion,
+                outcome.Reason!);
+        }
+
+        if (outcome.Status == CatalogParseStatus.IoError)
+        {
+            return WinRackResult.Fail<ShortcutCatalogLoadResult>(
+                WinRackErrorCode.GeneralError,
+                outcome.Reason!);
+        }
+
+        var backupResult = BackupCorruptFileUnderLock(shortcutsPath);
+        if (!backupResult.TryGetSuccess(out var backupPath))
+        {
+            backupResult.TryGetFailure(out var backupFailure);
+            return WinRackResult.Fail<ShortcutCatalogLoadResult>(
+                backupFailure.Code,
+                backupFailure.Detail,
+                backupFailure.Parameters);
+        }
+
+        return WinRackResult.Ok(new ShortcutCatalogLoadResult(
+            ShortcutsDocument.CreateEmpty(),
+            IsReadOnlyDegraded: true,
+            CorruptBackupPath: backupPath,
+            DiagnosticDetail: outcome.Reason));
     }
 
     /// <inheritdoc />
@@ -750,7 +814,16 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
         var readOutcome = await ReadAndValidateCatalogFileAsync(shortcutsPath, cancellationToken).ConfigureAwait(false);
         if (readOutcome.Status == CatalogParseStatus.Valid)
         {
-            RecoverOrphanedStagedFilesUnlocked(readOutcome.Document!);
+            var recoverResult = await RecoverOrphanedStagedFilesUnlockedAsync(readOutcome.Document!, cancellationToken)
+                .ConfigureAwait(false);
+            if (recoverResult.TryGetFailure(out var recoverFailure))
+            {
+                return WinRackResult.Fail<ShortcutsDocument>(
+                    recoverFailure.Code,
+                    recoverFailure.Detail,
+                    recoverFailure.Parameters);
+            }
+
             return WinRackResult.Ok(readOutcome.Document!);
         }
 
@@ -907,13 +980,25 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
             ActualFileTarget: metadata.TargetPath);
     }
 
-    internal static WinRackResult TryStageFilesForDeletion(
+    internal enum ShortcutFileMatchStatus
+    {
+        Matches = 0,
+        TargetMismatch = 1,
+        Unreadable = 2,
+    }
+
+    private string StagedDeletesDirectory => Path.Combine(_pathProvider.DataRoot, "staged");
+
+    private string StagedDeletesTrackerPath => Path.Combine(_pathProvider.DataRoot, "shortcuts.staged");
+
+    internal WinRackResult TryStageFilesForDeletion(
         IReadOnlyList<string> filePaths,
         out List<(string Original, string Staged)> stagedFiles)
     {
         stagedFiles = [];
         try
         {
+            var planned = new List<(string Original, string Staged)>(filePaths.Count);
             foreach (var filePath in filePaths)
             {
                 if (!File.Exists(filePath))
@@ -921,14 +1006,27 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
                     continue;
                 }
 
-                var stagedPath = $"{filePath}.{Guid.NewGuid():N}.deltmp";
-                File.Move(filePath, stagedPath, overwrite: false);
-                stagedFiles.Add((filePath, stagedPath));
+                var ext = Path.GetExtension(filePath);
+                planned.Add((filePath, Path.Combine(StagedDeletesDirectory, $"{Guid.NewGuid():N}{ext}")));
+            }
+
+            if (planned.Count == 0)
+            {
+                return WinRackResult.Ok();
+            }
+
+            Directory.CreateDirectory(StagedDeletesDirectory);
+            WriteStagedDeletesTracker(planned);
+
+            foreach (var (original, staged) in planned)
+            {
+                File.Move(original, staged, overwrite: false);
+                stagedFiles.Add((original, staged));
             }
 
             return WinRackResult.Ok();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
         {
             RestoreStagedFiles(stagedFiles);
             stagedFiles.Clear();
@@ -936,65 +1034,127 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
         }
     }
 
-    internal static void RestoreStagedFiles(List<(string Original, string Staged)> stagedFiles)
+    internal void RestoreStagedFiles(IReadOnlyList<(string Original, string Staged)> stagedFiles)
     {
+        var allCleared = true;
         for (var i = stagedFiles.Count - 1; i >= 0; i--)
         {
-            var (original, staged) = stagedFiles[i];
-            try
+            if (!TryRestoreSingleStagedFile(stagedFiles[i]))
             {
-                if (File.Exists(staged) && !File.Exists(original))
-                {
-                    File.Move(staged, original, overwrite: false);
-                }
+                allCleared = false;
             }
-            catch (IOException)
-            {
-                // Best-effort rollback of staged deletion file.
-            }
-            catch (UnauthorizedAccessException)
-            {
-                // Best-effort rollback of staged deletion file.
-            }
+        }
+
+        if (allCleared)
+        {
+            TryDeleteFileSilent(StagedDeletesTrackerPath);
         }
     }
 
-    internal static void CleanupStagedFiles(List<(string Original, string Staged)> stagedFiles)
+    internal static bool TryRestoreSingleStagedFile((string Original, string Staged) stagedFile)
+    {
+        var (original, staged) = stagedFile;
+        try
+        {
+            if (File.Exists(staged) && !File.Exists(original))
+            {
+                File.Move(staged, original, overwrite: false);
+            }
+
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    internal void CleanupStagedFiles(IReadOnlyList<(string Original, string Staged)> stagedFiles)
     {
         foreach (var (_, staged) in stagedFiles)
         {
             TryDeleteFileSilent(staged);
         }
+
+        if (!stagedFiles.Any(pair => File.Exists(pair.Staged)))
+        {
+            TryDeleteFileSilent(StagedDeletesTrackerPath);
+        }
     }
 
-    internal static bool DoesShortcutFileMatchEntry(
+    internal void WriteStagedDeletesTracker(IReadOnlyList<(string Original, string Staged)> stagedFiles)
+    {
+        if (stagedFiles.Count == 0)
+        {
+            TryDeleteFileSilent(StagedDeletesTrackerPath);
+            return;
+        }
+
+        var content = string.Join('\n', stagedFiles.Select(static pair => $"{pair.Original}|{pair.Staged}"));
+        _atomicFileWriter.WriteAllBytesSync(StagedDeletesTrackerPath, Encoding.UTF8.GetBytes(content));
+    }
+
+    internal static ShortcutFileMatchStatus InspectStagedFileMatch(
         ShortcutEntry entry,
         string shortcutFilePath,
-        out string? actualTarget)
+        out string? actualTarget,
+        out string? readError)
     {
         actualTarget = null;
+        readError = null;
         var readResult = NativeShortcutFileService.ReadShortcut(shortcutFilePath);
         if (!readResult.TryGetSuccess(out var metadata))
         {
-            return false;
+            readResult.TryGetFailure(out var failure);
+            readError = failure.Detail;
+            return ShortcutFileMatchStatus.Unreadable;
         }
 
         actualTarget = metadata.TargetPath;
-        var expectedTarget = NormalizeComparisonTarget(entry.Kind, entry.TargetPath);
-        var parsedTarget = NormalizeComparisonTarget(metadata.Kind, metadata.TargetPath);
-        var comparison = entry.Kind == ShortcutTargetKind.Url
-            ? StringComparison.Ordinal
-            : StringComparison.OrdinalIgnoreCase;
+        var expectedIsUrl = entry.Kind == ShortcutTargetKind.Url;
+        var actualIsUrl = metadata.Kind == ShortcutTargetKind.Url;
+        if (expectedIsUrl != actualIsUrl)
+        {
+            return ShortcutFileMatchStatus.TargetMismatch;
+        }
 
-        return entry.Kind == metadata.Kind && string.Equals(expectedTarget, parsedTarget, comparison);
+        var expectedTarget = NormalizeComparisonTarget(entry.Kind, entry.TargetPath);
+        var parsedTarget = NormalizeComparisonTarget(entry.Kind, metadata.TargetPath);
+        var comparison = expectedIsUrl ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        if (!string.Equals(expectedTarget, parsedTarget, comparison))
+        {
+            return ShortcutFileMatchStatus.TargetMismatch;
+        }
+
+        if (!expectedIsUrl &&
+            !string.Equals(entry.Arguments ?? string.Empty, metadata.Arguments ?? string.Empty, StringComparison.Ordinal))
+        {
+            return ShortcutFileMatchStatus.TargetMismatch;
+        }
+
+        return ShortcutFileMatchStatus.Matches;
     }
 
-    internal void RecoverOrphanedStagedFilesUnlocked(ShortcutsDocument document)
+    internal async ValueTask<WinRackResult> RecoverOrphanedStagedFilesUnlockedAsync(
+        ShortcutsDocument document,
+        CancellationToken cancellationToken)
     {
-        var runDir = _pathProvider.RunDirectory;
-        if (!Directory.Exists(runDir))
+        var trackerPath = StagedDeletesTrackerPath;
+        if (!File.Exists(trackerPath))
         {
-            return;
+            return WinRackResult.Ok();
+        }
+
+        var readResult = await TryReadBoundedFileBytesAsync(trackerPath, MaxShortcutsFileBytes, cancellationToken)
+            .ConfigureAwait(false);
+        if (!readResult.TryGetSuccess(out var trackerBytes))
+        {
+            readResult.TryGetFailure(out var readFailure);
+            return WinRackResult.Fail(readFailure.Code, readFailure.Detail, readFailure.Parameters);
         }
 
         var referencedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1006,65 +1166,76 @@ public sealed class ShortcutCatalogService : IShortcutCatalogService
             }
         }
 
-        const string stagedExtension = ".deltmp";
-        const int suffixLength = 1 + 32 + 7; // ".<32hex>.deltmp"
-        foreach (var stagedPath in Directory.EnumerateFiles(runDir, "*.deltmp", SearchOption.TopDirectoryOnly))
+        var rawText = Encoding.UTF8.GetString(trackerBytes);
+        try
         {
-            var fileName = Path.GetFileName(stagedPath);
-            if (fileName.Length <= suffixLength)
+            foreach (var rawLine in rawText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                TryDeleteFileSilent(stagedPath);
-                continue;
-            }
+                var sep = rawLine.IndexOf('|');
+                if (sep <= 0 || sep >= rawLine.Length - 1)
+                {
+                    continue;
+                }
 
-            var hexSpan = fileName.AsSpan(fileName.Length - 32 - stagedExtension.Length, 32);
-            var dotBeforeHex = fileName[fileName.Length - suffixLength];
-            if (dotBeforeHex != '.' || !IsLowerHex(hexSpan))
-            {
-                continue;
-            }
+                var originalPath = rawLine[..sep];
+                var stagedPath = rawLine[(sep + 1)..];
+                if (!IsDirectChildPath(_pathProvider.RunDirectory, originalPath) ||
+                    !IsDirectChildPath(StagedDeletesDirectory, stagedPath))
+                {
+                    continue;
+                }
 
-            var originalPath = stagedPath[..^suffixLength];
-            if (referencedPaths.Contains(originalPath) && !File.Exists(originalPath))
-            {
-                try
+                if (!File.Exists(stagedPath))
+                {
+                    continue;
+                }
+
+                if (referencedPaths.Contains(originalPath) && !File.Exists(originalPath))
                 {
                     File.Move(stagedPath, originalPath, overwrite: false);
                 }
-                catch (IOException)
+                else
                 {
-                    // Best-effort crash recovery for staged shortcut file.
-                }
-                catch (UnauthorizedAccessException)
-                {
-                    // Best-effort crash recovery for staged shortcut file.
+                    File.Delete(stagedPath);
                 }
             }
-            else
+
+            if (File.Exists(trackerPath))
             {
-                TryDeleteFileSilent(stagedPath);
+                File.Delete(trackerPath);
             }
+
+            return WinRackResult.Ok();
         }
-    }
-
-    private bool HasOrphanedStagedFiles()
-    {
-        var runDir = _pathProvider.RunDirectory;
-        return Directory.Exists(runDir) &&
-               Directory.EnumerateFiles(runDir, "*.deltmp", SearchOption.TopDirectoryOnly).Any();
-    }
-
-    private static bool IsLowerHex(ReadOnlySpan<char> span)
-    {
-        foreach (var ch in span)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
         {
-            if (!char.IsAsciiHexDigitLower(ch))
-            {
-                return false;
-            }
+            return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+        }
+    }
+
+    private bool HasPendingStagedRecovery()
+    {
+        try
+        {
+            return File.Exists(StagedDeletesTrackerPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsDirectChildPath(string directoryPath, string candidatePath)
+    {
+        if (!LocalPathGuard.TryNormalizeLocalPath(directoryPath, out var normalizedDir) ||
+            !LocalPathGuard.TryNormalizeLocalPath(candidatePath, out var normalizedCandidate))
+        {
+            return false;
         }
 
-        return true;
+        var trimmedDir = normalizedDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var parentDir = Path.GetDirectoryName(normalizedCandidate);
+        return string.Equals(parentDir, trimmedDir, StringComparison.OrdinalIgnoreCase);
     }
 
     private WinRackResult<ShortcutEntry> PrepareValidatedEntry(

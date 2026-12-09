@@ -1428,7 +1428,7 @@ public sealed class NativeShortcutAndReconcilerTests
         Assert.True(blockedMany.TryGetFailure(out var blockedManyFail));
         Assert.Equal(WinRackErrorCode.GeneralError, blockedManyFail.Code);
 
-        // 2. no_junction Scoop install verifies matching vs mismatched manifest.json versions before normalizing to 'current'.
+        // 2. no_junction Scoop install verifies matching manifest.json versions, existing target under current/, and malformed surrogate safety.
         var noJuncAppDir = Path.Combine(sandbox.RootDirectory, "scoop", "apps", "njtool");
         var njV1Dir = Path.Combine(noJuncAppDir, "1.0.0");
         var njV2Dir = Path.Combine(noJuncAppDir, "2.0.0");
@@ -1438,20 +1438,36 @@ public sealed class NativeShortcutAndReconcilerTests
         Directory.CreateDirectory(njCurrentDir);
         var njV1Exe = Path.Combine(njV1Dir, "nj.exe");
         var njV2Exe = Path.Combine(njV2Dir, "nj.exe");
+        var njCurrentExe = Path.Combine(njCurrentDir, "nj.exe");
         await File.WriteAllTextAsync(njV1Exe, "1", ct);
         await File.WriteAllTextAsync(njV2Exe, "2", ct);
-        await File.WriteAllTextAsync(Path.Combine(njV1Dir, "manifest.json"), "{\"version\":\"1.0.0\"}", ct);
+        await File.WriteAllTextAsync(njV1Exe + ".txt", "pad", ct);
+        await File.WriteAllTextAsync(Path.Combine(njV1Dir, "manifest.json"), "{\"version\":\"\\uD800\"}", ct);
         await File.WriteAllTextAsync(Path.Combine(njV2Dir, "manifest.json"), "{\"version\":\"2.0.0\"}", ct);
         await File.WriteAllTextAsync(Path.Combine(njCurrentDir, "manifest.json"), "{\"version\":\"2.0.0\"}", ct);
 
+        Assert.Equal(njV1Exe, NativeShortcutFileService.NormalizeScoopVersionedPath(njV1Exe, out var malformedNorm), ignoreCase: true);
+        Assert.False(malformedNorm);
+
+        await File.WriteAllTextAsync(Path.Combine(njV1Dir, "manifest.json"), "{\"version\":\"1.0.0\"}", ct);
         Assert.Equal(njV1Exe, NativeShortcutFileService.NormalizeScoopVersionedPath(njV1Exe, out var mismatchNorm), ignoreCase: true);
         Assert.False(mismatchNorm);
-        Assert.Equal(Path.Combine(njCurrentDir, "nj.exe"), NativeShortcutFileService.NormalizeScoopVersionedPath(njV2Exe, out var matchNorm), ignoreCase: true);
+
+        // Matching versions WITHOUT current\nj.exe on disk must keep original target unchanged.
+        Assert.Equal(njV2Exe, NativeShortcutFileService.NormalizeScoopVersionedPath(njV2Exe, out var missingInCurrentNorm), ignoreCase: true);
+        Assert.False(missingInCurrentNorm);
+
+        // Matching versions WITH current\nj.exe on disk normalize to 'current'.
+        await File.WriteAllTextAsync(njCurrentExe, "2", ct);
+        Assert.Equal(njCurrentExe, NativeShortcutFileService.NormalizeScoopVersionedPath(njV2Exe, out var matchNorm), ignoreCase: true);
         Assert.True(matchNorm);
 
-        // 3. ContextMenuRegistrar rejects embedded '%1' inside unrelated command argument and restores file verb on compensation.
+        // 3. ContextMenuRegistrar rejects embedded '%1', compensates only changed values (preserving ExtraValue),
+        //    and UserPathRegistrar enforces string kinds + persisted HKCU env expansion.
         var testRootSubKey = $@"Software\WinRackTests\{Guid.NewGuid():N}";
         var classesSubKey = $@"{testRootSubKey}\Classes";
+        var envSubKey = $@"{testRootSubKey}\Environment";
+        var testVarName = $"WINRACK_PERSISTED_{Guid.NewGuid():N}";
         try
         {
             var appExe = Path.Combine(sandbox.AppDirectory, "WinRack.App.exe");
@@ -1467,18 +1483,59 @@ public sealed class NativeShortcutAndReconcilerTests
             Assert.True((await menu.IsRegisteredAsync(ct)).TryGetSuccess(out var embeddedPlaceholder) && !embeddedPlaceholder);
 
             var fileVerbKey = $@"{classesSubKey}\*\shell\AddToWinRack";
-            var capturedBefore = ClassicContextMenuRegistrar.CaptureFileVerbEntriesForCompensation(fileVerbKey);
-            using (var mutateKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(fileVerbKey, writable: true))
+            using (var seedExtra = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(fileVerbKey, writable: true))
             {
-                mutateKey!.SetValue(string.Empty, "TamperedLabel");
-                mutateKey.SetValue("ExtraValue", "Extra");
+                seedExtra!.SetValue("ExtraValue", "Extra");
             }
 
-            ClassicContextMenuRegistrar.RestoreCapturedEntriesBestEffort(fileVerbKey, capturedBefore);
+            var undoLog = new List<ClassicContextMenuRegistrar.RegistryUndoRecord>();
+            using (var mutateKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(fileVerbKey, writable: true))
+            {
+                ClassicContextMenuRegistrar.SetValueWithUndo(mutateKey!, fileVerbKey, true, string.Empty, "TamperedLabel", RegistryValueKind.String, undoLog);
+            }
+
+            ClassicContextMenuRegistrar.ReplayUndoLogBestEffort(undoLog);
             using (var restoredKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(fileVerbKey, writable: false))
             {
                 Assert.Equal("Add", restoredKey!.GetValue(string.Empty) as string);
-                Assert.Null(restoredKey.GetValue("ExtraValue"));
+                Assert.Equal("Extra", restoredKey.GetValue("ExtraValue") as string);
+            }
+
+            // Non-string HKCU Path kind rejected with ValidationFailed.
+            var userPathRegistrar = new UserPathRegistrar(paths, lockManager, environmentSubKey: envSubKey, broadcastEnvironmentChange: false);
+            using (var dwordKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(envSubKey, writable: true))
+            {
+                dwordKey.SetValue("Path", 7, RegistryValueKind.DWord);
+            }
+
+            Assert.True((await userPathRegistrar.IsRunDirectoryRegisteredAsync(ct)).TryGetFailure(out var dwordCheckFail));
+            Assert.Equal(WinRackErrorCode.ValidationFailed, dwordCheckFail.Code);
+            Assert.True((await userPathRegistrar.EnsureRunDirectoryRegisteredAsync(ct)).TryGetFailure(out var dwordWriteFail));
+            Assert.Equal(WinRackErrorCode.ValidationFailed, dwordWriteFail.Code);
+
+            // REG_EXPAND_SZ matching uses HKCU persisted env value rather than stale process env overrides.
+            try
+            {
+                using (var persistedEnvKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(envSubKey, writable: true))
+                {
+                    persistedEnvKey.SetValue(testVarName, paths.DataRoot, RegistryValueKind.String);
+                    persistedEnvKey.SetValue("Path", $"%{testVarName}%\\run", RegistryValueKind.ExpandString);
+                }
+
+                Environment.SetEnvironmentVariable(testVarName, @"C:\StaleProcessOverride");
+                Assert.True((await userPathRegistrar.IsRunDirectoryRegisteredAsync(ct)).TryGetSuccess(out var matchPersisted) && matchPersisted);
+
+                using (var persistedEnvKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(envSubKey, writable: true))
+                {
+                    persistedEnvKey!.SetValue(testVarName, @"C:\MovedUserEnvDir", RegistryValueKind.String);
+                }
+
+                Environment.SetEnvironmentVariable(testVarName, paths.DataRoot);
+                Assert.True((await userPathRegistrar.IsRunDirectoryRegisteredAsync(ct)).TryGetSuccess(out var staleProcessIgnored) && !staleProcessIgnored);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(testVarName, null);
             }
         }
         finally
@@ -1496,46 +1553,80 @@ public sealed class NativeShortcutAndReconcilerTests
         Assert.Equal(WinRackErrorCode.ConfigCorrupted, badScoopFail.Code);
         Assert.True((await catalog.ResetCorruptCatalogAsync(ct)).IsSuccess);
 
-        // 5. Orphaned .deltmp recovery on LoadAsync + Reconciler preserving manually replaced dead Scoop shortcut.
+        // 5. Explicit shortcuts.staged crash recovery preserves unmanaged run/notes.deltmp,
+        //    and Reconciler distinguishes dead Scoop directories, absent files, corrupt files, and arg-modified manual replacements.
         var liveTarget = Path.Combine(sandbox.RootDirectory, "live.exe");
         var deadTarget = Path.Combine(sandbox.RootDirectory, "dead.exe");
+        var deadArgTarget = Path.Combine(sandbox.RootDirectory, "deadarg.exe");
+        var deadAbsentTarget = Path.Combine(sandbox.RootDirectory, "deadabsent.exe");
+        var deadDirTarget = Path.Combine(sandbox.RootDirectory, "dead-scoop-dir");
         var manualReplacementTarget = Path.Combine(sandbox.RootDirectory, "manual-other.exe");
         await File.WriteAllTextAsync(liveTarget, "l", ct);
         await File.WriteAllTextAsync(deadTarget, "d", ct);
+        await File.WriteAllTextAsync(deadArgTarget, "da", ct);
+        await File.WriteAllTextAsync(deadAbsentTarget, "dx", ct);
+        Directory.CreateDirectory(deadDirTarget);
         await File.WriteAllTextAsync(manualReplacementTarget, "m", ct);
 
-        var liveAdd = await catalog.AddAsync(new ShortcutUpsertRequest("livetool", ShortcutTargetKind.Executable, liveTarget), ct);
-        Assert.True(liveAdd.IsSuccess);
-        var scoopAdd = await catalog.AddAsync(
-            new ShortcutUpsertRequest("replacedscoop", ShortcutTargetKind.Executable, deadTarget, ShortcutOwner.ScoopManaged, ShortcutScoopScope.User, "deadpkg"),
-            ct);
-        Assert.True(scoopAdd.IsSuccess);
+        Assert.True((await catalog.AddAsync(new ShortcutUpsertRequest("livetool", ShortcutTargetKind.Executable, liveTarget), ct)).IsSuccess);
+        Assert.True((await catalog.AddAsync(new ShortcutUpsertRequest("replacedscoop", ShortcutTargetKind.Executable, deadTarget, ShortcutOwner.ScoopManaged, ShortcutScoopScope.User, "deadpkg"), ct)).IsSuccess);
+        Assert.True((await catalog.AddAsync(new ShortcutUpsertRequest("corruptscoop", ShortcutTargetKind.Executable, deadTarget, ShortcutOwner.ScoopManaged, ShortcutScoopScope.User, "deadpkg"), ct)).IsSuccess);
+        Assert.True((await catalog.AddAsync(new ShortcutUpsertRequest("argscoop", ShortcutTargetKind.Executable, deadArgTarget, ShortcutOwner.ScoopManaged, ShortcutScoopScope.User, "deadpkg", Arguments: "--orig"), ct)).IsSuccess);
+        Assert.True((await catalog.AddAsync(new ShortcutUpsertRequest("absentscoop", ShortcutTargetKind.Executable, deadAbsentTarget, ShortcutOwner.ScoopManaged, ShortcutScoopScope.User, "deadpkg"), ct)).IsSuccess);
+        Assert.True((await catalog.AddAsync(new ShortcutUpsertRequest("scoopdir", ShortcutTargetKind.Directory, deadDirTarget, ShortcutOwner.ScoopManaged, ShortcutScoopScope.User, "deadpkg"), ct)).IsSuccess);
 
         var liveLnk = Path.Combine(paths.RunDirectory, "livetool.lnk");
-        var recoveredDeltmp = $"{liveLnk}.{Guid.NewGuid():N}.deltmp";
-        File.Move(liveLnk, recoveredDeltmp);
-        var unreferencedDeltmp = Path.Combine(paths.RunDirectory, $"stale.lnk.{Guid.NewGuid():N}.deltmp");
-        await File.WriteAllTextAsync(unreferencedDeltmp, "stale", ct);
+        var stagedDir = Path.Combine(paths.DataRoot, "staged");
+        Directory.CreateDirectory(stagedDir);
+        var recoveredStaged = Path.Combine(stagedDir, $"{Guid.NewGuid():N}.lnk");
+        File.Move(liveLnk, recoveredStaged);
+        var unreferencedStaged = Path.Combine(stagedDir, $"{Guid.NewGuid():N}.lnk");
+        await File.WriteAllTextAsync(unreferencedStaged, "stale", ct);
+        var unmanagedUserDeltmp = Path.Combine(paths.RunDirectory, "notes.deltmp");
+        await File.WriteAllTextAsync(unmanagedUserDeltmp, "keep-me", ct);
+        var trackerPath = Path.Combine(paths.DataRoot, "shortcuts.staged");
+        await File.WriteAllTextAsync(
+            trackerPath,
+            $"{liveLnk}|{recoveredStaged}\n{Path.Combine(paths.RunDirectory, "stale.lnk")}|{unreferencedStaged}",
+            ct);
 
         var recoveredLoad = await catalog.LoadAsync(ct);
-        Assert.True(recoveredLoad.TryGetSuccess(out var recDoc) && recDoc.Document.Items.Count == 2);
+        Assert.True(recoveredLoad.TryGetSuccess(out var recDoc) && recDoc.Document.Items.Count == 6);
         Assert.True(File.Exists(liveLnk));
-        Assert.False(File.Exists(recoveredDeltmp));
-        Assert.False(File.Exists(unreferencedDeltmp));
+        Assert.False(File.Exists(recoveredStaged));
+        Assert.False(File.Exists(unreferencedStaged));
+        Assert.False(File.Exists(trackerPath));
+        Assert.True(File.Exists(unmanagedUserDeltmp));
 
-        // Replace dead Scoop shortcut with a valid manual shortcut to another program, then delete deadTarget.
         var scoopLnk = Path.Combine(paths.RunDirectory, "replacedscoop.lnk");
+        var corruptScoopLnk = Path.Combine(paths.RunDirectory, "corruptscoop.lnk");
+        var argScoopLnk = Path.Combine(paths.RunDirectory, "argscoop.lnk");
+        var absentScoopLnk = Path.Combine(paths.RunDirectory, "absentscoop.lnk");
+        var dirScoopLnk = Path.Combine(paths.RunDirectory, "scoopdir.lnk");
+
         Assert.True(fileService.CreateOrUpdateShortcut(scoopLnk, ShortcutTargetKind.Executable, manualReplacementTarget).IsSuccess);
+        await File.WriteAllBytesAsync(corruptScoopLnk, LegacyBinaryValues, ct);
+        Assert.True(fileService.CreateOrUpdateShortcut(argScoopLnk, ShortcutTargetKind.Executable, deadArgTarget, arguments: "--manual").IsSuccess);
+        File.Delete(absentScoopLnk);
         File.Delete(deadTarget);
+        File.Delete(deadArgTarget);
+        File.Delete(deadAbsentTarget);
+        Directory.Delete(deadDirTarget);
 
         var reconcileResult = await reconciler.ReconcileAsync(ct);
         Assert.True(reconcileResult.TryGetSuccess(out var recSummary));
-        Assert.Empty(recSummary.RemovedScoopManagedEntries);
+        var removedAliases = recSummary.RemovedScoopManagedEntries.Select(static e => e.Alias).OrderBy(static a => a, StringComparer.Ordinal).ToArray();
+        Assert.Equal(["absentscoop", "scoopdir"], removedAliases);
+        Assert.False(File.Exists(dirScoopLnk));
+
         Assert.NotNull(recSummary.PreservedManagedDiscrepancies);
-        var preserved = Assert.Single(recSummary.PreservedManagedDiscrepancies);
-        Assert.Equal("replacedscoop", preserved.Entry.Alias);
-        Assert.Equal(ShortcutHealthStatus.TargetMismatch, preserved.Status);
+        Assert.Equal(3, recSummary.PreservedManagedDiscrepancies.Count);
+        Assert.Contains(recSummary.PreservedManagedDiscrepancies, d => d.Entry.Alias == "replacedscoop" && d.Status == ShortcutHealthStatus.TargetMismatch);
+        Assert.Contains(recSummary.PreservedManagedDiscrepancies, d => d.Entry.Alias == "argscoop" && d.Status == ShortcutHealthStatus.TargetMismatch);
+        Assert.Contains(recSummary.PreservedManagedDiscrepancies, d => d.Entry.Alias == "corruptscoop" && d.Status == ShortcutHealthStatus.ShortcutFileMissing);
         Assert.True(File.Exists(scoopLnk));
+        Assert.True(File.Exists(argScoopLnk));
+        Assert.True(File.Exists(corruptScoopLnk));
     }
 
     private static async Task SpliceExtraDataBlockAsync(
