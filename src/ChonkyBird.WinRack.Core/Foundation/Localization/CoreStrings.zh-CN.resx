@@ -132,4 +132,13 @@
   <data name="LauncherContextMenuDefaultLabel" xml:space="preserve">
     <value>添加到 WinRack</value>
   </data>
+  <data name="Vfox_ShellHook_PowerShell_Notes" xml:space="preserve">
+    <value>将其添加到 $PROFILE，以支持目录进入时自动切换项目级 .vfox.toml。</value>
+  </data>
+  <data name="Vfox_ShellHook_GitBash_Notes" xml:space="preserve">
+    <value>将其添加到 ~/.bashrc，以支持目录进入时自动切换项目级 .vfox.toml。</value>
+  </data>
+  <data name="Vfox_ShellHook_Cmd_Notes" xml:space="preserve">
+    <value>cmd.exe 没有原生 Shell Hook；请使用全局模式 (vfox use -g)，并在 WM_SETTINGCHANGE 广播后重开 CMD 会话。</value>
+  </data>
 </root>

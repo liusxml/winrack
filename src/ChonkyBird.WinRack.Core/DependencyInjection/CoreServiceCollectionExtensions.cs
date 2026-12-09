@@ -14,6 +14,12 @@ using ChonkyBird.WinRack.Core.Scoop.Config;
 using ChonkyBird.WinRack.Core.Scoop.Execution;
 using ChonkyBird.WinRack.Core.Scoop.Paths;
 using ChonkyBird.WinRack.Core.Scoop.Scanner;
+using ChonkyBird.WinRack.Core.Vfox.Abstractions;
+using ChonkyBird.WinRack.Core.Vfox.Config;
+using ChonkyBird.WinRack.Core.Vfox.Paths;
+using ChonkyBird.WinRack.Core.Vfox.ProjectExport;
+using ChonkyBird.WinRack.Core.Vfox.Runner;
+using ChonkyBird.WinRack.Core.Vfox.ShellHooks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -226,6 +232,54 @@ public static class CoreServiceCollectionExtensions
             sp.GetRequiredService<ShortcutCatalogService>(),
             sp.GetService<IAuditLogWriter>(),
             sp.GetRequiredService<TimeProvider>()));
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers WinRack <c>Core.Vfox</c> SDK management, <c>config.yaml</c> persistence,
+    /// <c>.vfox.toml</c> generation, and read-only shell hook snippet services into <paramref name="services"/>.
+    /// </summary>
+    /// <param name="services">Target dependency injection service collection.</param>
+    /// <returns>The updated <paramref name="services"/> collection for chaining.</returns>
+    public static IServiceCollection AddWinRackCoreVfox(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.TryAddSingleton<IVfoxPathResolver>(sp => new VfoxPathResolver(
+            sp.GetRequiredService<IProcessRunner>(),
+            sp.GetService<IFreshEnvironmentProvider>()));
+
+        services.TryAddSingleton(sp => new VfoxCommandRunner(
+            sp.GetRequiredService<IVfoxPathResolver>(),
+            sp.GetRequiredService<IProcessRunner>(),
+            sp.GetRequiredService<ICrossProcessLockManager>(),
+            sp.GetService<WinRackSettingsStore>(),
+            sp.GetService<IAuditLogWriter>(),
+            sp.GetRequiredService<TimeProvider>()));
+
+        services.TryAddSingleton<IVfoxService>(sp => new VfoxService(
+            sp.GetRequiredService<IVfoxPathResolver>(),
+            sp.GetRequiredService<VfoxCommandRunner>(),
+            sp.GetService<WinRackSettingsStore>()));
+
+        services.TryAddSingleton(sp => new VfoxConfigStore(
+            sp.GetRequiredService<IVfoxPathResolver>(),
+            sp.GetRequiredService<VfoxCommandRunner>(),
+            sp.GetRequiredService<ICrossProcessLockManager>(),
+            sp.GetService<AtomicFileWriter>(),
+            sp.GetService<WinRackSettingsStore>(),
+            sp.GetService<IChangeJournal>(),
+            sp.GetService<IAuditLogWriter>(),
+            sp.GetRequiredService<TimeProvider>()));
+
+        services.TryAddSingleton(sp => new VfoxTomlGenerator(
+            sp.GetRequiredService<IVfoxService>(),
+            sp.GetService<AtomicFileWriter>(),
+            sp.GetService<ICrossProcessLockManager>()));
+        services.TryAddSingleton<IVfoxTomlGenerator>(sp => sp.GetRequiredService<VfoxTomlGenerator>());
+
+        services.TryAddSingleton<ShellHookSnippetProvider>();
 
         return services;
     }
