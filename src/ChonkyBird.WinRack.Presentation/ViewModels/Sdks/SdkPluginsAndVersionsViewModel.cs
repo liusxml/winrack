@@ -1113,7 +1113,6 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
 
         CancellationTokenSource? aliasCts = null;
         long version = 0;
-        var shouldFetch = false;
 
         await _uiDispatcher.EnqueueAsync(() =>
         {
@@ -1134,10 +1133,9 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                 ref _aliasesVersion,
                 ref _disposed,
                 cancellationToken);
-            shouldFetch = true;
         }).ConfigureAwait(false);
 
-        if (!shouldFetch || aliasCts is null)
+        if (aliasCts is null)
         {
             return;
         }

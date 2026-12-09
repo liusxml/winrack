@@ -1517,7 +1517,7 @@ public sealed class VfoxServiceAndConfigTests
 
         // Flow-mapping sections preserve sibling fields on list/enable/reset edits, and interstitial sequence comments survive cleanly.
         const string flowAndCommentYaml =
-            "path: {mode: aggressive, preserve: [\"C:\\\\old\"]}\n" +
+            "path: {\"mode\":\"aggressive\", \"preserve\":[\"C:\\\\old\"]}\n" +
             "registry: {address: 'https://mirror.example/vfox'}\n" +
             "proxy: {enable: false, url: 'http://bob:FlowPass@127.0.0.1:8890'}\n" +
             "diagnostics:\n" +

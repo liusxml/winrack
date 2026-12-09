@@ -849,12 +849,46 @@ public sealed class VfoxConfigStore
             return;
         }
 
-        if (trimmed.IndexOf(':') <= 0)
+        var colonIdx = FindFlowEntrySeparatorIndex(trimmed);
+        if (colonIdx <= 0)
         {
             throw new FormatException("Malformed key-value entry inside YAML flow mapping.");
         }
 
-        entries.Add(trimmed.ToString());
+        var keyWithColon = trimmed[..(colonIdx + 1)];
+        var valuePart = trimmed[(colonIdx + 1)..].TrimStart();
+        entries.Add(valuePart.Length == 0 ? keyWithColon.ToString() : $"{keyWithColon} {valuePart}");
+    }
+
+    private static int FindFlowEntrySeparatorIndex(ReadOnlySpan<char> entry)
+    {
+        if (entry[0] is '"' or '\'')
+        {
+            var closeIdx = entry[0] == '"'
+                ? ScanDoubleQuotedLine(entry, 1)
+                : ScanSingleQuotedLine(entry, 1);
+            if (closeIdx <= 0)
+            {
+                return -1;
+            }
+
+            for (var i = closeIdx + 1; i < entry.Length; i++)
+            {
+                if (entry[i] == ':')
+                {
+                    return i;
+                }
+
+                if (!char.IsWhiteSpace(entry[i]))
+                {
+                    return -1;
+                }
+            }
+
+            return -1;
+        }
+
+        return entry.IndexOf(':');
     }
 
     private static void AppendSequenceEntryLines(
@@ -893,6 +927,7 @@ public sealed class VfoxConfigStore
 
         var scanEnd = keyLineIndex + 1;
         var scanIdx = keyLineIndex + 1;
+        bool? followingItemInRun = null;
         while (scanIdx < sectionEndExclusive)
         {
             var probe = scanIdx;
@@ -915,7 +950,8 @@ public sealed class VfoxConfigStore
 
             if (candidateTrimmed.StartsWith('#'))
             {
-                if (HasFollowingSequenceItem(lines, probe + 1, keyIndentCount, sectionEndExclusive) ||
+                followingItemInRun ??= HasFollowingSequenceItem(lines, probe + 1, keyIndentCount, sectionEndExclusive);
+                if (followingItemInRun.Value ||
                     (candidateIndent > keyIndentCount && continuationKind == ScalarContinuationKind.Block))
                 {
                     scanEnd = probe + 1;
@@ -928,6 +964,7 @@ public sealed class VfoxConfigStore
 
             if (isSequenceItem || candidateIndent > keyIndentCount)
             {
+                followingItemInRun = null;
                 scanEnd = probe + 1;
                 scanIdx = probe + 1;
                 continue;
