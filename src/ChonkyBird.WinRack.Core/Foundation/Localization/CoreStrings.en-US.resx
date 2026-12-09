@@ -129,4 +129,7 @@
   <data name="CliNo" xml:space="preserve">
     <value>No</value>
   </data>
+  <data name="LauncherContextMenuDefaultLabel" xml:space="preserve">
+    <value>Add to WinRack</value>
+  </data>
 </root>

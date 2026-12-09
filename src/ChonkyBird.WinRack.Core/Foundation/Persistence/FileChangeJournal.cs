@@ -8,7 +8,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
+using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
+using ChonkyBird.WinRack.Core.Foundation.Interop;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using Microsoft.Win32;
 
@@ -341,53 +343,23 @@ public sealed partial class FileChangeJournal : IChangeJournal
         string snapshotId,
         CancellationToken cancellationToken = default)
     {
-        var snapshotResult = await GetSnapshotAsync(snapshotId, cancellationToken).ConfigureAwait(false);
-        if (!snapshotResult.TryGetSuccess(out var snapshot))
+        var lockPrep = await AcquireLockedSnapshotAsync(
+            snapshotId,
+            "journal.check-conflicts",
+            requireHklmHandler: false,
+            cancellationToken).ConfigureAwait(false);
+        if (!lockPrep.TryGetSuccess(out var state))
         {
-            snapshotResult.TryGetFailure(out var failure);
+            lockPrep.TryGetFailure(out var failure);
             return WinRackResult.Fail<IReadOnlyList<RollbackConflict>>(
                 failure.Code,
                 failure.Detail,
                 failure.Parameters);
         }
 
-        var entryValidation = ValidateEntries(snapshot.Entries, requireHklmHandler: false);
-        if (entryValidation.TryGetFailure(out var validationFailure))
+        await using (state.Lease.ConfigureAwait(false))
         {
-            return WinRackResult.Fail<IReadOnlyList<RollbackConflict>>(
-                validationFailure.Code,
-                validationFailure.Detail,
-                validationFailure.Parameters);
-        }
-
-        var lockDomains = GetRollbackLockDomains(snapshot.Entries);
-        ICrossProcessLockLease? domainLease = null;
-        if (_lockManager is not null && lockDomains.Count > 0)
-        {
-            var lockResult = await _lockManager.AcquireManyAsync(
-                lockDomains,
-                "journal.check-conflicts",
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (!lockResult.TryGetSuccess(out domainLease))
-            {
-                lockResult.TryGetFailure(out var lockFailure);
-                return WinRackResult.Fail<IReadOnlyList<RollbackConflict>>(
-                    lockFailure.Code,
-                    lockFailure.Detail,
-                    lockFailure.Parameters);
-            }
-        }
-
-        try
-        {
-            return DetectConflicts(snapshot, ignoreAlreadyAtPreChange: false);
-        }
-        finally
-        {
-            if (domainLease is not null)
-            {
-                await domainLease.DisposeAsync().ConfigureAwait(false);
-            }
+            return DetectConflicts(state.Snapshot, ignoreAlreadyAtPreChange: false);
         }
     }
 
@@ -397,89 +369,83 @@ public sealed partial class FileChangeJournal : IChangeJournal
         bool forceOnConflict = false,
         CancellationToken cancellationToken = default)
     {
-        var snapshotResult = await GetSnapshotAsync(snapshotId, cancellationToken).ConfigureAwait(false);
-        if (!snapshotResult.TryGetSuccess(out var snapshot))
+        var lockPrep = await AcquireLockedSnapshotAsync(
+            snapshotId,
+            "journal.rollback",
+            requireHklmHandler: _hklmRollbackHandler is null,
+            cancellationToken).ConfigureAwait(false);
+        if (!lockPrep.TryGetSuccess(out var state))
         {
-            snapshotResult.TryGetFailure(out var failure);
+            lockPrep.TryGetFailure(out var failure);
             return WinRackResult.Fail(failure.Code, failure.Detail, failure.Parameters);
         }
 
-        var validationResult = ValidateEntries(snapshot.Entries, requireHklmHandler: _hklmRollbackHandler is null);
-        if (validationResult.IsFailure)
-        {
-            return validationResult;
-        }
-
-        var lockDomains = GetRollbackLockDomains(snapshot.Entries);
-        ICrossProcessLockLease? rollbackLease = null;
-        if (_lockManager is not null && lockDomains.Count > 0)
-        {
-            var lockResult = await _lockManager.AcquireManyAsync(
-                lockDomains,
-                "journal.rollback",
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (!lockResult.TryGetSuccess(out rollbackLease))
-            {
-                lockResult.TryGetFailure(out var lockFailure);
-                return WinRackResult.Fail(lockFailure.Code, lockFailure.Detail, lockFailure.Parameters);
-            }
-        }
-
+        var shouldBroadcastEnvironment = false;
         try
         {
-            if (SnapshotTargetsSettings(snapshot.Entries))
+            await using (state.Lease.ConfigureAwait(false))
             {
-                var schemaGuard = WinRackSettingsStore.EnsureSupportedSchemaOnDisk(_normalizedSettingsPath);
-                if (schemaGuard.IsFailure)
+                var snapshot = state.Snapshot;
+                if (SnapshotTargetsSettings(snapshot.Entries))
                 {
-                    return schemaGuard;
-                }
-            }
-
-            HashSet<int>? alreadyAtPreChangeIndices = null;
-            if (!forceOnConflict)
-            {
-                alreadyAtPreChangeIndices = [];
-                var conflictCheck = DetectConflicts(snapshot, ignoreAlreadyAtPreChange: true, alreadyAtPreChangeIndices);
-                if (!conflictCheck.TryGetSuccess(out var conflicts))
-                {
-                    conflictCheck.TryGetFailure(out var conflictReadFailure);
-                    return WinRackResult.Fail(
-                        conflictReadFailure.Code,
-                        conflictReadFailure.Detail,
-                        conflictReadFailure.Parameters);
-                }
-
-                if (conflicts.Count > 0)
-                {
-                    var metadata = new Dictionary<string, string>(StringComparer.Ordinal)
+                    var schemaGuard = WinRackSettingsStore.EnsureSupportedSchemaOnDisk(_normalizedSettingsPath);
+                    if (schemaGuard.IsFailure)
                     {
-                        ["snapshotId"] = snapshot.SnapshotId,
-                        ["conflictCount"] = conflicts.Count.ToString(CultureInfo.InvariantCulture),
-                        ["firstConflictTarget"] = conflicts[0].TargetDisplay,
-                    };
-
-                    return WinRackResult.Fail(
-                        WinRackErrorCode.SnapshotConflict,
-                        $"Detected {conflicts.Count} external modification conflict(s) since snapshot '{snapshot.SnapshotId}'.",
-                        metadata);
-                }
-            }
-
-            for (var i = snapshot.Entries.Count - 1; i >= 0; i--)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                if (alreadyAtPreChangeIndices is not null && alreadyAtPreChangeIndices.Contains(i))
-                {
-                    continue;
+                        return schemaGuard;
+                    }
                 }
 
-                var entry = snapshot.Entries[i];
-                var applyResult = await ApplyRollbackEntryAsync(entry, cancellationToken).ConfigureAwait(false);
-                if (applyResult.IsFailure)
+                HashSet<int>? alreadyAtPreChangeIndices = null;
+                if (!forceOnConflict)
                 {
-                    return applyResult;
+                    alreadyAtPreChangeIndices = [];
+                    var conflictCheck = DetectConflicts(snapshot, ignoreAlreadyAtPreChange: true, alreadyAtPreChangeIndices);
+                    if (!conflictCheck.TryGetSuccess(out var conflicts))
+                    {
+                        conflictCheck.TryGetFailure(out var conflictReadFailure);
+                        return WinRackResult.Fail(
+                            conflictReadFailure.Code,
+                            conflictReadFailure.Detail,
+                            conflictReadFailure.Parameters);
+                    }
+
+                    if (conflicts.Count > 0)
+                    {
+                        var metadata = new Dictionary<string, string>(StringComparer.Ordinal)
+                        {
+                            ["snapshotId"] = snapshot.SnapshotId,
+                            ["conflictCount"] = conflicts.Count.ToString(CultureInfo.InvariantCulture),
+                            ["firstConflictTarget"] = conflicts[0].TargetDisplay,
+                        };
+
+                        return WinRackResult.Fail(
+                            WinRackErrorCode.SnapshotConflict,
+                            $"Detected {conflicts.Count} external modification conflict(s) since snapshot '{snapshot.SnapshotId}'.",
+                            metadata);
+                    }
+                }
+
+                for (var i = snapshot.Entries.Count - 1; i >= 0; i--)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    if (alreadyAtPreChangeIndices is not null && alreadyAtPreChangeIndices.Contains(i))
+                    {
+                        continue;
+                    }
+
+                    var entry = snapshot.Entries[i];
+                    var applyResult = await ApplyRollbackEntryAsync(snapshot.Trigger, entry, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (applyResult.TryGetFailure(out var applyFailure))
+                    {
+                        return WinRackResult.Fail(applyFailure.Code, applyFailure.Detail, applyFailure.Parameters);
+                    }
+
+                    if (applyResult.TryGetSuccess(out var envMutated) && envMutated)
+                    {
+                        shouldBroadcastEnvironment = true;
+                    }
                 }
             }
 
@@ -487,9 +453,9 @@ public sealed partial class FileChangeJournal : IChangeJournal
         }
         finally
         {
-            if (rollbackLease is not null)
+            if (shouldBroadcastEnvironment)
             {
-                await rollbackLease.DisposeAsync().ConfigureAwait(false);
+                _ = Win32EnvironmentInterop.BroadcastEnvironmentChange();
             }
         }
     }
@@ -564,7 +530,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
             }
 
             if (!TryParseRegistryPath(entry.RegistryKey, out var hive, out var subKey) ||
-                string.IsNullOrWhiteSpace(entry.ValueName))
+                IsInvalidRegistryValueName(entry.ValueName))
             {
                 return WinRackResult.Fail(
                     WinRackErrorCode.ValidationFailed,
@@ -573,7 +539,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
 
             if (hive == RegistryHive.LocalMachine)
             {
-                if (!IsAllowedHklmTarget(subKey, entry.ValueName))
+                if (!IsAllowedHklmTarget(subKey, entry.ValueName!))
                 {
                     return WinRackResult.Fail(
                         WinRackErrorCode.ValidationFailed,
@@ -720,9 +686,168 @@ public sealed partial class FileChangeJournal : IChangeJournal
         return WinRackResult.Ok<IReadOnlyList<RollbackConflict>>(conflicts);
     }
 
-    private List<LockDomain> GetRollbackLockDomains(IReadOnlyList<ChangeSnapshotEntry> entries)
+    private async ValueTask<WinRackResult<(ChangeSnapshot Snapshot, IAsyncDisposable Lease)>> AcquireLockedSnapshotAsync(
+        string snapshotId,
+        string operation,
+        bool requireHklmHandler,
+        CancellationToken cancellationToken)
     {
-        var domains = new List<LockDomain>(2);
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var initialResult = await GetSnapshotAsync(snapshotId, cancellationToken).ConfigureAwait(false);
+            if (!initialResult.TryGetSuccess(out var initialSnapshot))
+            {
+                initialResult.TryGetFailure(out var failure);
+                return WinRackResult.Fail<(ChangeSnapshot, IAsyncDisposable)>(
+                    failure.Code,
+                    failure.Detail,
+                    failure.Parameters);
+            }
+
+            var initialValidation = ValidateEntries(initialSnapshot.Entries, requireHklmHandler);
+            if (initialValidation.TryGetFailure(out var valFailure))
+            {
+                return WinRackResult.Fail<(ChangeSnapshot, IAsyncDisposable)>(
+                    valFailure.Code,
+                    valFailure.Detail,
+                    valFailure.Parameters);
+            }
+
+            var lockDomains = GetRollbackLockDomains(initialSnapshot.Trigger, initialSnapshot.Entries);
+            var hkcuScopes = GetHkcuScopeTokens(initialSnapshot.Entries);
+
+            ICrossProcessLockLease? domainLease = null;
+            IAsyncDisposable? hkcuLease = null;
+
+            try
+            {
+                if (_lockManager is not null && lockDomains.Count > 0)
+                {
+                    var lockResult = await _lockManager.AcquireManyAsync(
+                        lockDomains,
+                        operation,
+                        cancellationToken: cancellationToken).ConfigureAwait(false);
+                    if (!lockResult.TryGetSuccess(out domainLease))
+                    {
+                        lockResult.TryGetFailure(out var lockFailure);
+                        return WinRackResult.Fail<(ChangeSnapshot, IAsyncDisposable)>(
+                            lockFailure.Code,
+                            lockFailure.Detail,
+                            lockFailure.Parameters);
+                    }
+                }
+
+                if (hkcuScopes.Count > 0)
+                {
+                    var timeout = _lockManager?.ProcessRole == ProcessRole.Cli
+                        ? TimeSpan.FromSeconds(2)
+                        : TimeSpan.FromSeconds(10);
+                    var hkcuResult = await HkcuRegistryLock.TryAcquireManyAsync(hkcuScopes, timeout, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (!hkcuResult.TryGetSuccess(out hkcuLease))
+                    {
+                        await DisposeLeaseAsync(domainLease).ConfigureAwait(false);
+                        hkcuResult.TryGetFailure(out var hkcuFailure);
+                        return WinRackResult.Fail<(ChangeSnapshot, IAsyncDisposable)>(
+                            hkcuFailure.Code,
+                            hkcuFailure.Detail,
+                            hkcuFailure.Parameters);
+                    }
+                }
+
+                // Reload snapshot under acquired locks so unfinalized snapshots read prior to lock acquisition
+                // pick up finalized post-change hashes once the owning mutator finishes.
+                var reloadedResult = await GetSnapshotAsync(snapshotId, cancellationToken).ConfigureAwait(false);
+                if (!reloadedResult.TryGetSuccess(out var reloadedSnapshot))
+                {
+                    await DisposeLeaseAsync(hkcuLease).ConfigureAwait(false);
+                    await DisposeLeaseAsync(domainLease).ConfigureAwait(false);
+                    reloadedResult.TryGetFailure(out var reloadFailure);
+                    return WinRackResult.Fail<(ChangeSnapshot, IAsyncDisposable)>(
+                        reloadFailure.Code,
+                        reloadFailure.Detail,
+                        reloadFailure.Parameters);
+                }
+
+                var reloadedValidation = ValidateEntries(reloadedSnapshot.Entries, requireHklmHandler);
+                if (reloadedValidation.TryGetFailure(out var reloadValFailure))
+                {
+                    await DisposeLeaseAsync(hkcuLease).ConfigureAwait(false);
+                    await DisposeLeaseAsync(domainLease).ConfigureAwait(false);
+                    return WinRackResult.Fail<(ChangeSnapshot, IAsyncDisposable)>(
+                        reloadValFailure.Code,
+                        reloadValFailure.Detail,
+                        reloadValFailure.Parameters);
+                }
+
+                var updatedDomains = GetRollbackLockDomains(reloadedSnapshot.Trigger, reloadedSnapshot.Entries);
+                var updatedScopes = GetHkcuScopeTokens(reloadedSnapshot.Entries);
+                if (lockDomains.SequenceEqual(updatedDomains) &&
+                    hkcuScopes.SequenceEqual(updatedScopes, StringComparer.Ordinal))
+                {
+                    return WinRackResult.Ok<(ChangeSnapshot, IAsyncDisposable)>(
+                        (reloadedSnapshot, new CombinedLockLease(domainLease, hkcuLease)));
+                }
+
+                await DisposeLeaseAsync(hkcuLease).ConfigureAwait(false);
+                await DisposeLeaseAsync(domainLease).ConfigureAwait(false);
+            }
+            catch
+            {
+                await DisposeLeaseAsync(hkcuLease).ConfigureAwait(false);
+                await DisposeLeaseAsync(domainLease).ConfigureAwait(false);
+                throw;
+            }
+        }
+
+        return WinRackResult.Fail<(ChangeSnapshot, IAsyncDisposable)>(
+            WinRackErrorCode.LockBusy,
+            $"Snapshot '{snapshotId}' changed lock scope while waiting for locks.");
+    }
+
+    private static List<string> GetHkcuScopeTokens(IReadOnlyList<ChangeSnapshotEntry> entries)
+    {
+        var tokens = new List<string>();
+        foreach (var entry in entries)
+        {
+            if (entry.TargetKind == SnapshotTargetKind.RegistryValue &&
+                TryParseRegistryPath(entry.RegistryKey, out var hive, out var subKey) &&
+                hive == RegistryHive.CurrentUser)
+            {
+                var scope = HkcuRegistryLock.ResolveScopeToken(subKey);
+                if (!tokens.Contains(scope, StringComparer.Ordinal))
+                {
+                    tokens.Add(scope);
+                }
+            }
+        }
+
+        tokens.Sort(StringComparer.Ordinal);
+        return tokens;
+    }
+
+    private static async ValueTask DisposeLeaseAsync(IAsyncDisposable? lease)
+    {
+        if (lease is not null)
+        {
+            await lease.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    private sealed class CombinedLockLease(IAsyncDisposable? first, IAsyncDisposable? second) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            await DisposeLeaseAsync(second).ConfigureAwait(false);
+            await DisposeLeaseAsync(first).ConfigureAwait(false);
+        }
+    }
+
+    private List<LockDomain> GetRollbackLockDomains(
+        ChangeTrigger trigger,
+        IReadOnlyList<ChangeSnapshotEntry> entries)
+    {
+        var domains = new List<LockDomain>(3);
         if (SnapshotTargetsSettings(entries))
         {
             domains.Add(LockDomain.Settings);
@@ -731,6 +856,11 @@ public sealed partial class FileChangeJournal : IChangeJournal
         if (SnapshotTargetsScoopConfig(entries))
         {
             domains.Add(LockDomain.Scoop);
+        }
+
+        if (trigger == ChangeTrigger.LauncherRegistry)
+        {
+            domains.Add(LockDomain.Launcher);
         }
 
         return domains;
@@ -832,12 +962,14 @@ public sealed partial class FileChangeJournal : IChangeJournal
         }
 
         if (!TryParseRegistryPath(entry.RegistryKey, out var hive, out var subKey) ||
-            string.IsNullOrWhiteSpace(entry.ValueName))
+            IsInvalidRegistryValueName(entry.ValueName))
         {
             return WinRackResult.Fail<string?>(
                 WinRackErrorCode.ValidationFailed,
                 "Invalid registry target in snapshot entry.");
         }
+
+        var valueName = entry.ValueName!;
 
         try
         {
@@ -848,13 +980,13 @@ public sealed partial class FileChangeJournal : IChangeJournal
                 return WinRackResult.Ok<string?>(null);
             }
 
-            var value = key.GetValue(entry.ValueName, defaultValue: null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            var value = key.GetValue(valueName, defaultValue: null, RegistryValueOptions.DoNotExpandEnvironmentNames);
             if (value is null)
             {
                 return WinRackResult.Ok<string?>(null);
             }
 
-            var kind = key.GetValueKind(entry.ValueName);
+            var kind = key.GetValueKind(valueName);
             var serialized = SerializeRegistryValue(kind, value);
             return WinRackResult.Ok<string?>(ComputeRegistryValueHash(kind, serialized));
         }
@@ -872,7 +1004,8 @@ public sealed partial class FileChangeJournal : IChangeJournal
         }
     }
 
-    private async ValueTask<WinRackResult> ApplyRollbackEntryAsync(
+    private async ValueTask<WinRackResult<bool>> ApplyRollbackEntryAsync(
+        ChangeTrigger trigger,
         ChangeSnapshotEntry entry,
         CancellationToken cancellationToken)
     {
@@ -888,80 +1021,104 @@ public sealed partial class FileChangeJournal : IChangeJournal
                         File.Delete(fullPath);
                     }
 
-                    return WinRackResult.Ok();
+                    return WinRackResult.Ok(false);
                 }
 
                 await _atomicFileWriter.WriteAllTextAsync(
                     fullPath,
                     entry.PreviousContent ?? string.Empty,
                     cancellationToken).ConfigureAwait(false);
-                return WinRackResult.Ok();
+                return WinRackResult.Ok(false);
             }
             catch (IOException ex)
             {
-                return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+                return WinRackResult.Fail<bool>(WinRackErrorCode.GeneralError, ex.Message);
             }
             catch (UnauthorizedAccessException ex)
             {
-                return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+                return WinRackResult.Fail<bool>(WinRackErrorCode.GeneralError, ex.Message);
             }
         }
 
         if (!TryParseRegistryPath(entry.RegistryKey, out var hive, out var subKey) ||
-            string.IsNullOrWhiteSpace(entry.ValueName))
+            IsInvalidRegistryValueName(entry.ValueName))
         {
-            return WinRackResult.Fail(
+            return WinRackResult.Fail<bool>(
                 WinRackErrorCode.ValidationFailed,
                 "Invalid registry target in snapshot entry.");
         }
 
-        var valueName = entry.ValueName;
+        var valueName = entry.ValueName!;
 
         if (hive == RegistryHive.LocalMachine)
         {
             if (_hklmRollbackHandler is null)
             {
-                return WinRackResult.Fail(
+                return WinRackResult.Fail<bool>(
                     WinRackErrorCode.RequiresInteractiveGui,
                     $"Rolling back HKLM registry key '{subKey}\\{valueName}' requires an elevated UAC channel.");
             }
 
-            return await _hklmRollbackHandler.ApplyHklmRollbackAsync(entry, cancellationToken).ConfigureAwait(false);
+            var hklmResult = await _hklmRollbackHandler.ApplyHklmRollbackAsync(entry, cancellationToken)
+                .ConfigureAwait(false);
+            return hklmResult.TryGetFailure(out var hklmFailure)
+                ? WinRackResult.Fail<bool>(hklmFailure.Code, hklmFailure.Detail, hklmFailure.Parameters)
+                : WinRackResult.Ok(false);
         }
 
         try
         {
+            var isEnvironment = string.Equals(subKey, "Environment", StringComparison.OrdinalIgnoreCase);
             using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
             if (!entry.ExistedBefore)
             {
-                using var existingKey = baseKey.OpenSubKey(subKey, writable: true);
-                existingKey?.DeleteValue(valueName, throwOnMissingValue: false);
-                return WinRackResult.Ok();
+                var shouldPruneEmptyKey = false;
+                using (var existingKey = baseKey.OpenSubKey(subKey, writable: true))
+                {
+                    if (existingKey is not null)
+                    {
+                        existingKey.DeleteValue(valueName, throwOnMissingValue: false);
+                        shouldPruneEmptyKey = trigger == ChangeTrigger.LauncherRegistry &&
+                            existingKey.ValueCount == 0 &&
+                            existingKey.SubKeyCount == 0 &&
+                            IsPrunableLauncherContextMenuSubKey(subKey);
+                    }
+                }
+
+                if (shouldPruneEmptyKey)
+                {
+                    baseKey.DeleteSubKey(subKey, throwOnMissingSubKey: false);
+                }
+
+                return WinRackResult.Ok(isEnvironment);
             }
 
             if (!TryParseValueKind(entry.ValueKind, out var kind) ||
                 !TryDeserializeRegistryValue(kind, entry.PreviousContent, out var deserializedValue))
             {
-                return WinRackResult.Fail(
+                return WinRackResult.Fail<bool>(
                     WinRackErrorCode.ValidationFailed,
                     $"Invalid registry rollback payload for '{subKey}\\{valueName}'.");
             }
 
-            using var writableKey = baseKey.CreateSubKey(subKey, writable: true);
-            writableKey.SetValue(valueName, deserializedValue!, kind);
-            return WinRackResult.Ok();
+            using (var writableKey = baseKey.CreateSubKey(subKey, writable: true))
+            {
+                writableKey.SetValue(valueName, deserializedValue!, kind);
+            }
+
+            return WinRackResult.Ok(isEnvironment);
         }
         catch (SecurityException ex)
         {
-            return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+            return WinRackResult.Fail<bool>(WinRackErrorCode.GeneralError, ex.Message);
         }
         catch (UnauthorizedAccessException ex)
         {
-            return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+            return WinRackResult.Fail<bool>(WinRackErrorCode.GeneralError, ex.Message);
         }
         catch (IOException ex)
         {
-            return WinRackResult.Fail(WinRackErrorCode.GeneralError, ex.Message);
+            return WinRackResult.Fail<bool>(WinRackErrorCode.GeneralError, ex.Message);
         }
     }
 
@@ -1152,9 +1309,25 @@ public sealed partial class FileChangeJournal : IChangeJournal
     }
 
     private static string FormatDisplayTarget(ChangeSnapshotEntry entry)
-        => entry.TargetKind is SnapshotTargetKind.JsonFile or SnapshotTargetKind.YamlFile
-            ? entry.TargetPath ?? string.Empty
-            : $"{entry.RegistryKey}\\{entry.ValueName}";
+    {
+        if (entry.TargetKind is SnapshotTargetKind.JsonFile or SnapshotTargetKind.YamlFile)
+        {
+            return entry.TargetPath ?? string.Empty;
+        }
+
+        var displayValueName = string.IsNullOrEmpty(entry.ValueName) ? "(Default)" : entry.ValueName;
+        return $"{entry.RegistryKey}\\{displayValueName}";
+    }
+
+    private static bool IsInvalidRegistryValueName(string? valueName)
+        => valueName is null || (valueName.Length > 0 && string.IsNullOrWhiteSpace(valueName));
+
+    private static bool IsPrunableLauncherContextMenuSubKey(string subKey)
+    {
+        var normalized = subKey.Replace('/', '\\').Trim('\\');
+        return normalized.EndsWith(@"\AddToWinRack", StringComparison.OrdinalIgnoreCase) ||
+               normalized.EndsWith(@"\AddToWinRack\command", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool TryParseRegistryPath(string? registryKey, out RegistryHive hive, out string subKey)
     {

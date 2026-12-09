@@ -5,6 +5,9 @@ using ChonkyBird.WinRack.Core.Foundation.Execution;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Foundation.Updates;
+using ChonkyBird.WinRack.Core.Launcher.Interop;
+using ChonkyBird.WinRack.Core.Launcher.Registry;
+using ChonkyBird.WinRack.Core.Launcher.Services;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Checkup.Rules;
 using ChonkyBird.WinRack.Core.Scoop.Config;
@@ -171,6 +174,57 @@ public static class CoreServiceCollectionExtensions
             sp.GetRequiredService<WinRackSettingsStore>(),
             sp.GetRequiredService<IWinRackPathProvider>(),
             sp.GetService<IScoopCommandExecutor>(),
+            sp.GetRequiredService<TimeProvider>()));
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers all <c>Core.Launcher</c> COM shortcut, user PATH, classic Explorer context menu,
+    /// alias collision, catalog, and reconciler services (requires <see cref="AddWinRackCoreFoundation"/>).
+    /// </summary>
+    /// <param name="services">Target service collection.</param>
+    /// <returns>The updated <see cref="IServiceCollection"/>.</returns>
+    public static IServiceCollection AddWinRackCoreLauncher(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.TryAddSingleton(sp => new NativeShortcutFileService(
+            sp.GetRequiredService<AtomicFileWriter>()));
+
+        services.TryAddSingleton<IUserPathRegistrar>(sp => new UserPathRegistrar(
+            sp.GetRequiredService<IWinRackPathProvider>(),
+            sp.GetRequiredService<ICrossProcessLockManager>(),
+            sp.GetService<IChangeJournal>(),
+            sp.GetService<IAuditLogWriter>(),
+            sp.GetRequiredService<TimeProvider>()));
+
+        services.TryAddSingleton<IContextMenuRegistrar>(sp => new ClassicContextMenuRegistrar(
+            sp.GetRequiredService<ICrossProcessLockManager>(),
+            sp.GetService<IChangeJournal>(),
+            sp.GetService<IAuditLogWriter>(),
+            sp.GetRequiredService<TimeProvider>()));
+
+        services.TryAddSingleton(sp => new AliasCollisionDetector(
+            sp.GetRequiredService<IWinRackPathProvider>(),
+            sp.GetService<IFreshEnvironmentProvider>()));
+
+        services.TryAddSingleton(sp => new ShortcutCatalogService(
+            sp.GetRequiredService<IWinRackPathProvider>(),
+            sp.GetRequiredService<ICrossProcessLockManager>(),
+            sp.GetRequiredService<NativeShortcutFileService>(),
+            sp.GetRequiredService<AliasCollisionDetector>(),
+            sp.GetRequiredService<AtomicFileWriter>(),
+            sp.GetService<IAuditLogWriter>(),
+            sp.GetRequiredService<TimeProvider>()));
+
+        services.TryAddSingleton<IShortcutCatalogService>(sp =>
+            sp.GetRequiredService<ShortcutCatalogService>());
+
+        services.TryAddSingleton(sp => new ShortcutReconciler(
+            sp.GetRequiredService<ICrossProcessLockManager>(),
+            sp.GetRequiredService<ShortcutCatalogService>(),
+            sp.GetService<IAuditLogWriter>(),
             sp.GetRequiredService<TimeProvider>()));
 
         return services;
