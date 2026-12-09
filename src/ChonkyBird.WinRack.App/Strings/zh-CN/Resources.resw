@@ -816,4 +816,514 @@
   <data name="TaskDrawerCancelButton.Content" xml:space="preserve">
     <value>取消</value>
   </data>
+  <data name="SdksAdoptReceiptsButton.Content" xml:space="preserve">
+    <value>补建回执</value>
+  </data>
+  <data name="SdksAliasNameBox.PlaceholderText" xml:space="preserve">
+    <value>别名 (如 lts)</value>
+  </data>
+  <data name="SdksAliasVersionBox.PlaceholderText" xml:space="preserve">
+    <value>目标版本</value>
+  </data>
+  <data name="SdksAliasesHeading.Text" xml:space="preserve">
+    <value>版本别名</value>
+  </data>
+  <data name="SdksAvailablePluginsHeading.Text" xml:space="preserve">
+    <value>可用插件目录</value>
+  </data>
+  <data name="SdksClearGlobalButton.Content" xml:space="preserve">
+    <value>取消全局激活</value>
+  </data>
+  <data name="SdksCustomPluginHeading.Text" xml:space="preserve">
+    <value>添加自定义插件</value>
+  </data>
+  <data name="SdksCustomPluginNameBox.PlaceholderText" xml:space="preserve">
+    <value>插件名称</value>
+  </data>
+  <data name="SdksCustomPluginUrlBox.PlaceholderText" xml:space="preserve">
+    <value>可选仓库地址 (https://)</value>
+  </data>
+  <data name="SdksDetectExternalButton.Content" xml:space="preserve">
+    <value>探测本地外部 SDK</value>
+  </data>
+  <data name="SdksDoctorEmptyHint.Text" xml:space="preserve">
+    <value>点击“运行诊断”检查 PATH 排序、回执漂移与同名遮蔽程序。</value>
+  </data>
+  <data name="SdksDoctorHeading.Text" xml:space="preserve">
+    <value>vfox 环境诊断</value>
+  </data>
+  <data name="SdksDoctorReinstallButton.Content" xml:space="preserve">
+    <value>重装修复</value>
+  </data>
+  <data name="SdksDualHomeInfoBar.Title" xml:space="preserve">
+    <value>检测到多个 vfox 主目录</value>
+  </data>
+  <data name="SdksDualHomeInfoBar.Message" xml:space="preserve">
+    <value>同时存在 .vfox 与旧版 .version-fox 目录。WinRack 优先读取 .vfox 且不会擅自搬移现有文件。</value>
+  </data>
+  <data name="SdksExportBrowseButton.Content" xml:space="preserve">
+    <value>浏览</value>
+  </data>
+  <data name="SdksExportDialog.Title" xml:space="preserve">
+    <value>导出 .vfox.toml</value>
+  </data>
+  <data name="SdksExportDialog.PrimaryButtonText" xml:space="preserve">
+    <value>导出</value>
+  </data>
+  <data name="SdksExportDialog.CloseButtonText" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="SdksExportExistingInfoBar.Title" xml:space="preserve">
+    <value>检测到已有 .vfox.toml</value>
+  </data>
+  <data name="SdksExportExistingInfoBar.Message" xml:space="preserve">
+    <value>增量合并仅更新 [tools] 表中的所选工具，并保留原有注释及 [env] 等其他配置段。</value>
+  </data>
+  <data name="SdksExportNoSdksText.Text" xml:space="preserve">
+    <value>当前没有可导出的已安装 SDK 版本。</value>
+  </data>
+  <data name="SdksExportProjectDirBox.PlaceholderText" xml:space="preserve">
+    <value>选择本地项目目录...</value>
+  </data>
+  <data name="SdksExportProjectDirLabel.Text" xml:space="preserve">
+    <value>目标项目目录</value>
+  </data>
+  <data name="SdksExportSdksHeading.Text" xml:space="preserve">
+    <value>选择要导出的 SDK 版本或别名（别名将反解为精确 SemVer）</value>
+  </data>
+  <data name="SdksExportTomlButton.Content" xml:space="preserve">
+    <value>导出 .vfox.toml</value>
+  </data>
+  <data name="SdksExportWriteModeLabel.Text" xml:space="preserve">
+    <value>写入模式</value>
+  </data>
+  <data name="SdksExternalLinkHeading.Text" xml:space="preserve">
+    <value>纳管本地外部 SDK</value>
+  </data>
+  <data name="SdksFetchPluginsButton.Content" xml:space="preserve">
+    <value>获取可用插件目录</value>
+  </data>
+  <data name="SdksGlobalActiveTag.Text" xml:space="preserve">
+    <value>全局</value>
+  </data>
+  <data name="SdksInstallVersionButton.Content" xml:space="preserve">
+    <value>安装</value>
+  </data>
+  <data name="SdksInstalledPluginsHeading.Text" xml:space="preserve">
+    <value>已安装插件</value>
+  </data>
+  <data name="SdksLinkDirectoryBox.PlaceholderText" xml:space="preserve">
+    <value>外部 SDK 目录路径...</value>
+  </data>
+  <data name="SdksLinkExternalButton.Content" xml:space="preserve">
+    <value>链接纳管</value>
+  </data>
+  <data name="SdksLinkVersionLabelBox.PlaceholderText" xml:space="preserve">
+    <value>版本标签</value>
+  </data>
+  <data name="SdksLinkedExternalTag.Text" xml:space="preserve">
+    <value>外部链接</value>
+  </data>
+  <data name="SdksManualVersionBox.PlaceholderText" xml:space="preserve">
+    <value>或输入版本号 (如 20.11.0)</value>
+  </data>
+  <data name="SdksOverviewEmptyText.Text" xml:space="preserve">
+    <value>未找到匹配的已安装 vfox SDK。</value>
+  </data>
+  <data name="SdksOverviewSearchBox.PlaceholderText" xml:space="preserve">
+    <value>筛选已安装的 SDK 或版本 (Ctrl+F)...</value>
+  </data>
+  <data name="SdksPageTitle.Text" xml:space="preserve">
+    <value>SDKs 运行时管理</value>
+  </data>
+  <data name="SdksPluginAddButton.Content" xml:space="preserve">
+    <value>添加</value>
+  </data>
+  <data name="SdksPluginRemoveButton.Content" xml:space="preserve">
+    <value>移除</value>
+  </data>
+  <data name="SdksPluginUpdateButton.Content" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="SdksPluginsSearchBox.PlaceholderText" xml:space="preserve">
+    <value>筛选可用插件 (Ctrl+F)...</value>
+  </data>
+  <data name="SdksRefreshButton.Content" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="SdksRunDoctorButton.Content" xml:space="preserve">
+    <value>运行诊断</value>
+  </data>
+  <data name="SdksScoopManagedBadge.Text" xml:space="preserve">
+    <value>Scoop 托管</value>
+  </data>
+  <data name="SdksSearchVersionsButton.Content" xml:space="preserve">
+    <value>查询可用版本</value>
+  </data>
+  <data name="SdksSetAliasButton.Content" xml:space="preserve">
+    <value>设置别名</value>
+  </data>
+  <data name="SdksSettingsCopySnippetButton.Content" xml:space="preserve">
+    <value>复制片段</value>
+  </data>
+  <data name="SdksSettingsCustomHomeHeading.Text" xml:space="preserve">
+    <value>自定义 vfox 主目录 (settings.json)</value>
+  </data>
+  <data name="SdksSettingsDiagnosticsIgnoreBox.Header" xml:space="preserve">
+    <value>忽略诊断规则 (逗号分隔)</value>
+  </data>
+  <data name="SdksSettingsDiagnosticsIgnoreBox.PlaceholderText" xml:space="preserve">
+    <value>如 path.shadowed:python</value>
+  </data>
+  <data name="SdksSettingsLegacyEnableToggle.Header" xml:space="preserve">
+    <value>兼容旧版版本文件 (.nvmrc 等)</value>
+  </data>
+  <data name="SdksSettingsLegacyEnableToggle.OffContent" xml:space="preserve">
+    <value>已关闭</value>
+  </data>
+  <data name="SdksSettingsLegacyEnableToggle.OnContent" xml:space="preserve">
+    <value>已开启</value>
+  </data>
+  <data name="SdksSettingsLegacyHeading.Text" xml:space="preserve">
+    <value>旧版版本文件策略</value>
+  </data>
+  <data name="SdksSettingsPathHeading.Text" xml:space="preserve">
+    <value>PATH 排序与保留路径</value>
+  </data>
+  <data name="SdksSettingsPathPreserveBox.PlaceholderText" xml:space="preserve">
+    <value>逗号分隔的保留路径列表</value>
+  </data>
+  <data name="SdksSettingsProxyEnableToggle.Header" xml:space="preserve">
+    <value>启用 vfox 代理配置</value>
+  </data>
+  <data name="SdksSettingsProxyEnableToggle.OffContent" xml:space="preserve">
+    <value>已关闭</value>
+  </data>
+  <data name="SdksSettingsProxyEnableToggle.OnContent" xml:space="preserve">
+    <value>已开启</value>
+  </data>
+  <data name="SdksSettingsProxyHeading.Text" xml:space="preserve">
+    <value>代理配置 (防命令行泄密写入)</value>
+  </data>
+  <data name="SdksSettingsProxyUrlBox.Header" xml:space="preserve">
+    <value>输入新代理地址 (留空则沿用已保存地址)</value>
+  </data>
+  <data name="SdksSettingsProxyUrlBox.PlaceholderText" xml:space="preserve">
+    <value>http://user:pass@127.0.0.1:7890</value>
+  </data>
+  <data name="SdksSettingsRegistryBox.Header" xml:space="preserve">
+    <value>插件镜像源地址</value>
+  </data>
+  <data name="SdksSettingsRegistryBox.PlaceholderText" xml:space="preserve">
+    <value>https://vfox-plugins.example.com</value>
+  </data>
+  <data name="SdksSettingsRegistryHeading.Text" xml:space="preserve">
+    <value>镜像源与诊断忽略规则</value>
+  </data>
+  <data name="SdksSettingsSaveButton.Content" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="SdksSettingsShellHooksHeading.Text" xml:space="preserve">
+    <value>终端 Shell 激活片段 (只读引导)</value>
+  </data>
+  <data name="SdksSettingsShellHooksSubtext.Text" xml:space="preserve">
+    <value>WinRack 严禁自动修改 PowerShell $PROFILE、~/.bashrc 或 CMD AutoRun；如需目录级自动切换请按需手动复制。</value>
+  </data>
+  <data name="SdksSettingsStorageHeading.Text" xml:space="preserve">
+    <value>SDK 安装根目录 (storage.sdkPath)</value>
+  </data>
+  <data name="SdksSettingsStoragePathBox.PlaceholderText" xml:space="preserve">
+    <value>已安装 SDK 的本地存储目录...</value>
+  </data>
+  <data name="SdksSettingsSyncScoopProxyButton.Content" xml:space="preserve">
+    <value>从 Scoop 同步代理</value>
+  </data>
+  <data name="SdksTabOverview.Text" xml:space="preserve">
+    <value>概览与全局切换</value>
+  </data>
+  <data name="SdksTabPlugins.Text" xml:space="preserve">
+    <value>插件、版本与纳管</value>
+  </data>
+  <data name="SdksTabSettings.Text" xml:space="preserve">
+    <value>配置与 Shell 片段</value>
+  </data>
+  <data name="SdksUninstallVersionButton.Content" xml:space="preserve">
+    <value>卸载</value>
+  </data>
+  <data name="SdksUnsetAliasButton.Content" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="SdksUpdateAllPluginsButton.Content" xml:space="preserve">
+    <value>更新全部插件</value>
+  </data>
+  <data name="SdksUseCandidateButton.Content" xml:space="preserve">
+    <value>填入</value>
+  </data>
+  <data name="SdksUseGlobalButton.Content" xml:space="preserve">
+    <value>设为全局</value>
+  </data>
+  <data name="SdksVersionsHeading.Text" xml:space="preserve">
+    <value>已安装与远程版本</value>
+  </data>
+  <data name="SdksVfoxMissingInfoBar.Title" xml:space="preserve">
+    <value>未检测到 vfox CLI</value>
+  </data>
+  <data name="SdksVfoxMissingInfoBar.Message" xml:space="preserve">
+    <value>请通过 Scoop (main/vfox) 安装 vfox &gt;= 1.1.0，或配置自定义目录与 PATH 后刷新。</value>
+  </data>
+  <data name="SdksVfoxTooOldInfoBar.Title" xml:space="preserve">
+    <value>vfox CLI 版本过旧</value>
+  </data>
+  <data name="SdksVfoxTooOldInfoBar.Message" xml:space="preserve">
+    <value>WinRack 需要 vfox &gt;= 1.1.0 以支持 baseline PATH 模式与 doctor 诊断，请升级后刷新。</value>
+  </data>
+  <data name="Sdks_Confirm_AdoptMessage" xml:space="preserve">
+    <value>是否通过 vfox doctor --adopt 为历史已安装 SDK 补建基准回执？</value>
+  </data>
+  <data name="Sdks_Confirm_AdoptTitle" xml:space="preserve">
+    <value>确认补建 SDK 回执</value>
+  </data>
+  <data name="Sdks_Confirm_ReinstallMessage" xml:space="preserve">
+    <value>是否通过 vfox install --reinstall 重装 {0}@{1} 以恢复回执一致性？</value>
+  </data>
+  <data name="Sdks_Confirm_ReinstallTitle" xml:space="preserve">
+    <value>确认重装漂移 SDK</value>
+  </data>
+  <data name="Sdks_Confirm_RemovePluginMessage" xml:space="preserve">
+    <value>确认通过 vfox remove --yes 移除插件“{0}”及其版本？</value>
+  </data>
+  <data name="Sdks_Confirm_RemovePluginTitle" xml:space="preserve">
+    <value>确认移除 SDK 插件</value>
+  </data>
+  <data name="Sdks_Confirm_UninstallVersionMessage" xml:space="preserve">
+    <value>确认卸载 {0}@{1}？</value>
+  </data>
+  <data name="Sdks_Confirm_UninstallVersionTitle" xml:space="preserve">
+    <value>确认卸载 SDK 版本</value>
+  </data>
+  <data name="Sdks_Confirm_UnsetAliasMessage" xml:space="preserve">
+    <value>确认删除别名“{0}@{1}”？</value>
+  </data>
+  <data name="Sdks_Confirm_UnsetAliasTitle" xml:space="preserve">
+    <value>确认删除 SDK 别名</value>
+  </data>
+  <data name="Sdks_Confirm_UnuseMessage" xml:space="preserve">
+    <value>确认通过 vfox unuse -g 取消“{0}”的全局激活状态？</value>
+  </data>
+  <data name="Sdks_Confirm_UnuseTitle" xml:space="preserve">
+    <value>确认取消全局激活</value>
+  </data>
+  <data name="Sdks_Env_Missing" xml:space="preserve">
+    <value>未找到 vfox 可执行文件。</value>
+  </data>
+  <data name="Sdks_Env_Ready" xml:space="preserve">
+    <value>vfox v{0} ({1})</value>
+  </data>
+  <data name="Sdks_Env_TooOld" xml:space="preserve">
+    <value>检测到 vfox v{0}；需升级至 1.1.0 或更高版本。</value>
+  </data>
+  <data name="Sdks_Error_AliasFieldsRequired" xml:space="preserve">
+    <value>请填写别名名称和目标版本。</value>
+  </data>
+  <data name="Sdks_Error_InvalidDriftTarget" xml:space="preserve">
+    <value>未能识别要重装的目标 SDK 与版本号。</value>
+  </data>
+  <data name="Sdks_Error_LinkFieldsRequired" xml:space="preserve">
+    <value>请同时填写版本标签与本地 SDK 目录路径。</value>
+  </data>
+  <data name="Sdks_Error_PluginNameRequired" xml:space="preserve">
+    <value>请输入要添加的插件名称。</value>
+  </data>
+  <data name="Sdks_Error_SelectSdkFirst" xml:space="preserve">
+    <value>请先选择一个已安装的 SDK 插件。</value>
+  </data>
+  <data name="Sdks_Error_VersionRequired" xml:space="preserve">
+    <value>请指定要安装的版本号。</value>
+  </data>
+  <data name="Sdks_Export_Error_DirectoryRequired" xml:space="preserve">
+    <value>请选择或输入目标本地项目目录。</value>
+  </data>
+  <data name="Sdks_Export_Error_SelectSdk" xml:space="preserve">
+    <value>请至少勾选一项要导出的 SDK 版本。</value>
+  </data>
+  <data name="Sdks_Export_Mode_FullOverwrite" xml:space="preserve">
+    <value>全量覆盖重建 (.vfox.toml)</value>
+  </data>
+  <data name="Sdks_Export_Mode_IncrementalMerge" xml:space="preserve">
+    <value>增量合并 [tools]（保留注释与 [env] 等其他段）</value>
+  </data>
+  <data name="Sdks_Export_PreviewAliasResolved" xml:space="preserve">
+    <value>别名 '{0}' 将写入为精确版本 {1}</value>
+  </data>
+  <data name="Sdks_Export_PreviewExact" xml:space="preserve">
+    <value>精确版本: {0}</value>
+  </data>
+  <data name="Sdks_Export_WriteMode_Label" xml:space="preserve">
+    <value>写入模式</value>
+  </data>
+  <data name="Sdks_Home_Unset" xml:space="preserve">
+    <value>未解析到目录</value>
+  </data>
+  <data name="Sdks_Plugins_AvailableVersionLabel" xml:space="preserve">
+    <value>远程可用版本</value>
+  </data>
+  <data name="Sdks_Settings_CommitPendingSnapshot" xml:space="preserve">
+    <value>配置已写入磁盘，但回滚快照“{0}”未能完成终态固化。</value>
+  </data>
+  <data name="Sdks_Settings_CommitReloadWarning" xml:space="preserve">
+    <value>配置已写入磁盘，但重载检查失败: {0}</value>
+  </data>
+  <data name="Sdks_Settings_CustomHomeCleared" xml:space="preserve">
+    <value>已清除自定义 vfox 主目录。</value>
+  </data>
+  <data name="Sdks_Settings_CustomHomeInvalid" xml:space="preserve">
+    <value>自定义 vfox 主目录必须是合法的本地盘符根路径。</value>
+  </data>
+  <data name="Sdks_Settings_CustomHomeSaved" xml:space="preserve">
+    <value>已保存自定义 vfox 主目录。</value>
+  </data>
+  <data name="Sdks_Settings_LegacySaved" xml:space="preserve">
+    <value>已保存旧版版本文件配置。</value>
+  </data>
+  <data name="Sdks_Settings_LegacyStrategyLabel" xml:space="preserve">
+    <value>旧版文件策略</value>
+  </data>
+  <data name="Sdks_Settings_Legacy_LatestAvailable" xml:space="preserve">
+    <value>最新可用版本 (latest_available)</value>
+  </data>
+  <data name="Sdks_Settings_Legacy_LatestInstalled" xml:space="preserve">
+    <value>已装最高版本 (latest_installed)</value>
+  </data>
+  <data name="Sdks_Settings_Legacy_Specified" xml:space="preserve">
+    <value>精确匹配 (specified)</value>
+  </data>
+  <data name="Sdks_Settings_PathModeLabel" xml:space="preserve">
+    <value>PATH 模式</value>
+  </data>
+  <data name="Sdks_Settings_PathMode_Aggressive" xml:space="preserve">
+    <value>Aggressive（vfox 强制置顶）</value>
+  </data>
+  <data name="Sdks_Settings_PathMode_Baseline" xml:space="preserve">
+    <value>Baseline（v1.1.0 默认，保留会话 venv）</value>
+  </data>
+  <data name="Sdks_Settings_PathMode_Legacy" xml:space="preserve">
+    <value>Legacy（保留先序系统 PATH）</value>
+  </data>
+  <data name="Sdks_Settings_PathSaved" xml:space="preserve">
+    <value>已保存 PATH 策略配置。</value>
+  </data>
+  <data name="Sdks_Settings_ProxyCleared" xml:space="preserve">
+    <value>已清除 vfox 代理配置。</value>
+  </data>
+  <data name="Sdks_Settings_ProxyNone" xml:space="preserve">
+    <value>当前未配置代理</value>
+  </data>
+  <data name="Sdks_Settings_ProxySaved" xml:space="preserve">
+    <value>已安全保存 vfox 代理配置（未经过命令行参数传递明文凭据）。</value>
+  </data>
+  <data name="Sdks_Settings_ProxySyncedFromScoop" xml:space="preserve">
+    <value>已从 Scoop 配置安全同步代理至 vfox config.yaml。</value>
+  </data>
+  <data name="Sdks_Settings_ProxyUrlRequired" xml:space="preserve">
+    <value>启用代理前请先输入合法的代理地址。</value>
+  </data>
+  <data name="Sdks_Settings_RegistryAndDiagnosticsSaved" xml:space="preserve">
+    <value>已保存插件镜像源与诊断忽略配置。</value>
+  </data>
+  <data name="Sdks_Settings_RegistryOrIgnoreRequired" xml:space="preserve">
+    <value>请输入镜像源地址或至少一项要忽略的诊断代码。</value>
+  </data>
+  <data name="Sdks_Settings_ScoopProxyNotConfigured" xml:space="preserve">
+    <value>当前 Scoop config.json 中未配置显式代理。</value>
+  </data>
+  <data name="Sdks_Settings_ShellSnippetCopied" xml:space="preserve">
+    <value>已复制 {0} 激活命令到剪贴板。</value>
+  </data>
+  <data name="Sdks_Settings_StorageSaved" xml:space="preserve">
+    <value>已保存 storage.sdkPath 配置。</value>
+  </data>
+  <data name="Sdks_Status_AliasSet" xml:space="preserve">
+    <value>已保存别名 {0}@{1} -&gt; {2}。</value>
+  </data>
+  <data name="Sdks_Status_AliasUnset" xml:space="preserve">
+    <value>已删除别名 {0}@{1}。</value>
+  </data>
+  <data name="Sdks_Status_AllPluginsUpdated" xml:space="preserve">
+    <value>已完成全部已安装插件更新。</value>
+  </data>
+  <data name="Sdks_Status_DriftReinstalled" xml:space="preserve">
+    <value>已重装修复 {0}@{1}。</value>
+  </data>
+  <data name="Sdks_Status_ExternalLinked" xml:space="preserve">
+    <value>已链接纳管 {0}@{1} -&gt; {2}。</value>
+  </data>
+  <data name="Sdks_Status_GlobalActivated" xml:space="preserve">
+    <value>已全局切换 {0}@{1} 并广播 WM_SETTINGCHANGE；新开终端即可生效。</value>
+  </data>
+  <data name="Sdks_Status_GlobalCleared" xml:space="preserve">
+    <value>已取消 {0} 的全局版本激活。</value>
+  </data>
+  <data name="Sdks_Status_GlobalRestartNotice" xml:space="preserve">
+    <value>已全局切换 {0}@{1}；请重启既有终端会话（含 CMD）以加载新环境。</value>
+  </data>
+  <data name="Sdks_Status_PluginAdded" xml:space="preserve">
+    <value>已添加插件“{0}”。</value>
+  </data>
+  <data name="Sdks_Status_PluginRemoved" xml:space="preserve">
+    <value>已移除插件“{0}”。</value>
+  </data>
+  <data name="Sdks_Status_PluginUpdated" xml:space="preserve">
+    <value>已更新插件“{0}”。</value>
+  </data>
+  <data name="Sdks_Status_ReceiptsAdopted" xml:space="preserve">
+    <value>已完成历史 SDK 回执补建。</value>
+  </data>
+  <data name="Sdks_Status_TomlExported" xml:space="preserve">
+    <value>已导出 {0} 项精确 SDK 版本至 {1}。</value>
+  </data>
+  <data name="Sdks_Status_VersionInstalled" xml:space="preserve">
+    <value>已安装 {0}@{1}。</value>
+  </data>
+  <data name="Sdks_Status_VersionUninstalled" xml:space="preserve">
+    <value>已卸载 {0}@{1}。</value>
+  </data>
+  <data name="Sdks_Task_AddPlugin" xml:space="preserve">
+    <value>添加 vfox 插件 {0}</value>
+  </data>
+  <data name="Sdks_Task_AdoptReceipts" xml:space="preserve">
+    <value>补建 vfox SDK 回执</value>
+  </data>
+  <data name="Sdks_Task_InstallVersion" xml:space="preserve">
+    <value>安装 {0}@{1}</value>
+  </data>
+  <data name="Sdks_Task_LinkExternal" xml:space="preserve">
+    <value>纳管外部 {0}@{1}</value>
+  </data>
+  <data name="Sdks_Task_ReinstallDrift" xml:space="preserve">
+    <value>重装修复 {0}@{1}</value>
+  </data>
+  <data name="Sdks_Task_RemovePlugin" xml:space="preserve">
+    <value>移除 vfox 插件 {0}</value>
+  </data>
+  <data name="Sdks_Task_SetAlias" xml:space="preserve">
+    <value>设置别名 {0}@{1} -&gt; {2}</value>
+  </data>
+  <data name="Sdks_Task_UninstallVersion" xml:space="preserve">
+    <value>卸载 {0}@{1}</value>
+  </data>
+  <data name="Sdks_Task_UnsetAlias" xml:space="preserve">
+    <value>删除别名 {0}@{1}</value>
+  </data>
+  <data name="Sdks_Task_UnuseGlobal" xml:space="preserve">
+    <value>取消全局 {0}</value>
+  </data>
+  <data name="Sdks_Task_UpdateAllPlugins" xml:space="preserve">
+    <value>更新全部 vfox 插件</value>
+  </data>
+  <data name="Sdks_Task_UpdatePlugin" xml:space="preserve">
+    <value>更新 vfox 插件 {0}</value>
+  </data>
+  <data name="Sdks_Task_UseGlobal" xml:space="preserve">
+    <value>激活全局 {0}@{1}</value>
+  </data>
 </root>

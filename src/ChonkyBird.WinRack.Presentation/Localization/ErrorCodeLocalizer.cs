@@ -114,8 +114,13 @@ internal static class LocalizationServiceExtensions
         params object[] args)
     {
         var value = localization.Format(resourceKey, args);
-        return string.IsNullOrWhiteSpace(value) || string.Equals(value, resourceKey, StringComparison.Ordinal)
+        if (!string.IsNullOrWhiteSpace(value) && !string.Equals(value, resourceKey, StringComparison.Ordinal))
+        {
+            return value;
+        }
+
+        return args.Length == 0
             ? fallback
-            : value;
+            : string.Format(localization.CurrentLanguage.ResolveCulture(), fallback, args);
     }
 }

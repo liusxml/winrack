@@ -1,0 +1,786 @@
+using System.Collections.ObjectModel;
+using ChonkyBird.WinRack.Core.Foundation.Errors;
+using ChonkyBird.WinRack.Core.Vfox.Abstractions;
+using ChonkyBird.WinRack.Core.Vfox.Models;
+using ChonkyBird.WinRack.Core.Vfox.ProjectExport;
+using ChonkyBird.WinRack.Presentation.Localization;
+using ChonkyBird.WinRack.Presentation.Services;
+using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace ChonkyBird.WinRack.Presentation.ViewModels.Sdks;
+
+/// <summary>
+/// ViewModel driving the SDKs Overview panel: <c>vfox</c> runtime probe, installed global SDK matrix,
+/// <c>WM_SETTINGCHANGE</c> global switching, read-only <c>vfox doctor --json</c> diagnostics, and <c>.vfox.toml</c> export entry.
+/// </summary>
+public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposable
+{
+    private readonly IVfoxService _vfoxService;
+    private readonly IVfoxTomlGenerator _tomlGenerator;
+    private readonly TaskDrawerViewModel _taskDrawer;
+    private readonly IDialogService _dialogService;
+    private readonly IFilePickerService _filePickerService;
+    private readonly ErrorCodeLocalizer _errorCodeLocalizer;
+    private readonly IUiDispatcher _uiDispatcher;
+    private readonly Lock _syncLock = new();
+    private readonly bool _isInitializing;
+
+    private IReadOnlyList<VfoxInstalledSdk> _allSdks = [];
+    private IReadOnlyList<VfoxAliasEntry> _allAliases = [];
+    private CancellationTokenSource? _loadCts;
+    private CancellationTokenSource? _doctorCts;
+    private long _loadVersion;
+    private long _doctorVersion;
+    private bool _disposed;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SdksOverviewViewModel"/> class.
+    /// </summary>
+    /// <param name="vfoxService">Domain service for <c>vfox</c> CLI operations.</param>
+    /// <param name="tomlGenerator">Project manifest generator for <c>.vfox.toml</c> exports.</param>
+    /// <param name="taskDrawer">Shared bottom task output drawer.</param>
+    /// <param name="dialogService">Modal confirmation dialog service.</param>
+    /// <param name="filePickerService">Folder picker abstraction passed to export dialogs.</param>
+    /// <param name="errorCodeLocalizer">Error and UI string localizer.</param>
+    /// <param name="uiDispatcher">UI thread dispatcher.</param>
+    public SdksOverviewViewModel(
+        IVfoxService vfoxService,
+        IVfoxTomlGenerator tomlGenerator,
+        TaskDrawerViewModel taskDrawer,
+        IDialogService dialogService,
+        IFilePickerService filePickerService,
+        ErrorCodeLocalizer errorCodeLocalizer,
+        IUiDispatcher uiDispatcher)
+    {
+        ArgumentNullException.ThrowIfNull(vfoxService);
+        ArgumentNullException.ThrowIfNull(tomlGenerator);
+        ArgumentNullException.ThrowIfNull(taskDrawer);
+        ArgumentNullException.ThrowIfNull(dialogService);
+        ArgumentNullException.ThrowIfNull(filePickerService);
+        ArgumentNullException.ThrowIfNull(errorCodeLocalizer);
+        ArgumentNullException.ThrowIfNull(uiDispatcher);
+
+        _vfoxService = vfoxService;
+        _tomlGenerator = tomlGenerator;
+        _taskDrawer = taskDrawer;
+        _dialogService = dialogService;
+        _filePickerService = filePickerService;
+        _errorCodeLocalizer = errorCodeLocalizer;
+        _uiDispatcher = uiDispatcher;
+
+        _isInitializing = true;
+        Environment = null;
+        IsVfoxAvailable = false;
+        IsVfoxMissing = false;
+        IsVfoxTooOld = false;
+        IsScoopManaged = false;
+        HasDualHomeNotice = false;
+        EnvironmentSummaryText = string.Empty;
+        VfoxHomeDisplay = string.Empty;
+        SearchQuery = string.Empty;
+        SelectedSdk = null;
+        IsLoading = false;
+        IsDoctorRunning = false;
+        HasDoctorReport = false;
+        IsDoctorHealthy = true;
+        HasAdoptableReceipts = false;
+        ErrorBanner = null;
+        StatusMessage = null;
+        HasInstalledSdks = false;
+        IsEmptyInventory = true;
+        _isInitializing = false;
+    }
+
+    /// <summary>
+    /// Gets the latest probed <c>vfox</c> runtime environment state.
+    /// </summary>
+    [ObservableProperty]
+    public partial VfoxEnvironmentInfo? Environment { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether <c>vfox</c> is installed and satisfies the minimum semantic version (<c>1.1.0</c>).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UseGlobalVersionCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UnuseGlobalVersionCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RunDoctorCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AdoptReceiptsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ReinstallDriftedSdkCommand))]
+    public partial bool IsVfoxAvailable { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether no <c>vfox.exe</c> executable was discovered.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsVfoxMissing { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether a detected <c>vfox.exe</c> is older than <c>1.1.0</c>.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsVfoxTooOld { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether <c>vfox</c> is managed under Scoop.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsScoopManaged { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether both <c>.vfox</c> and legacy <c>.version-fox</c> exist on disk.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasDualHomeNotice { get; set; }
+
+    /// <summary>
+    /// Gets a localized summary describing <c>vfox</c> path and version status.
+    /// </summary>
+    [ObservableProperty]
+    public partial string EnvironmentSummaryText { get; set; }
+
+    /// <summary>
+    /// Gets the resolved <c>vfox</c> home directory path or localized fallback text.
+    /// </summary>
+    [ObservableProperty]
+    public partial string VfoxHomeDisplay { get; set; }
+
+    /// <summary>
+    /// Gets or sets the filter text matched against installed SDK names and versions.
+    /// </summary>
+    [ObservableProperty]
+    public partial string SearchQuery { get; set; }
+
+    /// <summary>
+    /// Gets or sets the currently selected installed SDK in the master list.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UnuseGlobalVersionCommand))]
+    public partial VfoxInstalledSdk? SelectedSdk { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether environment probing and inventory loading are in progress.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UseGlobalVersionCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UnuseGlobalVersionCommand))]
+    public partial bool IsLoading { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether <c>vfox doctor --json</c> is executing.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RunDoctorCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AdoptReceiptsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ReinstallDriftedSdkCommand))]
+    public partial bool IsDoctorRunning { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether a doctor diagnostic report has been loaded.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasDoctorReport { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the latest doctor report passed with zero warnings or errors.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsDoctorHealthy { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the doctor report includes unignored receipt-adoption findings.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AdoptReceiptsCommand))]
+    public partial bool HasAdoptableReceipts { get; set; }
+
+    /// <summary>
+    /// Gets the latest error banner message, if any.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasErrorBanner))]
+    public partial string? ErrorBanner { get; set; }
+
+    /// <summary>
+    /// Gets the latest completion/status message, if any.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatusMessage))]
+    public partial string? StatusMessage { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether at least one installed SDK plugin exists.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasInstalledSdks { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the filtered inventory is empty.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsEmptyInventory { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="ErrorBanner"/> is non-empty.
+    /// </summary>
+    public bool HasErrorBanner => !string.IsNullOrWhiteSpace(ErrorBanner);
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="StatusMessage"/> is non-empty.
+    /// </summary>
+    public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
+
+    /// <summary>
+    /// Gets the filtered collection of installed SDK groups.
+    /// </summary>
+    public ObservableCollection<VfoxInstalledSdk> FilteredSdks { get; } = [];
+
+    /// <summary>
+    /// Gets the installed versions of <see cref="SelectedSdk"/>.
+    /// </summary>
+    public ObservableCollection<VfoxSdkVersionInfo> SelectedSdkVersions { get; } = [];
+
+    /// <summary>
+    /// Gets the diagnostic findings returned by <c>vfox doctor --json</c>.
+    /// </summary>
+    public ObservableCollection<VfoxDoctorIssue> DoctorIssues { get; } = [];
+
+    /// <summary>
+    /// Creates an initialized <see cref="ExportVfoxTomlViewModel"/> seeded with current installed SDKs and aliases.
+    /// </summary>
+    /// <returns>Configured dialog ViewModel.</returns>
+    public ExportVfoxTomlViewModel CreateExportDialogViewModel()
+        => new(
+            _allSdks,
+            _allAliases,
+            _tomlGenerator,
+            _filePickerService,
+            _errorCodeLocalizer,
+            _uiDispatcher,
+            _taskDrawer);
+
+    /// <summary>
+    /// Records a localized completion banner after a successful <c>.vfox.toml</c> export.
+    /// </summary>
+    /// <param name="result">Persisted TOML generation outcome.</param>
+    public void ReportExportSuccess(VfoxTomlGenerationResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ErrorBanner = null;
+        StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+            "Sdks_Status_TomlExported",
+            "Exported {0} exact SDK versions to {1}.",
+            result.ResolvedTools.Count,
+            result.TargetFilePath);
+    }
+
+    partial void OnSearchQueryChanged(string value)
+    {
+        if (_isInitializing)
+        {
+            return;
+        }
+
+        ApplyFilter();
+    }
+
+    partial void OnSelectedSdkChanged(VfoxInstalledSdk? value)
+    {
+        if (_isInitializing)
+        {
+            return;
+        }
+
+        VfoxTaskExecutionHelper.ReplaceCollection(
+            SelectedSdkVersions,
+            value?.Versions ?? []);
+    }
+
+    private bool CanLoad() => !IsLoading;
+
+    [RelayCommand(CanExecute = nameof(CanLoad))]
+    private async Task LoadAsync(CancellationToken cancellationToken = default)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var loadCts = VfoxTaskExecutionHelper.ReplaceCts(_syncLock, ref _loadCts, ref _disposed, cancellationToken);
+        var version = Interlocked.Increment(ref _loadVersion);
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            if (!_disposed && version == Volatile.Read(ref _loadVersion))
+            {
+                IsLoading = true;
+                ErrorBanner = null;
+            }
+        }).ConfigureAwait(false);
+
+        try
+        {
+            var probeResult = await _vfoxService.ProbeEnvironmentAsync(loadCts.Token).ConfigureAwait(false);
+            if (!probeResult.TryGetSuccess(out var envInfo))
+            {
+                probeResult.TryGetFailure(out var probeFailure);
+                await _uiDispatcher.EnqueueAsync(() =>
+                {
+                    if (!_disposed && version == Volatile.Read(ref _loadVersion))
+                    {
+                        ErrorBanner = _errorCodeLocalizer.FormatFailure(probeFailure);
+                    }
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            IReadOnlyList<VfoxInstalledSdk> sdks = [];
+            IReadOnlyList<VfoxAliasEntry> aliases = [];
+            WinRackFailure? inventoryFailure = null;
+
+            if (!string.IsNullOrWhiteSpace(envInfo.ExecutablePath) && envInfo.IsVersionSupported)
+            {
+                var listResult = await _vfoxService.ListInstalledSdksAsync(loadCts.Token).ConfigureAwait(false);
+                if (listResult.TryGetSuccess(out var loadedSdks))
+                {
+                    sdks = loadedSdks;
+                }
+                else if (listResult.TryGetFailure(out var listFail))
+                {
+                    inventoryFailure = listFail;
+                }
+
+                var aliasResult = await _vfoxService.ListAliasesAsync(null, loadCts.Token).ConfigureAwait(false);
+                if (aliasResult.TryGetSuccess(out var loadedAliases))
+                {
+                    aliases = loadedAliases;
+                }
+            }
+
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                if (_disposed || version != Volatile.Read(ref _loadVersion))
+                {
+                    return;
+                }
+
+                ApplyEnvironment(envInfo);
+                _allSdks = sdks;
+                _allAliases = aliases;
+                HasInstalledSdks = _allSdks.Count > 0;
+                ApplyFilter();
+
+                if (inventoryFailure.HasValue)
+                {
+                    ErrorBanner = _errorCodeLocalizer.FormatFailure(inventoryFailure.Value);
+                }
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation triggered by superseded reload or page unload.
+        }
+        finally
+        {
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
+            {
+                if (!_disposed && version == Volatile.Read(ref _loadVersion))
+                {
+                    IsLoading = false;
+                }
+            }).ConfigureAwait(false);
+        }
+    }
+
+    private bool CanSwitchGlobal() => IsVfoxAvailable && !IsLoading;
+
+    [RelayCommand(CanExecute = nameof(CanSwitchGlobal))]
+    private async Task UseGlobalVersionAsync(
+        VfoxSdkVersionInfo? versionInfo,
+        CancellationToken cancellationToken = default)
+    {
+        if (versionInfo is null || _disposed)
+        {
+            return;
+        }
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            ErrorBanner = null;
+            StatusMessage = null;
+        }).ConfigureAwait(false);
+
+        var title = _errorCodeLocalizer.Localization.FormatOrFallback(
+            "Sdks_Task_UseGlobal",
+            "Activate global {0}@{1}",
+            versionInfo.SdkName,
+            versionInfo.Version);
+
+        var runOutcome = await VfoxTaskExecutionHelper.RunDrawerCommandAsync(
+            _taskDrawer,
+            title,
+            (onLine, ct) => _vfoxService.UseGlobalVersionAsync(versionInfo.SdkName, versionInfo.Version, onLine, ct),
+            () => _disposed,
+            msg => ErrorBanner = msg,
+            _uiDispatcher,
+            _errorCodeLocalizer,
+            cancellationToken).ConfigureAwait(false);
+
+        if (!runOutcome.Succeeded || _disposed)
+        {
+            return;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            var messageKey = runOutcome.CommandResult?.EnvironmentBroadcastSucceeded == true
+                ? "Sdks_Status_GlobalActivated"
+                : "Sdks_Status_GlobalRestartNotice";
+            var fallback = runOutcome.CommandResult?.EnvironmentBroadcastSucceeded == true
+                ? "Global {0}@{1} activated and WM_SETTINGCHANGE broadcast sent. Open new terminals for updates."
+                : "Global {0}@{1} activated. Restart existing shells (including CMD) to pick up changes.";
+            StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+                messageKey,
+                fallback,
+                versionInfo.SdkName,
+                versionInfo.Version);
+        }).ConfigureAwait(false);
+    }
+
+    private bool CanClearGlobal() => IsVfoxAvailable && !IsLoading && SelectedSdk is { ActiveGlobalVersion.Length: > 0 };
+
+    [RelayCommand(CanExecute = nameof(CanClearGlobal))]
+    private async Task UnuseGlobalVersionAsync(
+        VfoxInstalledSdk? sdk,
+        CancellationToken cancellationToken = default)
+    {
+        var targetSdk = sdk ?? SelectedSdk;
+        if (targetSdk is null || _disposed)
+        {
+            return;
+        }
+
+        var confirmed = await _dialogService.ShowConfirmationAsync(
+            _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Confirm_UnuseTitle", "Clear global SDK version"),
+            _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Sdks_Confirm_UnuseMessage",
+                "Clear the active global version for '{0}' via vfox unuse -g?",
+                targetSdk.SdkName),
+            cancellationToken).ConfigureAwait(false);
+        if (!confirmed || _disposed)
+        {
+            return;
+        }
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            ErrorBanner = null;
+            StatusMessage = null;
+        }).ConfigureAwait(false);
+
+        var title = _errorCodeLocalizer.Localization.FormatOrFallback(
+            "Sdks_Task_UnuseGlobal",
+            "Clear global {0}",
+            targetSdk.SdkName);
+
+        var runOutcome = await VfoxTaskExecutionHelper.RunDrawerCommandAsync(
+            _taskDrawer,
+            title,
+            (onLine, ct) => _vfoxService.UnuseGlobalVersionAsync(targetSdk.SdkName, onLine, ct),
+            () => _disposed,
+            msg => ErrorBanner = msg,
+            _uiDispatcher,
+            _errorCodeLocalizer,
+            cancellationToken).ConfigureAwait(false);
+
+        if (!runOutcome.Succeeded || _disposed)
+        {
+            return;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            if (!_disposed)
+            {
+                StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+                    "Sdks_Status_GlobalCleared",
+                    "Cleared global activation for {0}.",
+                    targetSdk.SdkName);
+            }
+        }).ConfigureAwait(false);
+    }
+
+    private bool CanRunDoctor() => IsVfoxAvailable && !IsDoctorRunning;
+
+    [RelayCommand(CanExecute = nameof(CanRunDoctor))]
+    private async Task RunDoctorAsync(CancellationToken cancellationToken = default)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var doctorCts = VfoxTaskExecutionHelper.ReplaceCts(_syncLock, ref _doctorCts, ref _disposed, cancellationToken);
+        var version = Interlocked.Increment(ref _doctorVersion);
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            if (!_disposed && version == Volatile.Read(ref _doctorVersion))
+            {
+                IsDoctorRunning = true;
+                ErrorBanner = null;
+            }
+        }).ConfigureAwait(false);
+
+        try
+        {
+            var result = await _vfoxService.RunDoctorAsync(doctorCts.Token).ConfigureAwait(false);
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                if (_disposed || version != Volatile.Read(ref _doctorVersion))
+                {
+                    return;
+                }
+
+                if (!result.TryGetSuccess(out var report))
+                {
+                    result.TryGetFailure(out var failure);
+                    ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+                    return;
+                }
+
+                VfoxTaskExecutionHelper.ReplaceCollection(DoctorIssues, report.Issues);
+                HasDoctorReport = true;
+                IsDoctorHealthy = report.Healthy;
+                HasAdoptableReceipts = report.Issues.Any(static i => !i.Ignored && i.RequiresAdopt);
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation triggered by superseded doctor run or page unload.
+        }
+        finally
+        {
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
+            {
+                if (!_disposed && version == Volatile.Read(ref _doctorVersion))
+                {
+                    IsDoctorRunning = false;
+                }
+            }).ConfigureAwait(false);
+        }
+    }
+
+    private bool CanAdoptReceipts() => IsVfoxAvailable && !IsDoctorRunning && HasAdoptableReceipts;
+
+    [RelayCommand(CanExecute = nameof(CanAdoptReceipts))]
+    private async Task AdoptReceiptsAsync(CancellationToken cancellationToken = default)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var confirmed = await _dialogService.ShowConfirmationAsync(
+            _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Confirm_AdoptTitle", "Adopt SDK receipts"),
+            _errorCodeLocalizer.Localization.GetStringOrFallback(
+                "Sdks_Confirm_AdoptMessage",
+                "Record baseline tracking receipts for pre-existing SDK installs via vfox doctor --adopt?"),
+            cancellationToken).ConfigureAwait(false);
+        if (!confirmed || _disposed)
+        {
+            return;
+        }
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            ErrorBanner = null;
+            StatusMessage = null;
+        }).ConfigureAwait(false);
+
+        var title = _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Task_AdoptReceipts", "Adopt vfox SDK receipts");
+        var runOutcome = await VfoxTaskExecutionHelper.RunDrawerCommandAsync(
+            _taskDrawer,
+            title,
+            (onLine, ct) => _vfoxService.AdoptDoctorReceiptsAsync(onLine, ct),
+            () => _disposed,
+            msg => ErrorBanner = msg,
+            _uiDispatcher,
+            _errorCodeLocalizer,
+            cancellationToken).ConfigureAwait(false);
+
+        if (!runOutcome.Succeeded || _disposed)
+        {
+            return;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        await RunDoctorAsync(cancellationToken).ConfigureAwait(false);
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            if (!_disposed)
+            {
+                StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                    "Sdks_Status_ReceiptsAdopted",
+                    "SDK installation receipts adopted.");
+            }
+        }).ConfigureAwait(false);
+    }
+
+    private bool CanReinstallDrift() => IsVfoxAvailable && !IsDoctorRunning;
+
+    [RelayCommand(CanExecute = nameof(CanReinstallDrift))]
+    private async Task ReinstallDriftedSdkAsync(
+        VfoxDoctorIssue? issue,
+        CancellationToken cancellationToken = default)
+    {
+        if (issue is null || _disposed)
+        {
+            return;
+        }
+
+        if (!issue.IsSdkDrift || string.IsNullOrWhiteSpace(issue.SdkName) || string.IsNullOrWhiteSpace(issue.Version))
+        {
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                if (!_disposed)
+                {
+                    ErrorBanner = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                        "Sdks_Error_InvalidDriftTarget",
+                        "Unable to identify SDK name and version for reinstall.");
+                }
+            }).ConfigureAwait(false);
+            return;
+        }
+
+        var confirmed = await _dialogService.ShowConfirmationAsync(
+            _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Confirm_ReinstallTitle", "Reinstall drifted SDK"),
+            _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Sdks_Confirm_ReinstallMessage",
+                "Reinstall {0}@{1} (--reinstall) to restore receipt consistency?",
+                issue.SdkName,
+                issue.Version),
+            cancellationToken).ConfigureAwait(false);
+        if (!confirmed || _disposed)
+        {
+            return;
+        }
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            ErrorBanner = null;
+            StatusMessage = null;
+        }).ConfigureAwait(false);
+
+        var title = _errorCodeLocalizer.Localization.FormatOrFallback(
+            "Sdks_Task_ReinstallDrift",
+            "Reinstall {0}@{1}",
+            issue.SdkName,
+            issue.Version);
+
+        var runOutcome = await VfoxTaskExecutionHelper.RunDrawerCommandAsync(
+            _taskDrawer,
+            title,
+            (onLine, ct) => _vfoxService.InstallVersionAsync(issue.SdkName, issue.Version, reinstall: true, onLine, ct),
+            () => _disposed,
+            msg => ErrorBanner = msg,
+            _uiDispatcher,
+            _errorCodeLocalizer,
+            cancellationToken).ConfigureAwait(false);
+
+        if (!runOutcome.Succeeded || _disposed)
+        {
+            return;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        await RunDoctorAsync(cancellationToken).ConfigureAwait(false);
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            if (!_disposed)
+            {
+                StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+                    "Sdks_Status_DriftReinstalled",
+                    "Reinstalled {0}@{1}.",
+                    issue.SdkName,
+                    issue.Version);
+            }
+        }).ConfigureAwait(false);
+    }
+
+    private void ApplyEnvironment(VfoxEnvironmentInfo envInfo)
+    {
+        Environment = envInfo;
+        var hasExecutable = !string.IsNullOrWhiteSpace(envInfo.ExecutablePath);
+        IsVfoxMissing = !hasExecutable;
+        IsVfoxTooOld = hasExecutable && !envInfo.IsVersionSupported;
+        IsVfoxAvailable = hasExecutable && envInfo.IsVersionSupported;
+        IsScoopManaged = envInfo.IsScoopManaged;
+        HasDualHomeNotice = envInfo.HasBothDotVfoxAndLegacyHome;
+        VfoxHomeDisplay = string.IsNullOrWhiteSpace(envInfo.VfoxHome)
+            ? _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Home_Unset", "Not configured")
+            : envInfo.VfoxHome;
+
+        if (!hasExecutable)
+        {
+            EnvironmentSummaryText = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                "Sdks_Env_Missing",
+                "vfox executable not found.");
+            return;
+        }
+
+        var versionText = envInfo.Version?.ToString() ?? "unknown";
+        EnvironmentSummaryText = !envInfo.IsVersionSupported
+            ? _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Sdks_Env_TooOld",
+                "Detected vfox v{0}; vfox >= 1.1.0 is required.",
+                versionText)
+            : _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Sdks_Env_Ready",
+                "vfox v{0} ({1})",
+                versionText,
+                envInfo.ExecutablePath!);
+    }
+
+    private void ApplyFilter()
+    {
+        var previousSelectedName = SelectedSdk?.SdkName;
+        var query = SearchQuery.Trim();
+
+        IEnumerable<VfoxInstalledSdk> filtered = string.IsNullOrEmpty(query)
+            ? _allSdks
+            : _allSdks.Where(sdk =>
+                sdk.SdkName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                sdk.Versions.Any(v => v.Version.Contains(query, StringComparison.OrdinalIgnoreCase)));
+
+        VfoxTaskExecutionHelper.ReplaceCollection(FilteredSdks, filtered);
+        IsEmptyInventory = FilteredSdks.Count == 0;
+
+        var restored = previousSelectedName is not null
+            ? FilteredSdks.FirstOrDefault(s => string.Equals(s.SdkName, previousSelectedName, StringComparison.OrdinalIgnoreCase))
+            : null;
+        SelectedSdk = restored ?? FilteredSdks.FirstOrDefault();
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        VfoxTaskExecutionHelper.DisposeCtsSlot(_syncLock, ref _loadCts);
+        VfoxTaskExecutionHelper.DisposeCtsSlot(_syncLock, ref _doctorCts);
+    }
+}

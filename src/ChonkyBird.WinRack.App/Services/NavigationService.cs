@@ -57,7 +57,7 @@ public sealed class NavigationService : INavigationService
             AppPageKey.Apps => (typeof(AppsPage), parameter),
             AppPageKey.Settings => (typeof(SettingsPage), parameter),
             AppPageKey.Run => (typeof(RunPage), parameter),
-            AppPageKey.Sdks => (typeof(PlaceholderPage), parameter as PlaceholderNavigationRequest ?? new PlaceholderNavigationRequest("Sdks", "Phase 3")),
+            AppPageKey.Sdks => (typeof(SdksPage), parameter),
             AppPageKey.AiCli => (typeof(PlaceholderPage), parameter as PlaceholderNavigationRequest ?? new PlaceholderNavigationRequest("AiCli", "Phase 4")),
             _ => (typeof(PlaceholderPage), parameter),
         };

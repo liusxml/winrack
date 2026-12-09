@@ -3,6 +3,7 @@ using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Foundation.Updates;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Models;
+using ChonkyBird.WinRack.Core.Vfox.Models;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using Microsoft.Extensions.DependencyInjection;
@@ -229,6 +230,33 @@ public static class ViewBindHelpers
     /// <returns><see langword="true"/> when an update is available; otherwise <see langword="false"/>.</returns>
     public static bool CanOpenReleaseLink(UpdateCheckResult? result)
         => result?.IsUpdateAvailable == true;
+
+    /// <summary>
+    /// Maps a <see cref="VfoxDoctorSeverity"/> level onto a Segoe Fluent Icons glyph codepoint.
+    /// </summary>
+    /// <param name="severity">Evaluated vfox doctor diagnostic severity.</param>
+    /// <returns>Unicode glyph character string.</returns>
+    public static string DoctorSeverityGlyph(VfoxDoctorSeverity severity) => severity switch
+    {
+        VfoxDoctorSeverity.Ok => "\uE73E",
+        VfoxDoctorSeverity.Info => "\uE946",
+        VfoxDoctorSeverity.Warning => "\uE7BA",
+        VfoxDoctorSeverity.Error => "\uEA39",
+        _ => "\uE946",
+    };
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when a <c>vfox doctor</c> finding represents actionable SDK drift
+    /// with both SDK name and version populated.
+    /// </summary>
+    /// <param name="isSdkDrift">Whether the finding flags <c>sdk.drift</c>.</param>
+    /// <param name="sdkName">Target SDK identifier.</param>
+    /// <param name="version">Target SDK version.</param>
+    /// <returns><see cref="Visibility.Visible"/> when reinstallable; otherwise <see cref="Visibility.Collapsed"/>.</returns>
+    public static Visibility VisibleWhenDoctorReinstallable(bool isSdkDrift, string? sdkName, string? version)
+        => isSdkDrift && !string.IsNullOrWhiteSpace(sdkName) && !string.IsNullOrWhiteSpace(version)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
     /// <summary>
     /// Returns <see cref="Visibility.Visible"/> when an arbitrary bound object is <see langword="null"/>.

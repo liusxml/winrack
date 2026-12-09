@@ -152,6 +152,7 @@ public sealed partial class App : Application
         services.AddWinRackCoreFoundation(ProcessRole.Gui, Environment.ProcessPath);
         services.AddWinRackCoreScoop();
         services.AddWinRackCoreLauncher();
+        services.AddWinRackCoreVfox();
         services.AddLogging(builder => builder.AddWinRackFileLogging(ProcessRole.Gui));
 
         services.TryAddSingleton<UiDispatcherService>();
