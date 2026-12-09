@@ -210,8 +210,28 @@ public static class Program
         Func<CultureInfo> cultureProvider)
     {
         var services = new ServiceCollection();
-        services.AddWinRackCoreFoundation(ProcessRole.Cli);
+        services.AddWinRackCoreFoundation(ProcessRole.Cli, Environment.ProcessPath);
+        services.AddWinRackCoreScoop();
+        services.AddWinRackCoreLauncher();
+        services.AddWinRackCoreVfox();
+        services.AddWinRackCoreOrchestration();
+
         services.AddSingleton<ICliCommand>(sp => new EnvCheckCommand(sp.GetRequiredService<IWinRackPathProvider>()));
+        services.AddSingleton<ICliCommand, SummaryCommand>();
+        services.AddSingleton<ICliCommand, FindCommand>();
+        services.AddSingleton<ICliCommand>(sp => new DoctorCommand(
+            sp.GetRequiredService<IWinRackPathProvider>(),
+            sp.GetRequiredService<Core.Scoop.Checkup.ICheckupEngine>(),
+            sp.GetRequiredService<Core.Orchestration.Diagnostics.IPathConflictAnalyzer>(),
+            sp.GetRequiredService<Core.Launcher.Services.IShortcutCatalogService>(),
+            sp.GetRequiredService<Core.Orchestration.Diagnostics.ISupportBundleExporter>(),
+            sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<ICliCommand, LaunchCommand>();
+        services.AddSingleton<ICliCommand, AppCommand>();
+        services.AddSingleton<ICliCommand, SdkCommand>();
+        services.AddSingleton<ICliCommand, RunCommand>();
+        services.AddSingleton<ICliCommand, JournalCommand>();
+
         services.AddSingleton(sp => new CliCommandRouter(
             sp.GetServices<ICliCommand>(),
             sp.GetRequiredService<GlobalExceptionRecorder>(),

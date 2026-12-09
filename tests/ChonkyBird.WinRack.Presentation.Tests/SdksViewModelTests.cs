@@ -267,6 +267,16 @@ public sealed class SdksViewModelTests
                 FileExistedBefore: false,
                 ResolvedTools: selections.ToDictionary(static s => s.SdkName, static s => s.SelectedVersionOrAlias, StringComparer.OrdinalIgnoreCase),
                 Content: "[tools]\n")));
+
+        public ValueTask<WinRackResult<VfoxTomlGenerationResult>> RenderPreviewAsync(
+            IReadOnlyList<VfoxTomlSelection> selections,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(new VfoxTomlGenerationResult(
+                string.Empty,
+                VfoxTomlWriteMode.FullOverwrite,
+                FileExistedBefore: false,
+                ResolvedTools: selections.ToDictionary(static s => s.SdkName, static s => s.SelectedVersionOrAlias, StringComparer.OrdinalIgnoreCase),
+                Content: "[tools]\n")));
     }
 
     [Fact]

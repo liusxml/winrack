@@ -42,6 +42,7 @@ public static partial class SensitiveDataRedactor
         }
 
         var result = UrlCredentialsRegex().Replace(input, "$1://***:***@");
+        result = TokenOnlyUrlUserInfoRegex().Replace(result, "$1://***@");
         result = ProxyCredentialsRegex().Replace(result, "***:***@$3");
         result = AuthorizationHeaderRegex().Replace(result, "$1 ***");
         result = RedactJsonSecretProperties(result);
@@ -91,6 +92,12 @@ public static partial class SensitiveDataRedactor
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex UrlCredentialsRegex();
+
+    [GeneratedRegex(
+        @"\b(https?|socks4a?|socks5h?|ftp)://([^\s:/@""'`]+)@",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex TokenOnlyUrlUserInfoRegex();
 
     [GeneratedRegex(
         @"(?<=^|[\s=,;""'])([A-Za-z0-9._%+-]+):([^\s@/""';,]+?)@([A-Za-z0-9.-]+(?::\d+)?)",

@@ -31,6 +31,7 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
     private readonly IVfoxService _vfoxService;
     private readonly AtomicFileWriter _atomicFileWriter;
     private readonly ICrossProcessLockManager? _lockManager;
+    private readonly WinRackSettingsStore? _settingsStore;
 
     /// <summary>
     /// Initializes a new instance of <see cref="VfoxTomlGenerator"/>.
@@ -38,16 +39,19 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
     /// <param name="vfoxService">vfox domain service used to invert aliases and verify installed SDK versions.</param>
     /// <param name="atomicFileWriter">Optional custom atomic file writer; defaults to <see cref="AtomicFileWriter.Default"/>.</param>
     /// <param name="lockManager">Optional cross-process lock manager serializing manifest updates under <see cref="LockDomain.Vfox"/>.</param>
+    /// <param name="settingsStore">Optional settings store used for lock-free read-only configuration lookups.</param>
     public VfoxTomlGenerator(
         IVfoxService vfoxService,
         AtomicFileWriter? atomicFileWriter = null,
-        ICrossProcessLockManager? lockManager = null)
+        ICrossProcessLockManager? lockManager = null,
+        WinRackSettingsStore? settingsStore = null)
     {
         ArgumentNullException.ThrowIfNull(vfoxService);
 
         _vfoxService = vfoxService;
         _atomicFileWriter = atomicFileWriter ?? AtomicFileWriter.Default;
         _lockManager = lockManager;
+        _settingsStore = settingsStore;
     }
 
     /// <inheritdoc />
@@ -72,18 +76,7 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
                 "Target project directory must be an existing safe local drive path.");
         }
 
-        var normalizedSelectionsResult = ValidateSelections(selections);
-        if (!normalizedSelectionsResult.TryGetSuccess(out var normalizedSelections))
-        {
-            normalizedSelectionsResult.TryGetFailure(out var selectionFailure);
-            return WinRackResult.Fail<VfoxTomlGenerationResult>(
-                selectionFailure.Code,
-                selectionFailure.Detail,
-                selectionFailure.Parameters);
-        }
-
-        // Perform read-only vfox CLI lookups prior to locking the manifest file.
-        var resolutionResult = await ResolveExactVersionsAsync(normalizedSelections, cancellationToken).ConfigureAwait(false);
+        var resolutionResult = await ValidateAndResolveExactVersionsAsync(selections, cancellationToken).ConfigureAwait(false);
         if (!resolutionResult.TryGetSuccess(out var resolvedPairs))
         {
             resolutionResult.TryGetFailure(out var resolutionFailure);
@@ -137,6 +130,12 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
         CancellationToken cancellationToken)
     {
         var fileExistedBefore = File.Exists(targetFilePath);
+        if (writeMode == VfoxTomlWriteMode.CreateNewOnly && fileExistedBefore)
+        {
+            return WinRackResult.Fail<VfoxTomlGenerationResult>(
+                WinRackErrorCode.ValidationFailed,
+                "Target .vfox.toml already exists; pass --merge or --overwrite explicitly.");
+        }
 
         string generatedContent;
         if (writeMode == VfoxTomlWriteMode.IncrementalMerge && fileExistedBefore)
@@ -165,7 +164,7 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
 
             generatedContent = mergedText;
         }
-        else if (writeMode is VfoxTomlWriteMode.FullOverwrite or VfoxTomlWriteMode.IncrementalMerge)
+        else if (writeMode is VfoxTomlWriteMode.FullOverwrite or VfoxTomlWriteMode.IncrementalMerge or VfoxTomlWriteMode.CreateNewOnly)
         {
             var freshResult = BuildFreshTomlDocument(resolvedPairs);
             if (!freshResult.TryGetSuccess(out var freshText))
@@ -186,26 +185,13 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
                 "Unsupported .vfox.toml write mode.");
         }
 
-        var byteCount = StrictUtf8.GetByteCount(generatedContent);
-        if (byteCount > MaxTomlBytes)
+        var validationFailure = ValidateGeneratedToml(generatedContent, resolvedPairs);
+        if (validationFailure is not null)
         {
             return WinRackResult.Fail<VfoxTomlGenerationResult>(
-                WinRackErrorCode.ValidationFailed,
-                $"Generated .vfox.toml size ({byteCount} bytes) exceeds the {MaxTomlBytes} byte safety limit.");
-        }
-
-        if (!TryParseTomlDocument(generatedContent, out var verifyDoc, out var parseErrorDetail) || verifyDoc is null)
-        {
-            return WinRackResult.Fail<VfoxTomlGenerationResult>(
-                WinRackErrorCode.GeneralError,
-                $"Generated .vfox.toml failed TOML syntax validation: {parseErrorDetail}");
-        }
-
-        if (!VerifyAllToolsPresentInParsedDoc(verifyDoc, resolvedPairs, out var missingTool))
-        {
-            return WinRackResult.Fail<VfoxTomlGenerationResult>(
-                WinRackErrorCode.GeneralError,
-                $"Generated .vfox.toml verification failed: expected '{missingTool}' under [tools].");
+                validationFailure.Value.Code,
+                validationFailure.Value.Detail,
+                validationFailure.Value.Parameters);
         }
 
         try
@@ -217,11 +203,7 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
             return WinRackResult.Fail<VfoxTomlGenerationResult>(WinRackErrorCode.GeneralError, ex.Message);
         }
 
-        var resolvedDictionary = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (sdk, version) in resolvedPairs)
-        {
-            resolvedDictionary[sdk] = version;
-        }
+        var resolvedDictionary = BuildResolvedDictionary(resolvedPairs);
 
         return WinRackResult.Ok(new VfoxTomlGenerationResult(
             TargetFilePath: targetFilePath,
@@ -229,6 +211,70 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
             FileExistedBefore: fileExistedBefore,
             ResolvedTools: resolvedDictionary,
             Content: generatedContent));
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<WinRackResult<VfoxTomlGenerationResult>> RenderPreviewAsync(
+        IReadOnlyList<VfoxTomlSelection> selections,
+        CancellationToken cancellationToken = default)
+    {
+        var resolutionResult = await ValidateAndResolveExactVersionsAsync(selections, cancellationToken).ConfigureAwait(false);
+        if (!resolutionResult.TryGetSuccess(out var resolvedPairs))
+        {
+            resolutionResult.TryGetFailure(out var resolutionFailure);
+            return WinRackResult.Fail<VfoxTomlGenerationResult>(
+                resolutionFailure.Code,
+                resolutionFailure.Detail,
+                resolutionFailure.Parameters);
+        }
+
+        var freshResult = BuildFreshTomlDocument(resolvedPairs);
+        if (!freshResult.TryGetSuccess(out var generatedContent))
+        {
+            freshResult.TryGetFailure(out var freshFailure);
+            return WinRackResult.Fail<VfoxTomlGenerationResult>(
+                freshFailure.Code,
+                freshFailure.Detail,
+                freshFailure.Parameters);
+        }
+
+        var validationFailure = ValidateGeneratedToml(generatedContent, resolvedPairs);
+        if (validationFailure is not null)
+        {
+            return WinRackResult.Fail<VfoxTomlGenerationResult>(
+                validationFailure.Value.Code,
+                validationFailure.Value.Detail,
+                validationFailure.Value.Parameters);
+        }
+
+        return WinRackResult.Ok(new VfoxTomlGenerationResult(
+            TargetFilePath: string.Empty,
+            WriteMode: VfoxTomlWriteMode.FullOverwrite,
+            FileExistedBefore: false,
+            ResolvedTools: BuildResolvedDictionary(resolvedPairs),
+            Content: generatedContent));
+    }
+
+    private async ValueTask<WinRackResult<List<(string SdkName, string ExactVersion)>>> ValidateAndResolveExactVersionsAsync(
+        IReadOnlyList<VfoxTomlSelection> selections,
+        CancellationToken cancellationToken)
+    {
+        var normalizedSelectionsResult = ValidateSelections(selections);
+        if (!normalizedSelectionsResult.TryGetSuccess(out var normalizedSelections))
+        {
+            normalizedSelectionsResult.TryGetFailure(out var selectionFailure);
+            return WinRackResult.Fail<List<(string SdkName, string ExactVersion)>>(
+                selectionFailure.Code,
+                selectionFailure.Detail,
+                selectionFailure.Parameters);
+        }
+
+        var (useExplicitSettings, readOnlySettings) = await TryLoadSettingsReadOnlyAsync(cancellationToken).ConfigureAwait(false);
+        return await ResolveExactVersionsAsync(
+            normalizedSelections,
+            useExplicitSettings,
+            readOnlySettings,
+            cancellationToken).ConfigureAwait(false);
     }
 
     private static WinRackResult<List<VfoxTomlSelection>> ValidateSelections(IReadOnlyList<VfoxTomlSelection>? selections)
@@ -245,8 +291,7 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
 
         foreach (var item in selections)
         {
-            if (item is null ||
-                !VfoxCommandRunner.TryValidateIdentifier(item.SdkName, out var sdk) ||
+            if (!VfoxCommandRunner.TryValidateIdentifier(item.SdkName, out var sdk) ||
                 !VfoxCommandRunner.TryValidateToken(item.SelectedVersionOrAlias, out var versionOrAlias))
             {
                 return WinRackResult.Fail<List<VfoxTomlSelection>>(
@@ -267,13 +312,31 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
         return WinRackResult.Ok(normalized);
     }
 
+    private async ValueTask<(bool UseExplicitSettings, WinRackSettings? Settings)> TryLoadSettingsReadOnlyAsync(
+        CancellationToken cancellationToken)
+    {
+        if (_settingsStore is null)
+        {
+            return (false, null);
+        }
+
+        var result = await _settingsStore.LoadReadOnlyNoRepairAsync(cancellationToken).ConfigureAwait(false);
+        return result.TryGetSuccess(out var loaded)
+            ? (true, loaded.Settings)
+            : (true, WinRackSettings.CreateDefault());
+    }
+
     private async ValueTask<WinRackResult<List<(string SdkName, string ExactVersion)>>> ResolveExactVersionsAsync(
         List<VfoxTomlSelection> selections,
+        bool useExplicitSettings,
+        WinRackSettings? readOnlySettings,
         CancellationToken cancellationToken)
     {
         var resolved = new List<(string SdkName, string ExactVersion)>(selections.Count);
 
-        var installedResult = await _vfoxService.ListInstalledSdksAsync(cancellationToken).ConfigureAwait(false);
+        var installedResult = useExplicitSettings
+            ? await _vfoxService.ListInstalledSdksWithSettingsAsync(readOnlySettings, cancellationToken).ConfigureAwait(false)
+            : await _vfoxService.ListInstalledSdksAsync(cancellationToken).ConfigureAwait(false);
         if (!installedResult.TryGetSuccess(out var installedSdks))
         {
             installedResult.TryGetFailure(out var installedFailure);
@@ -299,7 +362,9 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
 
         foreach (var selection in selections)
         {
-            var aliasResult = await _vfoxService.ListAliasesAsync(selection.SdkName, cancellationToken).ConfigureAwait(false);
+            var aliasResult = useExplicitSettings
+                ? await _vfoxService.ListAliasesWithSettingsAsync(readOnlySettings, selection.SdkName, cancellationToken).ConfigureAwait(false)
+                : await _vfoxService.ListAliasesAsync(selection.SdkName, cancellationToken).ConfigureAwait(false);
             if (!aliasResult.TryGetSuccess(out var aliases))
             {
                 aliasResult.TryGetFailure(out var aliasFailure);
@@ -475,6 +540,47 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
         }
 
         keyValue.Value = replacement;
+    }
+
+    private static WinRackFailure? ValidateGeneratedToml(
+        string generatedContent,
+        List<(string SdkName, string ExactVersion)> resolvedPairs)
+    {
+        var byteCount = StrictUtf8.GetByteCount(generatedContent);
+        if (byteCount > MaxTomlBytes)
+        {
+            return new WinRackFailure(
+                WinRackErrorCode.ValidationFailed,
+                $"Generated .vfox.toml size ({byteCount} bytes) exceeds the {MaxTomlBytes} byte safety limit.");
+        }
+
+        if (!TryParseTomlDocument(generatedContent, out var verifyDoc, out var parseErrorDetail) || verifyDoc is null)
+        {
+            return new WinRackFailure(
+                WinRackErrorCode.GeneralError,
+                $"Generated .vfox.toml failed TOML syntax validation: {parseErrorDetail}");
+        }
+
+        if (!VerifyAllToolsPresentInParsedDoc(verifyDoc, resolvedPairs, out var missingTool))
+        {
+            return new WinRackFailure(
+                WinRackErrorCode.GeneralError,
+                $"Generated .vfox.toml verification failed: expected '{missingTool}' under [tools].");
+        }
+
+        return null;
+    }
+
+    private static Dictionary<string, string> BuildResolvedDictionary(
+        List<(string SdkName, string ExactVersion)> resolvedPairs)
+    {
+        var resolvedDictionary = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (sdk, version) in resolvedPairs)
+        {
+            resolvedDictionary[sdk] = version;
+        }
+
+        return resolvedDictionary;
     }
 
     private static bool TryParseTomlDocument(
