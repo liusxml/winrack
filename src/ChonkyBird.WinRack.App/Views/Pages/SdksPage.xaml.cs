@@ -34,10 +34,12 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage
     private readonly DialogService _dialogService;
     private readonly ILocalizationService _localization;
     private bool _overviewLoaded;
+    private bool _overviewDirty;
     private bool _pluginsLoaded;
     private bool _settingsLoaded;
     private bool _isSyncingCombos;
     private bool _settingsSubscribed;
+    private bool _pluginsSubscribed;
     private bool _disposed;
 
     /// <summary>
@@ -75,6 +77,8 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage
         SyncSettingsCombos();
         SettingsViewModel.PropertyChanged += OnSettingsViewModelPropertyChanged;
         _settingsSubscribed = true;
+        PluginsViewModel.InventoryChanged += OnPluginsInventoryChanged;
+        _pluginsSubscribed = true;
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
     }
@@ -184,6 +188,12 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage
             SettingsViewModel.PropertyChanged -= OnSettingsViewModelPropertyChanged;
         }
 
+        if (_pluginsSubscribed)
+        {
+            _pluginsSubscribed = false;
+            PluginsViewModel.InventoryChanged -= OnPluginsInventoryChanged;
+        }
+
         if (!_disposed)
         {
             _disposed = true;
@@ -210,7 +220,12 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage
             return;
         }
 
-        if (selectedTag == "Plugins" && !_pluginsLoaded && PluginsViewModel.LoadCommand.CanExecute(null))
+        if (selectedTag == "Overview" && _overviewDirty && OverviewViewModel.LoadCommand.CanExecute(null))
+        {
+            _overviewDirty = false;
+            _ = OverviewViewModel.LoadCommand.ExecuteAsync(null);
+        }
+        else if (selectedTag == "Plugins" && !_pluginsLoaded && PluginsViewModel.LoadCommand.CanExecute(null))
         {
             _pluginsLoaded = true;
             _ = PluginsViewModel.LoadCommand.ExecuteAsync(null);
@@ -221,6 +236,9 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage
             _ = SettingsViewModel.LoadCommand.ExecuteAsync(null);
         }
     }
+
+    private void OnPluginsInventoryChanged(object? sender, EventArgs e)
+        => _overviewDirty = true;
 
     private void OnExportTomlClick(object sender, RoutedEventArgs e)
         => _ = PresentExportTomlDialogAsync();

@@ -300,7 +300,23 @@ public sealed class SdksViewModelTests
         Assert.False(vm.IsVfoxTooOld);
         Assert.Equal("Not configured", vm.VfoxHomeDisplay);
 
-        // 2. Outdated vfox (< 1.1.0).
+        // 2. Unreadable vfox version vs outdated vfox (< 1.1.0).
+        service.OnProbe = static _ => WinRackResult.Ok(new VfoxEnvironmentInfo(
+            @"C:\vfox",
+            VfoxHomeSource.EnvironmentVariable,
+            false,
+            @"C:\tools\vfox.exe",
+            VfoxExecutableSource.Path,
+            null,
+            false,
+            false,
+            @"C:\vfox\config.yaml"));
+        await vm.LoadCommand.ExecuteAsync(null);
+        Assert.True(vm.IsVfoxVersionUnreadable);
+        Assert.False(vm.IsVfoxTooOld);
+        Assert.False(vm.IsVfoxAvailable);
+        Assert.DoesNotContain("unknown", vm.EnvironmentSummaryText, StringComparison.OrdinalIgnoreCase);
+
         service.OnProbe = static _ => WinRackResult.Ok(new VfoxEnvironmentInfo(
             @"C:\vfox",
             VfoxHomeSource.EnvironmentVariable,
@@ -312,6 +328,7 @@ public sealed class SdksViewModelTests
             false,
             @"C:\vfox\config.yaml"));
         await vm.LoadCommand.ExecuteAsync(null);
+        Assert.False(vm.IsVfoxVersionUnreadable);
         Assert.True(vm.IsVfoxTooOld);
         Assert.False(vm.IsVfoxAvailable);
 
@@ -353,7 +370,8 @@ public sealed class SdksViewModelTests
         Assert.Equal(2, vm.SelectedSdkVersions.Count);
 
         vm.SearchQuery = "21.0.2";
-        Assert.Single(vm.FilteredSdks);
+        var filteredJava = Assert.Single(vm.FilteredSdks);
+        Assert.Equal("java", filteredJava.SdkName);
         Assert.Equal("java", vm.SelectedSdk?.SdkName);
 
         vm.SearchQuery = string.Empty;
@@ -439,13 +457,15 @@ public sealed class SdksViewModelTests
             [new VfoxLinkCandidate("nodejs", @"C:\sdks\node20", "20.10.0")]);
 
         using var vm = new SdkPluginsAndVersionsViewModel(service, taskDrawer, dialog, picker, localizer, dispatcher);
+        var inventoryChangedCount = 0;
+        vm.InventoryChanged += (_, _) => inventoryChangedCount++;
 
         // Local load never triggers remote plugin catalog fetch.
         await vm.LoadCommand.ExecuteAsync(null);
         Assert.Equal(0, service.AvailablePluginsCallCount);
         Assert.Single(vm.InstalledSdks);
         Assert.Equal("nodejs", vm.SelectedInstalledSdk?.SdkName);
-        Assert.Single(vm.SelectedSdkAliases);
+        var initialAlias = Assert.Single(vm.SelectedSdkAliases);
 
         // Explicit catalog fetch updates IsInstalled flag & search filter.
         await vm.FetchAvailablePluginsCommand.ExecuteAsync(null);
@@ -454,9 +474,10 @@ public sealed class SdksViewModelTests
         Assert.True(Assert.Single(vm.FilteredPlugins, static p => p.Name == "nodejs").IsInstalled);
 
         vm.SearchQuery = "Go";
-        Assert.Single(vm.FilteredPlugins);
-        await vm.AddPluginCommand.ExecuteAsync(vm.FilteredPlugins[0]);
+        var filteredGo = Assert.Single(vm.FilteredPlugins);
+        await vm.AddPluginCommand.ExecuteAsync(filteredGo);
         Assert.Contains("add:go:https://github.com/version-fox/vfox-go", service.Invocations);
+        Assert.True(inventoryChangedCount > 0);
 
         // Custom plugin validation & addition.
         await vm.AddCustomPluginCommand.ExecuteAsync(null);
@@ -505,13 +526,13 @@ public sealed class SdksViewModelTests
         Assert.Equal(string.Empty, vm.NewAliasName);
 
         dialog.NextConfirmationResult = true;
-        await vm.UnsetAliasCommand.ExecuteAsync(vm.SelectedSdkAliases[0]);
+        await vm.UnsetAliasCommand.ExecuteAsync(initialAlias);
         Assert.Contains("alias-unset:nodejs@lts", service.Invocations);
 
         // External link detection + browse + explicit link.
         await vm.DetectExternalSdksCommand.ExecuteAsync(null);
-        Assert.Single(vm.DetectedCandidates);
-        vm.SelectDetectedCandidateCommand.Execute(vm.DetectedCandidates[0]);
+        var detectedCandidate = Assert.Single(vm.DetectedCandidates);
+        vm.SelectDetectedCandidateCommand.Execute(detectedCandidate);
         Assert.Equal(@"C:\sdks\node20", vm.ManualLinkDirectoryPath);
         Assert.Equal("20.10.0", vm.ManualLinkVersionLabel);
 
@@ -523,6 +544,31 @@ public sealed class SdksViewModelTests
         Assert.Contains(@"link:nodejs@20.10.0=C:\custom\node21", service.Invocations);
         Assert.Equal(string.Empty, vm.ManualLinkDirectoryPath);
 
+        // Selection change clears aliases/detected/link drafts and rejects stale search/detect results.
+        var javaSdk = new VfoxInstalledSdk("java", "21.0.2", [new VfoxSdkVersionInfo("java", "21.0.2", true)]);
+        service.OnListInstalled = _ => WinRackResult.Ok<IReadOnlyList<VfoxInstalledSdk>>(
+        [
+            new VfoxInstalledSdk("nodejs", null, [nodeVer]),
+            javaSdk,
+        ]);
+        service.OnListAliases = static (sdkName, _) => WinRackResult.Ok<IReadOnlyList<VfoxAliasEntry>>(
+            string.Equals(sdkName, "nodejs", StringComparison.OrdinalIgnoreCase)
+                ? [new VfoxAliasEntry("nodejs", "lts", "20.11.0")]
+                : []);
+        await vm.LoadCommand.ExecuteAsync(null);
+        vm.ManualLinkVersionLabel = "20.10.0";
+        vm.ManualLinkDirectoryPath = @"C:\stale\node";
+        service.OnSearchVersions = (sdkName, _) =>
+        {
+            vm.SelectedInstalledSdk = javaSdk;
+            return WinRackResult.Ok<IReadOnlyList<string>>(sdkName == "nodejs" ? ["22.9.9"] : []);
+        };
+        await vm.SearchVersionsCommand.ExecuteAsync(null);
+        Assert.Empty(vm.AvailableVersions);
+        Assert.Empty(vm.SelectedSdkAliases);
+        Assert.Equal(string.Empty, vm.ManualLinkDirectoryPath);
+        Assert.Equal(string.Empty, vm.ManualLinkVersionLabel);
+
         // Catalog, read & mutation error branches surface cleanly on ErrorBanner.
         service.OnMutation = static (_, _, _) => WinRackResult.Fail<VfoxCommandResult>(WinRackErrorCode.GeneralError, "cmd-err");
         await vm.UpdateAllPluginsCommand.ExecuteAsync(null);
@@ -530,7 +576,7 @@ public sealed class SdksViewModelTests
 
         dialog.NextConfirmationResult = false;
         await vm.UninstallVersionCommand.ExecuteAsync(nodeVer);
-        await vm.UnsetAliasCommand.ExecuteAsync(vm.SelectedSdkAliases[0]);
+        await vm.UnsetAliasCommand.ExecuteAsync(initialAlias);
 
         service.OnListAvailable = static _ => WinRackResult.Fail<IReadOnlyList<VfoxPluginInfo>>(WinRackErrorCode.GeneralError, "cat-err");
         await vm.FetchAvailablePluginsCommand.ExecuteAsync(null);
@@ -650,7 +696,11 @@ public sealed class SdksViewModelTests
             localizer,
             dispatcher);
 
+        Assert.False(vm.HasLoadedConfig);
+        Assert.False(vm.SavePathSettingsCommand.CanExecute(null));
         await vm.LoadCommand.ExecuteAsync(null);
+        Assert.True(vm.HasLoadedConfig);
+        Assert.True(vm.SavePathSettingsCommand.CanExecute(null));
         Assert.Equal(userConfigPath, vm.ConfigFilePathDisplay);
         Assert.Equal(3, vm.ShellHooks.Count);
 
@@ -684,11 +734,16 @@ public sealed class SdksViewModelTests
         vm.PathMode = VfoxPathMode.Aggressive;
         vm.PathPreserveText = @"C:\tools\bin, D:\work\bin";
         await vm.SavePathSettingsCommand.ExecuteAsync(null);
+        Assert.False(vm.HasErrorBanner);
 
+        // Preserves unsaved proxy draft across Legacy settings save.
+        vm.ProxyUrlInput = "http://unsaved-draft.local:9999";
         vm.LegacyVersionFileEnable = false;
         vm.LegacyVersionFileStrategy = VfoxLegacyVersionStrategy.Specified;
         await vm.SaveLegacyVersionFileCommand.ExecuteAsync(null);
+        Assert.Equal("http://unsaved-draft.local:9999", vm.ProxyUrlInput);
 
+        vm.DiagnosticsIgnoreText = "bad space";
         await vm.SaveRegistryAndDiagnosticsCommand.ExecuteAsync(null);
         Assert.True(vm.HasErrorBanner);
 
@@ -697,11 +752,21 @@ public sealed class SdksViewModelTests
         await vm.SaveRegistryAndDiagnosticsCommand.ExecuteAsync(null);
         Assert.False(vm.HasErrorBanner);
 
-        // Credential-bearing proxy save never echoes secrets in ProxyUrlInput or CLI args.
+        await vm.ResetRegistryAddressCommand.ExecuteAsync(null);
+        Assert.False(vm.HasErrorBanner);
+        Assert.Equal(string.Empty, vm.RegistryAddress);
+
+        // Token-only userInfo is scrubbed from CurrentProxyDisplay (CWE-200).
         vm.ProxyEnable = true;
         vm.ProxyUrlInput = string.Empty;
         await vm.SaveProxyCommand.ExecuteAsync(null);
         Assert.True(vm.HasErrorBanner);
+
+        vm.ProxyUrlInput = "http://SecretBearerToken@127.0.0.1:7891";
+        await vm.SaveProxyCommand.ExecuteAsync(null);
+        Assert.False(vm.HasErrorBanner);
+        Assert.DoesNotContain("SecretBearerToken", vm.CurrentProxyDisplay, StringComparison.Ordinal);
+        Assert.Equal("http://***@127.0.0.1:7891", vm.CurrentProxyDisplay);
 
         vm.ProxyUrlInput = "http://alice:TopSecretPass@127.0.0.1:7890";
         await vm.SaveProxyCommand.ExecuteAsync(null);
@@ -710,11 +775,13 @@ public sealed class SdksViewModelTests
         Assert.DoesNotContain("TopSecretPass", vm.CurrentProxyDisplay, StringComparison.Ordinal);
         Assert.Contains("***", vm.CurrentProxyDisplay, StringComparison.Ordinal);
 
-        // Toggling proxy off with blank input retains existing saved URL.
+        // Enable-only toggle preserves externally edited proxy.url on disk.
+        var externallyUpdated = (await File.ReadAllTextAsync(userConfigPath, ct)).Replace("alice:TopSecretPass@127.0.0.1:7890", "charlie:ExternalPass@127.0.0.1:7895", StringComparison.Ordinal);
+        await File.WriteAllTextAsync(userConfigPath, externallyUpdated, Utf8NoBom, ct);
         vm.ProxyEnable = false;
         await vm.SaveProxyCommand.ExecuteAsync(null);
         Assert.False(vm.HasErrorBanner);
-        Assert.Contains("***", vm.CurrentProxyDisplay, StringComparison.Ordinal);
+        Assert.Equal("http://***@127.0.0.1:7895", vm.CurrentProxyDisplay);
 
         await vm.ClearProxyCommand.ExecuteAsync(null);
         Assert.Equal("Not configured", vm.CurrentProxyDisplay);
@@ -738,6 +805,7 @@ public sealed class SdksViewModelTests
             clipboard,
             localizer,
             dispatcher);
+        await scoopVm.LoadCommand.ExecuteAsync(null);
 
         await File.WriteAllTextAsync(scoopConfigPath, """{"proxy":"default"}""", Utf8NoBom, ct);
         await scoopVm.SyncProxyFromScoopCommand.ExecuteAsync(null);
@@ -753,10 +821,16 @@ public sealed class SdksViewModelTests
         Assert.Contains("# keep header comment", yamlContent, StringComparison.Ordinal);
         Assert.Contains("127.0.0.1:7899", yamlContent, StringComparison.Ordinal);
 
-        var cliLog = File.Exists(argsLogPath) ? await File.ReadAllTextAsync(argsLogPath, ct) : string.Empty;
+        Assert.True(File.Exists(argsLogPath));
+        var cliLog = await File.ReadAllTextAsync(argsLogPath, ct);
+        Assert.Contains("--version", cliLog, StringComparison.Ordinal);
         Assert.DoesNotContain("TopSecretPass", cliLog, StringComparison.Ordinal);
+        Assert.DoesNotContain("ExternalPass", cliLog, StringComparison.Ordinal);
+        Assert.DoesNotContain("SecretBearerToken", cliLog, StringComparison.Ordinal);
         Assert.DoesNotContain("ScoopSecret", cliLog, StringComparison.Ordinal);
         Assert.DoesNotContain("proxy.url", cliLog, StringComparison.Ordinal);
+        Assert.DoesNotContain("path.preserve", cliLog, StringComparison.Ordinal);
+        Assert.DoesNotContain("diagnostics.ignore", cliLog, StringComparison.Ordinal);
 
         // Post-commit reload warning when shared config.yaml is malformed.
         await File.WriteAllTextAsync(Path.Combine(sharedVfoxHome, "config.yaml"), "path: [\n", Utf8NoBom, ct);
@@ -808,8 +882,7 @@ public sealed class SdksViewModelTests
         IReadOnlyList<VfoxAliasEntry> aliases = [new VfoxAliasEntry("nodejs", "lts", "20.11.0")];
 
         using var exportVm = new ExportVfoxTomlViewModel(sdks, aliases, realGenerator, picker, localizer, dispatcher, taskDrawer);
-        Assert.Single(exportVm.Items);
-        var nodeItem = exportVm.Items[0];
+        var nodeItem = Assert.Single(exportVm.Items);
         Assert.True(nodeItem.IsSelected);
         Assert.Contains("Exact SemVer", nodeItem.ResolvedSemVerPreview, StringComparison.Ordinal);
 

@@ -118,14 +118,14 @@ public sealed partial class ExportSdkSelectionItem : ObservableObject
         {
             return _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Sdks_Export_PreviewAliasResolved",
-                "Alias '{0}' -> {1}",
+                $"Alias '{trimmed}' -> {resolved}",
                 trimmed,
                 resolved);
         }
 
         return _errorCodeLocalizer.Localization.FormatOrFallback(
             "Sdks_Export_PreviewExact",
-            "Exact SemVer: {0}",
+            $"Exact SemVer: {trimmed}",
             trimmed);
     }
 }

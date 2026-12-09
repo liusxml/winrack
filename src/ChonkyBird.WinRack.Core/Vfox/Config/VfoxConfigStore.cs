@@ -142,8 +142,25 @@ public sealed class VfoxConfigStore
             if (ContainsProxyCredentials(value))
             {
                 // Preserve existing proxy.enable atomically under LockDomain.Vfox when only updating proxy.url.
-                return await SyncProxyCoreAsync(enableOverride: null, value, cancellationToken).ConfigureAwait(false);
+                return await SyncProxyCoreAsync(
+                    enableOverride: null,
+                    value,
+                    preserveExistingUrl: false,
+                    cancellationToken).ConfigureAwait(false);
             }
+        }
+
+        if (canonicalKey.Equals("path.preserve", StringComparison.Ordinal) ||
+            canonicalKey.Equals("diagnostics.ignore", StringComparison.Ordinal))
+        {
+            var tokens = SplitListTokens(value);
+            return await SetStringListAsync(canonicalKey, tokens, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (canonicalKey.Equals("registry.address", StringComparison.Ordinal) &&
+            string.IsNullOrWhiteSpace(value))
+        {
+            return await ResetRegistryAddressAsync(cancellationToken).ConfigureAwait(false);
         }
 
         var valueValidation = ValidateAndNormalizeConfigValue(canonicalKey, value);
@@ -247,34 +264,172 @@ public sealed class VfoxConfigStore
         bool enable,
         string? proxyUrl,
         CancellationToken cancellationToken = default)
-        => SyncProxyCoreAsync(enableOverride: enable, proxyUrl, cancellationToken);
+        => SyncProxyCoreAsync(enableOverride: enable, proxyUrl, preserveExistingUrl: false, cancellationToken);
 
-    private async ValueTask<WinRackResult<VfoxConfigMutationResult>> SyncProxyCoreAsync(
+    /// <summary>
+    /// Updates only <c>proxy.enable</c> in user <c>config.yaml</c> under <see cref="LockDomain.Vfox"/>,
+    /// preserving any saved or externally modified <c>proxy.url</c> and YAML comments.
+    /// </summary>
+    /// <param name="enable">Whether the HTTP/HTTPS proxy should be enabled.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>
+    /// Mutation outcome containing commit status and refreshed document or reload failure;
+    /// returns failure when path resolution, size checks, locking, or disk write fails before commit.
+    /// </returns>
+    public ValueTask<WinRackResult<VfoxConfigMutationResult>> SetProxyEnabledAsync(
+        bool enable,
+        CancellationToken cancellationToken = default)
+        => SyncProxyCoreAsync(enableOverride: enable, proxyUrl: null, preserveExistingUrl: true, cancellationToken);
+
+    /// <summary>
+    /// Updates a list-valued <c>vfox</c> configuration key (<c>path.preserve</c> or <c>diagnostics.ignore</c>)
+    /// in user <c>config.yaml</c> using comment-preserving YAML sequence edits under <see cref="LockDomain.Vfox"/>,
+    /// bypassing the upstream <c>vfox config</c> CLI which rejects sequence keys.
+    /// </summary>
+    /// <param name="key">Target configuration key (<c>path.preserve</c> or <c>diagnostics.ignore</c>).</param>
+    /// <param name="items">Ordered item values (empty clears the sequence to <c>[]</c>).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Mutation outcome containing commit status and refreshed document or reload failure.</returns>
+    public ValueTask<WinRackResult<VfoxConfigMutationResult>> SetStringListAsync(
+        string key,
+        IReadOnlyList<string> items,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+
+        if (string.IsNullOrWhiteSpace(key) || !CanonicalKeys.TryGetValue(key.Trim(), out var canonicalKey))
+        {
+            return ValueTask.FromResult(WinRackResult.Fail<VfoxConfigMutationResult>(
+                WinRackErrorCode.ValidationFailed,
+                "Unsupported vfox configuration key."));
+        }
+
+        string sectionName;
+        string childKey;
+        if (canonicalKey.Equals("path.preserve", StringComparison.Ordinal))
+        {
+            sectionName = "path";
+            childKey = "preserve";
+        }
+        else if (canonicalKey.Equals("diagnostics.ignore", StringComparison.Ordinal))
+        {
+            sectionName = "diagnostics";
+            childKey = "ignore";
+        }
+        else
+        {
+            return ValueTask.FromResult(WinRackResult.Fail<VfoxConfigMutationResult>(
+                WinRackErrorCode.ValidationFailed,
+                $"Configuration key '{canonicalKey}' does not accept list values."));
+        }
+
+        var normalizedItems = new List<string>(items.Count);
+        foreach (var rawItem in items)
+        {
+            if (string.IsNullOrWhiteSpace(rawItem))
+            {
+                continue;
+            }
+
+            if (canonicalKey.Equals("path.preserve", StringComparison.Ordinal))
+            {
+                if (!LocalPathGuard.TryNormalizeLocalPath(rawItem, out var normalizedPath))
+                {
+                    return ValueTask.FromResult(WinRackResult.Fail<VfoxConfigMutationResult>(
+                        WinRackErrorCode.ValidationFailed,
+                        "Each vfox path.preserve entry must be a local drive-rooted directory path."));
+                }
+
+                normalizedItems.Add(normalizedPath);
+            }
+            else
+            {
+                if (!VfoxCommandRunner.TryValidateToken(rawItem, out var token) ||
+                    token.Any(static ch => char.IsWhiteSpace(ch)))
+                {
+                    return ValueTask.FromResult(WinRackResult.Fail<VfoxConfigMutationResult>(
+                        WinRackErrorCode.ValidationFailed,
+                        "Each vfox diagnostics.ignore entry must be a valid non-empty code token without whitespace."));
+                }
+
+                normalizedItems.Add(token);
+            }
+        }
+
+        return RewriteUserConfigYamlAsync(
+            "vfox.config.setList",
+            (_, existingText, _) =>
+            {
+                var updatedYaml = UpsertNestedListPreservingComments(existingText, sectionName, childKey, normalizedItems);
+                var summary = $"Update vfox {canonicalKey} ({normalizedItems.Count} item(s))";
+                return ValueTask.FromResult((updatedYaml, summary));
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Removes any user override for <c>registry.address</c> in <c>config.yaml</c> under <see cref="LockDomain.Vfox"/>,
+    /// restoring <c>vfox</c>'s default registry while preserving comments and sibling keys.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Mutation outcome containing commit status and refreshed document or reload failure.</returns>
+    public ValueTask<WinRackResult<VfoxConfigMutationResult>> ResetRegistryAddressAsync(
+        CancellationToken cancellationToken = default)
+        => RewriteUserConfigYamlAsync(
+            "vfox.config.resetRegistry",
+            static (_, existingText, _) =>
+            {
+                var updatedYaml = RemoveNestedKeyPreservingComments(existingText, "registry", "address");
+                return ValueTask.FromResult((updatedYaml, "Reset vfox registry.address override"));
+            },
+            cancellationToken);
+
+    private ValueTask<WinRackResult<VfoxConfigMutationResult>> SyncProxyCoreAsync(
         bool? enableOverride,
         string? proxyUrl,
+        bool preserveExistingUrl,
         CancellationToken cancellationToken)
     {
-        if (IsScoopProxySentinel(proxyUrl))
+        if (!preserveExistingUrl && IsScoopProxySentinel(proxyUrl))
         {
-            return WinRackResult.Fail<VfoxConfigMutationResult>(
+            return ValueTask.FromResult(WinRackResult.Fail<VfoxConfigMutationResult>(
                 WinRackErrorCode.ValidationFailed,
-                "Scoop proxy keywords ('default'/'currentuser') cannot be written to vfox config.yaml.");
+                "Scoop proxy keywords ('default'/'currentuser') cannot be written to vfox config.yaml."));
         }
 
         string? normalizedProxyUrl = null;
-        if (!string.IsNullOrWhiteSpace(proxyUrl))
+        if (!preserveExistingUrl && !string.IsNullOrWhiteSpace(proxyUrl))
         {
             var trimmedUrl = proxyUrl.Trim();
             if (!TryValidateProxyUrl(trimmedUrl))
             {
-                return WinRackResult.Fail<VfoxConfigMutationResult>(
+                return ValueTask.FromResult(WinRackResult.Fail<VfoxConfigMutationResult>(
                     WinRackErrorCode.ValidationFailed,
-                    "vfox proxy URL must be a valid HTTP, HTTPS, or SOCKS URI without control characters.");
+                    "vfox proxy URL must be a valid HTTP, HTTPS, or SOCKS URI without control characters."));
             }
 
             normalizedProxyUrl = trimmedUrl;
         }
 
+        return RewriteUserConfigYamlAsync(
+            "vfox.config.syncProxy",
+            async (env, existingText, ct) =>
+            {
+                var effectiveEnable = enableOverride ?? await ResolveExistingProxyEnableUnderLockAsync(env, existingText, ct).ConfigureAwait(false);
+                var summaryText = preserveExistingUrl
+                    ? $"Update vfox proxy.enable={effectiveEnable} (preserve url)"
+                    : $"Sync vfox proxy (enable={effectiveEnable}, url={normalizedProxyUrl ?? "<empty>"})";
+                var updatedYaml = UpsertProxySectionPreservingComments(existingText, effectiveEnable, normalizedProxyUrl, preserveExistingUrl);
+                return (updatedYaml, summaryText);
+            },
+            cancellationToken);
+    }
+
+    private async ValueTask<WinRackResult<VfoxConfigMutationResult>> RewriteUserConfigYamlAsync(
+        string operationName,
+        Func<VfoxEnvironmentInfo, string, CancellationToken, ValueTask<(string UpdatedYaml, string RedactedSummary)>> transformAsync,
+        CancellationToken cancellationToken)
+    {
         var envResult = await ResolveEnvironmentPathsAsync(cancellationToken).ConfigureAwait(false);
         if (!envResult.TryGetSuccess(out var env))
         {
@@ -291,7 +446,7 @@ public sealed class VfoxConfigStore
 
         var lockResult = await _lockManager.AcquireAsync(
             LockDomain.Vfox,
-            "vfox.config.syncProxy",
+            operationName,
             cancellationToken: cancellationToken).ConfigureAwait(false);
         if (!lockResult.TryGetSuccess(out var lease))
         {
@@ -323,11 +478,9 @@ public sealed class VfoxConfigStore
                 existingText = Utf8NoBom.GetString(stripped.Span);
             }
 
-            var effectiveEnable = enableOverride ?? await ResolveExistingProxyEnableUnderLockAsync(env, existingText, cancellationToken).ConfigureAwait(false);
-            redactedSummary = SensitiveDataRedactor.Redact(
-                $"Sync vfox proxy (enable={effectiveEnable}, url={normalizedProxyUrl ?? "<empty>"})");
+            var (updatedYaml, rawSummary) = await transformAsync(env, existingText, cancellationToken).ConfigureAwait(false);
+            redactedSummary = SensitiveDataRedactor.Redact(rawSummary);
 
-            var updatedYaml = UpsertProxySectionPreservingComments(existingText, effectiveEnable, normalizedProxyUrl);
             var newBytes = Utf8NoBom.GetBytes(updatedYaml);
             if (newBytes.Length > MaxConfigBytes)
             {
@@ -336,7 +489,6 @@ public sealed class VfoxConfigStore
                     $"Updated vfox config.yaml ({newBytes.Length} bytes) exceeds the {MaxConfigBytes} byte safety limit.");
             }
 
-            string? recordedSnapshotId = null;
             if (_changeJournal is not null)
             {
                 var expectedPostHash = FileChangeJournal.ComputeSha256Hex(newBytes);
@@ -346,7 +498,7 @@ public sealed class VfoxConfigStore
                     redactedSummary,
                     expectedPostHash,
                     cancellationToken).ConfigureAwait(false);
-                if (!snapResult.TryGetSuccess(out recordedSnapshotId))
+                if (!snapResult.TryGetSuccess(out _))
                 {
                     snapResult.TryGetFailure(out var snapFailure);
                     return WinRackResult.Fail<VfoxConfigMutationResult>(snapFailure.Code, snapFailure.Detail, snapFailure.Parameters);
@@ -371,7 +523,7 @@ public sealed class VfoxConfigStore
         }
 
         await WriteAuditBestEffortAsync(
-            "vfox.config.syncProxy",
+            operationName,
             redactedSummary,
             AuditOutcome.Success,
             WinRackErrorCode.None).ConfigureAwait(false);
@@ -380,17 +532,13 @@ public sealed class VfoxConfigStore
         return BuildCommittedMutationResult(loaded, snapshotFinalized: true, pendingSnapshotId: null);
     }
 
-    internal static string UpsertProxySectionPreservingComments(string existingYaml, bool enable, string? proxyUrl)
+    internal static string UpsertProxySectionPreservingComments(
+        string existingYaml,
+        bool enable,
+        string? proxyUrl,
+        bool preserveExistingUrl = false)
     {
-        var lines = string.IsNullOrEmpty(existingYaml)
-            ? []
-            : existingYaml.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').ToList();
-
-        var hadTrailingNewline = lines.Count > 0 && lines[^1].Length == 0;
-        if (hadTrailingNewline)
-        {
-            lines.RemoveAt(lines.Count - 1);
-        }
+        var lines = SplitYamlLinesNormalized(existingYaml);
 
         var proxyHeaderIndex = FindTopLevelSectionHeaderIndex(lines, "proxy");
         var enableScalar = enable ? "true" : "false";
@@ -400,21 +548,228 @@ public sealed class VfoxConfigStore
         {
             lines.Add("proxy:");
             lines.Add($"  enable: {enableScalar}");
-            lines.Add($"  url: {quotedUrl}");
+            if (!preserveExistingUrl)
+            {
+                lines.Add($"  url: {quotedUrl}");
+            }
         }
         else
         {
-            UpdateExistingProxySection(lines, proxyHeaderIndex, enableScalar, quotedUrl);
+            UpdateExistingProxySection(lines, proxyHeaderIndex, enableScalar, quotedUrl, preserveExistingUrl);
         }
 
         return string.Join('\n', lines) + '\n';
     }
 
+    internal static string UpsertNestedListPreservingComments(
+        string existingYaml,
+        string sectionName,
+        string childKey,
+        IReadOnlyList<string> items)
+    {
+        var lines = SplitYamlLinesNormalized(existingYaml);
+        var headerIndex = FindTopLevelSectionHeaderIndex(lines, sectionName);
+
+        if (headerIndex < 0)
+        {
+            lines.Add($"{sectionName}:");
+            AppendSequenceEntryLines(lines, "  ", childKey, items, string.Empty, lines.Count);
+            return string.Join('\n', lines) + '\n';
+        }
+
+        NormalizeSectionHeaderLine(lines, headerIndex, sectionName);
+        var sectionEndExclusive = FindSectionEndIndex(lines, headerIndex + 1);
+        var indent = DetectChildIndent(lines, headerIndex + 1, sectionEndExclusive);
+
+        var keyIndex = -1;
+        var lastChildLineIndex = headerIndex;
+        for (var i = headerIndex + 1; i < sectionEndExclusive; i++)
+        {
+            var line = lines[i];
+            var trimmed = line.TrimStart();
+            if (trimmed.Length == 0 || trimmed.StartsWith('#'))
+            {
+                continue;
+            }
+
+            if (TryMatchChildKey(line, childKey))
+            {
+                keyIndex = i;
+                break;
+            }
+
+            lastChildLineIndex = i;
+        }
+
+        if (keyIndex < 0)
+        {
+            AppendSequenceEntryLines(lines, indent, childKey, items, string.Empty, lastChildLineIndex + 1);
+        }
+        else
+        {
+            var keyLine = lines[keyIndex];
+            var trimmedStart = keyLine.TrimStart();
+            var keyIndentCount = keyLine.Length - trimmedStart.Length;
+            var keyIndent = keyLine[..keyIndentCount];
+            _ = StripUnquotedInlineComment(keyLine, out var trailingComment);
+
+            var spanEndExclusive = FindListValueEndExclusive(lines, keyIndex, keyIndentCount, sectionEndExclusive);
+            lines.RemoveRange(keyIndex, spanEndExclusive - keyIndex);
+            AppendSequenceEntryLines(lines, keyIndent, childKey, items, trailingComment, keyIndex);
+        }
+
+        return string.Join('\n', lines) + '\n';
+    }
+
+    internal static string RemoveNestedKeyPreservingComments(
+        string existingYaml,
+        string sectionName,
+        string childKey)
+    {
+        var lines = SplitYamlLinesNormalized(existingYaml);
+        var headerIndex = FindTopLevelSectionHeaderIndex(lines, sectionName);
+        if (headerIndex < 0)
+        {
+            return lines.Count == 0 ? "\n" : string.Join('\n', lines) + '\n';
+        }
+
+        var sectionEndExclusive = FindSectionEndIndex(lines, headerIndex + 1);
+        for (var i = headerIndex + 1; i < sectionEndExclusive; i++)
+        {
+            var line = lines[i];
+            var trimmed = line.TrimStart();
+            if (trimmed.Length == 0 || trimmed.StartsWith('#'))
+            {
+                continue;
+            }
+
+            if (TryMatchChildKey(line, childKey))
+            {
+                var keyIndentCount = line.Length - trimmed.Length;
+                var spanEndExclusive = FindListValueEndExclusive(lines, i, keyIndentCount, sectionEndExclusive);
+                lines.RemoveRange(i, spanEndExclusive - i);
+                break;
+            }
+        }
+
+        return lines.Count == 0 ? "\n" : string.Join('\n', lines) + '\n';
+    }
+
+    private static List<string> SplitYamlLinesNormalized(string existingYaml)
+    {
+        var lines = string.IsNullOrEmpty(existingYaml)
+            ? []
+            : existingYaml.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').ToList();
+
+        if (lines.Count > 0 && lines[^1].Length == 0)
+        {
+            lines.RemoveAt(lines.Count - 1);
+        }
+
+        return lines;
+    }
+
+    private static void NormalizeSectionHeaderLine(List<string> lines, int headerIndex, string sectionName)
+    {
+        var headerLine = lines[headerIndex];
+        var headerTrimmed = StripUnquotedInlineComment(headerLine, out var headerComment).TrimEnd();
+        if (!headerTrimmed.Equals($"{sectionName}:", StringComparison.Ordinal) &&
+            !headerTrimmed.Equals($"\"{sectionName}\":", StringComparison.Ordinal) &&
+            !headerTrimmed.Equals($"'{sectionName}':", StringComparison.Ordinal))
+        {
+            var colonIdx = headerTrimmed.IndexOf(':');
+            var keyPrefix = colonIdx > 0 ? headerTrimmed[..(colonIdx + 1)] : $"{sectionName}:";
+            lines[headerIndex] = string.IsNullOrEmpty(headerComment)
+                ? keyPrefix
+                : $"{keyPrefix}{headerComment}";
+        }
+    }
+
+    private static void AppendSequenceEntryLines(
+        List<string> lines,
+        string keyIndent,
+        string childKey,
+        IReadOnlyList<string> items,
+        string trailingComment,
+        int insertIndex)
+    {
+        if (items.Count == 0)
+        {
+            lines.Insert(insertIndex, $"{keyIndent}{childKey}: []{trailingComment}");
+            return;
+        }
+
+        lines.Insert(insertIndex, $"{keyIndent}{childKey}:{trailingComment}");
+        var itemIndent = $"{keyIndent}  ";
+        for (var i = 0; i < items.Count; i++)
+        {
+            lines.Insert(insertIndex + 1 + i, $"{itemIndent}- \"{EscapeYamlDoubleQuoted(items[i])}\"");
+        }
+    }
+
+    private static int FindListValueEndExclusive(
+        List<string> lines,
+        int keyLineIndex,
+        int keyIndentCount,
+        int sectionEndExclusive)
+    {
+        var keyLine = lines[keyLineIndex];
+        var withoutComment = StripUnquotedInlineComment(keyLine, out _);
+        var colonIdx = withoutComment.IndexOf(':');
+        var rawScalarPart = colonIdx >= 0 ? withoutComment[(colonIdx + 1)..].Trim() : string.Empty;
+        var continuationKind = GetScalarContinuationKind(rawScalarPart);
+
+        var scanEnd = keyLineIndex + 1;
+        var scanIdx = keyLineIndex + 1;
+        while (scanIdx < sectionEndExclusive)
+        {
+            var probe = scanIdx;
+            while (probe < sectionEndExclusive && lines[probe].Trim().Length == 0)
+            {
+                probe++;
+            }
+
+            if (probe >= sectionEndExclusive)
+            {
+                break;
+            }
+
+            var candidate = lines[probe];
+            var candidateTrimmed = candidate.TrimStart();
+            var candidateIndent = candidate.Length - candidateTrimmed.Length;
+            var isSequenceItem = candidateIndent >= keyIndentCount &&
+                                 (candidateTrimmed.StartsWith("- ", StringComparison.Ordinal) ||
+                                  candidateTrimmed.Equals("-", StringComparison.Ordinal));
+
+            if (isSequenceItem || candidateIndent > keyIndentCount)
+            {
+                if (!isSequenceItem && continuationKind == ScalarContinuationKind.None && candidateTrimmed.StartsWith('#'))
+                {
+                    break;
+                }
+
+                scanEnd = probe + 1;
+                scanIdx = probe + 1;
+                continue;
+            }
+
+            break;
+        }
+
+        return scanEnd;
+    }
+
+    private static string[] SplitListTokens(string? rawValue)
+        => string.IsNullOrWhiteSpace(rawValue)
+            ? []
+            : rawValue.Split([',', ';', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     private static void UpdateExistingProxySection(
         List<string> lines,
         int proxyHeaderIndex,
         string enableScalar,
-        string quotedUrl)
+        string quotedUrl,
+        bool preserveExistingUrl)
     {
         var sectionEndExclusive = FindSectionEndIndex(lines, proxyHeaderIndex + 1);
         var indent = DetectChildIndent(lines, proxyHeaderIndex + 1, sectionEndExclusive);
@@ -439,7 +794,7 @@ public sealed class VfoxConfigStore
                 var removedCount = ReplaceScalarAndStripContinuations(lines, i, "enable", enableScalar, ref sectionEndExclusive);
                 _ = removedCount;
             }
-            else if (TryMatchChildKey(line, "url"))
+            else if (!preserveExistingUrl && TryMatchChildKey(line, "url"))
             {
                 urlIndex = i;
                 var removedCount = ReplaceScalarAndStripContinuations(lines, i, "url", quotedUrl, ref sectionEndExclusive);
@@ -447,19 +802,7 @@ public sealed class VfoxConfigStore
             }
         }
 
-        // Normalize `proxy: {}` / `"proxy": {}` / `'proxy': {}` header to standard section header.
-        var headerLine = lines[proxyHeaderIndex];
-        var headerTrimmed = StripUnquotedInlineComment(headerLine, out var headerComment).TrimEnd();
-        if (!headerTrimmed.Equals("proxy:", StringComparison.Ordinal) &&
-            !headerTrimmed.Equals("\"proxy\":", StringComparison.Ordinal) &&
-            !headerTrimmed.Equals("'proxy':", StringComparison.Ordinal))
-        {
-            var colonIdx = headerTrimmed.IndexOf(':');
-            var keyPrefix = colonIdx > 0 ? headerTrimmed[..(colonIdx + 1)] : "proxy:";
-            lines[proxyHeaderIndex] = string.IsNullOrEmpty(headerComment)
-                ? keyPrefix
-                : $"{keyPrefix}{headerComment}";
-        }
+        NormalizeSectionHeaderLine(lines, proxyHeaderIndex, "proxy");
 
         var insertCursor = lastChildLineIndex + 1;
         if (enableIndex < 0)
@@ -473,7 +816,7 @@ public sealed class VfoxConfigStore
             insertCursor = Math.Max(insertCursor, enableIndex + 1);
         }
 
-        if (urlIndex < 0)
+        if (!preserveExistingUrl && urlIndex < 0)
         {
             var urlInsertIndex = enableIndex >= 0 && lastChildLineIndex == enableIndex
                 ? enableIndex + 1

@@ -103,6 +103,11 @@
           IsOpen="{x:Bind OverviewViewModel.IsVfoxTooOld, Mode=OneWay}"
           Severity="Warning" />
         <InfoBar
+          x:Uid="SdksUnreadableInfoBar"
+          IsClosable="False"
+          IsOpen="{x:Bind OverviewViewModel.IsVfoxVersionUnreadable, Mode=OneWay}"
+          Severity="Warning" />
+        <InfoBar
           x:Uid="SdksDualHomeInfoBar"
           IsClosable="True"
           IsOpen="{x:Bind OverviewViewModel.HasDualHomeNotice, Mode=OneWay}"
@@ -517,35 +522,41 @@
               CornerRadius="6">
               <StackPanel Spacing="8">
                 <TextBlock x:Uid="SdksVersionsHeading" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                <Grid ColumnSpacing="8">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="170" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <Button
-                    x:Uid="SdksSearchVersionsButton"
-                    Grid.Column="0"
-                    Command="{x:Bind PluginsViewModel.SearchVersionsCommand}" />
-                  <ComboBox
-                    x:Name="AvailableVersionsComboBox"
-                    Grid.Column="1"
-                    MinWidth="150"
-                    AutomationProperties.Name="{x:Bind AvailableVersionLabel}"
-                    ItemsSource="{x:Bind PluginsViewModel.AvailableVersions, Mode=OneWay}"
-                    SelectedItem="{x:Bind PluginsViewModel.SelectedAvailableVersion, Mode=OneWay}"
-                    SelectionChanged="OnAvailableVersionSelectionChanged" />
-                  <TextBox
-                    x:Uid="SdksManualVersionBox"
-                    Grid.Column="2"
-                    Text="{x:Bind PluginsViewModel.ManualVersionInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                  <Button
-                    x:Uid="SdksInstallVersionButton"
-                    Grid.Column="3"
-                    Command="{x:Bind PluginsViewModel.InstallVersionCommand}"
-                    Style="{ThemeResource AccentButtonStyle}" />
-                </Grid>
+                <StackPanel Spacing="8">
+                  <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button
+                      x:Uid="SdksSearchVersionsButton"
+                      Grid.Column="0"
+                      Command="{x:Bind PluginsViewModel.SearchVersionsCommand}" />
+                    <ComboBox
+                      x:Name="AvailableVersionsComboBox"
+                      Grid.Column="1"
+                      HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="{x:Bind AvailableVersionLabel}"
+                      ItemsSource="{x:Bind PluginsViewModel.AvailableVersions, Mode=OneWay}"
+                      SelectedItem="{x:Bind PluginsViewModel.SelectedAvailableVersion, Mode=OneWay}"
+                      SelectionChanged="OnAvailableVersionSelectionChanged" />
+                  </Grid>
+                  <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox
+                      x:Uid="SdksManualVersionBox"
+                      Grid.Column="0"
+                      Text="{x:Bind PluginsViewModel.ManualVersionInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button
+                      x:Uid="SdksInstallVersionButton"
+                      Grid.Column="1"
+                      Command="{x:Bind PluginsViewModel.InstallVersionCommand}"
+                      Style="{ThemeResource AccentButtonStyle}" />
+                  </Grid>
+                </StackPanel>
 
                 <ItemsRepeater ItemsSource="{x:Bind PluginsViewModel.SelectedInstalledVersions, Mode=OneWay}">
                   <ItemsRepeater.ItemTemplate>
@@ -862,7 +873,10 @@
                 x:Uid="SdksSettingsDiagnosticsIgnoreBox"
                 Grid.Column="1"
                 Text="{x:Bind SettingsViewModel.DiagnosticsIgnoreText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-              <Button x:Uid="SdksSettingsSaveButton" Grid.Column="2" Command="{x:Bind SettingsViewModel.SaveRegistryAndDiagnosticsCommand}" />
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <Button x:Uid="SdksSettingsSaveButton" Command="{x:Bind SettingsViewModel.SaveRegistryAndDiagnosticsCommand}" />
+                <Button x:Uid="SdksResetRegistryButton" Command="{x:Bind SettingsViewModel.ResetRegistryAddressCommand}" />
+              </StackPanel>
             </Grid>
           </StackPanel>
         </Border>

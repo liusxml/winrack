@@ -1326,4 +1326,22 @@
   <data name="Sdks_Task_UseGlobal" xml:space="preserve">
     <value>Activate global {0}@{1}</value>
   </data>
+  <data name="SdksResetRegistryButton.Content" xml:space="preserve">
+    <value>Reset mirror</value>
+  </data>
+  <data name="SdksUnreadableInfoBar.Message" xml:space="preserve">
+    <value>WinRack located the vfox binary, but running vfox --version did not return a valid version. Verify the binary or repair it in Scoop.</value>
+  </data>
+  <data name="SdksUnreadableInfoBar.Title" xml:space="preserve">
+    <value>Unable to verify vfox version</value>
+  </data>
+  <data name="Sdks_Env_VersionUnreadable" xml:space="preserve">
+    <value>Detected vfox at {0}, but its version could not be determined.</value>
+  </data>
+  <data name="Sdks_Settings_ProxyConfiguredHidden" xml:space="preserve">
+    <value>Configured (credentials hidden)</value>
+  </data>
+  <data name="Sdks_Settings_RegistryReset" xml:space="preserve">
+    <value>Reset registry mirror override to vfox default.</value>
+  </data>
 </root>

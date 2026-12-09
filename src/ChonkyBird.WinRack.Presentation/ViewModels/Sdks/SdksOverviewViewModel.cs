@@ -74,6 +74,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
         Environment = null;
         IsVfoxAvailable = false;
         IsVfoxMissing = false;
+        IsVfoxVersionUnreadable = false;
         IsVfoxTooOld = false;
         IsScoopManaged = false;
         HasDualHomeNotice = false;
@@ -115,6 +116,12 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
     /// </summary>
     [ObservableProperty]
     public partial bool IsVfoxMissing { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether a detected <c>vfox.exe</c> executable failed to report a parseable version.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsVfoxVersionUnreadable { get; set; }
 
     /// <summary>
     /// Gets a value indicating whether a detected <c>vfox.exe</c> is older than <c>1.1.0</c>.
@@ -271,7 +278,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
         ErrorBanner = null;
         StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Sdks_Status_TomlExported",
-            "Exported {0} exact SDK versions to {1}.",
+            $"Exported {result.ResolvedTools.Count} exact SDK versions to {result.TargetFilePath}.",
             result.ResolvedTools.Count,
             result.TargetFilePath);
     }
@@ -308,8 +315,12 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        var loadCts = VfoxTaskExecutionHelper.ReplaceCts(_syncLock, ref _loadCts, ref _disposed, cancellationToken);
-        var version = Interlocked.Increment(ref _loadVersion);
+        var (loadCts, version) = VfoxTaskExecutionHelper.BeginOperation(
+            _syncLock,
+            ref _loadCts,
+            ref _loadVersion,
+            ref _disposed,
+            cancellationToken);
 
         await _uiDispatcher.EnqueueAsync(() =>
         {
@@ -384,6 +395,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
         }
         finally
         {
+            VfoxTaskExecutionHelper.CompleteOperation(_syncLock, ref _loadCts, loadCts);
             await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
             {
                 if (!_disposed && version == Volatile.Read(ref _loadVersion))
@@ -414,7 +426,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
 
         var title = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Sdks_Task_UseGlobal",
-            "Activate global {0}@{1}",
+            $"Activate global {versionInfo.SdkName}@{versionInfo.Version}",
             versionInfo.SdkName,
             versionInfo.Version);
 
@@ -445,8 +457,8 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
                 ? "Sdks_Status_GlobalActivated"
                 : "Sdks_Status_GlobalRestartNotice";
             var fallback = runOutcome.CommandResult?.EnvironmentBroadcastSucceeded == true
-                ? "Global {0}@{1} activated and WM_SETTINGCHANGE broadcast sent. Open new terminals for updates."
-                : "Global {0}@{1} activated. Restart existing shells (including CMD) to pick up changes.";
+                ? $"Global {versionInfo.SdkName}@{versionInfo.Version} activated and WM_SETTINGCHANGE broadcast sent. Open new terminals for updates."
+                : $"Global {versionInfo.SdkName}@{versionInfo.Version} activated. Restart existing shells (including CMD) to pick up changes.";
             StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
                 messageKey,
                 fallback,
@@ -472,7 +484,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
             _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Confirm_UnuseTitle", "Clear global SDK version"),
             _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Sdks_Confirm_UnuseMessage",
-                "Clear the active global version for '{0}' via vfox unuse -g?",
+                $"Clear the active global version for '{targetSdk.SdkName}' via vfox unuse -g?",
                 targetSdk.SdkName),
             cancellationToken).ConfigureAwait(false);
         if (!confirmed || _disposed)
@@ -488,7 +500,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
 
         var title = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Sdks_Task_UnuseGlobal",
-            "Clear global {0}",
+            $"Clear global {targetSdk.SdkName}",
             targetSdk.SdkName);
 
         var runOutcome = await VfoxTaskExecutionHelper.RunDrawerCommandAsync(
@@ -513,7 +525,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
             {
                 StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
                     "Sdks_Status_GlobalCleared",
-                    "Cleared global activation for {0}.",
+                    $"Cleared global activation for {targetSdk.SdkName}.",
                     targetSdk.SdkName);
             }
         }).ConfigureAwait(false);
@@ -529,8 +541,12 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        var doctorCts = VfoxTaskExecutionHelper.ReplaceCts(_syncLock, ref _doctorCts, ref _disposed, cancellationToken);
-        var version = Interlocked.Increment(ref _doctorVersion);
+        var (doctorCts, version) = VfoxTaskExecutionHelper.BeginOperation(
+            _syncLock,
+            ref _doctorCts,
+            ref _doctorVersion,
+            ref _disposed,
+            cancellationToken);
 
         await _uiDispatcher.EnqueueAsync(() =>
         {
@@ -570,6 +586,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
         }
         finally
         {
+            VfoxTaskExecutionHelper.CompleteOperation(_syncLock, ref _doctorCts, doctorCts);
             await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
             {
                 if (!_disposed && version == Volatile.Read(ref _doctorVersion))
@@ -666,7 +683,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
             _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Confirm_ReinstallTitle", "Reinstall drifted SDK"),
             _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Sdks_Confirm_ReinstallMessage",
-                "Reinstall {0}@{1} (--reinstall) to restore receipt consistency?",
+                $"Reinstall {issue.SdkName}@{issue.Version} (--reinstall) to restore receipt consistency?",
                 issue.SdkName,
                 issue.Version),
             cancellationToken).ConfigureAwait(false);
@@ -683,7 +700,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
 
         var title = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Sdks_Task_ReinstallDrift",
-            "Reinstall {0}@{1}",
+            $"Reinstall {issue.SdkName}@{issue.Version}",
             issue.SdkName,
             issue.Version);
 
@@ -710,7 +727,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
             {
                 StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
                     "Sdks_Status_DriftReinstalled",
-                    "Reinstalled {0}@{1}.",
+                    $"Reinstalled {issue.SdkName}@{issue.Version}.",
                     issue.SdkName,
                     issue.Version);
             }
@@ -722,7 +739,8 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
         Environment = envInfo;
         var hasExecutable = !string.IsNullOrWhiteSpace(envInfo.ExecutablePath);
         IsVfoxMissing = !hasExecutable;
-        IsVfoxTooOld = hasExecutable && !envInfo.IsVersionSupported;
+        IsVfoxVersionUnreadable = hasExecutable && envInfo.Version is null;
+        IsVfoxTooOld = hasExecutable && envInfo.Version is not null && !envInfo.IsVersionSupported;
         IsVfoxAvailable = hasExecutable && envInfo.IsVersionSupported;
         IsScoopManaged = envInfo.IsScoopManaged;
         HasDualHomeNotice = envInfo.HasBothDotVfoxAndLegacyHome;
@@ -738,15 +756,24 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        var versionText = envInfo.Version?.ToString() ?? "unknown";
+        if (envInfo.Version is null)
+        {
+            EnvironmentSummaryText = _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Sdks_Env_VersionUnreadable",
+                $"Detected vfox at {envInfo.ExecutablePath}, but its version could not be determined.",
+                envInfo.ExecutablePath!);
+            return;
+        }
+
+        var versionText = envInfo.Version.ToString();
         EnvironmentSummaryText = !envInfo.IsVersionSupported
             ? _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Sdks_Env_TooOld",
-                "Detected vfox v{0}; vfox >= 1.1.0 is required.",
+                $"Detected vfox v{versionText}; vfox >= 1.1.0 is required.",
                 versionText)
             : _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Sdks_Env_Ready",
-                "vfox v{0} ({1})",
+                $"vfox v{versionText} ({envInfo.ExecutablePath})",
                 versionText,
                 envInfo.ExecutablePath!);
     }
@@ -780,7 +807,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
         }
 
         _disposed = true;
-        VfoxTaskExecutionHelper.DisposeCtsSlot(_syncLock, ref _loadCts);
-        VfoxTaskExecutionHelper.DisposeCtsSlot(_syncLock, ref _doctorCts);
+        VfoxTaskExecutionHelper.CancelSlot(_syncLock, ref _loadCts);
+        VfoxTaskExecutionHelper.CancelSlot(_syncLock, ref _doctorCts);
     }
 }

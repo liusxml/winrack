@@ -1326,4 +1326,22 @@
   <data name="Sdks_Task_UseGlobal" xml:space="preserve">
     <value>激活全局 {0}@{1}</value>
   </data>
+  <data name="SdksResetRegistryButton.Content" xml:space="preserve">
+    <value>重置镜像源</value>
+  </data>
+  <data name="SdksUnreadableInfoBar.Message" xml:space="preserve">
+    <value>WinRack 已定位到 vfox 可执行文件，但执行 vfox --version 未返回有效版本号，请检查二进制或通过 Scoop 修复安装。</value>
+  </data>
+  <data name="SdksUnreadableInfoBar.Title" xml:space="preserve">
+    <value>无法读取 vfox 版本号</value>
+  </data>
+  <data name="Sdks_Env_VersionUnreadable" xml:space="preserve">
+    <value>已在 {0} 检测到 vfox，但无法确定其版本号。</value>
+  </data>
+  <data name="Sdks_Settings_ProxyConfiguredHidden" xml:space="preserve">
+    <value>已配置（凭据已隐藏）</value>
+  </data>
+  <data name="Sdks_Settings_RegistryReset" xml:space="preserve">
+    <value>已将仓库镜像覆盖重置为 vfox 默认值。</value>
+  </data>
 </root>

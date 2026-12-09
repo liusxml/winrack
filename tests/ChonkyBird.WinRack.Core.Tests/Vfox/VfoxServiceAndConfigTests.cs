@@ -1433,6 +1433,89 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True((await throwStore.SetValueAsync("unknown.key", "val", ct)).IsFailure);
     }
 
+    [Fact]
+    public async Task VfoxServiceParsesStandaloneLeafPluginsAndConfigStoreUpdatesListsRegistryResetAndProxyEnableOnly()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var ct = TestContext.Current.CancellationToken;
+        var harness = CreateHarness(sandbox);
+        WriteFixture(harness.FixturesDir, "list.txt",
+            "All installed sdk versions\n" +
+            "├─┬nodejs\n" +
+            "│ └──20.11.0\n" +
+            "├──python\n" +
+            "└──golang\n");
+        WriteDispatchVfoxCmd(harness.VfoxExePath, harness.FixturesDir, harness.ArgsLogPath);
+
+        var service = new VfoxService(harness.PathResolver, harness.CommandRunner, harness.SettingsStore);
+        var installedRes = await service.ListInstalledSdksAsync(ct);
+        Assert.True(installedRes.TryGetSuccess(out var sdks));
+        Assert.Equal(3, sdks.Count);
+        var pythonLeaf = Assert.Single(sdks, static s => s.SdkName == "python");
+        Assert.Empty(pythonLeaf.Versions);
+        var golangLeaf = Assert.Single(sdks, static s => s.SdkName == "golang");
+        Assert.Empty(golangLeaf.Versions);
+
+        const string seedYaml =
+            "# Keep file comment\n" +
+            "path:\n" +
+            "  mode: baseline # keep mode comment\n" +
+            "  preserve:\n" +
+            "    - C:\\old\n" +
+            "registry:\n" +
+            "  # keep registry note\n" +
+            "  address: https://mirror.example.com/vfox\n" +
+            "diagnostics:\n" +
+            "  ignore:\n" +
+            "    - path.shadowed\n" +
+            "proxy:\n" +
+            "  enable: false\n" +
+            "  url: http://bob:KeepSecret@127.0.0.1:8888\n";
+        await File.WriteAllTextAsync(harness.UserConfigFilePath, seedYaml, new UTF8Encoding(false), ct);
+
+        Assert.True((await harness.ConfigStore.SetStringListAsync("path.preserve", [@"\\unc\bad"], ct)).IsFailure);
+        Assert.True((await harness.ConfigStore.SetStringListAsync("diagnostics.ignore", ["bad space"], ct)).IsFailure);
+
+        var toolDir1 = Path.Combine(sandbox.RootDirectory, "tools-a");
+        var toolDir2 = Path.Combine(sandbox.RootDirectory, "tools-b");
+        var preserveSave = await harness.ConfigStore.SetStringListAsync("path.preserve", [toolDir1, toolDir2], ct);
+        Assert.True(preserveSave.TryGetSuccess(out var preserveMutation));
+        Assert.NotNull(preserveMutation.Document);
+        Assert.Equal([toolDir1, toolDir2], preserveMutation.Document.PathPreserve);
+
+        var ignoreSave = await harness.ConfigStore.SetStringListAsync("diagnostics.ignore", ["path.shadowed", "sdk.drift"], ct);
+        Assert.True(ignoreSave.TryGetSuccess(out var ignoreMutation));
+        Assert.Equal(["path.shadowed", "sdk.drift"], ignoreMutation.Document!.DiagnosticsIgnore);
+
+        var clearPreserve = await harness.ConfigStore.SetValueAsync("path.preserve", string.Empty, ct);
+        Assert.True(clearPreserve.TryGetSuccess(out var clearPreserveMutation));
+        Assert.Empty(clearPreserveMutation.Document!.PathPreserve);
+
+        var resetReg = await harness.ConfigStore.ResetRegistryAddressAsync(ct);
+        Assert.True(resetReg.TryGetSuccess(out var resetRegMutation));
+        Assert.Null(resetRegMutation.Document!.RegistryAddress);
+
+        var enableProxyOnly = await harness.ConfigStore.SetProxyEnabledAsync(true, ct);
+        Assert.True(enableProxyOnly.TryGetSuccess(out var proxyMutation));
+        Assert.True(proxyMutation.Document!.ProxyEnable);
+        Assert.Equal("http://bob:KeepSecret@127.0.0.1:8888", proxyMutation.Document.ProxyUrl);
+
+        var reloadAfter = await harness.ConfigStore.LoadAsync(ct);
+        Assert.True(reloadAfter.TryGetSuccess(out var reloadedDoc));
+        Assert.Equal("baseline", reloadedDoc.PathMode.ToString().ToLowerInvariant());
+        Assert.Null(reloadedDoc.RegistryAddress);
+        Assert.True(reloadedDoc.ProxyEnable);
+
+        var rawYaml = await File.ReadAllTextAsync(harness.UserConfigFilePath, ct);
+        Assert.Contains("# Keep file comment", rawYaml, StringComparison.Ordinal);
+        Assert.Contains("# keep mode comment", rawYaml, StringComparison.Ordinal);
+        Assert.Contains("# keep registry note", rawYaml, StringComparison.Ordinal);
+
+        var argsLog = File.Exists(harness.ArgsLogPath) ? await File.ReadAllTextAsync(harness.ArgsLogPath, ct) : string.Empty;
+        Assert.DoesNotContain("path.preserve", argsLog, StringComparison.Ordinal);
+        Assert.DoesNotContain("diagnostics.ignore", argsLog, StringComparison.Ordinal);
+    }
+
     private sealed class HookedFinalizeChangeJournal(
         IChangeJournal inner,
         Func<string, CancellationToken, ValueTask<WinRackResult<ChangeSnapshot>>> onFinalize) : IChangeJournal

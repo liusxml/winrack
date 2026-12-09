@@ -36,7 +36,17 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     private readonly IUiDispatcher _uiDispatcher;
     private readonly Lock _syncLock = new();
 
-    private string? _loadedProxyUrl;
+    private enum SettingsSection
+    {
+        All = 0,
+        Storage = 1,
+        Path = 2,
+        Legacy = 3,
+        RegistryAndDiagnostics = 4,
+        Proxy = 5,
+    }
+
+    private bool _hasSavedProxyUrl;
     private CancellationTokenSource? _loadCts;
     private long _loadVersion;
     private bool _disposed;
@@ -89,6 +99,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         _uiDispatcher = uiDispatcher;
 
         IsLoading = false;
+        HasLoadedConfig = false;
         IsSaving = false;
         ErrorBanner = null;
         StatusMessage = null;
@@ -116,6 +127,20 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     public partial bool IsLoading { get; set; }
 
     /// <summary>
+    /// Gets a value indicating whether initial configuration has loaded successfully from disk.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveStorageSdkPathCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SavePathSettingsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveLegacyVersionFileCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveRegistryAndDiagnosticsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ResetRegistryAddressCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveProxyCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ClearProxyCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SyncProxyFromScoopCommand))]
+    public partial bool HasLoadedConfig { get; set; }
+
+    /// <summary>
     /// Gets a value indicating whether a configuration write operation is running.
     /// </summary>
     [ObservableProperty]
@@ -125,6 +150,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     [NotifyCanExecuteChangedFor(nameof(SavePathSettingsCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveLegacyVersionFileCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveRegistryAndDiagnosticsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ResetRegistryAddressCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveProxyCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearProxyCommand))]
     [NotifyCanExecuteChangedFor(nameof(SyncProxyFromScoopCommand))]
@@ -253,8 +279,12 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        var loadCts = VfoxTaskExecutionHelper.ReplaceCts(_syncLock, ref _loadCts, ref _disposed, cancellationToken);
-        var version = Interlocked.Increment(ref _loadVersion);
+        var (loadCts, version) = VfoxTaskExecutionHelper.BeginOperation(
+            _syncLock,
+            ref _loadCts,
+            ref _loadVersion,
+            ref _disposed,
+            cancellationToken);
 
         await _uiDispatcher.EnqueueAsync(() =>
         {
@@ -298,10 +328,12 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
 
                 if (configResult.TryGetSuccess(out var doc))
                 {
-                    ApplyDocument(doc);
+                    HasLoadedConfig = true;
+                    ApplyDocument(doc, SettingsSection.All);
                 }
                 else if (configResult.TryGetFailure(out var configFailure))
                 {
+                    HasLoadedConfig = false;
                     ErrorBanner = _errorCodeLocalizer.FormatFailure(configFailure);
                 }
             }).ConfigureAwait(false);
@@ -312,6 +344,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         }
         finally
         {
+            VfoxTaskExecutionHelper.CompleteOperation(_syncLock, ref _loadCts, loadCts);
             await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
             {
                 if (!_disposed && version == Volatile.Read(ref _loadVersion))
@@ -322,9 +355,11 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         }
     }
 
-    private bool CanEdit() => !IsSaving;
+    private bool CanEditHome() => !IsSaving;
 
-    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private bool CanEditConfig() => HasLoadedConfig && !IsSaving;
+
+    [RelayCommand(CanExecute = nameof(CanEditHome))]
     private async Task BrowseCustomVfoxHomeAsync(CancellationToken cancellationToken = default)
     {
         var picked = await _filePickerService.PickFolderAsync(cancellationToken).ConfigureAwait(false);
@@ -354,7 +389,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             cancellationToken).ConfigureAwait(false);
     }
 
-    [RelayCommand(CanExecute = nameof(CanEdit))]
+    [RelayCommand(CanExecute = nameof(CanEditHome))]
     private Task ClearCustomVfoxHomeAsync(CancellationToken cancellationToken = default)
         => SaveCustomVfoxHomeAsync(
             null,
@@ -381,17 +416,17 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         }).ConfigureAwait(false);
     }
 
-    [RelayCommand(CanExecute = nameof(CanEdit))]
+    [RelayCommand(CanExecute = nameof(CanEditConfig))]
     private Task SaveStorageSdkPathAsync(CancellationToken cancellationToken = default)
-        => SaveSingleConfigKeyAsync(
-            "storage.sdkPath",
-            StorageSdkPath,
+        => SaveMutationBatchAsync(
+            [ct => _vfoxConfigStore.SetValueAsync("storage.sdkPath", StorageSdkPath, ct)],
+            SettingsSection.Storage,
             "Sdks_Settings_StorageSaved",
             "Saved storage.sdkPath configuration.",
             cancellationToken);
 
-    [RelayCommand(CanExecute = nameof(CanEdit))]
-    private async Task SavePathSettingsAsync(CancellationToken cancellationToken = default)
+    [RelayCommand(CanExecute = nameof(CanEditConfig))]
+    private Task SavePathSettingsAsync(CancellationToken cancellationToken = default)
     {
         var modeToken = PathMode switch
         {
@@ -399,26 +434,20 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             VfoxPathMode.Aggressive => "aggressive",
             _ => "baseline",
         };
+        var preserveItems = ParseTokenList(PathPreserveText);
 
-        var pairs = new List<(string Key, string? Value)>
-        {
-            ("path.mode", modeToken),
-        };
-
-        var normalizedPreserve = NormalizeCommaSeparatedTokens(PathPreserveText);
-        if (!string.IsNullOrWhiteSpace(normalizedPreserve))
-        {
-            pairs.Add(("path.preserve", normalizedPreserve));
-        }
-
-        await SaveConfigKeyBatchAsync(
-            pairs,
+        return SaveMutationBatchAsync(
+            [
+                ct => _vfoxConfigStore.SetValueAsync("path.mode", modeToken, ct),
+                ct => _vfoxConfigStore.SetStringListAsync("path.preserve", preserveItems, ct),
+            ],
+            SettingsSection.Path,
             "Sdks_Settings_PathSaved",
             "Saved PATH strategy settings.",
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
     }
 
-    [RelayCommand(CanExecute = nameof(CanEdit))]
+    [RelayCommand(CanExecute = nameof(CanEditConfig))]
     private Task SaveLegacyVersionFileAsync(CancellationToken cancellationToken = default)
     {
         var enableToken = LegacyVersionFileEnable ? "true" : "false";
@@ -429,60 +458,62 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             _ => "latest_installed",
         };
 
-        return SaveConfigKeyBatchAsync(
+        return SaveMutationBatchAsync(
             [
-                ("legacyVersionFile.enable", enableToken),
-                ("legacyVersionFile.strategy", strategyToken),
+                ct => _vfoxConfigStore.SetValueAsync("legacyVersionFile.enable", enableToken, ct),
+                ct => _vfoxConfigStore.SetValueAsync("legacyVersionFile.strategy", strategyToken, ct),
             ],
+            SettingsSection.Legacy,
             "Sdks_Settings_LegacySaved",
             "Saved legacy version file settings.",
             cancellationToken);
     }
 
-    [RelayCommand(CanExecute = nameof(CanEdit))]
-    private async Task SaveRegistryAndDiagnosticsAsync(CancellationToken cancellationToken = default)
+    [RelayCommand(CanExecute = nameof(CanEditConfig))]
+    private Task SaveRegistryAndDiagnosticsAsync(CancellationToken cancellationToken = default)
     {
-        var pairs = new List<(string Key, string? Value)>();
+        var steps = new List<Func<CancellationToken, ValueTask<WinRackResult<VfoxConfigMutationResult>>>>();
         if (!string.IsNullOrWhiteSpace(RegistryAddress))
         {
-            pairs.Add(("registry.address", RegistryAddress.Trim()));
+            var mirror = RegistryAddress.Trim();
+            steps.Add(ct => _vfoxConfigStore.SetValueAsync("registry.address", mirror, ct));
         }
 
-        var normalizedIgnore = NormalizeCommaSeparatedTokens(DiagnosticsIgnoreText);
-        if (!string.IsNullOrWhiteSpace(normalizedIgnore))
-        {
-            pairs.Add(("diagnostics.ignore", normalizedIgnore));
-        }
+        var ignoreItems = ParseTokenList(DiagnosticsIgnoreText);
+        steps.Add(ct => _vfoxConfigStore.SetStringListAsync("diagnostics.ignore", ignoreItems, ct));
 
-        if (pairs.Count == 0)
+        return SaveMutationBatchAsync(
+            steps,
+            SettingsSection.RegistryAndDiagnostics,
+            "Sdks_Settings_RegistryAndDiagnosticsSaved",
+            "Saved registry mirror and diagnostics ignore rules.",
+            cancellationToken);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEditConfig))]
+    private Task ResetRegistryAddressAsync(CancellationToken cancellationToken = default)
+        => SaveMutationBatchAsync(
+            [ct => _vfoxConfigStore.ResetRegistryAddressAsync(ct)],
+            SettingsSection.RegistryAndDiagnostics,
+            "Sdks_Settings_RegistryReset",
+            "Reset registry mirror override to vfox default.",
+            cancellationToken);
+
+    [RelayCommand(CanExecute = nameof(CanEditConfig))]
+    private async Task SaveProxyAsync(CancellationToken cancellationToken = default)
+    {
+        if (!string.IsNullOrWhiteSpace(ProxyUrlInput))
         {
-            await _uiDispatcher.EnqueueAsync(() =>
-            {
-                if (!_disposed)
-                {
-                    ErrorBanner = _errorCodeLocalizer.Localization.GetStringOrFallback(
-                        "Sdks_Settings_RegistryOrIgnoreRequired",
-                        "Enter a registry mirror address or at least one diagnostic ignore code.");
-                }
-            }).ConfigureAwait(false);
+            await ExecuteProxySyncAsync(
+                ProxyEnable,
+                ProxyUrlInput.Trim(),
+                "Sdks_Settings_ProxySaved",
+                "Saved vfox proxy configuration without exposing credentials in CLI arguments.",
+                cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        await SaveConfigKeyBatchAsync(
-            pairs,
-            "Sdks_Settings_RegistryAndDiagnosticsSaved",
-            "Saved registry mirror and diagnostics ignore rules.",
-            cancellationToken).ConfigureAwait(false);
-    }
-
-    [RelayCommand(CanExecute = nameof(CanEdit))]
-    private async Task SaveProxyAsync(CancellationToken cancellationToken = default)
-    {
-        var effectiveUrl = string.IsNullOrWhiteSpace(ProxyUrlInput)
-            ? _loadedProxyUrl
-            : ProxyUrlInput.Trim();
-
-        if (ProxyEnable && string.IsNullOrWhiteSpace(effectiveUrl))
+        if (ProxyEnable && !_hasSavedProxyUrl)
         {
             await _uiDispatcher.EnqueueAsync(() =>
             {
@@ -496,15 +527,15 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        await ExecuteProxySyncAsync(
-            ProxyEnable,
-            effectiveUrl,
+        await SaveMutationBatchAsync(
+            [ct => _vfoxConfigStore.SetProxyEnabledAsync(ProxyEnable, ct)],
+            SettingsSection.Proxy,
             "Sdks_Settings_ProxySaved",
             "Saved vfox proxy configuration without exposing credentials in CLI arguments.",
             cancellationToken).ConfigureAwait(false);
     }
 
-    [RelayCommand(CanExecute = nameof(CanEdit))]
+    [RelayCommand(CanExecute = nameof(CanEditConfig))]
     private Task ClearProxyAsync(CancellationToken cancellationToken = default)
         => ExecuteProxySyncAsync(
             enable: false,
@@ -513,7 +544,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             "Cleared vfox proxy configuration.",
             cancellationToken);
 
-    [RelayCommand(CanExecute = nameof(CanEdit))]
+    [RelayCommand(CanExecute = nameof(CanEditConfig))]
     private async Task SyncProxyFromScoopAsync(CancellationToken cancellationToken = default)
     {
         if (_disposed)
@@ -589,6 +620,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                 ProxyUrlInput = string.Empty;
                 ApplyMutationResult(
                     mutation,
+                    [],
+                    SettingsSection.Proxy,
                     "Sdks_Settings_ProxySyncedFromScoop",
                     "Synced Scoop proxy into vfox config.yaml securely.");
             }).ConfigureAwait(false);
@@ -621,7 +654,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         ErrorBanner = null;
         StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Sdks_Settings_ShellSnippetCopied",
-            "Copied {0} activation command to clipboard.",
+            $"Copied {snippet.ShellDisplayName} activation command to clipboard.",
             snippet.ShellDisplayName);
     }
 
@@ -648,27 +681,9 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             using var writeScope = _taskDrawer.TrackWriteOperation(writeCts);
 
-            var loadResult = await _settingsStore.LoadAsync(writeCts.Token).ConfigureAwait(false);
-            if (!loadResult.TryGetSuccess(out var loaded))
-            {
-                loadResult.TryGetFailure(out var loadFailure);
-                await _uiDispatcher.EnqueueAsync(() =>
-                {
-                    if (!_disposed)
-                    {
-                        ErrorBanner = _errorCodeLocalizer.FormatFailure(loadFailure);
-                    }
-                }).ConfigureAwait(false);
-                return;
-            }
-
-            var updatedSettings = loaded.Settings with { CustomVfoxHome = customVfoxHome };
-            var saveResult = await _settingsStore.SaveAsync(
-                updatedSettings,
-                recordSnapshot: true,
-                sourceSummary: customVfoxHome is null
-                    ? "Clear custom vfox home path"
-                    : "Update custom vfox home path",
+            var saveResult = await _settingsStore.UpdateCustomVfoxHomeAsync(
+                customVfoxHome,
+                sourceSummary: null,
                 cancellationToken: writeCts.Token).ConfigureAwait(false);
 
             if (!saveResult.TryGetSuccess(out _))
@@ -711,16 +726,9 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         }
     }
 
-    private Task SaveSingleConfigKeyAsync(
-        string key,
-        string? value,
-        string successKey,
-        string successFallback,
-        CancellationToken cancellationToken)
-        => SaveConfigKeyBatchAsync([(key, value)], successKey, successFallback, cancellationToken);
-
-    private async Task SaveConfigKeyBatchAsync(
-        IReadOnlyList<(string Key, string? Value)> pairs,
+    private async Task SaveMutationBatchAsync(
+        IReadOnlyList<Func<CancellationToken, ValueTask<WinRackResult<VfoxConfigMutationResult>>>> steps,
+        SettingsSection section,
         string successKey,
         string successFallback,
         CancellationToken cancellationToken)
@@ -743,23 +751,39 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             using var writeScope = _taskDrawer.TrackWriteOperation(writeCts);
 
             VfoxConfigMutationResult? lastMutation = null;
-            foreach (var (key, value) in pairs)
+            var pendingSnapshotIds = new List<string>();
+
+            foreach (var step in steps)
             {
-                var setResult = await _vfoxConfigStore.SetValueAsync(key, value, writeCts.Token).ConfigureAwait(false);
-                if (!setResult.TryGetSuccess(out var mutation))
+                var stepResult = await step(writeCts.Token).ConfigureAwait(false);
+                if (!stepResult.TryGetSuccess(out var mutation))
                 {
-                    setResult.TryGetFailure(out var failure);
+                    stepResult.TryGetFailure(out var failure);
                     await _uiDispatcher.EnqueueAsync(() =>
                     {
-                        if (!_disposed)
+                        if (_disposed)
                         {
-                            ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+                            return;
                         }
+
+                        if (lastMutation?.Document is { } partialDoc)
+                        {
+                            ApplyDocument(partialDoc, section);
+                        }
+
+                        var failureMessage = _errorCodeLocalizer.FormatFailure(failure);
+                        ErrorBanner = pendingSnapshotIds.Count > 0
+                            ? $"{failureMessage} {FormatPendingSnapshotNotice(pendingSnapshotIds)}"
+                            : failureMessage;
                     }).ConfigureAwait(false);
                     return;
                 }
 
                 lastMutation = mutation;
+                if (!mutation.SnapshotFinalized && !string.IsNullOrWhiteSpace(mutation.PendingSnapshotId))
+                {
+                    pendingSnapshotIds.Add(mutation.PendingSnapshotId);
+                }
             }
 
             if (lastMutation is not null)
@@ -768,7 +792,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                 {
                     if (!_disposed)
                     {
-                        ApplyMutationResult(lastMutation, successKey, successFallback);
+                        ApplyMutationResult(lastMutation, pendingSnapshotIds, section, successKey, successFallback);
                     }
                 }).ConfigureAwait(false);
             }
@@ -831,7 +855,10 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                 }
 
                 ProxyUrlInput = string.Empty;
-                ApplyMutationResult(mutation, successKey, successFallback);
+                var pendingIds = !mutation.SnapshotFinalized && !string.IsNullOrWhiteSpace(mutation.PendingSnapshotId)
+                    ? [mutation.PendingSnapshotId]
+                    : (IReadOnlyList<string>)[];
+                ApplyMutationResult(mutation, pendingIds, SettingsSection.Proxy, successKey, successFallback);
             }).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -852,12 +879,14 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
 
     private void ApplyMutationResult(
         VfoxConfigMutationResult mutation,
+        IReadOnlyList<string> pendingSnapshotIds,
+        SettingsSection section,
         string successKey,
         string successFallback)
     {
         if (mutation.Document is { } doc)
         {
-            ApplyDocument(doc);
+            ApplyDocument(doc, section);
         }
 
         if (mutation.ReloadFailure is { } reloadFailure)
@@ -865,7 +894,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             var reloadMessage = _errorCodeLocalizer.FormatFailure(reloadFailure);
             StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Sdks_Settings_CommitReloadWarning",
-                "Configuration updated on disk, but reloading failed: {0}",
+                $"Configuration updated on disk, but reloading failed: {reloadMessage}",
                 reloadMessage);
         }
         else
@@ -873,40 +902,90 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(successKey, successFallback);
         }
 
-        if (!mutation.SnapshotFinalized && !string.IsNullOrWhiteSpace(mutation.PendingSnapshotId))
+        if (pendingSnapshotIds.Count > 0)
         {
-            ErrorBanner = _errorCodeLocalizer.Localization.FormatOrFallback(
-                "Sdks_Settings_CommitPendingSnapshot",
-                "Saved on disk; snapshot '{0}' could not be finalized.",
-                mutation.PendingSnapshotId);
+            ErrorBanner = FormatPendingSnapshotNotice(pendingSnapshotIds);
         }
     }
 
-    private void ApplyDocument(VfoxConfigDocument doc)
+    private string FormatPendingSnapshotNotice(IReadOnlyList<string> pendingSnapshotIds)
+    {
+        var joinedIds = string.Join(", ", pendingSnapshotIds);
+        return _errorCodeLocalizer.Localization.FormatOrFallback(
+            "Sdks_Settings_CommitPendingSnapshot",
+            $"Saved on disk; snapshot '{joinedIds}' could not be finalized.",
+            joinedIds);
+    }
+
+    private void ApplyDocument(VfoxConfigDocument doc, SettingsSection section)
     {
         ConfigFilePathDisplay = doc.ConfigFilePath ?? string.Empty;
         ConfigFileExists = doc.ConfigFileExists;
-        StorageSdkPath = doc.StorageSdkPath ?? string.Empty;
-        PathMode = doc.PathMode;
-        PathPreserveText = string.Join(", ", doc.PathPreserve);
-        LegacyVersionFileEnable = doc.LegacyVersionFileEnable;
-        LegacyVersionFileStrategy = doc.LegacyVersionFileStrategy;
-        RegistryAddress = doc.RegistryAddress ?? string.Empty;
-        DiagnosticsIgnoreText = string.Join(", ", doc.DiagnosticsIgnore);
-        ProxyEnable = doc.ProxyEnable;
 
-        // Keep raw URL only in private field so credential-bearing URLs never appear in ProxyUrlInput.
-        _loadedProxyUrl = doc.ProxyUrl;
-        ProxyUrlInput = string.Empty;
-        CurrentProxyDisplay = string.IsNullOrWhiteSpace(doc.RedactedProxyUrl)
-            ? _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Settings_ProxyNone", "Not configured")
-            : doc.RedactedProxyUrl;
+        if (section is SettingsSection.All or SettingsSection.Storage)
+        {
+            StorageSdkPath = doc.StorageSdkPath ?? string.Empty;
+        }
+
+        if (section is SettingsSection.All or SettingsSection.Path)
+        {
+            PathMode = doc.PathMode;
+            PathPreserveText = string.Join(", ", doc.PathPreserve);
+        }
+
+        if (section is SettingsSection.All or SettingsSection.Legacy)
+        {
+            LegacyVersionFileEnable = doc.LegacyVersionFileEnable;
+            LegacyVersionFileStrategy = doc.LegacyVersionFileStrategy;
+        }
+
+        if (section is SettingsSection.All or SettingsSection.RegistryAndDiagnostics)
+        {
+            RegistryAddress = doc.RegistryAddress ?? string.Empty;
+            DiagnosticsIgnoreText = string.Join(", ", doc.DiagnosticsIgnore);
+        }
+
+        if (section is SettingsSection.All or SettingsSection.Proxy)
+        {
+            ProxyEnable = doc.ProxyEnable;
+            _hasSavedProxyUrl = !string.IsNullOrWhiteSpace(doc.ProxyUrl);
+            ProxyUrlInput = string.Empty;
+            CurrentProxyDisplay = FormatSafeProxyDisplay(doc.ProxyUrl ?? doc.RedactedProxyUrl);
+        }
     }
 
-    private static string NormalizeCommaSeparatedTokens(string rawText)
-        => string.Join(
-            ",",
-            rawText.Split(TokenListSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    private string FormatSafeProxyDisplay(string? rawProxyUrl)
+    {
+        if (string.IsNullOrWhiteSpace(rawProxyUrl))
+        {
+            return _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Settings_ProxyNone", "Not configured");
+        }
+
+        var trimmed = rawProxyUrl.Trim();
+        var hasExplicitScheme = trimmed.Contains("://", StringComparison.Ordinal);
+        var candidate = hasExplicitScheme ? trimmed : $"{Uri.UriSchemeHttp}://{trimmed}";
+
+        if (!Uri.TryCreate(candidate, UriKind.Absolute, out var uri) || string.IsNullOrWhiteSpace(uri.Host))
+        {
+            return _errorCodeLocalizer.Localization.GetStringOrFallback(
+                "Sdks_Settings_ProxyConfiguredHidden",
+                "Configured (credentials hidden)");
+        }
+
+        var host = uri.HostNameType == UriHostNameType.IPv6
+            ? $"[{uri.IdnHost}]"
+            : uri.IdnHost;
+        var authorityPrefix = string.IsNullOrEmpty(uri.UserInfo) ? string.Empty : "***@";
+        var portSuffix = !uri.IsDefaultPort && uri.Port > 0 ? $":{uri.Port}" : string.Empty;
+        return hasExplicitScheme
+            ? $"{uri.Scheme}://{authorityPrefix}{host}{portSuffix}"
+            : $"{authorityPrefix}{host}{portSuffix}";
+    }
+
+    private static string[] ParseTokenList(string rawText)
+        => string.IsNullOrWhiteSpace(rawText)
+            ? []
+            : rawText.Split(TokenListSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     /// <inheritdoc />
     public void Dispose()
@@ -917,6 +996,6 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         }
 
         _disposed = true;
-        VfoxTaskExecutionHelper.DisposeCtsSlot(_syncLock, ref _loadCts);
+        VfoxTaskExecutionHelper.CancelSlot(_syncLock, ref _loadCts);
     }
 }

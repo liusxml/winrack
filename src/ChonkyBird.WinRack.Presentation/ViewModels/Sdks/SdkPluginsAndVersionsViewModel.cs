@@ -29,11 +29,18 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     private CancellationTokenSource? _catalogCts;
     private CancellationTokenSource? _searchCts;
     private CancellationTokenSource? _detectCts;
+    private CancellationTokenSource? _aliasesCts;
     private long _loadVersion;
     private long _catalogVersion;
     private long _searchVersion;
     private long _detectVersion;
+    private long _aliasesVersion;
     private bool _disposed;
+
+    /// <summary>
+    /// Occurs on the UI dispatcher when an operation modifies installed plugins, versions, aliases, or external links.
+    /// </summary>
+    public event EventHandler? InventoryChanged;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SdkPluginsAndVersionsViewModel"/> class.
@@ -256,11 +263,18 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             return;
         }
 
+        VfoxTaskExecutionHelper.CancelOperation(_syncLock, ref _searchCts, ref _searchVersion);
+        VfoxTaskExecutionHelper.CancelOperation(_syncLock, ref _detectCts, ref _detectVersion);
+        VfoxTaskExecutionHelper.CancelOperation(_syncLock, ref _aliasesCts, ref _aliasesVersion);
+
         VfoxTaskExecutionHelper.ReplaceCollection(SelectedInstalledVersions, value?.Versions ?? []);
         AvailableVersions.Clear();
         SelectedAvailableVersion = null;
         DetectedCandidates.Clear();
-        _ = RefreshSelectedSdkAliasesAsync(value?.SdkName);
+        SelectedSdkAliases.Clear();
+        ManualLinkVersionLabel = string.Empty;
+        ManualLinkDirectoryPath = string.Empty;
+        _ = RefreshSelectedSdkAliasesAsync(value?.SdkName, CancellationToken.None);
     }
 
     private bool CanLoad() => !IsLoading;
@@ -273,8 +287,12 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             return;
         }
 
-        var loadCts = VfoxTaskExecutionHelper.ReplaceCts(_syncLock, ref _loadCts, ref _disposed, cancellationToken);
-        var version = Interlocked.Increment(ref _loadVersion);
+        var (loadCts, version) = VfoxTaskExecutionHelper.BeginOperation(
+            _syncLock,
+            ref _loadCts,
+            ref _loadVersion,
+            ref _disposed,
+            cancellationToken);
 
         await _uiDispatcher.EnqueueAsync(() =>
         {
@@ -301,25 +319,13 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                 return;
             }
 
-            var previousName = SelectedInstalledSdk?.SdkName;
-            var targetSdkName = previousName is not null
-                ? sdks.FirstOrDefault(s => string.Equals(s.SdkName, previousName, StringComparison.OrdinalIgnoreCase))?.SdkName
-                : null;
-            targetSdkName ??= sdks.Count > 0 ? sdks[0].SdkName : null;
-            IReadOnlyList<VfoxAliasEntry> aliases = [];
-            if (!string.IsNullOrWhiteSpace(targetSdkName))
-            {
-                var aliasResult = await _vfoxService.ListAliasesAsync(targetSdkName, loadCts.Token).ConfigureAwait(false);
-                if (aliasResult.TryGetSuccess(out var loadedAliases))
-                {
-                    aliases = loadedAliases;
-                }
-            }
-
+            string? finalSelectedSdkName = null;
+            var selectionStale = false;
             await _uiDispatcher.EnqueueAsync(() =>
             {
                 if (_disposed || version != Volatile.Read(ref _loadVersion))
                 {
+                    selectionStale = true;
                     return;
                 }
 
@@ -334,9 +340,14 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                 VfoxTaskExecutionHelper.ReplaceCollection(
                     SelectedInstalledVersions,
                     SelectedInstalledSdk?.Versions ?? []);
-                VfoxTaskExecutionHelper.ReplaceCollection(SelectedSdkAliases, aliases);
                 RefreshPluginInstalledFlags();
+                finalSelectedSdkName = SelectedInstalledSdk?.SdkName;
             }).ConfigureAwait(false);
+
+            if (!selectionStale && !_disposed && !loadCts.Token.IsCancellationRequested)
+            {
+                await RefreshSelectedSdkAliasesAsync(finalSelectedSdkName, loadCts.Token).ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -344,6 +355,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         }
         finally
         {
+            VfoxTaskExecutionHelper.CompleteOperation(_syncLock, ref _loadCts, loadCts);
             await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
             {
                 if (!_disposed && version == Volatile.Read(ref _loadVersion))
@@ -364,8 +376,12 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             return;
         }
 
-        var catalogCts = VfoxTaskExecutionHelper.ReplaceCts(_syncLock, ref _catalogCts, ref _disposed, cancellationToken);
-        var version = Interlocked.Increment(ref _catalogVersion);
+        var (catalogCts, version) = VfoxTaskExecutionHelper.BeginOperation(
+            _syncLock,
+            ref _catalogCts,
+            ref _catalogVersion,
+            ref _disposed,
+            cancellationToken);
 
         await _uiDispatcher.EnqueueAsync(() =>
         {
@@ -403,6 +419,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         }
         finally
         {
+            VfoxTaskExecutionHelper.CompleteOperation(_syncLock, ref _catalogCts, catalogCts);
             await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
             {
                 if (!_disposed && version == Volatile.Read(ref _catalogVersion))
@@ -458,7 +475,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         await ClearBannersAsync().ConfigureAwait(false);
         var title = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Sdks_Task_UpdatePlugin",
-            "Update plugin {0}",
+            $"Update plugin {target.SdkName}",
             target.SdkName);
 
         var runOutcome = await VfoxTaskExecutionHelper.RunDrawerCommandAsync(
@@ -477,10 +494,10 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         }
 
         await LoadAsync(cancellationToken).ConfigureAwait(false);
-        await SetStatusAsync(
+        await SetMutationSuccessAsync(
             _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Sdks_Status_PluginUpdated",
-                "Updated plugin '{0}'.",
+                $"Updated plugin '{target.SdkName}'.",
                 target.SdkName)).ConfigureAwait(false);
     }
 
@@ -513,7 +530,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         }
 
         await LoadAsync(cancellationToken).ConfigureAwait(false);
-        await SetStatusAsync(
+        await SetMutationSuccessAsync(
             _errorCodeLocalizer.Localization.GetStringOrFallback(
                 "Sdks_Status_AllPluginsUpdated",
                 "Updated all installed plugins.")).ConfigureAwait(false);
@@ -532,7 +549,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Confirm_RemovePluginTitle", "Remove SDK plugin"),
             _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Sdks_Confirm_RemovePluginMessage",
-                "Remove plugin '{0}' and its installed versions via vfox remove --yes?",
+                $"Remove plugin '{target.SdkName}' and its installed versions via vfox remove --yes?",
                 target.SdkName),
             cancellationToken).ConfigureAwait(false);
         if (!confirmed || _disposed)
@@ -543,7 +560,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         await ClearBannersAsync().ConfigureAwait(false);
         var title = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Sdks_Task_RemovePlugin",
-            "Remove plugin {0}",
+            $"Remove plugin {target.SdkName}",
             target.SdkName);
 
         var runOutcome = await VfoxTaskExecutionHelper.RunDrawerCommandAsync(
@@ -562,10 +579,10 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         }
 
         await LoadAsync(cancellationToken).ConfigureAwait(false);
-        await SetStatusAsync(
+        await SetMutationSuccessAsync(
             _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Sdks_Status_PluginRemoved",
-                "Removed plugin '{0}'.",
+                $"Removed plugin '{target.SdkName}'.",
                 target.SdkName)).ConfigureAwait(false);
     }
 
@@ -579,8 +596,12 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             return;
         }
 
-        var searchCts = VfoxTaskExecutionHelper.ReplaceCts(_syncLock, ref _searchCts, ref _disposed, cancellationToken);
-        var version = Interlocked.Increment(ref _searchVersion);
+        var (searchCts, version) = VfoxTaskExecutionHelper.BeginOperation(
+            _syncLock,
+            ref _searchCts,
+            ref _searchVersion,
+            ref _disposed,
+            cancellationToken);
 
         await _uiDispatcher.EnqueueAsync(() =>
         {
@@ -596,7 +617,9 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             var result = await _vfoxService.SearchVersionsAsync(sdk.SdkName, searchCts.Token).ConfigureAwait(false);
             await _uiDispatcher.EnqueueAsync(() =>
             {
-                if (_disposed || version != Volatile.Read(ref _searchVersion))
+                if (_disposed ||
+                    version != Volatile.Read(ref _searchVersion) ||
+                    !string.Equals(SelectedInstalledSdk?.SdkName, sdk.SdkName, StringComparison.OrdinalIgnoreCase))
                 {
                     return;
                 }
@@ -618,6 +641,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         }
         finally
         {
+            VfoxTaskExecutionHelper.CompleteOperation(_syncLock, ref _searchCts, searchCts);
             await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
             {
                 if (!_disposed && version == Volatile.Read(ref _searchVersion))
@@ -660,7 +684,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
 
         var title = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Sdks_Task_InstallVersion",
-            "Install {0}@{1}",
+            $"Install {sdk.SdkName}@{targetVersion}",
             sdk.SdkName,
             targetVersion);
 
@@ -687,9 +711,10 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                 ManualVersionInput = string.Empty;
                 StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
                     "Sdks_Status_VersionInstalled",
-                    "Installed {0}@{1}.",
+                    $"Installed {sdk.SdkName}@{targetVersion}.",
                     sdk.SdkName,
                     targetVersion);
+                InventoryChanged?.Invoke(this, EventArgs.Empty);
             }
         }).ConfigureAwait(false);
     }
@@ -708,7 +733,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Confirm_UninstallVersionTitle", "Uninstall SDK version"),
             _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Sdks_Confirm_UninstallVersionMessage",
-                "Uninstall {0}@{1}?",
+                $"Uninstall {versionInfo.SdkName}@{versionInfo.Version}?",
                 versionInfo.SdkName,
                 versionInfo.Version),
             cancellationToken).ConfigureAwait(false);
@@ -720,7 +745,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         await ClearBannersAsync().ConfigureAwait(false);
         var title = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Sdks_Task_UninstallVersion",
-            "Uninstall {0}@{1}",
+            $"Uninstall {versionInfo.SdkName}@{versionInfo.Version}",
             versionInfo.SdkName,
             versionInfo.Version);
 
@@ -740,10 +765,10 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         }
 
         await LoadAsync(cancellationToken).ConfigureAwait(false);
-        await SetStatusAsync(
+        await SetMutationSuccessAsync(
             _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Sdks_Status_VersionUninstalled",
-                "Uninstalled {0}@{1}.",
+                $"Uninstalled {versionInfo.SdkName}@{versionInfo.Version}.",
                 versionInfo.SdkName,
                 versionInfo.Version)).ConfigureAwait(false);
     }
@@ -779,7 +804,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
 
         var title = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Sdks_Task_SetAlias",
-            "Set alias {0}@{1} -> {2}",
+            $"Set alias {sdk.SdkName}@{aliasName} -> {targetVersion}",
             sdk.SdkName,
             aliasName,
             targetVersion);
@@ -799,7 +824,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             return;
         }
 
-        await RefreshSelectedSdkAliasesAsync(sdk.SdkName).ConfigureAwait(false);
+        await RefreshSelectedSdkAliasesAsync(sdk.SdkName, cancellationToken).ConfigureAwait(false);
         await _uiDispatcher.EnqueueAsync(() =>
         {
             if (!_disposed)
@@ -808,10 +833,11 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                 NewAliasTargetVersion = string.Empty;
                 StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
                     "Sdks_Status_AliasSet",
-                    "Alias {0}@{1} -> {2} saved.",
+                    $"Alias {sdk.SdkName}@{aliasName} -> {targetVersion} saved.",
                     sdk.SdkName,
                     aliasName,
                     targetVersion);
+                InventoryChanged?.Invoke(this, EventArgs.Empty);
             }
         }).ConfigureAwait(false);
     }
@@ -828,7 +854,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Confirm_UnsetAliasTitle", "Remove SDK alias"),
             _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Sdks_Confirm_UnsetAliasMessage",
-                "Remove alias '{0}@{1}'?",
+                $"Remove alias '{aliasEntry.SdkName}@{aliasEntry.AliasName}'?",
                 aliasEntry.SdkName,
                 aliasEntry.AliasName),
             cancellationToken).ConfigureAwait(false);
@@ -840,7 +866,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         await ClearBannersAsync().ConfigureAwait(false);
         var title = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Sdks_Task_UnsetAlias",
-            "Unset alias {0}@{1}",
+            $"Unset alias {aliasEntry.SdkName}@{aliasEntry.AliasName}",
             aliasEntry.SdkName,
             aliasEntry.AliasName);
 
@@ -859,11 +885,11 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             return;
         }
 
-        await RefreshSelectedSdkAliasesAsync(SelectedInstalledSdk?.SdkName).ConfigureAwait(false);
-        await SetStatusAsync(
+        await RefreshSelectedSdkAliasesAsync(SelectedInstalledSdk?.SdkName, cancellationToken).ConfigureAwait(false);
+        await SetMutationSuccessAsync(
             _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Sdks_Status_AliasUnset",
-                "Removed alias {0}@{1}.",
+                $"Removed alias {aliasEntry.SdkName}@{aliasEntry.AliasName}.",
                 aliasEntry.SdkName,
                 aliasEntry.AliasName)).ConfigureAwait(false);
     }
@@ -878,8 +904,12 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             return;
         }
 
-        var detectCts = VfoxTaskExecutionHelper.ReplaceCts(_syncLock, ref _detectCts, ref _disposed, cancellationToken);
-        var version = Interlocked.Increment(ref _detectVersion);
+        var (detectCts, version) = VfoxTaskExecutionHelper.BeginOperation(
+            _syncLock,
+            ref _detectCts,
+            ref _detectVersion,
+            ref _disposed,
+            cancellationToken);
 
         await _uiDispatcher.EnqueueAsync(() =>
         {
@@ -895,7 +925,9 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             var result = await _vfoxService.DetectExternalSdksAsync(sdk.SdkName, detectCts.Token).ConfigureAwait(false);
             await _uiDispatcher.EnqueueAsync(() =>
             {
-                if (_disposed || version != Volatile.Read(ref _detectVersion))
+                if (_disposed ||
+                    version != Volatile.Read(ref _detectVersion) ||
+                    !string.Equals(SelectedInstalledSdk?.SdkName, sdk.SdkName, StringComparison.OrdinalIgnoreCase))
                 {
                     return;
                 }
@@ -916,6 +948,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         }
         finally
         {
+            VfoxTaskExecutionHelper.CompleteOperation(_syncLock, ref _detectCts, detectCts);
             await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
             {
                 if (!_disposed && version == Volatile.Read(ref _detectVersion))
@@ -941,6 +974,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     [RelayCommand]
     private async Task BrowseLinkDirectoryAsync(CancellationToken cancellationToken = default)
     {
+        var expectedSdkName = SelectedInstalledSdk?.SdkName;
         var picked = await _filePickerService.PickFolderAsync(cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(picked) || _disposed)
         {
@@ -949,7 +983,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
 
         await _uiDispatcher.EnqueueAsync(() =>
         {
-            if (!_disposed)
+            if (!_disposed &&
+                (expectedSdkName is null || string.Equals(SelectedInstalledSdk?.SdkName, expectedSdkName, StringComparison.OrdinalIgnoreCase)))
             {
                 ManualLinkDirectoryPath = picked;
                 ErrorBanner = null;
@@ -990,7 +1025,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
 
         var title = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Sdks_Task_LinkExternal",
-            "Link {0}@{1}",
+            $"Link {sdk.SdkName}@{versionLabel}",
             sdk.SdkName,
             versionLabel);
 
@@ -1018,10 +1053,11 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                 ManualLinkDirectoryPath = string.Empty;
                 StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
                     "Sdks_Status_ExternalLinked",
-                    "Linked {0}@{1} -> {2}.",
+                    $"Linked {sdk.SdkName}@{versionLabel} -> {directoryPath}.",
                     sdk.SdkName,
                     versionLabel,
                     directoryPath);
+                InventoryChanged?.Invoke(this, EventArgs.Empty);
             }
         }).ConfigureAwait(false);
     }
@@ -1039,7 +1075,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         await ClearBannersAsync().ConfigureAwait(false);
         var title = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Sdks_Task_AddPlugin",
-            "Add plugin {0}",
+            $"Add plugin {pluginName}",
             pluginName);
 
         var runOutcome = await VfoxTaskExecutionHelper.RunDrawerCommandAsync(
@@ -1058,50 +1094,70 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         }
 
         await LoadAsync(cancellationToken).ConfigureAwait(false);
-        await SetStatusAsync(
+        await SetMutationSuccessAsync(
             _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Sdks_Status_PluginAdded",
-                "Added plugin '{0}'.",
+                $"Added plugin '{pluginName}'.",
                 pluginName)).ConfigureAwait(false);
         return true;
     }
 
-    private async Task RefreshSelectedSdkAliasesAsync(string? sdkName)
+    private async Task RefreshSelectedSdkAliasesAsync(string? sdkName, CancellationToken cancellationToken)
     {
         if (_disposed)
         {
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(sdkName))
+        var (aliasCts, version) = VfoxTaskExecutionHelper.BeginOperation(
+            _syncLock,
+            ref _aliasesCts,
+            ref _aliasesVersion,
+            ref _disposed,
+            cancellationToken);
+
+        try
         {
+            if (string.IsNullOrWhiteSpace(sdkName))
+            {
+                await _uiDispatcher.EnqueueAsync(() =>
+                {
+                    if (!_disposed && version == Volatile.Read(ref _aliasesVersion))
+                    {
+                        SelectedSdkAliases.Clear();
+                    }
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            var aliasResult = await _vfoxService.ListAliasesAsync(sdkName, aliasCts.Token).ConfigureAwait(false);
             await _uiDispatcher.EnqueueAsync(() =>
             {
-                if (!_disposed)
+                if (_disposed ||
+                    version != Volatile.Read(ref _aliasesVersion) ||
+                    !string.Equals(SelectedInstalledSdk?.SdkName, sdkName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                if (aliasResult.TryGetSuccess(out var aliases))
+                {
+                    VfoxTaskExecutionHelper.ReplaceCollection(SelectedSdkAliases, aliases);
+                }
+                else
                 {
                     SelectedSdkAliases.Clear();
                 }
             }).ConfigureAwait(false);
-            return;
         }
-
-        var aliasResult = await _vfoxService.ListAliasesAsync(sdkName, CancellationToken.None).ConfigureAwait(false);
-        await _uiDispatcher.EnqueueAsync(() =>
+        catch (OperationCanceledException)
         {
-            if (_disposed || !string.Equals(SelectedInstalledSdk?.SdkName, sdkName, StringComparison.OrdinalIgnoreCase))
-            {
-                return;
-            }
-
-            if (aliasResult.TryGetSuccess(out var aliases))
-            {
-                VfoxTaskExecutionHelper.ReplaceCollection(SelectedSdkAliases, aliases);
-            }
-            else
-            {
-                SelectedSdkAliases.Clear();
-            }
-        }).ConfigureAwait(false);
+            // Ignore cancellation triggered by selection change or caller cancel.
+        }
+        finally
+        {
+            VfoxTaskExecutionHelper.CompleteOperation(_syncLock, ref _aliasesCts, aliasCts);
+        }
     }
 
     private void RefreshPluginInstalledFlags()
@@ -1140,12 +1196,13 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             }
         });
 
-    private Task SetStatusAsync(string message)
+    private Task SetMutationSuccessAsync(string message)
         => _uiDispatcher.EnqueueAsync(() =>
         {
             if (!_disposed)
             {
                 StatusMessage = message;
+                InventoryChanged?.Invoke(this, EventArgs.Empty);
             }
         });
 
@@ -1167,9 +1224,10 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         }
 
         _disposed = true;
-        VfoxTaskExecutionHelper.DisposeCtsSlot(_syncLock, ref _loadCts);
-        VfoxTaskExecutionHelper.DisposeCtsSlot(_syncLock, ref _catalogCts);
-        VfoxTaskExecutionHelper.DisposeCtsSlot(_syncLock, ref _searchCts);
-        VfoxTaskExecutionHelper.DisposeCtsSlot(_syncLock, ref _detectCts);
+        VfoxTaskExecutionHelper.CancelSlot(_syncLock, ref _loadCts);
+        VfoxTaskExecutionHelper.CancelSlot(_syncLock, ref _catalogCts);
+        VfoxTaskExecutionHelper.CancelSlot(_syncLock, ref _searchCts);
+        VfoxTaskExecutionHelper.CancelSlot(_syncLock, ref _detectCts);
+        VfoxTaskExecutionHelper.CancelSlot(_syncLock, ref _aliasesCts);
     }
 }

@@ -14,20 +14,23 @@ internal sealed record VfoxDrawerRunOutcome(
 
 internal static class VfoxTaskExecutionHelper
 {
-    public static CancellationTokenSource ReplaceCts(
+    public static (CancellationTokenSource Cts, long Generation) BeginOperation(
         Lock syncLock,
         ref CancellationTokenSource? slot,
+        ref long generation,
         ref bool disposed,
         CancellationToken externalToken)
     {
         var nextCts = CancellationTokenSource.CreateLinkedTokenSource(externalToken);
         CancellationTokenSource? previous;
+        long nextGeneration;
 
         lock (syncLock)
         {
             ObjectDisposedException.ThrowIf(disposed, nameof(VfoxTaskExecutionHelper));
             previous = slot;
             slot = nextCts;
+            nextGeneration = ++generation;
         }
 
         if (previous is not null)
@@ -38,16 +41,60 @@ internal static class VfoxTaskExecutionHelper
             }
             catch (ObjectDisposedException)
             {
-                // Ignore race with concurrent command completion disposing the prior CTS.
+                // Ignore race with finishing operation disposing its own CTS.
             }
-
-            previous.Dispose();
         }
 
-        return nextCts;
+        return (nextCts, nextGeneration);
     }
 
-    public static void DisposeCtsSlot(Lock syncLock, ref CancellationTokenSource? slot)
+    public static long CancelOperation(
+        Lock syncLock,
+        ref CancellationTokenSource? slot,
+        ref long generation)
+    {
+        CancellationTokenSource? active;
+        long nextGeneration;
+
+        lock (syncLock)
+        {
+            active = slot;
+            slot = null;
+            nextGeneration = ++generation;
+        }
+
+        if (active is not null)
+        {
+            try
+            {
+                active.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Ignore race with finishing operation disposing its own CTS.
+            }
+        }
+
+        return nextGeneration;
+    }
+
+    public static void CompleteOperation(
+        Lock syncLock,
+        ref CancellationTokenSource? slot,
+        CancellationTokenSource ownedCts)
+    {
+        lock (syncLock)
+        {
+            if (ReferenceEquals(slot, ownedCts))
+            {
+                slot = null;
+            }
+        }
+
+        ownedCts.Dispose();
+    }
+
+    public static void CancelSlot(Lock syncLock, ref CancellationTokenSource? slot)
     {
         CancellationTokenSource? active;
         lock (syncLock)
@@ -67,10 +114,8 @@ internal static class VfoxTaskExecutionHelper
         }
         catch (ObjectDisposedException)
         {
-            // Ignore race if already disposed by finishing operation.
+            // Ignore race if finishing operation already disposed its own CTS.
         }
-
-        active.Dispose();
     }
 
     public static async Task<VfoxDrawerRunOutcome> RunDrawerCommandAsync(

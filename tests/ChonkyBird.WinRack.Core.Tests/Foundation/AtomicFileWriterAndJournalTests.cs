@@ -1348,6 +1348,23 @@ public sealed class AtomicFileWriterAndJournalTests
         var recoverEntry = Assert.Single(recoverSnapshot.Entries);
         Assert.False(recoverEntry.ExistedBefore);
         Assert.Null(recoverEntry.PreviousContent);
+
+        // UpdateCustomVfoxHomeAsync updates only CustomVfoxHome while preserving placement, theme, and CustomScoopRoot.
+        var placementAfter = new WindowPlacementRecord(120, 140, 1280, 840, false);
+        Assert.True((await store.SaveWindowPlacementAsync(placementAfter, ct)).IsSuccess);
+        var customVfoxDir = Path.Combine(sandbox.RootDirectory, "custom-vfox");
+        Directory.CreateDirectory(customVfoxDir);
+
+        var setVfoxRes = await store.UpdateCustomVfoxHomeAsync($"  {customVfoxDir}  ", "Set custom vfox home", ct);
+        Assert.True(setVfoxRes.TryGetSuccess(out var withVfox));
+        Assert.Equal(customVfoxDir, withVfox.CustomVfoxHome);
+        Assert.Equal(WinRackTheme.Light, withVfox.Theme);
+        Assert.Equal(placementAfter, withVfox.WindowPlacement);
+
+        var clearVfoxRes = await store.UpdateCustomVfoxHomeAsync("   ", "Clear custom vfox home", ct);
+        Assert.True(clearVfoxRes.TryGetSuccess(out var clearedVfox));
+        Assert.Null(clearedVfox.CustomVfoxHome);
+        Assert.Equal(placementAfter, clearedVfox.WindowPlacement);
     }
 
     [Fact]
