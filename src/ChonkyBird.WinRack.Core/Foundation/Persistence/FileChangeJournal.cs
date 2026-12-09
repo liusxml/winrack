@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
+using ChonkyBird.WinRack.Core.Foundation.Interop;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using Microsoft.Win32;
 
@@ -360,7 +361,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
                 validationFailure.Parameters);
         }
 
-        var lockDomains = GetRollbackLockDomains(snapshot.Entries);
+        var lockDomains = GetRollbackLockDomains(snapshot.Trigger, snapshot.Entries);
         ICrossProcessLockLease? domainLease = null;
         if (_lockManager is not null && lockDomains.Count > 0)
         {
@@ -410,7 +411,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
             return validationResult;
         }
 
-        var lockDomains = GetRollbackLockDomains(snapshot.Entries);
+        var lockDomains = GetRollbackLockDomains(snapshot.Trigger, snapshot.Entries);
         ICrossProcessLockLease? rollbackLease = null;
         if (_lockManager is not null && lockDomains.Count > 0)
         {
@@ -476,7 +477,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
                 }
 
                 var entry = snapshot.Entries[i];
-                var applyResult = await ApplyRollbackEntryAsync(entry, cancellationToken).ConfigureAwait(false);
+                var applyResult = await ApplyRollbackEntryAsync(snapshot.Trigger, entry, cancellationToken).ConfigureAwait(false);
                 if (applyResult.IsFailure)
                 {
                     return applyResult;
@@ -564,7 +565,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
             }
 
             if (!TryParseRegistryPath(entry.RegistryKey, out var hive, out var subKey) ||
-                string.IsNullOrWhiteSpace(entry.ValueName))
+                IsInvalidRegistryValueName(entry.ValueName))
             {
                 return WinRackResult.Fail(
                     WinRackErrorCode.ValidationFailed,
@@ -573,7 +574,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
 
             if (hive == RegistryHive.LocalMachine)
             {
-                if (!IsAllowedHklmTarget(subKey, entry.ValueName))
+                if (!IsAllowedHklmTarget(subKey, entry.ValueName!))
                 {
                     return WinRackResult.Fail(
                         WinRackErrorCode.ValidationFailed,
@@ -720,9 +721,11 @@ public sealed partial class FileChangeJournal : IChangeJournal
         return WinRackResult.Ok<IReadOnlyList<RollbackConflict>>(conflicts);
     }
 
-    private List<LockDomain> GetRollbackLockDomains(IReadOnlyList<ChangeSnapshotEntry> entries)
+    private List<LockDomain> GetRollbackLockDomains(
+        ChangeTrigger trigger,
+        IReadOnlyList<ChangeSnapshotEntry> entries)
     {
-        var domains = new List<LockDomain>(2);
+        var domains = new List<LockDomain>(3);
         if (SnapshotTargetsSettings(entries))
         {
             domains.Add(LockDomain.Settings);
@@ -731,6 +734,11 @@ public sealed partial class FileChangeJournal : IChangeJournal
         if (SnapshotTargetsScoopConfig(entries))
         {
             domains.Add(LockDomain.Scoop);
+        }
+
+        if (trigger == ChangeTrigger.LauncherRegistry)
+        {
+            domains.Add(LockDomain.Launcher);
         }
 
         return domains;
@@ -832,12 +840,14 @@ public sealed partial class FileChangeJournal : IChangeJournal
         }
 
         if (!TryParseRegistryPath(entry.RegistryKey, out var hive, out var subKey) ||
-            string.IsNullOrWhiteSpace(entry.ValueName))
+            IsInvalidRegistryValueName(entry.ValueName))
         {
             return WinRackResult.Fail<string?>(
                 WinRackErrorCode.ValidationFailed,
                 "Invalid registry target in snapshot entry.");
         }
+
+        var valueName = entry.ValueName!;
 
         try
         {
@@ -848,13 +858,13 @@ public sealed partial class FileChangeJournal : IChangeJournal
                 return WinRackResult.Ok<string?>(null);
             }
 
-            var value = key.GetValue(entry.ValueName, defaultValue: null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            var value = key.GetValue(valueName, defaultValue: null, RegistryValueOptions.DoNotExpandEnvironmentNames);
             if (value is null)
             {
                 return WinRackResult.Ok<string?>(null);
             }
 
-            var kind = key.GetValueKind(entry.ValueName);
+            var kind = key.GetValueKind(valueName);
             var serialized = SerializeRegistryValue(kind, value);
             return WinRackResult.Ok<string?>(ComputeRegistryValueHash(kind, serialized));
         }
@@ -873,6 +883,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
     }
 
     private async ValueTask<WinRackResult> ApplyRollbackEntryAsync(
+        ChangeTrigger trigger,
         ChangeSnapshotEntry entry,
         CancellationToken cancellationToken)
     {
@@ -908,14 +919,14 @@ public sealed partial class FileChangeJournal : IChangeJournal
         }
 
         if (!TryParseRegistryPath(entry.RegistryKey, out var hive, out var subKey) ||
-            string.IsNullOrWhiteSpace(entry.ValueName))
+            IsInvalidRegistryValueName(entry.ValueName))
         {
             return WinRackResult.Fail(
                 WinRackErrorCode.ValidationFailed,
                 "Invalid registry target in snapshot entry.");
         }
 
-        var valueName = entry.ValueName;
+        var valueName = entry.ValueName!;
 
         if (hive == RegistryHive.LocalMachine)
         {
@@ -934,8 +945,29 @@ public sealed partial class FileChangeJournal : IChangeJournal
             using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
             if (!entry.ExistedBefore)
             {
-                using var existingKey = baseKey.OpenSubKey(subKey, writable: true);
-                existingKey?.DeleteValue(valueName, throwOnMissingValue: false);
+                var shouldPruneEmptyKey = false;
+                using (var existingKey = baseKey.OpenSubKey(subKey, writable: true))
+                {
+                    if (existingKey is not null)
+                    {
+                        existingKey.DeleteValue(valueName, throwOnMissingValue: false);
+                        shouldPruneEmptyKey = trigger == ChangeTrigger.LauncherRegistry &&
+                            existingKey.ValueCount == 0 &&
+                            existingKey.SubKeyCount == 0 &&
+                            IsPrunableLauncherContextMenuSubKey(subKey);
+                    }
+                }
+
+                if (shouldPruneEmptyKey)
+                {
+                    baseKey.DeleteSubKey(subKey, throwOnMissingSubKey: false);
+                }
+
+                if (string.Equals(subKey, "Environment", StringComparison.OrdinalIgnoreCase))
+                {
+                    Win32EnvironmentInterop.BroadcastEnvironmentChange();
+                }
+
                 return WinRackResult.Ok();
             }
 
@@ -947,8 +979,16 @@ public sealed partial class FileChangeJournal : IChangeJournal
                     $"Invalid registry rollback payload for '{subKey}\\{valueName}'.");
             }
 
-            using var writableKey = baseKey.CreateSubKey(subKey, writable: true);
-            writableKey.SetValue(valueName, deserializedValue!, kind);
+            using (var writableKey = baseKey.CreateSubKey(subKey, writable: true))
+            {
+                writableKey.SetValue(valueName, deserializedValue!, kind);
+            }
+
+            if (string.Equals(subKey, "Environment", StringComparison.OrdinalIgnoreCase))
+            {
+                Win32EnvironmentInterop.BroadcastEnvironmentChange();
+            }
+
             return WinRackResult.Ok();
         }
         catch (SecurityException ex)
@@ -1152,9 +1192,25 @@ public sealed partial class FileChangeJournal : IChangeJournal
     }
 
     private static string FormatDisplayTarget(ChangeSnapshotEntry entry)
-        => entry.TargetKind is SnapshotTargetKind.JsonFile or SnapshotTargetKind.YamlFile
-            ? entry.TargetPath ?? string.Empty
-            : $"{entry.RegistryKey}\\{entry.ValueName}";
+    {
+        if (entry.TargetKind is SnapshotTargetKind.JsonFile or SnapshotTargetKind.YamlFile)
+        {
+            return entry.TargetPath ?? string.Empty;
+        }
+
+        var displayValueName = string.IsNullOrEmpty(entry.ValueName) ? "(Default)" : entry.ValueName;
+        return $"{entry.RegistryKey}\\{displayValueName}";
+    }
+
+    private static bool IsInvalidRegistryValueName(string? valueName)
+        => valueName is null || (valueName.Length > 0 && string.IsNullOrWhiteSpace(valueName));
+
+    private static bool IsPrunableLauncherContextMenuSubKey(string subKey)
+    {
+        var normalized = subKey.Replace('/', '\\').Trim('\\');
+        return normalized.EndsWith(@"\AddToWinRack", StringComparison.OrdinalIgnoreCase) ||
+               normalized.EndsWith(@"\AddToWinRack\command", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool TryParseRegistryPath(string? registryKey, out RegistryHive hive, out string subKey)
     {

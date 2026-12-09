@@ -7,13 +7,16 @@ namespace ChonkyBird.WinRack.Core.Foundation.Interop;
 
 /// <summary>
 /// Rebuilds expanded user and system environment variables directly from the Windows Registry via
-/// <c>CreateEnvironmentBlock</c> and safely destroys the unmanaged block.
+/// <c>CreateEnvironmentBlock</c>, safely destroys the unmanaged block, and broadcasts environment updates.
 /// </summary>
 public static partial class Win32EnvironmentInterop
 {
     private const uint TokenDuplicate = 0x0002u;
     private const uint TokenQuery = 0x0008u;
     private const int MaxEnvironmentBlockChars = 1_048_576;
+    private const uint WmSettingChange = 0x001Au;
+    private const uint SmtoAbortIfHung = 0x0002u;
+    private static readonly nint HwndBroadcast = 0xFFFF;
 
     /// <summary>
     /// Creates and parses a fresh expanded environment dictionary (<c>HKLM + HKCU + Volatile</c>)
@@ -72,6 +75,34 @@ public static partial class Win32EnvironmentInterop
 
         return result;
     }
+
+    /// <summary>
+    /// Broadcasts <c>WM_SETTINGCHANGE</c> (<c>"Environment"</c>) to all top-level windows so new shells and processes
+    /// observe updated user environment variables without terminating or restarting running apps.
+    /// </summary>
+    /// <param name="timeoutMs">Per-window timeout in milliseconds before hung windows are skipped.</param>
+    /// <returns><see langword="true"/> if the broadcast succeeded; otherwise, <see langword="false"/>.</returns>
+    public static bool BroadcastEnvironmentChange(uint timeoutMs = 5000)
+        => SendMessageTimeoutW(
+            HwndBroadcast,
+            WmSettingChange,
+            0,
+            "Environment",
+            SmtoAbortIfHung,
+            timeoutMs,
+            out _) != 0;
+
+    [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "Source-generated LibraryImport marshalling.")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [LibraryImport("user32.dll", EntryPoint = "SendMessageTimeoutW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint SendMessageTimeoutW(
+        nint hWnd,
+        uint msg,
+        nuint wParam,
+        string lParam,
+        uint fuFlags,
+        uint uTimeout,
+        out nuint lpdwResult);
 
     [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs", Justification = "Source-generated LibraryImport marshalling.")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
