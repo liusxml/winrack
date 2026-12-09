@@ -816,4 +816,532 @@
   <data name="TaskDrawerCancelButton.Content" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="SdksAdoptReceiptsButton.Content" xml:space="preserve">
+    <value>Adopt Receipts</value>
+  </data>
+  <data name="SdksAliasNameBox.PlaceholderText" xml:space="preserve">
+    <value>Alias (e.g. lts)</value>
+  </data>
+  <data name="SdksAliasVersionBox.PlaceholderText" xml:space="preserve">
+    <value>Target version</value>
+  </data>
+  <data name="SdksAliasesHeading.Text" xml:space="preserve">
+    <value>Aliases</value>
+  </data>
+  <data name="SdksAvailablePluginsHeading.Text" xml:space="preserve">
+    <value>Available Plugins</value>
+  </data>
+  <data name="SdksClearGlobalButton.Content" xml:space="preserve">
+    <value>Clear Global</value>
+  </data>
+  <data name="SdksCustomPluginHeading.Text" xml:space="preserve">
+    <value>Add Custom Plugin</value>
+  </data>
+  <data name="SdksCustomPluginNameBox.PlaceholderText" xml:space="preserve">
+    <value>Plugin name</value>
+  </data>
+  <data name="SdksCustomPluginUrlBox.PlaceholderText" xml:space="preserve">
+    <value>Optional source URL (https://)</value>
+  </data>
+  <data name="SdksDetectExternalButton.Content" xml:space="preserve">
+    <value>Detect Local SDKs</value>
+  </data>
+  <data name="SdksDoctorEmptyHint.Text" xml:space="preserve">
+    <value>Click Run Doctor to inspect PATH ordering, receipt drift, and shadowed executables.</value>
+  </data>
+  <data name="SdksDoctorHeading.Text" xml:space="preserve">
+    <value>vfox Doctor</value>
+  </data>
+  <data name="SdksDoctorReinstallButton.Content" xml:space="preserve">
+    <value>Reinstall</value>
+  </data>
+  <data name="SdksDualHomeInfoBar.Title" xml:space="preserve">
+    <value>Multiple vfox home directories detected</value>
+  </data>
+  <data name="SdksDualHomeInfoBar.Message" xml:space="preserve">
+    <value>Both .vfox and legacy .version-fox exist. WinRack prefers .vfox without relocating existing files.</value>
+  </data>
+  <data name="SdksExportBrowseButton.Content" xml:space="preserve">
+    <value>Browse</value>
+  </data>
+  <data name="SdksExportDialog.Title" xml:space="preserve">
+    <value>Export .vfox.toml</value>
+  </data>
+  <data name="SdksExportDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="SdksExportDialog.CloseButtonText" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="SdksExportExistingInfoBar.Title" xml:space="preserve">
+    <value>Existing .vfox.toml detected</value>
+  </data>
+  <data name="SdksExportExistingInfoBar.Message" xml:space="preserve">
+    <value>Incremental merge updates [tools] while preserving comments and other sections such as [env].</value>
+  </data>
+  <data name="SdksExportNoSdksText.Text" xml:space="preserve">
+    <value>No installed SDK versions are available to export.</value>
+  </data>
+  <data name="SdksExportProjectDirBox.PlaceholderText" xml:space="preserve">
+    <value>Select local project directory...</value>
+  </data>
+  <data name="SdksExportProjectDirLabel.Text" xml:space="preserve">
+    <value>Project directory</value>
+  </data>
+  <data name="SdksExportSdksHeading.Text" xml:space="preserve">
+    <value>Select SDK versions or aliases (aliases resolve to exact SemVer)</value>
+  </data>
+  <data name="SdksExportTomlButton.Content" xml:space="preserve">
+    <value>Export .vfox.toml</value>
+  </data>
+  <data name="SdksExportWriteModeLabel.Text" xml:space="preserve">
+    <value>Write mode</value>
+  </data>
+  <data name="SdksExternalLinkHeading.Text" xml:space="preserve">
+    <value>External SDK Linking</value>
+  </data>
+  <data name="SdksFetchPluginsButton.Content" xml:space="preserve">
+    <value>Fetch Available Plugins</value>
+  </data>
+  <data name="SdksGlobalActiveTag.Text" xml:space="preserve">
+    <value>Global</value>
+  </data>
+  <data name="SdksInstallVersionButton.Content" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="SdksInstalledPluginsHeading.Text" xml:space="preserve">
+    <value>Installed Plugins</value>
+  </data>
+  <data name="SdksLinkDirectoryBox.PlaceholderText" xml:space="preserve">
+    <value>External SDK directory...</value>
+  </data>
+  <data name="SdksLinkExternalButton.Content" xml:space="preserve">
+    <value>Link SDK</value>
+  </data>
+  <data name="SdksLinkVersionLabelBox.PlaceholderText" xml:space="preserve">
+    <value>Version label</value>
+  </data>
+  <data name="SdksLinkedExternalTag.Text" xml:space="preserve">
+    <value>Linked</value>
+  </data>
+  <data name="SdksManualVersionBox.PlaceholderText" xml:space="preserve">
+    <value>Or type version (e.g. 20.11.0)</value>
+  </data>
+  <data name="SdksOverviewEmptyText.Text" xml:space="preserve">
+    <value>No matching installed vfox SDKs found.</value>
+  </data>
+  <data name="SdksOverviewSearchBox.PlaceholderText" xml:space="preserve">
+    <value>Filter installed SDKs or versions (Ctrl+F)...</value>
+  </data>
+  <data name="SdksPageTitle.Text" xml:space="preserve">
+    <value>SDKs</value>
+  </data>
+  <data name="SdksPluginAddButton.Content" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="SdksPluginRemoveButton.Content" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="SdksPluginUpdateButton.Content" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="SdksPluginsSearchBox.PlaceholderText" xml:space="preserve">
+    <value>Filter available plugins (Ctrl+F)...</value>
+  </data>
+  <data name="SdksRefreshButton.Content" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="SdksRunDoctorButton.Content" xml:space="preserve">
+    <value>Run Doctor</value>
+  </data>
+  <data name="SdksScoopManagedBadge.Text" xml:space="preserve">
+    <value>Scoop Managed</value>
+  </data>
+  <data name="SdksSearchVersionsButton.Content" xml:space="preserve">
+    <value>Search Versions</value>
+  </data>
+  <data name="SdksSetAliasButton.Content" xml:space="preserve">
+    <value>Set Alias</value>
+  </data>
+  <data name="SdksSettingsCopySnippetButton.Content" xml:space="preserve">
+    <value>Copy Snippet</value>
+  </data>
+  <data name="SdksSettingsCustomHomeHeading.Text" xml:space="preserve">
+    <value>Custom vfox Home (settings.json)</value>
+  </data>
+  <data name="SdksSettingsDiagnosticsIgnoreBox.Header" xml:space="preserve">
+    <value>Diagnostics ignore rules</value>
+  </data>
+  <data name="SdksSettingsDiagnosticsIgnoreBox.PlaceholderText" xml:space="preserve">
+    <value>e.g. path.shadowed:python</value>
+  </data>
+  <data name="SdksSettingsLegacyEnableToggle.Header" xml:space="preserve">
+    <value>Read legacy version files (.nvmrc, .node-version)</value>
+  </data>
+  <data name="SdksSettingsLegacyEnableToggle.OffContent" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="SdksSettingsLegacyEnableToggle.OnContent" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="SdksSettingsLegacyHeading.Text" xml:space="preserve">
+    <value>Legacy Version Files</value>
+  </data>
+  <data name="SdksSettingsPathHeading.Text" xml:space="preserve">
+    <value>PATH Ordering &amp; Preservation</value>
+  </data>
+  <data name="SdksSettingsPathPreserveBox.PlaceholderText" xml:space="preserve">
+    <value>Comma-separated preserved paths</value>
+  </data>
+  <data name="SdksSettingsProxyEnableToggle.Header" xml:space="preserve">
+    <value>Enable proxy in vfox config.yaml</value>
+  </data>
+  <data name="SdksSettingsProxyEnableToggle.OffContent" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="SdksSettingsProxyEnableToggle.OnContent" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="SdksSettingsProxyHeading.Text" xml:space="preserve">
+    <value>Proxy Settings (Credential-Safe)</value>
+  </data>
+  <data name="SdksSettingsProxyUrlBox.Header" xml:space="preserve">
+    <value>New or replacement proxy URL</value>
+  </data>
+  <data name="SdksSettingsProxyUrlBox.PlaceholderText" xml:space="preserve">
+    <value>http://user:pass@127.0.0.1:7890</value>
+  </data>
+  <data name="SdksSettingsRegistryBox.Header" xml:space="preserve">
+    <value>Plugin registry mirror URL</value>
+  </data>
+  <data name="SdksSettingsRegistryBox.PlaceholderText" xml:space="preserve">
+    <value>https://vfox-plugins.example.com</value>
+  </data>
+  <data name="SdksSettingsRegistryHeading.Text" xml:space="preserve">
+    <value>Registry &amp; Diagnostics Ignore</value>
+  </data>
+  <data name="SdksSettingsSaveButton.Content" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="SdksSettingsShellHooksHeading.Text" xml:space="preserve">
+    <value>Shell Profile Activation Snippets (Read-Only)</value>
+  </data>
+  <data name="SdksSettingsShellHooksSubtext.Text" xml:space="preserve">
+    <value>WinRack never modifies PowerShell $PROFILE, ~/.bashrc, or CMD AutoRun automatically. Copy and paste if desired.</value>
+  </data>
+  <data name="SdksSettingsStorageHeading.Text" xml:space="preserve">
+    <value>SDK Storage Root (storage.sdkPath)</value>
+  </data>
+  <data name="SdksSettingsStoragePathBox.PlaceholderText" xml:space="preserve">
+    <value>Local directory path for installed SDKs...</value>
+  </data>
+  <data name="SdksSettingsSyncScoopProxyButton.Content" xml:space="preserve">
+    <value>Sync from Scoop</value>
+  </data>
+  <data name="SdksTabOverview.Text" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="SdksTabPlugins.Text" xml:space="preserve">
+    <value>Plugins &amp; Versions</value>
+  </data>
+  <data name="SdksTabSettings.Text" xml:space="preserve">
+    <value>Settings &amp; Shell Hooks</value>
+  </data>
+  <data name="SdksUninstallVersionButton.Content" xml:space="preserve">
+    <value>Uninstall</value>
+  </data>
+  <data name="SdksUnsetAliasButton.Content" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="SdksUpdateAllPluginsButton.Content" xml:space="preserve">
+    <value>Update All Plugins</value>
+  </data>
+  <data name="SdksUseCandidateButton.Content" xml:space="preserve">
+    <value>Use</value>
+  </data>
+  <data name="SdksUseGlobalButton.Content" xml:space="preserve">
+    <value>Use Global</value>
+  </data>
+  <data name="SdksVersionsHeading.Text" xml:space="preserve">
+    <value>Installed &amp; Remote Versions</value>
+  </data>
+  <data name="SdksVfoxMissingInfoBar.Title" xml:space="preserve">
+    <value>vfox CLI not found</value>
+  </data>
+  <data name="SdksVfoxMissingInfoBar.Message" xml:space="preserve">
+    <value>Install vfox &gt;= 1.1.0 via Scoop (main/vfox) or place vfox.exe on PATH or in customVfoxHome.</value>
+  </data>
+  <data name="SdksVfoxTooOldInfoBar.Title" xml:space="preserve">
+    <value>vfox CLI version is too old</value>
+  </data>
+  <data name="SdksVfoxTooOldInfoBar.Message" xml:space="preserve">
+    <value>WinRack requires vfox &gt;= 1.1.0 for path.mode baseline and doctor diagnostics. Upgrade vfox and refresh.</value>
+  </data>
+  <data name="Sdks_Confirm_AdoptMessage" xml:space="preserve">
+    <value>Record baseline tracking receipts for pre-existing SDK installs via vfox doctor --adopt?</value>
+  </data>
+  <data name="Sdks_Confirm_AdoptTitle" xml:space="preserve">
+    <value>Adopt SDK receipts</value>
+  </data>
+  <data name="Sdks_Confirm_ReinstallMessage" xml:space="preserve">
+    <value>Reinstall {0}@{1} (--reinstall) to restore receipt consistency?</value>
+  </data>
+  <data name="Sdks_Confirm_ReinstallTitle" xml:space="preserve">
+    <value>Reinstall drifted SDK</value>
+  </data>
+  <data name="Sdks_Confirm_RemovePluginMessage" xml:space="preserve">
+    <value>Remove plugin '{0}' and its installed versions via vfox remove --yes?</value>
+  </data>
+  <data name="Sdks_Confirm_RemovePluginTitle" xml:space="preserve">
+    <value>Remove SDK plugin</value>
+  </data>
+  <data name="Sdks_Confirm_UninstallVersionMessage" xml:space="preserve">
+    <value>Uninstall {0}@{1}?</value>
+  </data>
+  <data name="Sdks_Confirm_UninstallVersionTitle" xml:space="preserve">
+    <value>Uninstall SDK version</value>
+  </data>
+  <data name="Sdks_Confirm_UnsetAliasMessage" xml:space="preserve">
+    <value>Remove alias '{0}@{1}'?</value>
+  </data>
+  <data name="Sdks_Confirm_UnsetAliasTitle" xml:space="preserve">
+    <value>Remove SDK alias</value>
+  </data>
+  <data name="Sdks_Confirm_UnuseMessage" xml:space="preserve">
+    <value>Clear the active global version for '{0}' via vfox unuse -g?</value>
+  </data>
+  <data name="Sdks_Confirm_UnuseTitle" xml:space="preserve">
+    <value>Clear global SDK version</value>
+  </data>
+  <data name="Sdks_Env_Missing" xml:space="preserve">
+    <value>vfox executable not found.</value>
+  </data>
+  <data name="Sdks_Env_Ready" xml:space="preserve">
+    <value>vfox v{0} ({1})</value>
+  </data>
+  <data name="Sdks_Env_TooOld" xml:space="preserve">
+    <value>Detected vfox v{0}; vfox &gt;= 1.1.0 is required.</value>
+  </data>
+  <data name="Sdks_Error_AliasFieldsRequired" xml:space="preserve">
+    <value>Specify both alias name and target version.</value>
+  </data>
+  <data name="Sdks_Error_InvalidDriftTarget" xml:space="preserve">
+    <value>Unable to identify SDK name and version for reinstall.</value>
+  </data>
+  <data name="Sdks_Error_LinkFieldsRequired" xml:space="preserve">
+    <value>Specify both a version label and local directory to link.</value>
+  </data>
+  <data name="Sdks_Error_PluginNameRequired" xml:space="preserve">
+    <value>Enter a plugin identifier to add.</value>
+  </data>
+  <data name="Sdks_Error_SelectSdkFirst" xml:space="preserve">
+    <value>Select an installed SDK plugin first.</value>
+  </data>
+  <data name="Sdks_Error_VersionRequired" xml:space="preserve">
+    <value>Specify a version to install.</value>
+  </data>
+  <data name="Sdks_Export_Error_DirectoryRequired" xml:space="preserve">
+    <value>Choose a target project directory.</value>
+  </data>
+  <data name="Sdks_Export_Error_SelectSdk" xml:space="preserve">
+    <value>Select at least one SDK version to export.</value>
+  </data>
+  <data name="Sdks_Export_Mode_FullOverwrite" xml:space="preserve">
+    <value>Full overwrite</value>
+  </data>
+  <data name="Sdks_Export_Mode_IncrementalMerge" xml:space="preserve">
+    <value>Incremental merge (preserve comments and other sections)</value>
+  </data>
+  <data name="Sdks_Export_PreviewAliasResolved" xml:space="preserve">
+    <value>Alias '{0}' -&gt; {1}</value>
+  </data>
+  <data name="Sdks_Export_PreviewExact" xml:space="preserve">
+    <value>Exact SemVer: {0}</value>
+  </data>
+  <data name="Sdks_Export_WriteMode_Label" xml:space="preserve">
+    <value>Write mode</value>
+  </data>
+  <data name="Sdks_Home_Unset" xml:space="preserve">
+    <value>Not configured</value>
+  </data>
+  <data name="Sdks_Plugins_AvailableVersionLabel" xml:space="preserve">
+    <value>Available version</value>
+  </data>
+  <data name="Sdks_Settings_CommitPendingSnapshot" xml:space="preserve">
+    <value>Saved on disk; snapshot '{0}' could not be finalized.</value>
+  </data>
+  <data name="Sdks_Settings_CommitReloadWarning" xml:space="preserve">
+    <value>Configuration updated on disk, but reloading failed: {0}</value>
+  </data>
+  <data name="Sdks_Settings_CustomHomeCleared" xml:space="preserve">
+    <value>Cleared custom vfox home override.</value>
+  </data>
+  <data name="Sdks_Settings_CustomHomeInvalid" xml:space="preserve">
+    <value>Custom vfox home must be a valid local drive-rooted directory.</value>
+  </data>
+  <data name="Sdks_Settings_CustomHomeSaved" xml:space="preserve">
+    <value>Saved custom vfox home location.</value>
+  </data>
+  <data name="Sdks_Settings_LegacySaved" xml:space="preserve">
+    <value>Saved legacy version file settings.</value>
+  </data>
+  <data name="Sdks_Settings_LegacyStrategyLabel" xml:space="preserve">
+    <value>Legacy strategy</value>
+  </data>
+  <data name="Sdks_Settings_Legacy_LatestAvailable" xml:space="preserve">
+    <value>Latest available</value>
+  </data>
+  <data name="Sdks_Settings_Legacy_LatestInstalled" xml:space="preserve">
+    <value>Latest installed</value>
+  </data>
+  <data name="Sdks_Settings_Legacy_Specified" xml:space="preserve">
+    <value>Exact specified</value>
+  </data>
+  <data name="Sdks_Settings_PathModeLabel" xml:space="preserve">
+    <value>PATH mode</value>
+  </data>
+  <data name="Sdks_Settings_PathMode_Aggressive" xml:space="preserve">
+    <value>Aggressive</value>
+  </data>
+  <data name="Sdks_Settings_PathMode_Baseline" xml:space="preserve">
+    <value>Baseline (recommended)</value>
+  </data>
+  <data name="Sdks_Settings_PathMode_Legacy" xml:space="preserve">
+    <value>Legacy</value>
+  </data>
+  <data name="Sdks_Settings_PathSaved" xml:space="preserve">
+    <value>Saved PATH strategy settings.</value>
+  </data>
+  <data name="Sdks_Settings_ProxyCleared" xml:space="preserve">
+    <value>Cleared vfox proxy configuration.</value>
+  </data>
+  <data name="Sdks_Settings_ProxyNone" xml:space="preserve">
+    <value>Not configured</value>
+  </data>
+  <data name="Sdks_Settings_ProxySaved" xml:space="preserve">
+    <value>Saved vfox proxy configuration without exposing credentials in CLI arguments.</value>
+  </data>
+  <data name="Sdks_Settings_ProxySyncedFromScoop" xml:space="preserve">
+    <value>Synced Scoop proxy into vfox config.yaml securely.</value>
+  </data>
+  <data name="Sdks_Settings_ProxyUrlRequired" xml:space="preserve">
+    <value>Enter a proxy URL before enabling vfox proxy.</value>
+  </data>
+  <data name="Sdks_Settings_RegistryAndDiagnosticsSaved" xml:space="preserve">
+    <value>Saved registry mirror and diagnostics ignore rules.</value>
+  </data>
+  <data name="Sdks_Settings_RegistryOrIgnoreRequired" xml:space="preserve">
+    <value>Enter a registry mirror address or at least one diagnostic ignore code.</value>
+  </data>
+  <data name="Sdks_Settings_ScoopProxyNotConfigured" xml:space="preserve">
+    <value>No explicit proxy is configured in Scoop config.json.</value>
+  </data>
+  <data name="Sdks_Settings_ShellSnippetCopied" xml:space="preserve">
+    <value>Copied {0} activation command to clipboard.</value>
+  </data>
+  <data name="Sdks_Settings_StorageSaved" xml:space="preserve">
+    <value>Saved storage.sdkPath configuration.</value>
+  </data>
+  <data name="Sdks_Status_AliasSet" xml:space="preserve">
+    <value>Alias {0}@{1} -&gt; {2} saved.</value>
+  </data>
+  <data name="Sdks_Status_AliasUnset" xml:space="preserve">
+    <value>Removed alias {0}@{1}.</value>
+  </data>
+  <data name="Sdks_Status_AllPluginsUpdated" xml:space="preserve">
+    <value>Updated all installed plugins.</value>
+  </data>
+  <data name="Sdks_Status_DriftReinstalled" xml:space="preserve">
+    <value>Reinstalled {0}@{1}.</value>
+  </data>
+  <data name="Sdks_Status_ExternalLinked" xml:space="preserve">
+    <value>Linked {0}@{1} -&gt; {2}.</value>
+  </data>
+  <data name="Sdks_Status_GlobalActivated" xml:space="preserve">
+    <value>Global {0}@{1} activated and WM_SETTINGCHANGE broadcast sent. Open new terminals for updates.</value>
+  </data>
+  <data name="Sdks_Status_GlobalCleared" xml:space="preserve">
+    <value>Cleared global activation for {0}.</value>
+  </data>
+  <data name="Sdks_Status_GlobalRestartNotice" xml:space="preserve">
+    <value>Global {0}@{1} activated. Restart existing shells (including CMD) to pick up changes.</value>
+  </data>
+  <data name="Sdks_Status_PluginAdded" xml:space="preserve">
+    <value>Added plugin '{0}'.</value>
+  </data>
+  <data name="Sdks_Status_PluginRemoved" xml:space="preserve">
+    <value>Removed plugin '{0}'.</value>
+  </data>
+  <data name="Sdks_Status_PluginUpdated" xml:space="preserve">
+    <value>Updated plugin '{0}'.</value>
+  </data>
+  <data name="Sdks_Status_ReceiptsAdopted" xml:space="preserve">
+    <value>SDK installation receipts adopted.</value>
+  </data>
+  <data name="Sdks_Status_TomlExported" xml:space="preserve">
+    <value>Exported {0} exact SDK versions to {1}.</value>
+  </data>
+  <data name="Sdks_Status_VersionInstalled" xml:space="preserve">
+    <value>Installed {0}@{1}.</value>
+  </data>
+  <data name="Sdks_Status_VersionUninstalled" xml:space="preserve">
+    <value>Uninstalled {0}@{1}.</value>
+  </data>
+  <data name="Sdks_Task_AddPlugin" xml:space="preserve">
+    <value>Add plugin {0}</value>
+  </data>
+  <data name="Sdks_Task_AdoptReceipts" xml:space="preserve">
+    <value>Adopt vfox SDK receipts</value>
+  </data>
+  <data name="Sdks_Task_InstallVersion" xml:space="preserve">
+    <value>Install {0}@{1}</value>
+  </data>
+  <data name="Sdks_Task_LinkExternal" xml:space="preserve">
+    <value>Link {0}@{1}</value>
+  </data>
+  <data name="Sdks_Task_ReinstallDrift" xml:space="preserve">
+    <value>Reinstall {0}@{1}</value>
+  </data>
+  <data name="Sdks_Task_RemovePlugin" xml:space="preserve">
+    <value>Remove plugin {0}</value>
+  </data>
+  <data name="Sdks_Task_SetAlias" xml:space="preserve">
+    <value>Set alias {0}@{1} -&gt; {2}</value>
+  </data>
+  <data name="Sdks_Task_UninstallVersion" xml:space="preserve">
+    <value>Uninstall {0}@{1}</value>
+  </data>
+  <data name="Sdks_Task_UnsetAlias" xml:space="preserve">
+    <value>Unset alias {0}@{1}</value>
+  </data>
+  <data name="Sdks_Task_UnuseGlobal" xml:space="preserve">
+    <value>Clear global {0}</value>
+  </data>
+  <data name="Sdks_Task_UpdateAllPlugins" xml:space="preserve">
+    <value>Update all vfox plugins</value>
+  </data>
+  <data name="Sdks_Task_UpdatePlugin" xml:space="preserve">
+    <value>Update plugin {0}</value>
+  </data>
+  <data name="Sdks_Task_UseGlobal" xml:space="preserve">
+    <value>Activate global {0}@{1}</value>
+  </data>
+  <data name="SdksResetRegistryButton.Content" xml:space="preserve">
+    <value>Reset mirror</value>
+  </data>
+  <data name="SdksUnreadableInfoBar.Message" xml:space="preserve">
+    <value>WinRack located the vfox binary, but running vfox --version did not return a valid version. Verify the binary or repair it in Scoop.</value>
+  </data>
+  <data name="SdksUnreadableInfoBar.Title" xml:space="preserve">
+    <value>Unable to verify vfox version</value>
+  </data>
+  <data name="Sdks_Env_VersionUnreadable" xml:space="preserve">
+    <value>Detected vfox at {0}, but its version could not be determined.</value>
+  </data>
+  <data name="Sdks_Settings_ProxyConfiguredHidden" xml:space="preserve">
+    <value>Configured (credentials hidden)</value>
+  </data>
+  <data name="Sdks_Settings_RegistryReset" xml:space="preserve">
+    <value>Reset registry mirror override to vfox default.</value>
+  </data>
 </root>

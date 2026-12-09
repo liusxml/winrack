@@ -281,6 +281,34 @@ public sealed class WinRackSettingsStore
     }
 
     /// <summary>
+    /// Updates only <see cref="WinRackSettings.CustomVfoxHome"/> atomically under <see cref="LockDomain.Settings"/>,
+    /// preserving concurrent edits such as <see cref="WinRackSettings.WindowPlacement"/> and theme preferences while
+    /// recording a <see cref="IChangeJournal"/> rollback snapshot.
+    /// </summary>
+    /// <param name="customVfoxHome">Optional custom <c>vfox</c> home directory path, or <see langword="null"/> to clear.</param>
+    /// <param name="sourceSummary">Optional snapshot source summary description.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The updated normalized settings document or structured failure.</returns>
+    public ValueTask<WinRackResult<WinRackSettings>> UpdateCustomVfoxHomeAsync(
+        string? customVfoxHome,
+        string? sourceSummary = null,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedCustomHome = string.IsNullOrWhiteSpace(customVfoxHome)
+            ? null
+            : customVfoxHome.Trim();
+
+        return MutateSettingsUnderLockAsync(
+            "settings.update-custom-vfox-home",
+            current => current with { CustomVfoxHome = normalizedCustomHome },
+            recordSnapshot: true,
+            sourceSummary: sourceSummary ?? (normalizedCustomHome is null
+                ? "Clear custom vfox home path"
+                : "Update custom vfox home path"),
+            cancellationToken);
+    }
+
+    /// <summary>
     /// Persists only window placement bounds under <see cref="LockDomain.Settings"/> without writing to <see cref="IChangeJournal"/>.
     /// </summary>
     /// <param name="placement">Window coordinates and maximized flag to save.</param>

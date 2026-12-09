@@ -1691,9 +1691,12 @@ public sealed partial class VfoxService : IVfoxService
 
         var trimmed = rawLine.Trim();
 
-        // Upstream `vfox list`: top-level SDK branches rendered as `├─┬java` or `└─┬nodejs`.
+        // Upstream `vfox list`: top-level SDK branches rendered as `├─┬java`, `└─┬nodejs`,
+        // or standalone installed plugins with no versions (`├──golang`, `└──python`).
         if (trimmed.StartsWith("├─┬", StringComparison.Ordinal) ||
-            trimmed.StartsWith("└─┬", StringComparison.Ordinal))
+            trimmed.StartsWith("└─┬", StringComparison.Ordinal) ||
+            trimmed.StartsWith("├──", StringComparison.Ordinal) ||
+            trimmed.StartsWith("└──", StringComparison.Ordinal))
         {
             var treeCandidate = trimmed[3..].Trim();
             if (VfoxCommandRunner.TryValidateIdentifier(treeCandidate, out var treeSdk) &&
