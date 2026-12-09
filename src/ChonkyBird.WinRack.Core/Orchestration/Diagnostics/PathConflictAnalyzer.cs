@@ -120,6 +120,20 @@ public interface IPathConflictAnalyzer
     ValueTask<WinRackResult<PathConflictAnalysisReport>> AnalyzeAsync(
         IReadOnlyCollection<string>? additionalCommands = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Scans effective Windows <c>PATH</c> directories in resolution order for shadowed commands
+    /// using preloaded settings without acquiring domain locks or repairing corrupt settings files.
+    /// </summary>
+    /// <param name="settings">Preloaded settings, or <see langword="null"/> to fall back to defaults.</param>
+    /// <param name="additionalCommands">Optional extra command names to check across <c>PATH</c>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Consolidated analysis report or structured cancellation error.</returns>
+    ValueTask<WinRackResult<PathConflictAnalysisReport>> AnalyzeWithSettingsAsync(
+        WinRackSettings? settings,
+        IReadOnlyCollection<string>? additionalCommands = null,
+        CancellationToken cancellationToken = default) =>
+        AnalyzeAsync(additionalCommands, cancellationToken);
 }
 
 /// <summary>
@@ -196,6 +210,38 @@ public sealed class PathConflictAnalyzer : IPathConflictAnalyzer
         }
 
         var settings = await TryLoadSettingsReadOnlyAsync(cancellationToken).ConfigureAwait(false);
+        return await AnalyzeWithSettingsCoreAsync(settings, additionalCommands, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public ValueTask<WinRackResult<PathConflictAnalysisReport>> AnalyzeWithSettingsAsync(
+        WinRackSettings? settings,
+        IReadOnlyCollection<string>? additionalCommands = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return ValueTask.FromResult(WinRackResult.Fail<PathConflictAnalysisReport>(
+                WinRackErrorCode.Cancelled,
+                "PATH conflict analysis was cancelled."));
+        }
+
+        return AnalyzeWithSettingsCoreAsync(settings, additionalCommands, cancellationToken);
+    }
+
+    private async ValueTask<WinRackResult<PathConflictAnalysisReport>> AnalyzeWithSettingsCoreAsync(
+        WinRackSettings? settings,
+        IReadOnlyCollection<string>? additionalCommands,
+        CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return WinRackResult.Fail<PathConflictAnalysisReport>(
+                WinRackErrorCode.Cancelled,
+                "PATH conflict analysis was cancelled.");
+        }
+
         var scoopResult = _scoopPathResolver.Resolve(settings);
         ScoopRootResolution? scoopRoots = null;
         if (scoopResult.TryGetSuccess(out var resolvedRoots))
@@ -218,7 +264,7 @@ public sealed class PathConflictAnalyzer : IPathConflictAnalyzer
         var extensions = BuildSearchExtensions(TryGetEnvValue(env, "PATHEXT", out var rawPathExt) ? rawPathExt : null);
 
         var (doctorReport, vfoxIssues, vfoxUnavailableReason) =
-            await TryRunVfoxDoctorAsync(vfoxEnv, cancellationToken).ConfigureAwait(false);
+            await TryRunVfoxDoctorAsync(settings, vfoxEnv, cancellationToken).ConfigureAwait(false);
 
         if (cancellationToken.IsCancellationRequested)
         {
@@ -251,11 +297,17 @@ public sealed class PathConflictAnalyzer : IPathConflictAnalyzer
             return null;
         }
 
-        var loadResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-        return loadResult.TryGetSuccess(out var loaded) ? loaded.Settings : null;
+        var loadResult = await _settingsStore.LoadReadOnlyNoRepairAsync(cancellationToken).ConfigureAwait(false);
+        if (loadResult.TryGetSuccess(out var loaded))
+        {
+            return loaded.Settings;
+        }
+
+        return WinRackSettings.CreateDefault();
     }
 
     private async ValueTask<(VfoxDoctorReport? Report, IReadOnlyList<VfoxDoctorIssue> Issues, string? UnavailableReason)> TryRunVfoxDoctorAsync(
+        WinRackSettings? settings,
         VfoxEnvironmentInfo? vfoxEnv,
         CancellationToken cancellationToken)
     {
@@ -264,7 +316,8 @@ public sealed class PathConflictAnalyzer : IPathConflictAnalyzer
             return (null, [], "vfox service is not configured.");
         }
 
-        var doctorResult = await _vfoxService.RunDoctorAsync(cancellationToken).ConfigureAwait(false);
+        var doctorResult = await _vfoxService.RunDoctorWithSettingsAsync(settings, cancellationToken)
+            .ConfigureAwait(false);
         if (doctorResult.TryGetSuccess(out var report))
         {
             return (report, report.Issues, null);
@@ -385,20 +438,17 @@ public sealed class PathConflictAnalyzer : IPathConflictAnalyzer
 
         if (additionalCommands is not null)
         {
-            foreach (var command in additionalCommands.Where(static c => !string.IsNullOrWhiteSpace(c)))
+            foreach (var stem in additionalCommands
+                .Select(TryExtractSafeCommandStem)
+                .Where(static s => !string.IsNullOrEmpty(s)))
             {
-                var trimmed = command.Trim();
-                var stem = Path.HasExtension(trimmed) ? Path.GetFileNameWithoutExtension(trimmed) : trimmed;
-                if (!string.IsNullOrEmpty(stem))
-                {
-                    stems.Add(stem);
-                }
+                stems.Add(stem!);
             }
         }
 
         foreach (var sdkName in vfoxIssues
             .Select(static issue => issue.SdkName?.Trim())
-            .Where(static sdk => !string.IsNullOrEmpty(sdk)))
+            .Where(static sdk => IsSafeFilenameComponent(sdk)))
         {
             stems.Add(sdkName!);
         }
@@ -489,18 +539,10 @@ public sealed class PathConflictAnalyzer : IPathConflictAnalyzer
                 continue;
             }
 
-            foreach (var ext in extensions)
+            var match = TryFindExecutableInDirectory(dir, command, extensions, seenFiles);
+            if (match is not null)
             {
-                var candidatePath = Path.Combine(dir.DirectoryPath, $"{command}{ext}");
-                if (File.Exists(candidatePath) && seenFiles.Add(candidatePath))
-                {
-                    matches.Add(new PathExecutableCandidate(
-                        command,
-                        candidatePath,
-                        dir.DirectoryPath,
-                        dir.Origin,
-                        dir.OrderIndex));
-                }
+                matches.Add(match);
             }
         }
 
@@ -581,6 +623,104 @@ public sealed class PathConflictAnalyzer : IPathConflictAnalyzer
 
         value = string.Empty;
         return false;
+    }
+
+    private static string? TryExtractSafeCommandStem(string? rawCommand)
+    {
+        if (string.IsNullOrWhiteSpace(rawCommand))
+        {
+            return null;
+        }
+
+        var trimmed = rawCommand.Trim();
+        if (!IsSafeFilenameComponent(trimmed))
+        {
+            return null;
+        }
+
+        var stem = Path.HasExtension(trimmed) ? Path.GetFileNameWithoutExtension(trimmed) : trimmed;
+        return IsSafeFilenameComponent(stem) ? stem : null;
+    }
+
+    private static bool IsSafeFilenameComponent(string? candidate)
+    {
+        if (string.IsNullOrWhiteSpace(candidate))
+        {
+            return false;
+        }
+
+        var trimmed = candidate.Trim();
+        if (trimmed.Length != candidate.Length || trimmed is "." or ".." || Path.IsPathRooted(trimmed))
+        {
+            return false;
+        }
+
+        if (trimmed.Contains('/', StringComparison.Ordinal)
+            || trimmed.Contains('\\', StringComparison.Ordinal)
+            || trimmed.Contains(':', StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return trimmed.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+    }
+
+    private static PathExecutableCandidate? TryFindExecutableInDirectory(
+        EffectivePathDirectory dir,
+        string command,
+        IReadOnlyList<string> extensions,
+        HashSet<string> seenFiles)
+    {
+        if (!IsSafeFilenameComponent(command))
+        {
+            return null;
+        }
+
+        string baseDirFullPath;
+        try
+        {
+            baseDirFullPath = Path.GetFullPath(dir.DirectoryPath);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or System.Security.SecurityException)
+        {
+            return null;
+        }
+
+        var normalizedBaseDir = Path.EndsInDirectorySeparator(baseDirFullPath)
+            ? baseDirFullPath
+            : baseDirFullPath + Path.DirectorySeparatorChar;
+
+        foreach (var ext in extensions)
+        {
+            string candidatePath;
+            try
+            {
+                candidatePath = Path.GetFullPath(Path.Combine(baseDirFullPath, $"{command}{ext}"));
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or System.Security.SecurityException)
+            {
+                continue;
+            }
+
+            if (!candidatePath.StartsWith(normalizedBaseDir, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (File.Exists(candidatePath))
+            {
+                return seenFiles.Add(candidatePath)
+                    ? new PathExecutableCandidate(
+                        command,
+                        candidatePath,
+                        dir.DirectoryPath,
+                        dir.Origin,
+                        dir.OrderIndex)
+                    : null;
+            }
+        }
+
+        return null;
     }
 
     private static string? NormalizeDirOrNull(string? path)

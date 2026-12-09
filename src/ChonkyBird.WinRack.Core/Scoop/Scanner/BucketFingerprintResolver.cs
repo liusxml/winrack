@@ -341,8 +341,7 @@ public static class BucketFingerprintResolver
                 var key = line[..equalsIndex].Trim();
                 if (string.Equals(key, "url", StringComparison.OrdinalIgnoreCase))
                 {
-                    var value = line[(equalsIndex + 1)..].Trim();
-                    return string.IsNullOrWhiteSpace(value) ? null : value;
+                    return ParseGitConfigValue(line[(equalsIndex + 1)..]);
                 }
             }
         }
@@ -352,6 +351,96 @@ public static class BucketFingerprintResolver
         }
 
         return null;
+    }
+
+    internal static string? ParseGitConfigValue(string rawValue)
+    {
+        if (string.IsNullOrWhiteSpace(rawValue))
+        {
+            return null;
+        }
+
+        var span = rawValue.AsSpan().TrimStart();
+        var builder = new StringBuilder(span.Length);
+        var inQuotes = false;
+        var trailingUnquotedLength = 0;
+
+        for (var i = 0; i < span.Length; i++)
+        {
+            if (inQuotes)
+            {
+                if (!TryAppendQuotedChar(span, ref i, builder, out inQuotes, ref trailingUnquotedLength))
+                {
+                    return null;
+                }
+
+                continue;
+            }
+
+            var ch = span[i];
+            if (ch is '#' or ';')
+            {
+                break;
+            }
+
+            if (ch == '"')
+            {
+                inQuotes = true;
+                continue;
+            }
+
+            builder.Append(ch);
+            if (!char.IsWhiteSpace(ch))
+            {
+                trailingUnquotedLength = builder.Length;
+            }
+        }
+
+        if (inQuotes)
+        {
+            return null;
+        }
+
+        builder.Length = trailingUnquotedLength;
+        return builder.Length == 0 ? null : builder.ToString();
+    }
+
+    private static bool TryAppendQuotedChar(
+        ReadOnlySpan<char> span,
+        ref int index,
+        StringBuilder builder,
+        out bool stillInQuotes,
+        ref int trailingUnquotedLength)
+    {
+        var ch = span[index];
+        if (ch == '"')
+        {
+            stillInQuotes = false;
+            trailingUnquotedLength = builder.Length;
+            return true;
+        }
+
+        stillInQuotes = true;
+        if (ch != '\\')
+        {
+            builder.Append(ch);
+            return true;
+        }
+
+        if (index + 1 >= span.Length)
+        {
+            return false;
+        }
+
+        var escaped = span[++index];
+        builder.Append(escaped switch
+        {
+            'n' => '\n',
+            't' => '\t',
+            'b' => '\b',
+            _ => escaped,
+        });
+        return true;
     }
 
     private static bool TryGetCleanGitIndexTicks(string gitDir, long maxManifestTicksUtc, out long indexTicks)

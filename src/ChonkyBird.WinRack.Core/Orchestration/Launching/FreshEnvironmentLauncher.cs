@@ -112,7 +112,18 @@ public sealed class FreshEnvironmentLauncher : IFreshEnvironmentLauncher
         }
 
         var trimmedId = aliasId.Trim();
-        var loadResult = await _catalogService.LoadAsync(cancellationToken).ConfigureAwait(false);
+        WinRackResult<ShortcutCatalogLoadResult> loadResult;
+        try
+        {
+            loadResult = await _catalogService.LoadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return WinRackResult.Fail<ShortcutLaunchResult>(
+                WinRackErrorCode.Cancelled,
+                "Shortcut launch was cancelled.");
+        }
+
         if (!loadResult.TryGetSuccess(out var catalogLoad))
         {
             loadResult.TryGetFailure(out var loadFailure);
@@ -130,6 +141,13 @@ public sealed class FreshEnvironmentLauncher : IFreshEnvironmentLauncher
             return WinRackResult.Fail<ShortcutLaunchResult>(
                 WinRackErrorCode.ValidationFailed,
                 $"Shortcut entry '{trimmedId}' was not found in shortcuts.json.");
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return WinRackResult.Fail<ShortcutLaunchResult>(
+                WinRackErrorCode.Cancelled,
+                "Shortcut launch was cancelled.");
         }
 
         var outcome = entry.Kind switch

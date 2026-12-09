@@ -137,6 +137,93 @@ public sealed class WinRackSettingsStore
     }
 
     /// <summary>
+    /// Reads <c>settings.json</c> strictly read-only without acquiring <see cref="LockDomain.Settings"/> and without
+    /// backing up or moving corrupted files. Intended for read-only diagnostics and bundle export.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>
+    /// Loaded settings (or default settings when the file is absent), or <see cref="WinRackErrorCode.ConfigCorrupted"/>
+    /// / <see cref="WinRackErrorCode.UnsupportedSchemaVersion"/> without modifying disk state.
+    /// </returns>
+    public async ValueTask<WinRackResult<SettingsLoadResult>> LoadReadOnlyNoRepairAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var settingsPath = _pathProvider.SettingsFilePath;
+        if (!LocalPathGuard.TryNormalizeLocalPath(settingsPath, out var safePath))
+        {
+            return WinRackResult.Fail<SettingsLoadResult>(
+                WinRackErrorCode.ValidationFailed,
+                "Settings file path is outside local drives.");
+        }
+
+        if (!File.Exists(safePath))
+        {
+            return WinRackResult.Ok(new SettingsLoadResult(WinRackSettings.CreateDefault()));
+        }
+
+        byte[] bytes;
+        try
+        {
+            await using var stream = new FileStream(
+                safePath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete,
+                bufferSize: 4096,
+                useAsync: true);
+
+            using var memory = new MemoryStream();
+            var buffer = new byte[4096];
+            while (memory.Length <= MaxSettingsFileBytes)
+            {
+                var maxRead = (int)Math.Min(buffer.Length, (MaxSettingsFileBytes + 1) - memory.Length);
+                var readCount = await stream.ReadAsync(buffer.AsMemory(0, maxRead), cancellationToken).ConfigureAwait(false);
+                if (readCount == 0)
+                {
+                    break;
+                }
+
+                await memory.WriteAsync(buffer.AsMemory(0, readCount), cancellationToken).ConfigureAwait(false);
+            }
+
+            if (memory.Length > MaxSettingsFileBytes)
+            {
+                return BuildOversizedSettingsFailure<SettingsLoadResult>(memory.Length);
+            }
+
+            bytes = memory.ToArray();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return WinRackResult.Fail<SettingsLoadResult>(WinRackErrorCode.Cancelled, "Settings read was cancelled.");
+        }
+        catch (FileNotFoundException)
+        {
+            return WinRackResult.Ok(new SettingsLoadResult(WinRackSettings.CreateDefault()));
+        }
+        catch (IOException ex)
+        {
+            return WinRackResult.Fail<SettingsLoadResult>(WinRackErrorCode.GeneralError, ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return WinRackResult.Fail<SettingsLoadResult>(WinRackErrorCode.GeneralError, ex.Message);
+        }
+
+        var parsed = TryParseSettingsBytes(bytes);
+        if (parsed.Status == SettingsParseStatus.Corrupt)
+        {
+            return WinRackResult.Fail<SettingsLoadResult>(
+                WinRackErrorCode.ConfigCorrupted,
+                parsed.Reason ?? "Settings file is corrupted.");
+        }
+
+        return parsed.Result ?? WinRackResult.Fail<SettingsLoadResult>(
+            WinRackErrorCode.ConfigCorrupted,
+            parsed.Reason ?? "Invalid settings.");
+    }
+
+    /// <summary>
     /// Saves <paramref name="settings"/> atomically under <see cref="LockDomain.Settings"/>, blocking overwrites if an
     /// existing file uses <c>schemaVersion &gt; 1</c>.
     /// </summary>

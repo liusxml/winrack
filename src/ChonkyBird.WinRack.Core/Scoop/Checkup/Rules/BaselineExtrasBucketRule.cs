@@ -131,6 +131,7 @@ public sealed class BaselineExtrasBucketRule : ICheckupRule
             {
                 IsWriteOperation = true,
                 Settings = context.Settings,
+                AdditionalEnvironmentVariables = context.AdditionalEnvironmentVariables,
             },
             cancellationToken).ConfigureAwait(false);
 

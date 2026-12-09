@@ -137,6 +137,18 @@ public sealed class HeadlessPolicyGuard
         ["-g", "--global", "-p", "--purge"],
         StringComparer.OrdinalIgnoreCase);
 
+    private static readonly FrozenDictionary<string, HeadlessL3Operation> ForbiddenFlagOperations =
+        FrozenDictionary.ToFrozenDictionary(
+            [
+                new KeyValuePair<string, HeadlessL3Operation>("-g", HeadlessL3Operation.GlobalScopeMutation),
+                new KeyValuePair<string, HeadlessL3Operation>("--global", HeadlessL3Operation.GlobalScopeMutation),
+                new KeyValuePair<string, HeadlessL3Operation>("-p", HeadlessL3Operation.PurgeAppData),
+                new KeyValuePair<string, HeadlessL3Operation>("--purge", HeadlessL3Operation.PurgeAppData),
+                new KeyValuePair<string, HeadlessL3Operation>("-s", HeadlessL3Operation.SkipHashVerification),
+                new KeyValuePair<string, HeadlessL3Operation>("--skip-hash-check", HeadlessL3Operation.SkipHashVerification),
+            ],
+            StringComparer.OrdinalIgnoreCase);
+
     private readonly string? _currentExecutablePath;
 
     /// <summary>
@@ -432,8 +444,14 @@ public sealed class HeadlessPolicyGuard
                 "Headless 'winrack sdk install' requires an exact SDK version (<sdk>@<exactVersion>), not 'latest' or wildcards.");
         }
 
-        if (officialPlugins is not null &&
-            !officialPlugins.Any(plugin => string.Equals(plugin.Name, normalizedSdk, StringComparison.OrdinalIgnoreCase)))
+        if (officialPlugins is null)
+        {
+            return WinRackResult.Fail(
+                WinRackErrorCode.ValidationFailed,
+                "Official vfox plugin index is unavailable; cannot verify SDK origin for headless install.");
+        }
+
+        if (!officialPlugins.Any(plugin => string.Equals(plugin.Name, normalizedSdk, StringComparison.OrdinalIgnoreCase)))
         {
             return RejectL3Operation(
                 HeadlessL3Operation.ThirdPartyBucket,
@@ -515,7 +533,7 @@ public sealed class HeadlessPolicyGuard
                 officialFailure.Parameters);
         }
 
-        var nonOfficialMatch = FindPackageInNonOfficialBucket(bucketsRoot, packageName, catalog);
+        var nonOfficialMatch = FindPackageInNonOfficialBucket(bucketsRoot, packageName);
         if (nonOfficialMatch is not null)
         {
             return BuildInteractiveGuiFailure<HeadlessAppInstallDecision>(
@@ -534,14 +552,6 @@ public sealed class HeadlessPolicyGuard
         string packageName,
         ScoopCatalogSnapshot? catalog)
     {
-        if (catalog is not null &&
-            catalog.Entries.Any(entry =>
-                string.Equals(entry.BucketName, bucketName, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(entry.PackageName, packageName, StringComparison.OrdinalIgnoreCase)))
-        {
-            return true;
-        }
-
         var bucketDir = Path.Combine(bucketsRoot, bucketName);
         if (!LocalPathGuard.TryNormalizeLocalPath(bucketDir, out var safeBucketDir) ||
             !Directory.Exists(safeBucketDir))
@@ -551,25 +561,21 @@ public sealed class HeadlessPolicyGuard
 
         var nestedManifest = Path.Combine(safeBucketDir, "bucket", $"{packageName}.json");
         var rootManifest = Path.Combine(safeBucketDir, $"{packageName}.json");
-        return File.Exists(nestedManifest) || File.Exists(rootManifest);
+        var existsOnDisk = File.Exists(nestedManifest) || File.Exists(rootManifest);
+        if (!existsOnDisk)
+        {
+            return false;
+        }
+
+        // Catalog serves as an optimization hint when aligned; live disk manifest presence remains authoritative.
+        _ = catalog;
+        return true;
     }
 
     private static string? FindPackageInNonOfficialBucket(
         string bucketsRoot,
-        string packageName,
-        ScoopCatalogSnapshot? catalog)
+        string packageName)
     {
-        if (catalog is not null)
-        {
-            var match = catalog.Entries.FirstOrDefault(entry =>
-                !IsOfficialBucketName(entry.BucketName) &&
-                string.Equals(entry.PackageName, packageName, StringComparison.OrdinalIgnoreCase));
-            if (match is not null)
-            {
-                return match.BucketName;
-            }
-        }
-
         if (!LocalPathGuard.TryNormalizeLocalPath(bucketsRoot, out var safeBucketsRoot) ||
             !Directory.Exists(safeBucketsRoot))
         {
@@ -617,12 +623,7 @@ public sealed class HeadlessPolicyGuard
                 continue;
             }
 
-            var operation = baseToken switch
-            {
-                "-g" or "--global" => HeadlessL3Operation.GlobalScopeMutation,
-                "-p" or "--purge" => HeadlessL3Operation.PurgeAppData,
-                _ => HeadlessL3Operation.SkipHashVerification,
-            };
+            var operation = ForbiddenFlagOperations.GetValueOrDefault(baseToken, HeadlessL3Operation.SkipHashVerification);
 
             return RejectL3Operation(
                 operation,

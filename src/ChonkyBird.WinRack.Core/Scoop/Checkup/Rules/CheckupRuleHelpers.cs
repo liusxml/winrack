@@ -191,6 +191,7 @@ internal static class CheckupRuleHelpers
             {
                 IsWriteOperation = true,
                 Settings = context.Settings,
+                AdditionalEnvironmentVariables = context.AdditionalEnvironmentVariables,
             },
             cancellationToken).ConfigureAwait(false);
 

@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
@@ -110,24 +111,48 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
         }
 
         var effectiveOptions = options ?? new SupportBundleExportOptions();
-        if (effectiveOptions.LogWindowDays <= 0 || effectiveOptions.MaxRawLogBytes <= 0)
+        if (effectiveOptions.LogWindowDays <= 0
+            || effectiveOptions.MaxRawLogBytes <= 0
+            || effectiveOptions.MaxRawLogBytes > SupportBundleExportOptions.DefaultMaxRawLogBytes)
         {
             return WinRackResult.Fail<SupportBundleExportResult>(
                 WinRackErrorCode.ValidationFailed,
-                "Support bundle log window days and max raw log byte budget must be positive.");
+                $"Support bundle log window days must be positive and max raw log byte budget must not exceed {SupportBundleExportOptions.DefaultMaxRawLogBytes} bytes.");
         }
 
         var exportedAtUtc = _timeProvider.GetUtcNow();
-        var settings = await TryLoadSettingsWithoutBlockingAsync(cancellationToken).ConfigureAwait(false);
-        var scoopRoots = TryResolveScoopRoots(settings);
-        var vfoxEnv = TryResolveVfoxEnvironment(settings);
-        var auditSummary = await BuildAuditSummaryAsync(cancellationToken).ConfigureAwait(false);
-        var checkupOutcome = await _checkupEngine.RunAsync(effectiveOptions.IncludeExternalScoopCheckup, cancellationToken)
-            .ConfigureAwait(false);
-        var pathAnalysisOutcome = await _pathConflictAnalyzer.AnalyzeAsync(cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
-        var shortcutHealthOutcome = await _shortcutCatalogService.InspectHealthAsync(cancellationToken)
-            .ConfigureAwait(false);
+        WinRackSettings settings;
+        ScoopRootResolution? scoopRoots;
+        VfoxEnvironmentInfo? vfoxEnv;
+        SupportBundleAuditSummary auditSummary;
+        WinRackResult<CheckupReport> checkupOutcome;
+        WinRackResult<PathConflictAnalysisReport> pathAnalysisOutcome;
+        WinRackResult<IReadOnlyList<ShortcutDiagnosticItem>> shortcutHealthOutcome;
+
+        try
+        {
+            settings = await TryLoadSettingsWithoutBlockingAsync(cancellationToken).ConfigureAwait(false);
+            scoopRoots = TryResolveScoopRoots(settings);
+            vfoxEnv = await TryResolveVfoxEnvironmentAsync(settings, cancellationToken).ConfigureAwait(false);
+            auditSummary = await BuildAuditSummaryAsync(cancellationToken).ConfigureAwait(false);
+            checkupOutcome = await _checkupEngine.RunWithSettingsAsync(
+                    settings,
+                    effectiveOptions.IncludeExternalScoopCheckup,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            pathAnalysisOutcome = await _pathConflictAnalyzer.AnalyzeWithSettingsAsync(
+                    settings,
+                    cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            shortcutHealthOutcome = await _shortcutCatalogService.InspectHealthAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return WinRackResult.Fail<SupportBundleExportResult>(
+                WinRackErrorCode.Cancelled,
+                "Support bundle export was cancelled.");
+        }
 
         if (cancellationToken.IsCancellationRequested)
         {
@@ -295,40 +320,27 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
         return true;
     }
 
-    private async ValueTask<WinRackSettings?> TryLoadSettingsWithoutBlockingAsync(CancellationToken cancellationToken)
+    private async ValueTask<WinRackSettings> TryLoadSettingsWithoutBlockingAsync(CancellationToken cancellationToken)
     {
-        // Prefer direct lock-free read of valid settings.json so active cross-process write locks never block diagnostics.
-        if (LocalPathGuard.TryNormalizeLocalPath(_pathProvider.SettingsFilePath, out var safeSettingsPath) &&
-            File.Exists(safeSettingsPath))
-        {
-            var directRead = await TryReadBoundedTextSharedAsync(safeSettingsPath, MaxConfigFileBytes, cancellationToken)
-                .ConfigureAwait(false);
-            if (directRead is { WasTruncated: false } read)
-            {
-                try
-                {
-                    var parsed = JsonSerializer.Deserialize(read.Text, FoundationJsonContext.Default.WinRackSettings);
-                    if (parsed is not null)
-                    {
-                        return parsed;
-                    }
-                }
-                catch (JsonException)
-                {
-                    // Fall back cleanly to default settings without acquiring LockDomain.Settings for corruption backup.
-                }
-            }
-
-            return WinRackSettings.CreateDefault();
-        }
-
-        if (_settingsStore is null || File.Exists(_pathProvider.SettingsFilePath))
+        if (_settingsStore is null)
         {
             return WinRackSettings.CreateDefault();
         }
 
-        var loadResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-        return loadResult.TryGetSuccess(out var loaded) ? loaded.Settings : WinRackSettings.CreateDefault();
+        var loadResult = await _settingsStore.LoadReadOnlyNoRepairAsync(cancellationToken).ConfigureAwait(false);
+        if (loadResult.TryGetSuccess(out var loaded))
+        {
+            return loaded.Settings;
+        }
+
+        if (loadResult.TryGetFailure(out var failure)
+            && failure.Code == WinRackErrorCode.Cancelled
+            && cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(cancellationToken);
+        }
+
+        return WinRackSettings.CreateDefault();
     }
 
     private ScoopRootResolution? TryResolveScoopRoots(WinRackSettings? settings)
@@ -337,10 +349,25 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
         return result.TryGetSuccess(out var roots) ? roots : null;
     }
 
-    private VfoxEnvironmentInfo? TryResolveVfoxEnvironment(WinRackSettings? settings)
+    private async ValueTask<VfoxEnvironmentInfo?> TryResolveVfoxEnvironmentAsync(
+        WinRackSettings? settings,
+        CancellationToken cancellationToken)
     {
-        var result = _vfoxPathResolver.ResolvePaths(settings);
-        return result.TryGetSuccess(out var env) ? env : null;
+        var probeResult = await _vfoxPathResolver.ProbeAsync(settings, cancellationToken).ConfigureAwait(false);
+        if (probeResult.TryGetSuccess(out var probed))
+        {
+            return probed;
+        }
+
+        if (probeResult.TryGetFailure(out var failure)
+            && failure.Code == WinRackErrorCode.Cancelled
+            && cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(cancellationToken);
+        }
+
+        var fallback = _vfoxPathResolver.ResolvePaths(settings);
+        return fallback.TryGetSuccess(out var env) ? env : null;
     }
 
     private async ValueTask<SupportBundleAuditSummary> BuildAuditSummaryAsync(CancellationToken cancellationToken)
@@ -460,7 +487,7 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
             SanitizeNullable(vfoxEnv?.ExecutablePath),
             vfoxEnv?.ExecutableSource.ToString() ?? nameof(VfoxExecutableSource.None),
             vfoxEnv?.Version?.ToString(),
-            vfoxEnv?.IsVersionSupported ?? false,
+            vfoxEnv?.Version is not null ? vfoxEnv.IsVersionSupported : null,
             vfoxEnv?.IsScoopManaged ?? false,
             SanitizeNullable(vfoxEnv?.ConfigFilePath));
 
@@ -484,6 +511,7 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
         WinRackResult<IReadOnlyList<ShortcutDiagnosticItem>> shortcutHealthOutcome)
     {
         List<SupportBundleCheckupItem> checkupItems = [];
+        List<SupportBundleExternalNoticeItem> externalNotices = [];
         string? checkupError = null;
         if (checkupOutcome.TryGetSuccess(out var checkupReport))
         {
@@ -497,6 +525,13 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
                     item.CanAutoFix,
                     item.IsDismissed,
                     SanitizeNullable(item.RemediationHint)))
+                .ToList();
+
+            externalNotices = checkupReport.ExternalCheckupNotices
+                .Select(notice => new SupportBundleExternalNoticeItem(
+                    notice.CategoryKey,
+                    notice.Severity.ToString(),
+                    SanitizeForBundle(notice.Message)))
                 .ToList();
         }
         else if (checkupOutcome.TryGetFailure(out var failure))
@@ -548,6 +583,7 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
             CurrentBundleSchemaVersion,
             generatedAtUtc,
             checkupItems,
+            externalNotices,
             checkupError,
             pathConflicts,
             vfoxIssues,
@@ -618,10 +654,27 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
                 continue;
             }
 
-            var sanitized = SanitizeForBundle(read.Value.Text);
-            if (read.Value.WasTruncated)
+            string? sanitized;
+            if (entryName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
             {
-                sanitized += "\n# [TRUNCATED TO 1 MB DIAGNOSTIC CAP]\n";
+                if (read.Value.WasTruncated)
+                {
+                    continue;
+                }
+
+                sanitized = TrySanitizeJsonConfig(read.Value.Text);
+                if (sanitized is null)
+                {
+                    continue;
+                }
+            }
+            else
+            {
+                sanitized = SanitizeForBundle(read.Value.Text);
+                if (read.Value.WasTruncated)
+                {
+                    sanitized += "\n# [TRUNCATED TO 1 MB DIAGNOSTIC CAP]\n";
+                }
             }
 
             await WriteZipTextEntryAsync(archive, entryName, sanitized, includedEntries, cancellationToken)
@@ -630,6 +683,86 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
         }
 
         return writtenCount;
+    }
+
+    private string? TrySanitizeJsonConfig(string rawJson)
+    {
+        JsonNode? root;
+        try
+        {
+            root = JsonNode.Parse(
+                rawJson,
+                documentOptions: new JsonDocumentOptions
+                {
+                    AllowTrailingCommas = true,
+                    CommentHandling = JsonCommentHandling.Skip,
+                });
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+
+        if (root is null)
+        {
+            return null;
+        }
+
+        var sanitizedRoot = SanitizeJsonNode(root);
+        if (sanitizedRoot is null)
+        {
+            return null;
+        }
+
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
+        {
+            sanitizedRoot.WriteTo(writer);
+        }
+
+        return Utf8NoBom.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+    }
+
+    private JsonNode? SanitizeJsonNode(JsonNode? node)
+    {
+        switch (node)
+        {
+            case null:
+                return null;
+
+            case JsonObject obj:
+            {
+                var copy = new JsonObject();
+                foreach (var property in obj)
+                {
+                    copy[SanitizeForBundle(property.Key)] = SanitizeJsonNode(property.Value);
+                }
+
+                return copy;
+            }
+
+            case JsonArray array:
+            {
+                var copy = new JsonArray();
+                foreach (var item in array)
+                {
+                    copy.Add(SanitizeJsonNode(item));
+                }
+
+                return copy;
+            }
+
+            case JsonValue value when value.GetValueKind() == JsonValueKind.String
+                && value.TryGetValue<string>(out var stringValue):
+                return JsonValue.Create(SanitizeForBundle(stringValue));
+
+            default:
+                return node.DeepClone();
+        }
     }
 
     private async Task<(int IncludedCount, int SkippedCount, bool LogsTruncated, long TotalRawBytes)> WriteBoundedRecentLogsAsync(
@@ -647,7 +780,9 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
         }
 
         var todayDate = DateOnly.FromDateTime(exportedAtUtc.UtcDateTime);
-        var minDate = todayDate.AddDays(-(logWindowDays - 1));
+        var maxBackwardDays = todayDate.DayNumber - DateOnly.MinValue.DayNumber;
+        var daysToSubtract = Math.Min(logWindowDays - 1, maxBackwardDays);
+        var minDate = todayDate.AddDays(-daysToSubtract);
         var candidates = DiscoverWindowedLogsNewestFirst(safeLogsDir, minDate);
 
         var includedCount = 0;
@@ -742,8 +877,8 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
 
         return candidates
             .OrderByDescending(static item => item.FileDate)
-            .ThenByDescending(static item => item.Sequence)
             .ThenByDescending(static item => item.LastWriteUtc)
+            .ThenByDescending(static item => item.Sequence)
             .ThenBy(static item => item.FileName, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }

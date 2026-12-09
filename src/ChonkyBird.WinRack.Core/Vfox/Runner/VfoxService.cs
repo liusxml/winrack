@@ -515,12 +515,30 @@ public sealed partial class VfoxService : IVfoxService
     }
 
     /// <inheritdoc />
-    public async ValueTask<WinRackResult<VfoxDoctorReport>> RunDoctorAsync(CancellationToken cancellationToken = default)
+    public ValueTask<WinRackResult<VfoxDoctorReport>> RunDoctorAsync(CancellationToken cancellationToken = default)
+        => RunDoctorCoreAsync(useExplicitSettings: false, explicitSettings: null, cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<WinRackResult<VfoxDoctorReport>> RunDoctorWithSettingsAsync(
+        WinRackSettings? settings,
+        CancellationToken cancellationToken = default)
+        => RunDoctorCoreAsync(useExplicitSettings: true, explicitSettings: settings, cancellationToken);
+
+    private async ValueTask<WinRackResult<VfoxDoctorReport>> RunDoctorCoreAsync(
+        bool useExplicitSettings,
+        WinRackSettings? explicitSettings,
+        CancellationToken cancellationToken)
     {
-        var result = await _commandRunner.RunReadAsync(
-            ["doctor", "--json"],
-            allowNonZeroExit: true,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var result = useExplicitSettings
+            ? await _commandRunner.RunReadWithSettingsAsync(
+                explicitSettings,
+                ["doctor", "--json"],
+                allowNonZeroExit: true,
+                cancellationToken: cancellationToken).ConfigureAwait(false)
+            : await _commandRunner.RunReadAsync(
+                ["doctor", "--json"],
+                allowNonZeroExit: true,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         if (!result.TryGetSuccess(out var cmd))
         {
             return PropagateFailure<VfoxDoctorReport>(result);

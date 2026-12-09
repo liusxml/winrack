@@ -329,7 +329,8 @@ public static class CoreServiceCollectionExtensions
             sp.GetRequiredService<IVfoxPathResolver>(),
             sp.GetRequiredService<IProcessRunner>(),
             sp.GetRequiredService<WinRackSettingsStore>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            lockManager: sp.GetRequiredService<ICrossProcessLockManager>()));
 
         services.TryAddSingleton<IFreshEnvironmentLauncher>(sp => new FreshEnvironmentLauncher(
             sp.GetRequiredService<IShortcutCatalogService>(),

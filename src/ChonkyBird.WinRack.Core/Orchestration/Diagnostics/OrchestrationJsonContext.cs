@@ -36,7 +36,7 @@ internal sealed record SupportBundleVfoxSummary(
     string? ExecutablePath,
     string ExecutableSource,
     string? Version,
-    bool IsVersionSupported,
+    bool? IsVersionSupported,
     bool IsScoopManaged,
     string? ConfigFilePath);
 
@@ -56,11 +56,17 @@ internal sealed record SupportBundleDoctorPayload(
     int SchemaVersion,
     DateTimeOffset GeneratedAtUtc,
     IReadOnlyList<SupportBundleCheckupItem> CheckupItems,
+    IReadOnlyList<SupportBundleExternalNoticeItem> ExternalCheckupNotices,
     string? CheckupError,
     IReadOnlyList<SupportBundlePathConflictItem> PathConflicts,
     IReadOnlyList<SupportBundleVfoxIssueItem> VfoxDoctorIssues,
     string? VfoxUnavailableReason,
     SupportBundleShortcutHealthSummary ShortcutHealth);
+
+internal sealed record SupportBundleExternalNoticeItem(
+    string CategoryKey,
+    string Severity,
+    string Message);
 
 internal sealed record SupportBundleCheckupItem(
     string RuleId,
@@ -105,4 +111,5 @@ internal sealed record SupportBundleShortcutHealthSummary(
     WriteIndented = true)]
 [JsonSerializable(typeof(SupportBundleEnvironmentPayload))]
 [JsonSerializable(typeof(SupportBundleDoctorPayload))]
+[JsonSerializable(typeof(SupportBundleExternalNoticeItem))]
 internal sealed partial class OrchestrationJsonContext : JsonSerializerContext;

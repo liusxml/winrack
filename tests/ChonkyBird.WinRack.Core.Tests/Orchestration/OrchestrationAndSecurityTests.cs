@@ -80,7 +80,12 @@ public sealed class OrchestrationAndSecurityTests
             Assert.NotNull(failure.Parameters);
             Assert.Equal(expectedSdk, failure.Parameters["suggestedSdk"]);
 
-            Assert.True(PackageDomainClassifier.ValidateOperation(packageSpec, ScoopPackageOperation.Install, allowManualOverride: true).IsSuccess);
+            var overrideResult = PackageDomainClassifier.ValidateOperation(packageSpec, ScoopPackageOperation.Install, allowManualOverride: true);
+            Assert.True(overrideResult.TryGetSuccess(out var overrideClassification));
+            Assert.Equal(expectedRuntime, overrideClassification.IsManagedRuntime);
+            Assert.False(overrideClassification.ShouldIntercept);
+            Assert.Equal(WinRackErrorCode.None, overrideClassification.ErrorCode);
+            Assert.Null(overrideClassification.Message);
         }
         else
         {
@@ -145,6 +150,16 @@ public sealed class OrchestrationAndSecurityTests
         Assert.True(qualifiedExtras.TryGetSuccess(out var vscodeDecision));
         Assert.Equal("extras/vscode", vscodeDecision.CanonicalPackageSpec);
 
+        // Stale catalog entry whose manifest does not exist on disk MUST fail validation even when official bucket origin is valid.
+        var staleCatalog = new ScoopCatalogSnapshot(
+            sandbox.TimeProvider.GetUtcNow(),
+            [],
+            [new ScoopCatalogEntry("main", "staleapp", "1.0.0", "stale manifest not on disk", "https://example.invalid", "MIT", "64bit", false)],
+            false);
+        Assert.Equal(
+            WinRackErrorCode.ValidationFailed,
+            GetFailureCode(HeadlessPolicyGuard.EvaluateAppInstall("staleapp", null, roots, catalog: staleCatalog)));
+
         var guard = new HeadlessPolicyGuard();
 
         // Runtime app install intercepted -> SdkManagedByVfox; Update and Uninstall allowed.
@@ -154,12 +169,17 @@ public sealed class OrchestrationAndSecurityTests
         Assert.True(guard.EvaluateAppUpdate("openjdk21", null, roots).IsSuccess);
         Assert.True(HeadlessPolicyGuard.EvaluateAppUninstall("openjdk21", null).IsSuccess);
 
-        // Forbidden L3 install/uninstall flags blocked -> RequiresInteractiveGui.
-        foreach (var forbiddenFlag in new[] { "-g", "--global", "-p", "--purge", "-s", "--skip-hash-check" })
+        // Forbidden L3 install/uninstall flags blocked -> RequiresInteractiveGui (case-insensitive mapping).
+        foreach (var forbiddenFlag in new[] { "-g", "--global", "--GLOBAL", "-p", "--purge", "-s", "--skip-hash-check" })
         {
             var flagInstall = HeadlessPolicyGuard.EvaluateAppInstall("main/ripgrep", [forbiddenFlag], roots);
             Assert.True(flagInstall.TryGetFailure(out var flagFail));
             Assert.Equal(WinRackErrorCode.RequiresInteractiveGui, flagFail.Code);
+            if (string.Equals(forbiddenFlag, "--GLOBAL", StringComparison.Ordinal))
+            {
+                Assert.NotNull(flagFail.Parameters);
+                Assert.Equal(nameof(HeadlessL3Operation.GlobalScopeMutation), flagFail.Parameters["operation"]);
+            }
         }
 
         var flagUninstall = HeadlessPolicyGuard.EvaluateAppUninstall("openjdk21", ["--purge"]);
@@ -221,7 +241,8 @@ public sealed class OrchestrationAndSecurityTests
         Assert.Equal(WinRackErrorCode.RequiresInteractiveGui, GetFailureCode(HeadlessPolicyGuard.EvaluateShortcutRemoval(userCustom)));
         Assert.True(HeadlessPolicyGuard.EvaluateShortcutRemoval(scoopManaged).IsSuccess);
 
-        // SDK install validates exact version and official plugin catalog.
+        // SDK install validates exact version and fails closed when official plugin catalog is unavailable (null).
+        Assert.Equal(WinRackErrorCode.ValidationFailed, GetFailureCode(HeadlessPolicyGuard.EvaluateSdkInstall("nodejs", "22.11.0", officialPlugins: null)));
         var plugins = new VfoxPluginInfo[] { new("nodejs"), new("java") };
         Assert.True(HeadlessPolicyGuard.EvaluateSdkInstall("nodejs", "22.11.0", plugins).IsSuccess);
         Assert.Equal(WinRackErrorCode.InvalidArguments, GetFailureCode(HeadlessPolicyGuard.EvaluateSdkInstall("nodejs", "latest", plugins)));
@@ -642,8 +663,11 @@ public sealed class OrchestrationAndSecurityTests
                             "Simulated 30s timeout."));
                     }
 
-                    Directory.CreateDirectory(Path.Combine(scoopRoot, "apps", "scoop", "current"));
+                    var scoopBinDir = Path.Combine(scoopRoot, "apps", "scoop", "current", "bin");
+                    Directory.CreateDirectory(scoopBinDir);
+                    File.WriteAllText(Path.Combine(scoopBinDir, "scoop.ps1"), "# mock scoop\n", Utf8NoBom);
                     Directory.CreateDirectory(shimDir);
+                    File.WriteAllText(Path.Combine(shimDir, "git.exe"), "stub", Utf8NoBom);
                     File.WriteAllText(vfoxExe, $"@echo off\necho {vfoxVersion}\n", Utf8NoBom);
                     return ValueTask.FromResult(WinRackResult.Ok(new ProcessExecutionResult(0, "Scoop installed", string.Empty, TimeSpan.FromMilliseconds(50))));
                 }
@@ -687,10 +711,11 @@ public sealed class OrchestrationAndSecurityTests
             runner,
             settingsStore,
             sandbox.TimeProvider,
-            powerShellResolver: () => @"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+            powerShellResolver: () => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe"),
             scoopInstallAttemptTimeout: TimeSpan.FromSeconds(5),
             maxScoopInstallAttempts: 3,
-            retryDelay: TimeSpan.Zero);
+            retryDelay: TimeSpan.Zero,
+            environmentReader: name => envVars.TryGetValue(name, out var val) ? val : null);
 
         var progressMessages = new List<BootstrapStepProgress>();
         var result = await orchestrator.ExecuteAsync(
@@ -769,9 +794,10 @@ public sealed class OrchestrationAndSecurityTests
             runner,
             settingsStore,
             sandbox.TimeProvider,
-            powerShellResolver: () => @"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+            powerShellResolver: () => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe"),
             maxScoopInstallAttempts: 2,
-            retryDelay: TimeSpan.Zero);
+            retryDelay: TimeSpan.Zero,
+            environmentReader: name => envVars.TryGetValue(name, out var val) ? val : null);
 
         // When Scoop install fails after retries, report Succeeded=false with ProcessTimeout and onboarding NOT marked complete.
         var failResult = await orchestrator.ExecuteAsync(cancellationToken: ct);
@@ -784,8 +810,13 @@ public sealed class OrchestrationAndSecurityTests
         Assert.True(settingsAfterFail.TryGetSuccess(out var loadedFailSettings));
         Assert.False(loadedFailSettings.Settings.HasCompletedOnboarding);
 
-        // Now create Scoop root, keep vfox absent, verify fallback hint to versionfox bucket when main/vfox fails.
-        Directory.CreateDirectory(Path.Combine(scoopRoot, "apps", "scoop", "current"));
+        // Now create Scoop root + scoop.ps1 + git.exe, keep vfox absent, verify fallback hint to versionfox bucket when main/vfox fails.
+        var fallbackScoopBin = Path.Combine(scoopRoot, "apps", "scoop", "current", "bin");
+        var fallbackShimsDir = Path.Combine(scoopRoot, "shims");
+        Directory.CreateDirectory(fallbackScoopBin);
+        Directory.CreateDirectory(fallbackShimsDir);
+        await File.WriteAllTextAsync(Path.Combine(fallbackScoopBin, "scoop.ps1"), "# mock scoop\n", Utf8NoBom, ct);
+        await File.WriteAllTextAsync(Path.Combine(fallbackShimsDir, "git.exe"), "stub", Utf8NoBom, ct);
         var fallbackResult = await orchestrator.ExecuteAsync(
             new BootstrapOptions { EnableLongPaths = false, EnableDeveloperMode = false, MarkOnboardingCompleted = false },
             ct);
@@ -884,6 +915,23 @@ public sealed class OrchestrationAndSecurityTests
             Assert.True(exeLaunch.TryGetSuccess(out var launchedExe));
             Assert.True(launchedExe.UsedFreshEnvironment);
 
+            if (launchedExe.ProcessId is int launchedPid)
+            {
+                try
+                {
+                    using var childProcess = Process.GetProcessById(launchedPid);
+                    await childProcess.WaitForExitAsync(ct);
+                }
+                catch (ArgumentException)
+                {
+                    // Child already exited before lookup.
+                }
+                catch (InvalidOperationException)
+                {
+                    // Child process handle already closed.
+                }
+            }
+
             await WaitForFileContentAsync(envDumpOutput, ct);
             var childEnvText = await File.ReadAllTextAsync(envDumpOutput, Utf8NoBom, ct);
             Assert.Contains("WINRACK_TEST_FRESH=CLEAN_VALUE_123", childEnvText, StringComparison.Ordinal);
@@ -970,6 +1018,10 @@ public sealed class OrchestrationAndSecurityTests
             """;
         await File.WriteAllTextAsync(pathProvider.ShortcutsFilePath, maliciousShortcutsJson, Utf8NoBom, ct);
         Assert.Equal(WinRackErrorCode.UnsupportedShortcutTarget, GetFailureCode(await launcher.LaunchByAliasIdAsync("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", ct)));
+
+        // Newer schemaVersion in shortcuts.json stops launch cleanly without mutating disk state.
+        await File.WriteAllTextAsync(pathProvider.ShortcutsFilePath, "{\"schemaVersion\":999,\"items\":[]}\n", Utf8NoBom, ct);
+        Assert.Equal(WinRackErrorCode.UnsupportedSchemaVersion, GetFailureCode(await launcher.LaunchByAliasIdAsync(addedDirEntry.AliasId, ct)));
     }
 
     [Fact]
@@ -979,11 +1031,15 @@ public sealed class OrchestrationAndSecurityTests
         var ct = TestContext.Current.CancellationToken;
         var pathProvider = sandbox.CreatePathProvider(allowCustomHome: true);
         var scoopRoot = Path.Combine(sandbox.RootDirectory, "scoop");
-        var scoopAppCurrent = Path.Combine(scoopRoot, "apps", "scoop", "current");
+        var scoopAppBin = Path.Combine(scoopRoot, "apps", "scoop", "current", "bin");
+        var scoopShims = Path.Combine(scoopRoot, "shims");
         var vfoxAppCurrent = Path.Combine(scoopRoot, "apps", "vfox", "current");
         var vfoxExe = Path.Combine(vfoxAppCurrent, "vfox.cmd");
-        Directory.CreateDirectory(scoopAppCurrent);
+        Directory.CreateDirectory(scoopAppBin);
+        Directory.CreateDirectory(scoopShims);
         Directory.CreateDirectory(vfoxAppCurrent);
+        await File.WriteAllTextAsync(Path.Combine(scoopAppBin, "scoop.ps1"), "# mock scoop\n", Utf8NoBom, ct);
+        await File.WriteAllTextAsync(Path.Combine(scoopShims, "git.exe"), "stub", Utf8NoBom, ct);
         await File.WriteAllTextAsync(vfoxExe, "@echo off\r\necho vfox version 1.0.9\r\n", Utf8NoBom, ct);
 
         CreateScoopBucketWithGitOrigin(scoopRoot, "main", "https://github.com/ScoopInstaller/Main.git", ["ripgrep"]);
@@ -994,12 +1050,7 @@ public sealed class OrchestrationAndSecurityTests
         var envVars = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
         {
             ["SCOOP"] = scoopRoot,
-            ["PATH"] = $"{vfoxAppCurrent};{Path.Combine(scoopRoot, "shims")}",
-        };
-        var currentVer = "vfox version 1.0.9";
-        var runner = new FakeProcessRunner
-        {
-            Handler = _ => ValueTask.FromResult(WinRackResult.Ok(new ProcessExecutionResult(0, currentVer, string.Empty, TimeSpan.FromMilliseconds(5)))),
+            ["PATH"] = $"{vfoxAppCurrent};{scoopShims}",
         };
         var lockManager = new FileCrossProcessLockManager(pathProvider, ProcessRole.Gui, sandbox.TimeProvider);
         var settingsStore = CreateSettingsStore(pathProvider, sandbox.TimeProvider);
@@ -1012,8 +1063,9 @@ public sealed class OrchestrationAndSecurityTests
         var freshProvider = new Win32FreshEnvironmentProvider(
             () => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["PATH"] = envVars["PATH"]! },
             () => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+        var realVfoxRunner = new CliWrapProcessRunner(freshProvider, sandbox.TimeProvider);
         var vfoxResolver = new VfoxPathResolver(
-            runner,
+            realVfoxRunner,
             freshProvider,
             name => envVars.TryGetValue(name, out var val) ? val : null,
             sandbox.UserProfileDirectory,
@@ -1029,7 +1081,7 @@ public sealed class OrchestrationAndSecurityTests
             if (args.SequenceEqual(["update", "vfox"]))
             {
                 vfoxUpgradeCount++;
-                currentVer = "vfox version 1.1.0";
+                File.WriteAllText(vfoxExe, "@echo off\r\necho vfox version 1.1.0\r\n", Utf8NoBom);
             }
         });
 
@@ -1043,6 +1095,7 @@ public sealed class OrchestrationAndSecurityTests
             upgradingExecutor,
             sandbox.TimeProvider);
 
+        var runner = new FakeProcessRunner();
         var orchestrator = new BootstrapOrchestrator(
             scoopResolver,
             upgradingExecutor,
@@ -1052,7 +1105,8 @@ public sealed class OrchestrationAndSecurityTests
             settingsStore,
             sandbox.TimeProvider,
             powerShellResolver: () => null,
-            retryDelay: TimeSpan.Zero);
+            retryDelay: TimeSpan.Zero,
+            environmentReader: name => envVars.TryGetValue(name, out var val) ? val : null);
 
         var upgradeRun = await orchestrator.ExecuteAsync(
             new BootstrapOptions
@@ -1092,6 +1146,21 @@ public sealed class OrchestrationAndSecurityTests
         var populatedExport = await exporter.ExportAsync(zipPath, cancellationToken: ct);
         Assert.True(populatedExport.TryGetSuccess(out var popResult));
         Assert.True(File.Exists(popResult.OutputZipPath));
+
+        // Both SupportBundleExporter and PathConflictAnalyzer MUST leave corrupt settings.json untouched with zero backup files.
+        Assert.Equal("{ corrupt-json", await File.ReadAllTextAsync(pathProvider.SettingsFilePath, Utf8NoBom, ct));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(pathProvider.SettingsFilePath)!, "*.bak*", SearchOption.TopDirectoryOnly));
+        Assert.True((await analyzer.AnalyzeAsync(cancellationToken: ct)).IsSuccess);
+        Assert.Equal("{ corrupt-json", await File.ReadAllTextAsync(pathProvider.SettingsFilePath, Utf8NoBom, ct));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(pathProvider.SettingsFilePath)!, "*.bak*", SearchOption.TopDirectoryOnly));
+
+        await using (var populatedArchive = await ZipFile.OpenReadAsync(zipPath, ct))
+        {
+            var envEntry = populatedArchive.GetEntry("environment.json")!;
+            await using var envStream = await envEntry.OpenAsync(ct);
+            using var envJson = await JsonDocument.ParseAsync(envStream, cancellationToken: ct);
+            Assert.True(envJson.RootElement.GetProperty("vfox").GetProperty("isVersionSupported").GetBoolean());
+        }
 
         Assert.Equal(WinRackErrorCode.Cancelled, GetFailureCode(await exporter.ExportAsync(zipPath, cancellationToken: cancelled.Token)));
         Assert.Equal(WinRackErrorCode.ValidationFailed, GetFailureCode(await exporter.ExportAsync(zipPath, new SupportBundleExportOptions(LogWindowDays: 0), ct)));
@@ -1142,7 +1211,8 @@ public sealed class OrchestrationAndSecurityTests
             settingsStore,
             sandbox.TimeProvider,
             powerShellResolver: () => null,
-            retryDelay: TimeSpan.Zero);
+            retryDelay: TimeSpan.Zero,
+            environmentReader: name => envNoScoop.TryGetValue(name, out var val) ? val : null);
 
         var noPsResult = await noPsOrchestrator.ExecuteAsync(new BootstrapOptions { MarkOnboardingCompleted = false }, ct);
         Assert.True(noPsResult.TryGetSuccess(out var noPsReport));
@@ -1157,7 +1227,12 @@ public sealed class OrchestrationAndSecurityTests
         Assert.True(skipScoopReport.VfoxDegraded);
         Assert.Contains(skipScoopReport.Warnings, static w => w.ErrorCode == WinRackErrorCode.VfoxNotFound);
 
-        Directory.CreateDirectory(Path.Combine(noScoopDir, "apps", "scoop", "current"));
+        var noScoopBin = Path.Combine(noScoopDir, "apps", "scoop", "current", "bin");
+        var noScoopShims = Path.Combine(noScoopDir, "shims");
+        Directory.CreateDirectory(noScoopBin);
+        Directory.CreateDirectory(noScoopShims);
+        await File.WriteAllTextAsync(Path.Combine(noScoopBin, "scoop.ps1"), "# mock scoop\n", Utf8NoBom, ct);
+        await File.WriteAllTextAsync(Path.Combine(noScoopShims, "git.exe"), "stub", Utf8NoBom, ct);
         var noVfoxInstall = await noPsOrchestrator.ExecuteAsync(
             new BootstrapOptions { InstallVfoxIfMissing = false, EnableLongPaths = false, EnableDeveloperMode = false, SelectedBaselineRuleIds = [], MarkOnboardingCompleted = false },
             ct);
@@ -1191,7 +1266,8 @@ public sealed class OrchestrationAndSecurityTests
             settingsStore,
             sandbox.TimeProvider,
             powerShellResolver: () => null,
-            retryDelay: TimeSpan.Zero);
+            retryDelay: TimeSpan.Zero,
+            environmentReader: name => envNoScoop.TryGetValue(name, out var val) ? val : null);
         var uacGeneralErrRun = await generalErrOrchestrator.ExecuteAsync(
             new BootstrapOptions { EnableLongPaths = true, EnableDeveloperMode = false, SelectedBaselineRuleIds = [], MarkOnboardingCompleted = false },
             ct);
@@ -1212,7 +1288,514 @@ public sealed class OrchestrationAndSecurityTests
         var oversizedZip = Path.Combine(sandbox.RootDirectory, "oversized-cfg.zip");
         var oversizedExport = await exporter.ExportAsync(oversizedZip, cancellationToken: ct);
         Assert.True(oversizedExport.IsSuccess);
+        await using (var oversizedArchive = await ZipFile.OpenReadAsync(oversizedZip, ct))
+        {
+            Assert.DoesNotContain(oversizedArchive.Entries, static e => e.FullName == "configs/scoop-config.json");
+        }
         Assert.Equal(WinRackErrorCode.ValidationFailed, GetFailureCode(await exporter.ExportAsync(oversizedZip, new SupportBundleExportOptions(MaxRawLogBytes: 0), ct)));
+    }
+
+    [Fact]
+    public void BucketFingerprintResolverParsesGitConfigValuesWithCommentsAndQuotes()
+    {
+        Assert.Equal(
+            "https://github.com/ScoopInstaller/Main.git",
+            BucketFingerprintResolver.ParseGitConfigValue("https://github.com/ScoopInstaller/Main.git # trailing comment"));
+        Assert.Equal(
+            "https://github.com/ScoopInstaller/Main.git",
+            BucketFingerprintResolver.ParseGitConfigValue("https://github.com/ScoopInstaller/Main.git ; semicolon comment"));
+        Assert.Equal(
+            "https://github.com/org/repo#1.git",
+            BucketFingerprintResolver.ParseGitConfigValue("\"https://github.com/org/repo#1.git\" # comment"));
+        Assert.Equal(
+            "C:\\path\\with\"quote\n",
+            BucketFingerprintResolver.ParseGitConfigValue("\"C:\\\\path\\\\with\\\"quote\\n\" ; tail"));
+        Assert.Null(BucketFingerprintResolver.ParseGitConfigValue("\"unterminated"));
+        Assert.Null(BucketFingerprintResolver.ParseGitConfigValue("  # comment only"));
+    }
+
+    [Fact]
+    public async Task PathConflictAnalyzerIgnoresUnsafeCommandStemsAndSameDirectoryMultipleExtensions()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var ct = TestContext.Current.CancellationToken;
+        var pathProvider = sandbox.CreatePathProvider(allowCustomHome: true);
+
+        var dir1 = Path.Combine(sandbox.RootDirectory, "bin1");
+        var dir2 = Path.Combine(sandbox.RootDirectory, "bin2");
+        Directory.CreateDirectory(dir1);
+        Directory.CreateDirectory(dir2);
+
+        await File.WriteAllTextAsync(Path.Combine(dir1, "mytool.exe"), "exe", Utf8NoBom, ct);
+        await File.WriteAllTextAsync(Path.Combine(dir1, "mytool.cmd"), "cmd", Utf8NoBom, ct);
+        await File.WriteAllTextAsync(Path.Combine(dir1, "safe.exe"), "safe1", Utf8NoBom, ct);
+        await File.WriteAllTextAsync(Path.Combine(dir2, "safe.bat"), "safe2", Utf8NoBom, ct);
+
+        var outsideExe = Path.Combine(sandbox.RootDirectory, "outside.exe");
+        await File.WriteAllTextAsync(outsideExe, "outside", Utf8NoBom, ct);
+
+        var envVars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["PATH"] = $"{dir1};{dir2}",
+            ["PATHEXT"] = ".EXE;.CMD;.BAT",
+            ["SCOOP"] = Path.Combine(sandbox.RootDirectory, "scoop"),
+            ["VFOX_HOME"] = Path.Combine(sandbox.RootDirectory, "vfox-home"),
+        };
+
+        var scoopResolver = new ScoopPathResolver(
+            name => envVars.TryGetValue(name, out var val) ? val : null,
+            sandbox.UserProfileDirectory,
+            sandbox.RootDirectory);
+        var freshProvider = new Win32FreshEnvironmentProvider(() => envVars, () => envVars);
+        var vfoxResolver = new VfoxPathResolver(
+            new FakeProcessRunner(),
+            freshProvider,
+            name => envVars.TryGetValue(name, out var val) ? val : null,
+            sandbox.UserProfileDirectory,
+            sandbox.RootDirectory);
+        var fakeVfox = new FakeVfoxService
+        {
+            NextDoctorReport = new VfoxDoctorReport(
+                Healthy: false,
+                Issues:
+                [
+                    new VfoxDoctorIssue("bad.rooted", VfoxDoctorSeverity.Warning, "rooted stem", SdkName: Path.Combine(sandbox.RootDirectory, "outside")),
+                    new VfoxDoctorIssue("bad.traversal", VfoxDoctorSeverity.Warning, "traversal stem", SdkName: @"..\outside"),
+                    new VfoxDoctorIssue("bad.slash", VfoxDoctorSeverity.Warning, "slash stem", SdkName: "dir/outside"),
+                    new VfoxDoctorIssue("bad.dot", VfoxDoctorSeverity.Warning, "dot stem", SdkName: "."),
+                    new VfoxDoctorIssue("bad.dotdot", VfoxDoctorSeverity.Warning, "dotdot stem", SdkName: ".."),
+                ],
+                RawOutput: "{}",
+                ParsedFromJson: true),
+        };
+
+        var analyzer = new PathConflictAnalyzer(
+            pathProvider,
+            scoopResolver,
+            vfoxResolver,
+            freshProvider,
+            fakeVfox,
+            CreateSettingsStore(pathProvider, sandbox.TimeProvider),
+            sandbox.TimeProvider,
+            () => envVars);
+
+        var result = await analyzer.AnalyzeAsync(
+            ["mytool", "safe", @"..\outside", outsideExe],
+            ct);
+        Assert.True(result.TryGetSuccess(out var report));
+
+        var onlyConflict = Assert.Single(report.Conflicts);
+        Assert.Equal("safe", onlyConflict.CommandName);
+        Assert.DoesNotContain(report.Conflicts, static c => string.Equals(c.CommandName, "mytool", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(report.Conflicts, static c => c.CommandName.Contains("outside", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task SupportBundleExporterSanitizesJsonEscapesCapsBudgetClampsWindowAndSortsLogs()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var ct = TestContext.Current.CancellationToken;
+        var pathProvider = sandbox.CreatePathProvider(allowCustomHome: true);
+
+        var scoopRoot = Path.Combine(sandbox.RootDirectory, "scoop");
+        var vfoxHome = Path.Combine(sandbox.RootDirectory, "vfox-home");
+        var xdgConfigDir = Path.Combine(sandbox.UserProfileDirectory, ".config");
+        Directory.CreateDirectory(Path.Combine(scoopRoot, "apps", "scoop", "current", "bin"));
+        Directory.CreateDirectory(Path.Combine(xdgConfigDir, "scoop"));
+        Directory.CreateDirectory(vfoxHome);
+        Directory.CreateDirectory(pathProvider.LogsDirectory);
+        Directory.CreateDirectory(pathProvider.DataRoot);
+
+        var profileKey = $"{sandbox.UserProfileDirectory}\\custom".Replace("\\", "\\\\", StringComparison.Ordinal);
+        var profileVal = $"{sandbox.UserProfileDirectory}\\bin\\tool.exe".Replace("\\", "\\\\", StringComparison.Ordinal);
+        var escapedCredJson = $$"""
+            {
+              "proxy": "https://user:\u0073\u0065\u0063\u0072\u0065\u0074@proxy.corp:8080",
+              "{{profileKey}}": "{{profileVal}}"
+            }
+            """;
+        var scoopConfigPath = Path.Combine(xdgConfigDir, "scoop", "config.json");
+        await File.WriteAllTextAsync(scoopConfigPath, escapedCredJson, Utf8NoBom, ct);
+
+        // Two same-day logs: seq 0 has NEWER LastWriteUtc than seq 2 -> must win log budget priority.
+        var logOlderSeq2 = Path.Combine(pathProvider.LogsDirectory, "winrack-gui-20261208-002.log");
+        var logNewerSeq0 = Path.Combine(pathProvider.LogsDirectory, "winrack-cli-20261208.log");
+        await File.WriteAllTextAsync(logOlderSeq2, "OLDER_SEQ2_ENTRY_PAYLOAD_LINE_1234567890\n", Utf8NoBom, ct);
+        await File.WriteAllTextAsync(logNewerSeq0, "NEWER_LASTWRITE_SEQ0_PAYLOAD_LINE_123456\n", Utf8NoBom, ct);
+        var baseTime = new DateTime(2026, 12, 8, 12, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(logOlderSeq2, baseTime.AddMinutes(-10));
+        File.SetLastWriteTimeUtc(logNewerSeq0, baseTime);
+
+        var envVars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["PATH"] = sandbox.RootDirectory,
+            ["XDG_CONFIG_HOME"] = xdgConfigDir,
+            ["SCOOP"] = scoopRoot,
+            ["VFOX_HOME"] = vfoxHome,
+        };
+
+        var lockManager = new FileCrossProcessLockManager(pathProvider, ProcessRole.Gui, sandbox.TimeProvider);
+        var settingsStore = CreateSettingsStore(pathProvider, sandbox.TimeProvider);
+        var scoopResolver = new ScoopPathResolver(
+            name => envVars.TryGetValue(name, out var val) ? val : null,
+            sandbox.UserProfileDirectory,
+            sandbox.RootDirectory);
+        var scoopConfigStore = new ScoopConfigStore(scoopResolver, lockManager);
+        var scoopScanner = new ScoopScanner(scoopResolver, new CatalogIndexStore(pathProvider), sandbox.TimeProvider);
+        var checkupExec = new OptionsCapturingScoopExecutor
+        {
+            NextStandardOutput = "WARN  Scoop external checkup Bearer abc123secrettoken",
+        };
+        var checkupEngine = new CheckupEngine([], scoopResolver, scoopScanner, scoopConfigStore, settingsStore, pathProvider, checkupExec, sandbox.TimeProvider);
+        var freshProvider = new Win32FreshEnvironmentProvider(() => envVars, () => envVars);
+        var vfoxResolver = new VfoxPathResolver(
+            new FakeProcessRunner(),
+            freshProvider,
+            name => envVars.TryGetValue(name, out var val) ? val : null,
+            sandbox.UserProfileDirectory,
+            sandbox.RootDirectory,
+            "missing-vfox.cmd");
+        var analyzer = new PathConflictAnalyzer(pathProvider, scoopResolver, vfoxResolver, freshProvider, null, settingsStore, sandbox.TimeProvider, () => envVars);
+        var catalogService = new ShortcutCatalogService(pathProvider, lockManager, new NativeShortcutFileService(), new AliasCollisionDetector(pathProvider), AtomicFileWriter.Default, timeProvider: sandbox.TimeProvider);
+        var exporter = new SupportBundleExporter(pathProvider, scoopResolver, vfoxResolver, checkupEngine, analyzer, catalogService, null, settingsStore, scoopScanner, sandbox.TimeProvider, sandbox.UserProfileDirectory);
+
+        // Exceeding 10 MiB hard cap returns ValidationFailed cleanly.
+        var overCapPath = Path.Combine(sandbox.RootDirectory, "overcap.zip");
+        Assert.Equal(
+            WinRackErrorCode.ValidationFailed,
+            GetFailureCode(await exporter.ExportAsync(overCapPath, new SupportBundleExportOptions(MaxRawLogBytes: SupportBundleExportOptions.DefaultMaxRawLogBytes + 1), ct)));
+
+        // Huge LogWindowDays clamps cleanly; external notices export; absent vfox reports null isVersionSupported; newer LastWriteUtc wins small budget.
+        var zipPath = Path.Combine(sandbox.RootDirectory, "sanitized.zip");
+        var singleLogBudget = (int)new FileInfo(logNewerSeq0).Length;
+        var exportResult = await exporter.ExportAsync(
+            zipPath,
+            new SupportBundleExportOptions(LogWindowDays: int.MaxValue, MaxRawLogBytes: singleLogBudget, IncludeExternalScoopCheckup: true),
+            ct);
+        Assert.True(exportResult.TryGetSuccess(out var exported));
+        Assert.Equal(1, exported.IncludedLogFileCount);
+
+        await using (var archive = await ZipFile.OpenReadAsync(zipPath, ct))
+        {
+            Assert.NotNull(archive.GetEntry("logs/winrack-cli-20261208.log"));
+            Assert.Null(archive.GetEntry("logs/winrack-gui-20261208-002.log"));
+
+            await using var cfgStream = await archive.GetEntry("configs/scoop-config.json")!.OpenAsync(ct);
+            using var cfgJson = await JsonDocument.ParseAsync(cfgStream, cancellationToken: ct);
+            var proxyVal = cfgJson.RootElement.GetProperty("proxy").GetString()!;
+            Assert.DoesNotContain("secret", proxyVal, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("\\u0073", proxyVal, StringComparison.OrdinalIgnoreCase);
+
+            var decodedProps = cfgJson.RootElement.EnumerateObject()
+                .ToDictionary(static p => p.Name, static p => p.Value.GetString() ?? string.Empty, StringComparer.Ordinal);
+            Assert.True(decodedProps.TryGetValue("<USERPROFILE>\\custom", out var anonymizedVal));
+            Assert.Equal("<USERPROFILE>\\bin\\tool.exe", anonymizedVal);
+            var cfgRawText = cfgJson.RootElement.GetRawText();
+            Assert.DoesNotContain(sandbox.UserProfileDirectory, cfgRawText, StringComparison.OrdinalIgnoreCase);
+
+            await using var envStream = await archive.GetEntry("environment.json")!.OpenAsync(ct);
+            using var envJson = await JsonDocument.ParseAsync(envStream, cancellationToken: ct);
+            Assert.Equal(JsonValueKind.Null, envJson.RootElement.GetProperty("vfox").GetProperty("isVersionSupported").ValueKind);
+
+            await using var docStream = await archive.GetEntry("doctor.json")!.OpenAsync(ct);
+            using var docJson = await JsonDocument.ParseAsync(docStream, cancellationToken: ct);
+            var notices = docJson.RootElement.GetProperty("externalCheckupNotices");
+            Assert.Equal(1, notices.GetArrayLength());
+            Assert.DoesNotContain("abc123secrettoken", notices[0].GetProperty("message").GetString(), StringComparison.Ordinal);
+        }
+
+        // Unparseable JSON config is omitted instead of shipped corrupted.
+        await File.WriteAllTextAsync(scoopConfigPath, "{ invalid json", Utf8NoBom, ct);
+        var badJsonZip = Path.Combine(sandbox.RootDirectory, "invalid-cfg.zip");
+        Assert.True((await exporter.ExportAsync(badJsonZip, cancellationToken: ct)).IsSuccess);
+        await using var badJsonArchive = await ZipFile.OpenReadAsync(badJsonZip, ct);
+        Assert.Null(badJsonArchive.GetEntry("configs/scoop-config.json"));
+    }
+
+    [Fact]
+    public async Task BootstrapOrchestratorEnforcesSchemaStopPartialScoopLockGitReadinessAndStep4Proxy()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var ct = TestContext.Current.CancellationToken;
+        var pathProvider = sandbox.CreatePathProvider(allowCustomHome: true);
+        var scoopRoot = Path.Combine(sandbox.RootDirectory, "scoop");
+        var vfoxCurrent = Path.Combine(scoopRoot, "apps", "vfox", "current");
+        var vfoxExe = Path.Combine(vfoxCurrent, "vfox.cmd");
+        var shimDir = Path.Combine(scoopRoot, "shims");
+
+        var envVars = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SCOOP"] = scoopRoot,
+            ["PATH"] = $"{vfoxCurrent};{shimDir}",
+        };
+
+        var lockManager = new FileCrossProcessLockManager(pathProvider, ProcessRole.Cli, sandbox.TimeProvider);
+        var settingsStore = CreateSettingsStore(pathProvider, sandbox.TimeProvider);
+        var scoopResolver = new ScoopPathResolver(
+            name => envVars.TryGetValue(name, out var val) ? val : null,
+            sandbox.UserProfileDirectory,
+            sandbox.RootDirectory);
+        var scoopConfigStore = new ScoopConfigStore(scoopResolver, lockManager);
+        var scoopScanner = new ScoopScanner(scoopResolver, new CatalogIndexStore(pathProvider), sandbox.TimeProvider);
+        var capturingExecutor = new OptionsCapturingScoopExecutor();
+        var checkupEngine = new CheckupEngine(
+            [new BaselineAria2Rule(capturingExecutor, scoopConfigStore)],
+            scoopResolver,
+            scoopScanner,
+            scoopConfigStore,
+            settingsStore,
+            pathProvider,
+            capturingExecutor,
+            sandbox.TimeProvider);
+
+        var bootstrapAttempts = 0;
+        var runner = new FakeProcessRunner
+        {
+            Handler = request =>
+            {
+                if (request.Arguments.Any(static a => a.Contains("get.scoop.sh", StringComparison.Ordinal)))
+                {
+                    bootstrapAttempts++;
+                    var cmdText = request.Arguments[^1];
+                    Assert.Contains("[System.Net.WebRequest]::DefaultWebProxy", cmdText, StringComparison.Ordinal);
+                    Assert.Contains("SchemeAndServer", cmdText, StringComparison.Ordinal);
+                    Assert.Contains("UserInfo", cmdText, StringComparison.Ordinal);
+                    Assert.DoesNotContain("s3cr3tpw", cmdText, StringComparison.Ordinal);
+                    return ValueTask.FromResult(WinRackResult.Ok(new ProcessExecutionResult(0, string.Empty, string.Empty, TimeSpan.FromMilliseconds(5))));
+                }
+
+                if (request.FilePath.EndsWith("vfox.cmd", StringComparison.OrdinalIgnoreCase))
+                {
+                    return ValueTask.FromResult(WinRackResult.Ok(new ProcessExecutionResult(0, "vfox version 1.1.0", string.Empty, TimeSpan.FromMilliseconds(5))));
+                }
+
+                return ValueTask.FromResult(WinRackResult.Ok(new ProcessExecutionResult(0, string.Empty, string.Empty, TimeSpan.FromMilliseconds(5))));
+            },
+        };
+
+        var freshProvider = new Win32FreshEnvironmentProvider(
+            () => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["PATH"] = envVars["PATH"]! },
+            () => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+        var vfoxResolver = new VfoxPathResolver(
+            runner,
+            freshProvider,
+            name => envVars.TryGetValue(name, out var val) ? val : null,
+            sandbox.UserProfileDirectory,
+            sandbox.RootDirectory,
+            "vfox.cmd",
+            useFreshEnvironment: false);
+
+        var orchestrator = new BootstrapOrchestrator(
+            scoopResolver,
+            capturingExecutor,
+            checkupEngine,
+            vfoxResolver,
+            runner,
+            settingsStore,
+            sandbox.TimeProvider,
+            powerShellResolver: () => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe"),
+            maxScoopInstallAttempts: 1,
+            retryDelay: TimeSpan.Zero,
+            lockManager: lockManager,
+            environmentReader: name => envVars.TryGetValue(name, out var val) ? val : null);
+
+        // 1. UnsupportedSchemaVersion stops immediately before running Scoop bootstrap and preserves disk file.
+        Directory.CreateDirectory(Path.GetDirectoryName(pathProvider.SettingsFilePath)!);
+        await File.WriteAllTextAsync(pathProvider.SettingsFilePath, "{\"schemaVersion\":999}\n", Utf8NoBom, ct);
+        Assert.Equal(WinRackErrorCode.UnsupportedSchemaVersion, GetFailureCode(await orchestrator.ExecuteAsync(cancellationToken: ct)));
+        Assert.Equal(0, bootstrapAttempts);
+        Assert.Contains("999", await File.ReadAllTextAsync(pathProvider.SettingsFilePath, Utf8NoBom, ct), StringComparison.Ordinal);
+
+        File.Delete(pathProvider.SettingsFilePath);
+        Assert.True((await settingsStore.SaveAsync(WinRackSettings.CreateDefault() with { CustomScoopRoot = scoopRoot }, recordSnapshot: false, cancellationToken: ct)).IsSuccess);
+
+        // 2. Partial Scoop dir (missing bin/scoop.ps1) invokes bootstrap and fails when script does not produce scoop.ps1.
+        Directory.CreateDirectory(Path.Combine(scoopRoot, "apps", "scoop", "current"));
+        var partialRun = await orchestrator.ExecuteAsync(
+            new BootstrapOptions
+            {
+                TransientProxyUrl = "http://alice:s3cr3tpw@proxy.local:8888",
+                EnableLongPaths = false,
+                EnableDeveloperMode = false,
+                SelectedBaselineRuleIds = [],
+                MarkOnboardingCompleted = false,
+            },
+            ct);
+        Assert.True(partialRun.TryGetSuccess(out var partialReport));
+        Assert.Equal(1, bootstrapAttempts);
+        Assert.False(partialReport.Succeeded);
+        Assert.False(partialReport.ScoopReady);
+        Assert.Equal("Configured transient environment proxy (http://***@proxy.local:8888).", partialReport.Steps[0].Summary);
+
+        // 3. External LockDomain.Scoop lease in an independent async flow blocks Step 2 Scoop install with LockBusy.
+        static Task<WinRackResult<BootstrapReport>> ExecuteDetachedAsync(
+            IBootstrapOrchestrator target,
+            BootstrapOptions opts,
+            CancellationToken token)
+        {
+            using (ExecutionContext.SuppressFlow())
+            {
+                return Task.Run(async () => await target.ExecuteAsync(opts, token), token);
+            }
+        }
+
+        var externalLockMgr = new FileCrossProcessLockManager(pathProvider, ProcessRole.Gui, sandbox.TimeProvider);
+        var heldLease = await externalLockMgr.AcquireAsync(LockDomain.Scoop, "external-hold", cancellationToken: ct);
+        Assert.True(heldLease.TryGetSuccess(out var scoopLease));
+        await using (scoopLease)
+        {
+            var busyRun = await ExecuteDetachedAsync(
+                orchestrator,
+                new BootstrapOptions { EnableLongPaths = false, EnableDeveloperMode = false, SelectedBaselineRuleIds = [], MarkOnboardingCompleted = false },
+                ct);
+            Assert.True(busyRun.TryGetSuccess(out var busyReport));
+            Assert.False(busyReport.Succeeded);
+            Assert.Equal(WinRackErrorCode.LockBusy, busyReport.Steps[1].ErrorCode);
+        }
+
+        // 4. Before Scoop is ready, InstallGitIfMissing=true degrades cleanly with unavailable Scoop warning;
+        //    then create scoop.ps1 + vfox 1.1.0 without git.exe -> InstallGitIfMissing=false warns & degrades Step 3.
+        Directory.CreateDirectory(vfoxCurrent);
+        await File.WriteAllTextAsync(vfoxExe, "@echo off\r\necho vfox version 1.1.0\r\n", Utf8NoBom, ct);
+        var gitNoScoopRun = await orchestrator.ExecuteAsync(
+            new BootstrapOptions
+            {
+                InstallScoopIfMissing = false,
+                InstallGitIfMissing = true,
+                EnableLongPaths = false,
+                EnableDeveloperMode = false,
+                SelectedBaselineRuleIds = [],
+                MarkOnboardingCompleted = false,
+            },
+            ct);
+        Assert.True(gitNoScoopRun.TryGetSuccess(out var gitNoScoopReport));
+        Assert.True(gitNoScoopReport.Succeeded);
+        Assert.Contains(gitNoScoopReport.Warnings, static w => w.Message.Contains("Scoop is unavailable", StringComparison.OrdinalIgnoreCase));
+
+        var scoopBin = Path.Combine(scoopRoot, "apps", "scoop", "current", "bin");
+        Directory.CreateDirectory(scoopBin);
+        await File.WriteAllTextAsync(Path.Combine(scoopBin, "scoop.ps1"), "# mock scoop\n", Utf8NoBom, ct);
+
+        var noGitRun = await orchestrator.ExecuteAsync(
+            new BootstrapOptions
+            {
+                InstallGitIfMissing = false,
+                EnableLongPaths = false,
+                EnableDeveloperMode = false,
+                SelectedBaselineRuleIds = [],
+                MarkOnboardingCompleted = false,
+            },
+            ct);
+        Assert.True(noGitRun.TryGetSuccess(out var noGitReport));
+        Assert.True(noGitReport.Succeeded);
+        Assert.Equal(BootstrapStepStatus.Degraded, noGitReport.Steps[2].Status);
+        Assert.Contains(noGitReport.Warnings, static w => w.Message.Contains("git.exe", StringComparison.OrdinalIgnoreCase));
+
+        // 4b. Failing/non-zero 'scoop install main/git' degrades cleanly without aborting onboarding.
+        capturingExecutor.NextExitCode = 1;
+        var gitNonZeroRun = await orchestrator.ExecuteAsync(
+            new BootstrapOptions
+            {
+                InstallGitIfMissing = true,
+                EnableLongPaths = false,
+                EnableDeveloperMode = false,
+                SelectedBaselineRuleIds = [],
+                MarkOnboardingCompleted = false,
+            },
+            ct);
+        Assert.True(gitNonZeroRun.TryGetSuccess(out var gitNonZeroReport));
+        Assert.True(gitNonZeroReport.Succeeded);
+        Assert.Equal(BootstrapStepStatus.Degraded, gitNonZeroReport.Steps[2].Status);
+        Assert.Contains(gitNonZeroReport.Warnings, static w => w.Message.Contains("exited with code 1", StringComparison.OrdinalIgnoreCase));
+        capturingExecutor.NextExitCode = 0;
+
+        var failingGitCheckup = new CheckupEngine([], scoopResolver, scoopScanner, scoopConfigStore, settingsStore, pathProvider, new FailingResultScoopExecutor(), sandbox.TimeProvider);
+        var failingGitOrchestrator = new BootstrapOrchestrator(
+            scoopResolver,
+            new FailingResultScoopExecutor(),
+            failingGitCheckup,
+            vfoxResolver,
+            runner,
+            settingsStore,
+            sandbox.TimeProvider,
+            powerShellResolver: () => null,
+            retryDelay: TimeSpan.Zero,
+            environmentReader: name => envVars.TryGetValue(name, out var val) ? val : null);
+        var gitErrorRun = await failingGitOrchestrator.ExecuteAsync(
+            new BootstrapOptions
+            {
+                InstallGitIfMissing = true,
+                EnableLongPaths = false,
+                EnableDeveloperMode = false,
+                SelectedBaselineRuleIds = [],
+                MarkOnboardingCompleted = false,
+            },
+            ct);
+        Assert.True(gitErrorRun.TryGetSuccess(out var gitErrorReport));
+        Assert.Equal(BootstrapStepStatus.Degraded, gitErrorReport.Steps[2].Status);
+
+        // 5. InstallGitIfMissing=true installs main/git with proxyEnv AND Step 4 ApplyFixAsync forwards proxyEnv to BaselineAria2Rule.
+        capturingExecutor.CapturedCalls.Clear();
+        var withGitRun = await orchestrator.ExecuteAsync(
+            new BootstrapOptions
+            {
+                TransientProxyUrl = "http://alice:s3cr3tpw@proxy.local:8888",
+                InstallGitIfMissing = true,
+                EnableLongPaths = false,
+                EnableDeveloperMode = false,
+                SelectedBaselineRuleIds = [BaselineAria2Rule.CanonicalRuleId],
+                MarkOnboardingCompleted = false,
+            },
+            ct);
+        Assert.True(withGitRun.TryGetSuccess(out var withGitReport));
+        Assert.True(withGitReport.Succeeded);
+
+        var gitInstallCall = Assert.Single(capturingExecutor.CapturedCalls, static c => c.Args.SequenceEqual(["install", "main/git"]));
+        Assert.Equal("http://alice:s3cr3tpw@proxy.local:8888", gitInstallCall.Options?.AdditionalEnvironmentVariables?["HTTPS_PROXY"]);
+
+        var aria2InstallCall = Assert.Single(capturingExecutor.CapturedCalls, static c => c.Args.SequenceEqual(["install", "main/aria2"]));
+        Assert.Equal("http://alice:s3cr3tpw@proxy.local:8888", aria2InstallCall.Options?.AdditionalEnvironmentVariables?["HTTPS_PROXY"]);
+
+        // 6. Git discovered via PATH fallback (skipping non-local UNC segment) skips main/git installation.
+        var customPathGitDir = Path.Combine(sandbox.RootDirectory, "path-git");
+        Directory.CreateDirectory(customPathGitDir);
+        await File.WriteAllTextAsync(Path.Combine(customPathGitDir, "git.exe"), "stub", Utf8NoBom, ct);
+        envVars["PATH"] = $@"\\unc\ignored;{vfoxCurrent};{customPathGitDir}";
+        capturingExecutor.CapturedCalls.Clear();
+        var pathGitRun = await orchestrator.ExecuteAsync(
+            new BootstrapOptions
+            {
+                InstallGitIfMissing = true,
+                EnableLongPaths = false,
+                EnableDeveloperMode = false,
+                SelectedBaselineRuleIds = [],
+                MarkOnboardingCompleted = false,
+            },
+            ct);
+        Assert.True(pathGitRun.TryGetSuccess(out var pathGitReport));
+        Assert.True(pathGitReport.Succeeded);
+        Assert.DoesNotContain(capturingExecutor.CapturedCalls, static c => c.Args.SequenceEqual(["install", "main/git"]));
+
+        // 7. Cancelling during Step 4 baseline fix propagates Cancelled instead of degrading silently.
+        using var step4CancelCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var step4Cancelled = await orchestrator.ExecuteAsync(
+            new BootstrapOptions
+            {
+                EnableLongPaths = false,
+                EnableDeveloperMode = false,
+                SelectedBaselineRuleIds = [BaselineAria2Rule.CanonicalRuleId],
+                MarkOnboardingCompleted = false,
+                OnProgress = p =>
+                {
+                    if (p.Step == BootstrapStepKind.ApplyBaselines &&
+                        p.Message.Contains("Applying baseline", StringComparison.Ordinal))
+                    {
+                        step4CancelCts.Cancel();
+                    }
+                },
+            },
+            step4CancelCts.Token);
+        Assert.Equal(WinRackErrorCode.Cancelled, GetFailureCode(step4Cancelled));
     }
 
     [Fact]
@@ -1322,6 +1905,25 @@ public sealed class OrchestrationAndSecurityTests
             ExecutedCommands.Add([.. scoopArguments]);
             return ValueTask.FromResult(WinRackResult.Ok(
                 new ScoopCommandExecutionResult(NextExitCode, string.Empty, string.Empty, TimeSpan.FromMilliseconds(10))));
+        }
+    }
+
+    public sealed class OptionsCapturingScoopExecutor : IScoopCommandExecutor
+    {
+        public List<(IReadOnlyList<string> Args, ScoopCommandExecutionOptions? Options)> CapturedCalls { get; } = [];
+
+        public string NextStandardOutput { get; set; } = string.Empty;
+
+        public int NextExitCode { get; set; }
+
+        public ValueTask<WinRackResult<ScoopCommandExecutionResult>> ExecuteAsync(
+            IReadOnlyList<string> scoopArguments,
+            ScoopCommandExecutionOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            CapturedCalls.Add(([.. scoopArguments], options));
+            return ValueTask.FromResult(WinRackResult.Ok(
+                new ScoopCommandExecutionResult(NextExitCode, NextStandardOutput, string.Empty, TimeSpan.FromMilliseconds(10))));
         }
     }
 

@@ -154,8 +154,18 @@ public static partial class PackageDomainClassifier
         }
 
         var classification = Classify(packageSpec, operation);
-        if (classification.ShouldIntercept && !allowManualOverride)
+        if (classification.ShouldIntercept)
         {
+            if (allowManualOverride)
+            {
+                return WinRackResult.Ok(classification with
+                {
+                    ShouldIntercept = false,
+                    ErrorCode = WinRackErrorCode.None,
+                    Message = null,
+                });
+            }
+
             var parameters = new Dictionary<string, string>(2, StringComparer.Ordinal)
             {
                 ["package"] = classification.NormalizedPackageName,
