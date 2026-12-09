@@ -33,6 +33,8 @@ public sealed partial class AiCliPage : Page, ISearchablePage, IRefreshablePage
         ViewModel = services.GetRequiredService<AiCliViewModel>();
 
         var localization = services.GetRequiredService<ILocalizationService>();
+        AuditSearchLabel = localization.GetStringOrFallback("AiCli_AuditSearch_AutomationName", "Filter audit log entries");
+        AuditRoleFilterLabel = localization.GetStringOrFallback("AiCli_AuditRoleFilter_AutomationName", "Filter audit log by process role");
         RoleFilterOptions =
         [
             new AuditRoleFilterOption(AuditRoleFilter.All, localization.GetStringOrFallback("AiCli_AuditRole_All", "All roles")),
@@ -57,6 +59,16 @@ public sealed partial class AiCliPage : Page, ISearchablePage, IRefreshablePage
     /// Gets the localized audit role filter selector options.
     /// </summary>
     public IReadOnlyList<AuditRoleFilterOption> RoleFilterOptions { get; }
+
+    /// <summary>
+    /// Gets accessible label for the audit log search box.
+    /// </summary>
+    public string AuditSearchLabel { get; }
+
+    /// <summary>
+    /// Gets accessible label for the audit process role filter combo box.
+    /// </summary>
+    public string AuditRoleFilterLabel { get; }
 
     /// <inheritdoc />
     public void FocusSearchBox()
@@ -94,6 +106,9 @@ public sealed partial class AiCliPage : Page, ISearchablePage, IRefreshablePage
             ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _subscribed = false;
         }
+
+        ViewModel.LoadCommand.Cancel();
+        ViewModel.ExportSkillCommand.Cancel();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)

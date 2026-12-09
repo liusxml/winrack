@@ -13,6 +13,7 @@ namespace ChonkyBird.WinRack.App.Services;
 /// </summary>
 public sealed class ThemeService : IDisposable
 {
+    private readonly List<SecondaryWindowEntry> _secondaryWindows = [];
     private Window? _window;
     private FrameworkElement? _rootElement;
     private WinRackTheme _activeTheme = WinRackTheme.System;
@@ -45,47 +46,54 @@ public sealed class ThemeService : IDisposable
     }
 
     /// <summary>
-    /// Applies backdrop, active <see cref="WinRackTheme"/>, and transparent caption bar styling to a secondary window.
+    /// Applies backdrop, active <see cref="WinRackTheme"/>, and transparent caption bar styling to a secondary window
+    /// and tracks live theme transitions until closed.
     /// </summary>
     /// <param name="window">Secondary desktop window such as the onboarding wizard.</param>
     public void ConfigureSecondaryWindow(Window window)
     {
         ArgumentNullException.ThrowIfNull(window);
-
-        ApplySystemBackdrop(window);
-        var root = window.Content as FrameworkElement;
-        if (root is not null)
+        if (_disposed)
         {
-            root.RequestedTheme = ToElementTheme(_activeTheme);
+            return;
         }
 
-        UpdateTitleBarCaptionColors(window, root, _activeTheme);
+        DetachSecondaryWindow(window);
+        ApplySystemBackdrop(window);
+
+        var entry = new SecondaryWindowEntry(this, window);
+        entry.Attach();
+        entry.ApplyTheme(_activeTheme);
+        _secondaryWindows.Add(entry);
     }
 
     /// <summary>
-    /// Applies the specified <see cref="WinRackTheme"/> immediately to the attached window.
+    /// Applies the specified <see cref="WinRackTheme"/> immediately to the attached window and active secondary windows.
     /// </summary>
     /// <param name="theme">Target theme preference.</param>
     public void ApplyTheme(WinRackTheme theme)
     {
         _activeTheme = theme;
-        if (_window is null)
+        if (_window is not null)
         {
-            return;
+            if (_rootElement is null && _window.Content is FrameworkElement lateRoot)
+            {
+                _rootElement = lateRoot;
+                _rootElement.ActualThemeChanged += OnRootActualThemeChanged;
+            }
+
+            if (_rootElement is not null)
+            {
+                _rootElement.RequestedTheme = ToElementTheme(theme);
+            }
+
+            UpdateTitleBarCaptionColors(_window, _rootElement, _activeTheme);
         }
 
-        if (_rootElement is null && _window.Content is FrameworkElement lateRoot)
+        foreach (var entry in _secondaryWindows)
         {
-            _rootElement = lateRoot;
-            _rootElement.ActualThemeChanged += OnRootActualThemeChanged;
+            entry.ApplyTheme(theme);
         }
-
-        if (_rootElement is not null)
-        {
-            _rootElement.RequestedTheme = ToElementTheme(theme);
-        }
-
-        UpdateTitleBarCaptionColors(_window, _rootElement, _activeTheme);
     }
 
     /// <inheritdoc />
@@ -99,6 +107,13 @@ public sealed class ThemeService : IDisposable
         _disposed = true;
         DetachRootListener();
         _window = null;
+
+        foreach (var entry in _secondaryWindows)
+        {
+            entry.Detach();
+        }
+
+        _secondaryWindows.Clear();
     }
 
     private static void ApplySystemBackdrop(Window window)
@@ -164,5 +179,86 @@ public sealed class ThemeService : IDisposable
             _rootElement.ActualThemeChanged -= OnRootActualThemeChanged;
             _rootElement = null;
         }
+    }
+
+    private void DetachSecondaryWindow(Window window)
+    {
+        for (var i = _secondaryWindows.Count - 1; i >= 0; i--)
+        {
+            if (ReferenceEquals(_secondaryWindows[i].Window, window))
+            {
+                _secondaryWindows[i].Detach();
+                _secondaryWindows.RemoveAt(i);
+            }
+        }
+    }
+
+    private void OnSecondaryWindowClosed(SecondaryWindowEntry entry)
+    {
+        entry.Detach();
+        _secondaryWindows.Remove(entry);
+    }
+
+    private sealed class SecondaryWindowEntry(ThemeService owner, Window window)
+    {
+        private FrameworkElement? _root;
+        private bool _attached;
+
+        public Window Window => window;
+
+        public void Attach()
+        {
+            if (_attached)
+            {
+                return;
+            }
+
+            _attached = true;
+            if (window.Content is FrameworkElement root)
+            {
+                _root = root;
+                _root.ActualThemeChanged += OnActualThemeChanged;
+            }
+
+            window.Closed += OnWindowClosed;
+        }
+
+        public void ApplyTheme(WinRackTheme theme)
+        {
+            if (_root is null && window.Content is FrameworkElement lateRoot)
+            {
+                _root = lateRoot;
+                _root.ActualThemeChanged += OnActualThemeChanged;
+            }
+
+            if (_root is not null)
+            {
+                _root.RequestedTheme = ToElementTheme(theme);
+            }
+
+            UpdateTitleBarCaptionColors(window, _root, theme);
+        }
+
+        public void Detach()
+        {
+            if (!_attached)
+            {
+                return;
+            }
+
+            _attached = false;
+            window.Closed -= OnWindowClosed;
+            if (_root is not null)
+            {
+                _root.ActualThemeChanged -= OnActualThemeChanged;
+                _root = null;
+            }
+        }
+
+        private void OnActualThemeChanged(FrameworkElement sender, object args)
+            => UpdateTitleBarCaptionColors(window, _root, owner._activeTheme);
+
+        private void OnWindowClosed(object sender, WindowEventArgs args)
+            => owner.OnSecondaryWindowClosed(this);
     }
 }

@@ -1590,4 +1590,19 @@
   <data name="SettingsRunOnboardingButton.Content" xml:space="preserve">
     <value>Open Setup Wizard</value>
   </data>
+  <data name="AiCli_AuditSearch_AutomationName" xml:space="preserve">
+    <value>Filter audit log entries</value>
+  </data>
+  <data name="AiCli_AuditRoleFilter_AutomationName" xml:space="preserve">
+    <value>Filter audit log by process role</value>
+  </data>
+  <data name="AiCli_AuditOutcome_Success" xml:space="preserve">
+    <value>Success</value>
+  </data>
+  <data name="AiCli_AuditOutcome_Rejected" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
+  <data name="AiCli_AuditOutcome_Failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
 </root>

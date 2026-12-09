@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Execution;
@@ -280,6 +281,22 @@ public sealed partial class AiCliViewModel : ObservableObject
     [ObservableProperty]
     public partial string? ErrorBanner { get; set; }
 
+    /// <summary>
+    /// Gets a value indicating whether busy operations (<c>LoadCommand</c>, <c>ExportSkillCommand</c>) can currently run.
+    /// </summary>
+    public bool CanRunBusyOperation => !IsBusy;
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        _ = value;
+        if (!_isInitializing)
+        {
+            OnPropertyChanged(nameof(CanRunBusyOperation));
+            LoadCommand.NotifyCanExecuteChanged();
+            ExportSkillCommand.NotifyCanExecuteChanged();
+        }
+    }
+
     partial void OnSearchQueryChanged(string value)
     {
         _ = value;
@@ -298,7 +315,7 @@ public sealed partial class AiCliViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanRunBusyOperation))]
     private async Task LoadAsync(CancellationToken cancellationToken = default)
     {
         await _uiDispatcher.EnqueueAsync(() =>
@@ -309,16 +326,15 @@ public sealed partial class AiCliViewModel : ObservableObject
 
         try
         {
-            var (cliStatus, skillLoad, auditResult) = await Task.Run(
-                async () =>
-                {
-                    var probedCli = await ProbeCliReadinessAsync(cancellationToken).ConfigureAwait(false);
-                    var loadedSkill = await TryLoadPackagedSkillAsync(cancellationToken).ConfigureAwait(false);
-                    var mergedAudit = await _auditLogWriter.ReadMergedAsync(DefaultAuditLimit, cancellationToken)
-                        .ConfigureAwait(false);
-                    return (probedCli, loadedSkill, mergedAudit);
-                },
-                cancellationToken).ConfigureAwait(false);
+            var cliProbeTask = Task.Run(() => ProbeCliReadinessAsync(cancellationToken), cancellationToken);
+            var skillLoadTask = Task.Run(() => TryLoadPackagedSkillAsync(cancellationToken), cancellationToken);
+            var auditReadTask = Task.Run(() => _auditLogWriter.ReadMergedAsync(DefaultAuditLimit, cancellationToken), cancellationToken);
+
+            await Task.WhenAll(cliProbeTask, skillLoadTask, auditReadTask).ConfigureAwait(false);
+
+            var cliStatus = await cliProbeTask.ConfigureAwait(false);
+            var skillLoad = await skillLoadTask.ConfigureAwait(false);
+            var auditResult = await auditReadTask.ConfigureAwait(false);
 
             await _uiDispatcher.EnqueueAsync(() =>
             {
@@ -366,43 +382,47 @@ public sealed partial class AiCliViewModel : ObservableObject
             "Copied SKILL.md instructions to clipboard.");
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanRunBusyOperation))]
     private async Task ExportSkillAsync(CancellationToken cancellationToken = default)
     {
-        var filterLabel = _errorCodeLocalizer.Localization.GetStringOrFallback(
-            "AiCli_Skill_SaveFilterLabel",
-            "Markdown Document");
-        var pickedPath = await _filePickerService.PickSaveFileAsync(
-            "SKILL.md",
-            filterLabel,
-            ".md",
-            cancellationToken).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(pickedPath))
-        {
-            return;
-        }
-
-        if (!LocalPathGuard.TryNormalizeLocalPath(pickedPath, out var safeTargetPath))
-        {
-            await _uiDispatcher.EnqueueAsync(() =>
-            {
-                StatusMessage = null;
-                ErrorBanner = _errorCodeLocalizer.GetErrorMessage(WinRackErrorCode.ValidationFailed);
-            }).ConfigureAwait(false);
-            return;
-        }
-
-        await _uiDispatcher.EnqueueAsync(() =>
-        {
-            IsBusy = true;
-            ErrorBanner = null;
-            StatusMessage = null;
-        }).ConfigureAwait(false);
-
+        var markedBusy = false;
         try
         {
+            var filterLabel = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                "AiCli_Skill_SaveFilterLabel",
+                "Markdown Document");
+            var pickedPath = await _filePickerService.PickSaveFileAsync(
+                "SKILL.md",
+                filterLabel,
+                ".md",
+                cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(pickedPath))
+            {
+                return;
+            }
+
+            if (!LocalPathGuard.TryNormalizeLocalPath(pickedPath, out var safeTargetPath))
+            {
+                await _uiDispatcher.EnqueueAsync(() =>
+                {
+                    StatusMessage = null;
+                    ErrorBanner = _errorCodeLocalizer.GetErrorMessage(WinRackErrorCode.ValidationFailed);
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            var contentToExport = string.Empty;
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                IsBusy = true;
+                markedBusy = true;
+                ErrorBanner = null;
+                StatusMessage = null;
+                contentToExport = SkillPreviewText;
+            }).ConfigureAwait(false);
+
             await Task.Run(
-                () => AtomicFileWriter.Default.WriteAllTextAsync(safeTargetPath, SkillPreviewText, cancellationToken),
+                () => AtomicFileWriter.Default.WriteAllTextAsync(safeTargetPath, contentToExport, cancellationToken),
                 cancellationToken).ConfigureAwait(false);
 
             await _uiDispatcher.EnqueueAsync(() =>
@@ -416,7 +436,7 @@ public sealed partial class AiCliViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            // Ignore user cancellation during export write.
+            // Ignore user cancellation across picker or file write.
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -426,7 +446,10 @@ public sealed partial class AiCliViewModel : ObservableObject
         }
         finally
         {
-            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsBusy = false).ConfigureAwait(false);
+            if (markedBusy)
+            {
+                await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsBusy = false).ConfigureAwait(false);
+            }
         }
     }
 
@@ -483,7 +506,7 @@ public sealed partial class AiCliViewModel : ObservableObject
             ? safeAdjacent
             : null;
 
-        var (isOnPath, pathCandidate) = FindCliOnFreshPath();
+        var (_, pathCandidate) = FindCliOnFreshPath();
         var exePath = adjacentPath ?? pathCandidate;
         if (exePath is null)
         {
@@ -495,6 +518,9 @@ public sealed partial class AiCliViewModel : ObservableObject
                     "AiCli_CliStatus_Missing",
                     "winrack.exe was not found next to WinRack.App.exe or on User/System PATH."));
         }
+
+        var isOnPath = pathCandidate is not null &&
+                       string.Equals(exePath, pathCandidate, StringComparison.OrdinalIgnoreCase);
 
         var probeResult = await _processRunner.RunAsync(
             new ProcessExecutionRequest
@@ -508,7 +534,7 @@ public sealed partial class AiCliViewModel : ObservableObject
 
         if (probeResult.TryGetSuccess(out var execResult))
         {
-            if (execResult.ExitCode == 0)
+            if (execResult.ExitCode == 0 && HasValidEnvCheckPayload(execResult.StandardOutput))
             {
                 var summary = isOnPath
                     ? _errorCodeLocalizer.Localization.GetStringOrFallback(
@@ -520,7 +546,9 @@ public sealed partial class AiCliViewModel : ObservableObject
                 return new CliProbeSnapshot(true, isOnPath, exePath, summary);
             }
 
-            var exitDetail = string.Format(CultureInfo.InvariantCulture, "exit code {0}", execResult.ExitCode);
+            var exitDetail = execResult.ExitCode == 0
+                ? "invalid JSON response"
+                : string.Format(CultureInfo.InvariantCulture, "exit code {0}", execResult.ExitCode);
             var exitSummary = _errorCodeLocalizer.Localization.FormatOrFallback(
                 "AiCli_CliStatus_ProbeFailed",
                 string.Format(CultureInfo.CurrentCulture, "Found winrack.exe, but env-check --json failed ({0}).", exitDetail),
@@ -645,7 +673,27 @@ public sealed partial class AiCliViewModel : ObservableObject
         }
 
         var strictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
-        return strictUtf8.GetString(memory.GetBuffer(), 0, (int)memory.Length);
+        return strictUtf8.GetString(memory.GetBuffer(), 0, (int)memory.Length).TrimStart('\uFEFF');
+    }
+
+    private static bool HasValidEnvCheckPayload(string? standardOutput)
+    {
+        if (string.IsNullOrWhiteSpace(standardOutput))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(standardOutput);
+            return doc.RootElement.ValueKind == JsonValueKind.Object &&
+                   doc.RootElement.TryGetProperty("ok", out var okProperty) &&
+                   okProperty.ValueKind == JsonValueKind.True;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static bool MatchesRoleFilter(ProcessRole role, AuditRoleFilter filter) => filter switch

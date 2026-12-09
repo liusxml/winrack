@@ -330,6 +330,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnIsBusyChanged(bool value)
     {
+        _ = value;
         if (!_isInitializing)
         {
             NotifyEditableCommandStates();
@@ -338,9 +339,17 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnHasLoadedChanged(bool value)
     {
+        _ = value;
         if (!_isInitializing)
         {
-            NotifyEditableCommandStates();
+            OnPropertyChanged(nameof(CanEditSettings));
+            OnPropertyChanged(nameof(CanToggleClassicContextMenu));
+            OnPropertyChanged(nameof(CanCleanupHostEnvironment));
+            SaveSettingsCommand.NotifyCanExecuteChanged();
+            BrowseCustomScoopRootCommand.NotifyCanExecuteChanged();
+            ClearCustomScoopRootCommand.NotifyCanExecuteChanged();
+            SetClassicContextMenuCommand.NotifyCanExecuteChanged();
+            CleanupHostEnvironmentCommand.NotifyCanExecuteChanged();
         }
     }
 
@@ -528,47 +537,49 @@ public sealed partial class SettingsViewModel : ObservableObject
             return;
         }
 
-        var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback(
-            "Dialog_SupportBundle_Title",
-            "Export sanitized diagnostic support bundle");
-        var confirmMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
-            "Dialog_SupportBundle_Message",
-            "WinRack redacts known credentials and user-profile paths, excludes full environment variables, launcher targets, and raw audit rows, and reads files without acquiring write locks. Review the generated ZIP before sharing it publicly.");
-
-        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
-            .ConfigureAwait(false);
-        if (!confirmed)
-        {
-            return;
-        }
-
-        var zipLabel = _errorCodeLocalizer.Localization.GetStringOrFallback(
-            "Settings_SupportBundle_SaveFilterLabel",
-            "ZIP Archive");
-        var suggestedFileName = string.Format(
-            CultureInfo.InvariantCulture,
-            "winrack-support-{0:yyyyMMdd-HHmmss}.zip",
-            _timeProvider.GetUtcNow());
-
-        var selectedPath = await _filePickerService.PickSaveFileAsync(
-            suggestedFileName,
-            zipLabel,
-            ".zip",
-            cancellationToken).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(selectedPath))
-        {
-            return;
-        }
-
-        await _uiDispatcher.EnqueueAsync(() =>
-        {
-            IsBusy = true;
-            ErrorBanner = null;
-            StatusMessage = null;
-        }).ConfigureAwait(false);
-
+        var markedBusy = false;
         try
         {
+            var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                "Dialog_SupportBundle_Title",
+                "Export sanitized diagnostic support bundle");
+            var confirmMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                "Dialog_SupportBundle_Message",
+                "WinRack redacts known credentials and user-profile paths, excludes full environment variables, launcher targets, and raw audit rows, and reads files without acquiring write locks. Review the generated ZIP before sharing it publicly.");
+
+            var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+                .ConfigureAwait(false);
+            if (!confirmed)
+            {
+                return;
+            }
+
+            var zipLabel = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                "Settings_SupportBundle_SaveFilterLabel",
+                "ZIP Archive");
+            var suggestedFileName = string.Format(
+                CultureInfo.InvariantCulture,
+                "winrack-support-{0:yyyyMMdd-HHmmss}.zip",
+                _timeProvider.GetUtcNow());
+
+            var selectedPath = await _filePickerService.PickSaveFileAsync(
+                suggestedFileName,
+                zipLabel,
+                ".zip",
+                cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(selectedPath))
+            {
+                return;
+            }
+
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                IsBusy = true;
+                markedBusy = true;
+                ErrorBanner = null;
+                StatusMessage = null;
+            }).ConfigureAwait(false);
+
             var exportResult = await Task.Run(
                 () => _supportBundleExporter.ExportAsync(selectedPath, options: null, cancellationToken).AsTask(),
                 cancellationToken).ConfigureAwait(false);
@@ -603,11 +614,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            // Ignore cancellation triggered cleanly during support bundle generation.
+            // Ignore cancellation triggered cleanly across dialog, picker, or bundle generation.
         }
         finally
         {
-            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsBusy = false).ConfigureAwait(false);
+            if (markedBusy)
+            {
+                await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsBusy = false).ConfigureAwait(false);
+            }
         }
     }
 

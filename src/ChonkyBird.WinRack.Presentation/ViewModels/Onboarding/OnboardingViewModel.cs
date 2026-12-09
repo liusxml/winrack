@@ -8,6 +8,7 @@ using ChonkyBird.WinRack.Core.Orchestration.Bootstrap;
 using ChonkyBird.WinRack.Core.Scoop.Checkup.Rules;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
+using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -28,6 +29,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     private readonly WinRackSettingsStore _settingsStore;
     private readonly ErrorCodeLocalizer _errorCodeLocalizer;
     private readonly IUiDispatcher _uiDispatcher;
+    private readonly TaskDrawerViewModel? _taskDrawer;
     private readonly Lock _runSync = new();
     private readonly bool _isInitializing;
 
@@ -41,11 +43,13 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     /// <param name="settingsStore">Settings persistence store recording onboarding completion.</param>
     /// <param name="errorCodeLocalizer">Error code and UI localization helper.</param>
     /// <param name="uiDispatcher">UI thread dispatcher.</param>
+    /// <param name="taskDrawer">Optional shared drawer tracker registering active setup writes for window-close protection.</param>
     public OnboardingViewModel(
         IBootstrapOrchestrator bootstrapOrchestrator,
         WinRackSettingsStore settingsStore,
         ErrorCodeLocalizer errorCodeLocalizer,
-        IUiDispatcher uiDispatcher)
+        IUiDispatcher uiDispatcher,
+        TaskDrawerViewModel? taskDrawer = null)
     {
         ArgumentNullException.ThrowIfNull(bootstrapOrchestrator);
         ArgumentNullException.ThrowIfNull(settingsStore);
@@ -56,6 +60,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
         _settingsStore = settingsStore;
         _errorCodeLocalizer = errorCodeLocalizer;
         _uiDispatcher = uiDispatcher;
+        _taskDrawer = taskDrawer;
 
         _isInitializing = true;
         TransientProxyUrl = null;
@@ -270,7 +275,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanStartBootstrap))]
     private async Task StartBootstrapAsync(CancellationToken cancellationToken = default)
     {
-        CancellationTokenSource? linkedCts = null;
+        CancellationTokenSource linkedCts;
         CancellationToken runToken;
         lock (_runSync)
         {
@@ -286,6 +291,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
 
         try
         {
+            using var writeScope = _taskDrawer?.TrackWriteOperation(linkedCts);
             var selectedBaselines = BuildSelectedBaselineRuleIds();
             var normalizedProxy = string.IsNullOrWhiteSpace(TransientProxyUrl)
                 ? null
@@ -321,8 +327,8 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
                 UpgradeOutdatedVfox = UpgradeOutdatedVfox,
                 SelectedBaselineRuleIds = selectedBaselines,
                 MarkOnboardingCompleted = true,
-                OnProgress = progress => HandleBootstrapProgress(progress),
-                OnOutputLine = line => HandleBootstrapOutputLine(line),
+                OnProgress = HandleBootstrapProgress,
+                OnOutputLine = HandleBootstrapOutputLine,
             };
 
             var result = await Task.Run(
@@ -405,9 +411,12 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
         var shouldClose = false;
         try
         {
+            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var writeScope = _taskDrawer?.TrackWriteOperation(writeCts);
+
             var persistResult = await Task.Run(
-                () => _settingsStore.SetOnboardingCompletedAsync(true, cancellationToken).AsTask(),
-                cancellationToken).ConfigureAwait(false);
+                () => _settingsStore.SetOnboardingCompletedAsync(true, writeCts.Token).AsTask(),
+                writeCts.Token).ConfigureAwait(false);
 
             if (persistResult.TryGetFailure(out var failure))
             {
@@ -469,6 +478,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
 
         if (activeCts is not null)
         {
+            // Cancel only; StartBootstrapAsync's finally block exclusively disposes linkedCts once ExecuteAsync unwinds.
             try
             {
                 activeCts.Cancel();
@@ -477,8 +487,6 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
             {
                 // Ignore if already disposed during shutdown.
             }
-
-            activeCts.Dispose();
         }
     }
 

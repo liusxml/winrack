@@ -21,6 +21,7 @@ using ChonkyBird.WinRack.Presentation.Tests.Infrastructure;
 using ChonkyBird.WinRack.Presentation.ViewModels.AiCli;
 using ChonkyBird.WinRack.Presentation.ViewModels.Onboarding;
 using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
+using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
@@ -270,6 +271,53 @@ public sealed class OnboardingAndAiCliViewModelTests
     }
 
     [Fact]
+    public async Task OnboardingViewModelTracksTaskDrawerAndCancelsSafelyOnDisposeMidRun()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        var localizer = new ErrorCodeLocalizer(new FakeLocalizationService());
+        var dispatcher = new InlineUiDispatcher();
+        var clipboard = new FakeClipboardService();
+        using var taskDrawer = new TaskDrawerViewModel(dispatcher, clipboard, localizer, sandbox.TimeProvider);
+
+        var startedTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var waitHandleAccessibleAfterDispose = false;
+        var callbackRegisteredAfterDispose = false;
+
+        var orchestrator = new StubBootstrapOrchestrator(async (_, runToken) =>
+        {
+            Assert.True(taskDrawer.HasActiveBlockingOperation);
+            startedTcs.TrySetResult();
+
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, runToken);
+            }
+            catch (OperationCanceledException)
+            {
+                // Verify linked CTS remains undisposed until StartBootstrapAsync exits.
+                waitHandleAccessibleAfterDispose = runToken.WaitHandle.WaitOne(0);
+                using var registration = runToken.Register(static () => { });
+                callbackRegisteredAfterDispose = true;
+            }
+
+            return WinRackResult.Fail<BootstrapReport>(WinRackErrorCode.Cancelled, "cancelled on dispose");
+        });
+
+        using var vm = new OnboardingViewModel(orchestrator, sandbox.SettingsStore, localizer, dispatcher, taskDrawer);
+        var runTask = vm.StartBootstrapCommand.ExecuteAsync(ct);
+        await startedTcs.Task.WaitAsync(ct);
+
+        Assert.True(taskDrawer.HasActiveBlockingOperation);
+        vm.Dispose();
+
+        await runTask.WaitAsync(ct);
+        Assert.True(waitHandleAccessibleAfterDispose);
+        Assert.True(callbackRegisteredAfterDispose);
+        Assert.False(taskDrawer.HasActiveBlockingOperation);
+    }
+
+    [Fact]
     public async Task AiCliViewModelLoadsPackagedAndFallbackSkillCopiesAndExportsAtomically()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -303,16 +351,17 @@ public sealed class OnboardingAndAiCliViewModelTests
         Assert.False(vmFallback.IsPackagedSkillLoaded);
         Assert.Contains("winrack.exe summary --json", vmFallback.SkillPreviewText, StringComparison.Ordinal);
 
-        // Packaged Assets/SKILL.md replaces built-in fallback.
+        // Packaged Assets/SKILL.md (with UTF-8 BOM) replaces built-in fallback cleanly with BOM stripped.
         var assetsDir = Path.Combine(sandbox.AppDirectory, "Assets");
         Directory.CreateDirectory(assetsDir);
         var packagedSkillPath = Path.Combine(assetsDir, "SKILL.md");
         const string packagedContent = "# Packaged WinRack SKILL\n\nUse `winrack.exe doctor --json`.";
-        await File.WriteAllTextAsync(packagedSkillPath, packagedContent, Utf8NoBom, ct);
+        await File.WriteAllTextAsync(packagedSkillPath, packagedContent, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), ct);
 
         await vmFallback.LoadCommand.ExecuteAsync(ct);
         Assert.True(vmFallback.IsPackagedSkillLoaded);
         Assert.Equal(packagedContent, vmFallback.SkillPreviewText);
+        Assert.False(vmFallback.SkillPreviewText.StartsWith('\uFEFF'));
 
         vmFallback.CopySkillCommand.Execute(null);
         Assert.Equal(packagedContent, clipboard.LastCopiedText);
@@ -325,6 +374,12 @@ public sealed class OnboardingAndAiCliViewModelTests
         Assert.Equal(packagedContent, await File.ReadAllTextAsync(exportPath, Utf8NoBom, ct));
         Assert.Contains(exportPath, shell.RevealedPaths);
         Assert.Null(vmFallback.ErrorBanner);
+
+        // Cooperative cancellation during picker/write leaves ErrorBanner clear and IsBusy reset.
+        using var cancelledPickerCts = new CancellationTokenSource();
+        await cancelledPickerCts.CancelAsync();
+        await vmFallback.ExportSkillCommand.ExecuteAsync(cancelledPickerCts.Token);
+        Assert.False(vmFallback.IsBusy);
 
         // UNC destination path fails validation cleanly without writing files.
         picker.NextSaveFile = @"\\server\share\SKILL.md";
@@ -346,12 +401,12 @@ public sealed class OnboardingAndAiCliViewModelTests
             ["PATH"] = sandbox.FakePathBinDirectory,
         });
 
-        var nextResult = WinRackResult.Ok(new ProcessExecutionResult(0, "{\"ok\":true}", string.Empty, TimeSpan.FromMilliseconds(5)));
+        var resultHolder = new[] { WinRackResult.Ok(new ProcessExecutionResult(0, "{\"ok\":true}", string.Empty, TimeSpan.FromMilliseconds(5))) };
         var runner = new StubProcessRunner((req, _) =>
         {
             Assert.Equal(ExpectedEnvCheckArgs, req.Arguments);
             Assert.True(req.UseFreshEnvironment);
-            return ValueTask.FromResult(nextResult);
+            return ValueTask.FromResult(resultHolder[0]);
         });
 
         var vm = new AiCliViewModel(
@@ -371,6 +426,7 @@ public sealed class OnboardingAndAiCliViewModelTests
         Assert.False(vm.IsCliReady);
         Assert.False(vm.IsCliOnPath);
         Assert.Null(vm.CliExecutablePath);
+        Assert.Empty(runner.Requests);
 
         // Case 2: present in app base directory only.
         var adjacentCli = Path.Combine(sandbox.AppDirectory, "winrack.exe");
@@ -381,19 +437,33 @@ public sealed class OnboardingAndAiCliViewModelTests
         Assert.False(vm.IsCliOnPath);
         Assert.Equal(Path.GetFullPath(adjacentCli), vm.CliExecutablePath);
 
-        // Case 3: also present on fresh PATH.
+        // Case 3: another copy on fresh PATH does NOT claim IsCliOnPath for adjacent binary.
         var pathCli = Path.Combine(sandbox.FakePathBinDirectory, "winrack.exe");
         await File.WriteAllTextAsync(pathCli, "stub", Utf8NoBom, ct);
 
         await vm.LoadCommand.ExecuteAsync(ct);
         Assert.True(vm.IsCliReady);
-        Assert.True(vm.IsCliOnPath);
+        Assert.False(vm.IsCliOnPath);
+        Assert.Equal(Path.GetFullPath(adjacentCli), vm.CliExecutablePath);
 
-        // Case 4: non-zero env-check exit code marks CLI not ready.
-        nextResult = WinRackResult.Ok(new ProcessExecutionResult(2, string.Empty, "broken config", TimeSpan.FromMilliseconds(5)));
+        // Case 4: removing adjacent copy resolves the PATH binary directly and reports IsCliOnPath = true.
+        File.Delete(adjacentCli);
+        await vm.LoadCommand.ExecuteAsync(ct);
+        Assert.True(vm.IsCliReady);
+        Assert.True(vm.IsCliOnPath);
+        Assert.Equal(Path.GetFullPath(pathCli), vm.CliExecutablePath);
+
+        // Case 5: exit code 0 with invalid JSON payload marks CLI not ready.
+        resultHolder[0] = WinRackResult.Ok(new ProcessExecutionResult(0, "not json", string.Empty, TimeSpan.FromMilliseconds(5)));
+        await vm.LoadCommand.ExecuteAsync(ct);
+        Assert.False(vm.IsCliReady);
+
+        // Case 6: non-zero env-check exit code marks CLI not ready.
+        resultHolder[0] = WinRackResult.Ok(new ProcessExecutionResult(2, string.Empty, "broken config", TimeSpan.FromMilliseconds(5)));
         await vm.LoadCommand.ExecuteAsync(ct);
         Assert.False(vm.IsCliReady);
         Assert.Contains("2", vm.CliStatusSummary, StringComparison.Ordinal);
+        Assert.Equal(5, runner.Requests.Count);
     }
 
     [Fact]
@@ -580,6 +650,12 @@ public sealed class OnboardingAndAiCliViewModelTests
         picker.NextSaveFile = @"\\unc-host\share\bundle.zip";
         await vm.ExportSupportBundleCommand.ExecuteAsync(ct);
         Assert.NotNull(vm.ErrorBanner);
+
+        // 5. Cancellation during confirmation or picker exits cleanly with IsBusy reset.
+        using var cancelCts = new CancellationTokenSource();
+        await cancelCts.CancelAsync();
+        await vm.ExportSupportBundleCommand.ExecuteAsync(cancelCts.Token);
+        Assert.False(vm.IsBusy);
     }
 
     [Fact]

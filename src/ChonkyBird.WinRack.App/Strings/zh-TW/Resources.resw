@@ -1590,4 +1590,19 @@
   <data name="SettingsRunOnboardingButton.Content" xml:space="preserve">
     <value>開啟初始化精靈</value>
   </data>
+  <data name="AiCli_AuditSearch_AutomationName" xml:space="preserve">
+    <value>篩選稽核日誌項目</value>
+  </data>
+  <data name="AiCli_AuditRoleFilter_AutomationName" xml:space="preserve">
+    <value>依處理序角色篩選稽核日誌</value>
+  </data>
+  <data name="AiCli_AuditOutcome_Success" xml:space="preserve">
+    <value>成功</value>
+  </data>
+  <data name="AiCli_AuditOutcome_Rejected" xml:space="preserve">
+    <value>已攔截</value>
+  </data>
+  <data name="AiCli_AuditOutcome_Failed" xml:space="preserve">
+    <value>失敗</value>
+  </data>
 </root>

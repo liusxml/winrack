@@ -353,7 +353,16 @@ public static class ViewBindHelpers
             _ => role.ToString(),
         };
 
-        var baseText = $"{timestampUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} · {roleToken} · {outcome}";
+        var localization = TryGetLocalizationService();
+        var outcomeText = outcome switch
+        {
+            AuditOutcome.Success => localization?.GetStringOrFallback("AiCli_AuditOutcome_Success", "Success") ?? "Success",
+            AuditOutcome.Rejected => localization?.GetStringOrFallback("AiCli_AuditOutcome_Rejected", "Rejected") ?? "Rejected",
+            AuditOutcome.Failed => localization?.GetStringOrFallback("AiCli_AuditOutcome_Failed", "Failed") ?? "Failed",
+            _ => outcome.ToString(),
+        };
+
+        var baseText = $"{timestampUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} · {roleToken} · {outcomeText}";
         return errorCode == WinRackErrorCode.None
             ? baseText
             : $"{baseText} · {errorCode}";

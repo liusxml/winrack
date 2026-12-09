@@ -299,7 +299,7 @@
             x:Uid="OnboardingEnterAppButton"
             Command="{x:Bind ViewModel.FinishAndEnterAppCommand}"
             Style="{ThemeResource AccentButtonStyle}"
-            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasCompleted), Mode=OneWay}" />
+            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.Succeeded), Mode=OneWay}" />
         </StackPanel>
       </Grid>
     </Border>

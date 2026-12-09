@@ -1,18 +1,15 @@
 using ChonkyBird.WinRack.Core.DependencyInjection;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
-using ChonkyBird.WinRack.Core.Foundation.Localization;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Scoop.Scanner;
 using ChonkyBird.WinRack.Presentation.DependencyInjection;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
-using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using ChonkyBird.WinRack.App.Services;
 using ChonkyBird.WinRack.App.Views.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using XamlUnhandledExceptionEventArgs = Microsoft.UI.Xaml.UnhandledExceptionEventArgs;
@@ -150,6 +147,11 @@ public sealed partial class App : Application
         WinRackResult<SettingsLoadResult>? initialSettingsResult)
     {
         await window.InitializeShellAsync(initialSettingsResult);
+        if (_disposed || !ReferenceEquals(MainWindow, window))
+        {
+            return;
+        }
+
         if (!string.IsNullOrWhiteSpace(Program.InitialAddLaunchTarget))
         {
             window.EnqueueAddLaunchTarget(Program.InitialAddLaunchTarget);

@@ -200,12 +200,14 @@
           x:Name="AuditSearchBox"
           x:Uid="AiCliAuditSearchBox"
           Grid.Column="0"
+          AutomationProperties.Name="{x:Bind AuditSearchLabel}"
           Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         <ComboBox
           x:Name="RoleFilterComboBox"
           x:Uid="AiCliAuditRoleFilterCombo"
           Grid.Column="1"
           MinWidth="170"
+          AutomationProperties.Name="{x:Bind AuditRoleFilterLabel}"
           ItemsSource="{x:Bind RoleFilterOptions}"
           SelectionChanged="OnRoleFilterSelectionChanged">
           <ComboBox.ItemTemplate>
@@ -251,12 +253,21 @@
                   Glyph="{x:Bind views:ViewBindHelpers.AuditOutcomeGlyph(Outcome)}"
                   VerticalAlignment="Top" />
                 <StackPanel Grid.Column="1" Spacing="2">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind Operation}" />
+                  <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
                     <TextBlock
+                      Grid.Column="0"
+                      Style="{ThemeResource BodyStrongTextBlockStyle}"
+                      Text="{x:Bind Operation}" />
+                    <TextBlock
+                      Grid.Column="1"
                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                      Text="{x:Bind Target}" />
-                  </StackPanel>
+                      Text="{x:Bind Target}"
+                      TextTrimming="CharacterEllipsis" />
+                  </Grid>
                   <TextBlock
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{ThemeResource CaptionTextBlockStyle}"

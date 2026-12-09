@@ -1590,4 +1590,19 @@
   <data name="SettingsRunOnboardingButton.Content" xml:space="preserve">
     <value>打开初始化向导</value>
   </data>
+  <data name="AiCli_AuditSearch_AutomationName" xml:space="preserve">
+    <value>筛选审计日志条目</value>
+  </data>
+  <data name="AiCli_AuditRoleFilter_AutomationName" xml:space="preserve">
+    <value>按进程角色筛选审计日志</value>
+  </data>
+  <data name="AiCli_AuditOutcome_Success" xml:space="preserve">
+    <value>成功</value>
+  </data>
+  <data name="AiCli_AuditOutcome_Rejected" xml:space="preserve">
+    <value>已拦截</value>
+  </data>
+  <data name="AiCli_AuditOutcome_Failed" xml:space="preserve">
+    <value>失败</value>
+  </data>
 </root>
