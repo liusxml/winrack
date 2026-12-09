@@ -1,10 +1,14 @@
+using System.Collections.Concurrent;
 using System.Text;
+using ChonkyBird.WinRack.Core.Foundation.Concurrency;
+using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Vfox.Abstractions;
 using ChonkyBird.WinRack.Core.Vfox.Models;
 using ChonkyBird.WinRack.Core.Vfox.Runner;
+using Tomlyn;
 using Tomlyn.Parsing;
 using Tomlyn.Syntax;
 
@@ -12,8 +16,9 @@ namespace ChonkyBird.WinRack.Core.Vfox.ProjectExport;
 
 /// <summary>
 /// Implements <see cref="IVfoxTomlGenerator"/> using <c>Tomlyn</c> concrete syntax tree manipulation
-/// to preserve existing comments, formatting, <c>[env]</c>, and <c>[hooks]</c> sections on incremental merges,
-/// while inverting short aliases to exact Semantic Versions via <see cref="IVfoxService"/>.
+/// to preserve existing comments, inline tables (<c>version</c> + <c>vendor</c>), <c>[env]</c>, and
+/// <c>[hooks]</c> sections on incremental merges, serialize concurrent exports per project manifest,
+/// and invert short aliases to exact installed Semantic Versions via <see cref="IVfoxService"/>.
 /// </summary>
 public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
 {
@@ -21,23 +26,28 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
     private const string TomlFileName = ".vfox.toml";
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> FileGates = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly IVfoxService _vfoxService;
     private readonly AtomicFileWriter _atomicFileWriter;
+    private readonly ICrossProcessLockManager? _lockManager;
 
     /// <summary>
     /// Initializes a new instance of <see cref="VfoxTomlGenerator"/>.
     /// </summary>
     /// <param name="vfoxService">vfox domain service used to invert aliases and verify installed SDK versions.</param>
     /// <param name="atomicFileWriter">Optional custom atomic file writer; defaults to <see cref="AtomicFileWriter.Default"/>.</param>
+    /// <param name="lockManager">Optional cross-process lock manager serializing manifest updates under <see cref="LockDomain.Vfox"/>.</param>
     public VfoxTomlGenerator(
         IVfoxService vfoxService,
-        AtomicFileWriter? atomicFileWriter = null)
+        AtomicFileWriter? atomicFileWriter = null,
+        ICrossProcessLockManager? lockManager = null)
     {
         ArgumentNullException.ThrowIfNull(vfoxService);
 
         _vfoxService = vfoxService;
         _atomicFileWriter = atomicFileWriter ?? AtomicFileWriter.Default;
+        _lockManager = lockManager;
     }
 
     /// <inheritdoc />
@@ -47,6 +57,13 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
         VfoxTomlWriteMode writeMode = VfoxTomlWriteMode.IncrementalMerge,
         CancellationToken cancellationToken = default)
     {
+        if (!Enum.IsDefined(writeMode))
+        {
+            return WinRackResult.Fail<VfoxTomlGenerationResult>(
+                WinRackErrorCode.ValidationFailed,
+                "Unsupported .vfox.toml write mode.");
+        }
+
         if (!LocalPathGuard.TryNormalizeLocalPath(projectDirectory, out var normalizedDir) ||
             !LocalPathGuard.IsSafeLocalDirectoryTarget(normalizedDir))
         {
@@ -65,6 +82,7 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
                 selectionFailure.Parameters);
         }
 
+        // Perform read-only vfox CLI lookups prior to locking the manifest file.
         var resolutionResult = await ResolveExactVersionsAsync(normalizedSelections, cancellationToken).ConfigureAwait(false);
         if (!resolutionResult.TryGetSuccess(out var resolvedPairs))
         {
@@ -76,6 +94,48 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
         }
 
         var targetFilePath = Path.Combine(normalizedDir, TomlFileName);
+        var fileGate = FileGates.GetOrAdd(Path.GetFullPath(targetFilePath), static _ => new SemaphoreSlim(1, 1));
+        await fileGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ICrossProcessLockLease? domainLease = null;
+            if (_lockManager is not null && _lockManager.ProcessRole != ProcessRole.Uac)
+            {
+                var lockResult = await _lockManager.AcquireAsync(
+                    LockDomain.Vfox,
+                    "vfox.toml.generate",
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (!lockResult.TryGetSuccess(out domainLease))
+                {
+                    lockResult.TryGetFailure(out var lockFailure);
+                    return WinRackResult.Fail<VfoxTomlGenerationResult>(
+                        lockFailure.Code,
+                        lockFailure.Detail,
+                        lockFailure.Parameters);
+                }
+            }
+
+            await using (domainLease)
+            {
+                return await MergeAndPersistUnderLockAsync(
+                    targetFilePath,
+                    resolvedPairs,
+                    writeMode,
+                    cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            fileGate.Release();
+        }
+    }
+
+    private async ValueTask<WinRackResult<VfoxTomlGenerationResult>> MergeAndPersistUnderLockAsync(
+        string targetFilePath,
+        List<(string SdkName, string ExactVersion)> resolvedPairs,
+        VfoxTomlWriteMode writeMode,
+        CancellationToken cancellationToken)
+    {
         var fileExistedBefore = File.Exists(targetFilePath);
 
         string generatedContent;
@@ -105,7 +165,7 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
 
             generatedContent = mergedText;
         }
-        else
+        else if (writeMode is VfoxTomlWriteMode.FullOverwrite or VfoxTomlWriteMode.IncrementalMerge)
         {
             var freshResult = BuildFreshTomlDocument(resolvedPairs);
             if (!freshResult.TryGetSuccess(out var freshText))
@@ -119,13 +179,33 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
 
             generatedContent = freshText;
         }
+        else
+        {
+            return WinRackResult.Fail<VfoxTomlGenerationResult>(
+                WinRackErrorCode.ValidationFailed,
+                "Unsupported .vfox.toml write mode.");
+        }
 
-        var verifyDoc = SyntaxParser.Parse(generatedContent, TomlFileName, validate: true);
-        if (verifyDoc.HasErrors)
+        var byteCount = StrictUtf8.GetByteCount(generatedContent);
+        if (byteCount > MaxTomlBytes)
+        {
+            return WinRackResult.Fail<VfoxTomlGenerationResult>(
+                WinRackErrorCode.ValidationFailed,
+                $"Generated .vfox.toml size ({byteCount} bytes) exceeds the {MaxTomlBytes} byte safety limit.");
+        }
+
+        if (!TryParseTomlDocument(generatedContent, out var verifyDoc, out var parseErrorDetail) || verifyDoc is null)
         {
             return WinRackResult.Fail<VfoxTomlGenerationResult>(
                 WinRackErrorCode.GeneralError,
-                "Generated .vfox.toml failed TOML syntax validation.");
+                $"Generated .vfox.toml failed TOML syntax validation: {parseErrorDetail}");
+        }
+
+        if (!VerifyAllToolsPresentInParsedDoc(verifyDoc, resolvedPairs, out var missingTool))
+        {
+            return WinRackResult.Fail<VfoxTomlGenerationResult>(
+                WinRackErrorCode.GeneralError,
+                $"Generated .vfox.toml verification failed: expected '{missingTool}' under [tools].");
         }
 
         try
@@ -203,16 +283,18 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
                 installedFailure.Parameters);
         }
 
-        var installedVersionsBySdk = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        var installedVersionsBySdk = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var sdk in installedSdks)
         {
-            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var v in sdk.Versions)
+            var versionMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var rawVer in sdk.Versions.Select(static v => v.Version))
             {
-                set.Add(NormalizeVersionToken(v.Version));
+                var normalizedVer = NormalizeVersionToken(rawVer);
+                versionMap.TryAdd(normalizedVer, normalizedVer);
+                versionMap.TryAdd(rawVer.Trim(), normalizedVer);
             }
 
-            installedVersionsBySdk[sdk.SdkName] = set;
+            installedVersionsBySdk[sdk.SdkName] = versionMap;
         }
 
         foreach (var selection in selections)
@@ -238,18 +320,19 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
             }
             else
             {
-                var candidate = NormalizeVersionToken(selection.SelectedVersionOrAlias);
-                var isInstalledConcrete = installedVersionsBySdk.TryGetValue(selection.SdkName, out var sdkVersions) &&
-                    sdkVersions.Contains(candidate);
-
-                if (!isInstalledConcrete && !LooksLikeExactSemVerToken(candidate))
+                var normalizedCandidate = NormalizeVersionToken(selection.SelectedVersionOrAlias);
+                if (installedVersionsBySdk.TryGetValue(selection.SdkName, out var sdkVersions) &&
+                    (sdkVersions.TryGetValue(selection.SelectedVersionOrAlias.Trim(), out var exactInstalled) ||
+                     sdkVersions.TryGetValue(normalizedCandidate, out exactInstalled)))
+                {
+                    exactVersion = exactInstalled;
+                }
+                else
                 {
                     return WinRackResult.Fail<List<(string, string)>>(
                         WinRackErrorCode.ValidationFailed,
-                        $"Could not resolve alias or concrete version '{selection.SelectedVersionOrAlias}' for SDK '{selection.SdkName}'.");
+                        $"Selection '{selection.SelectedVersionOrAlias}' for SDK '{selection.SdkName}' does not match an alias or locally installed version.");
                 }
-
-                exactVersion = candidate;
             }
 
             resolved.Add((selection.SdkName, exactVersion));
@@ -305,23 +388,21 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
         string existingContent,
         IReadOnlyList<(string SdkName, string ExactVersion)> tools)
     {
-        var doc = SyntaxParser.Parse(existingContent, TomlFileName, validate: true);
-        if (doc.HasErrors)
+        if (!TryParseTomlDocument(existingContent, out var doc, out var parseError) || doc is null)
         {
-            var firstDiagnostic = doc.Diagnostics.Count > 0 ? doc.Diagnostics[0].ToString() : "TOML syntax error";
             return WinRackResult.Fail<string>(
                 WinRackErrorCode.ConfigCorrupted,
-                $"Existing .vfox.toml contains syntax errors and cannot be safely merged: {firstDiagnostic}");
+                $"Existing .vfox.toml contains syntax errors and cannot be safely merged: {parseError}");
         }
 
         var toolsTable = doc.Tables.OfType<TableSyntax>()
-            .FirstOrDefault(static table => string.Equals(NormalizeSyntaxText(table.Name), "tools", StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(static table => string.Equals(DecodeTableName(table.Name), "tools", StringComparison.OrdinalIgnoreCase));
 
         if (toolsTable is null)
         {
             EnsureDocumentEndsWithNewline(doc);
             toolsTable = new TableSyntax("tools");
-            if (doc.KeyValues.Any() || doc.Tables.Any())
+            if ((doc.KeyValues.Any() || doc.Tables.Any()) && !doc.ToString().EndsWith("\n\n", StringComparison.Ordinal))
             {
                 toolsTable.OpenBracket?.LeadingTrivia?.Add(SyntaxFactory.NewLineTrivia());
             }
@@ -338,11 +419,11 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
         foreach (var (sdkName, exactVersion) in tools)
         {
             var existingKv = toolsTable.Items
-                .FirstOrDefault(kv => string.Equals(NormalizeSyntaxText(kv.Key), sdkName, StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(kv => string.Equals(DecodeKeyName(kv.Key), sdkName, StringComparison.OrdinalIgnoreCase));
 
             if (existingKv is not null)
             {
-                ReplaceValuePreservingTrivia(existingKv, exactVersion);
+                UpdateToolEntryPreservingStructure(existingKv, exactVersion);
             }
             else
             {
@@ -354,7 +435,26 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
         return WinRackResult.Ok(NormalizeNewlines(doc.ToString()));
     }
 
-    private static void ReplaceValuePreservingTrivia(KeyValueSyntax keyValue, string newVersion)
+    private static void UpdateToolEntryPreservingStructure(KeyValueSyntax keyValue, string newVersion)
+    {
+        if (keyValue.Value is InlineTableSyntax inlineTable)
+        {
+            var versionItem = inlineTable.Items
+                .Select(static item => item.KeyValue)
+                .FirstOrDefault(static kv => kv is not null &&
+                    string.Equals(DecodeKeyName(kv.Key), "version", StringComparison.OrdinalIgnoreCase));
+
+            if (versionItem is not null)
+            {
+                ReplaceScalarStringPreservingTrivia(versionItem, newVersion);
+                return;
+            }
+        }
+
+        ReplaceScalarStringPreservingTrivia(keyValue, newVersion);
+    }
+
+    private static void ReplaceScalarStringPreservingTrivia(KeyValueSyntax keyValue, string newVersion)
     {
         var replacement = new StringValueSyntax(newVersion);
         if (keyValue.Value is StringValueSyntax oldString)
@@ -377,6 +477,87 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
         keyValue.Value = replacement;
     }
 
+    private static bool TryParseTomlDocument(
+        string content,
+        out DocumentSyntax? doc,
+        out string? errorDetail)
+    {
+        doc = null;
+        errorDetail = null;
+
+        try
+        {
+            var parsed = SyntaxParser.Parse(content, TomlFileName, validate: true);
+            if (parsed.HasErrors)
+            {
+                errorDetail = parsed.Diagnostics.Count > 0
+                    ? parsed.Diagnostics[0].ToString()
+                    : "TOML syntax error";
+                return false;
+            }
+
+            doc = parsed;
+            return true;
+        }
+        catch (TomlException ex)
+        {
+            errorDetail = ex.Message;
+            return false;
+        }
+    }
+
+    private static bool VerifyAllToolsPresentInParsedDoc(
+        DocumentSyntax verifyDoc,
+        List<(string SdkName, string ExactVersion)> expectedTools,
+        out string missingTool)
+    {
+        missingTool = string.Empty;
+        var toolsTable = verifyDoc.Tables.OfType<TableSyntax>()
+            .FirstOrDefault(static table => string.Equals(DecodeTableName(table.Name), "tools", StringComparison.OrdinalIgnoreCase));
+        if (toolsTable is null)
+        {
+            missingTool = expectedTools[0].SdkName;
+            return false;
+        }
+
+        foreach (var (sdkName, expectedVer) in expectedTools)
+        {
+            var matched = toolsTable.Items.FirstOrDefault(kv =>
+                string.Equals(DecodeKeyName(kv.Key), sdkName, StringComparison.OrdinalIgnoreCase));
+            var parsedValue = ExtractVersionFromValue(matched?.Value);
+            if (!string.Equals(parsedValue, expectedVer, StringComparison.Ordinal))
+            {
+                missingTool = sdkName;
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static string? ExtractVersionFromValue(ValueSyntax? value)
+    {
+        if (value is StringValueSyntax str)
+        {
+            return str.Value;
+        }
+
+        if (value is InlineTableSyntax inlineTable)
+        {
+            foreach (var item in inlineTable.Items)
+            {
+                if (item.KeyValue is { } kv &&
+                    string.Equals(DecodeKeyName(kv.Key), "version", StringComparison.OrdinalIgnoreCase) &&
+                    kv.Value is StringValueSyntax innerStr)
+                {
+                    return innerStr.Value;
+                }
+            }
+        }
+
+        return null;
+    }
+
     private static void EnsureDocumentEndsWithNewline(DocumentSyntax doc)
     {
         var lastTable = doc.Tables.LastOrDefault();
@@ -389,7 +570,7 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
         var lastKv = doc.KeyValues.LastOrDefault();
         if (lastKv is not null)
         {
-            lastKv.EndOfLineToken ??= SyntaxFactory.NewLine();
+            EnsureNodeEndsWithNewline(lastKv);
         }
     }
 
@@ -398,16 +579,46 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
         var lastItem = table.Items.LastOrDefault();
         if (lastItem is not null)
         {
-            lastItem.EndOfLineToken ??= SyntaxFactory.NewLine();
+            EnsureNodeEndsWithNewline(lastItem);
         }
         else
         {
-            table.EndOfLineToken ??= SyntaxFactory.NewLine();
+            EnsureTableHeaderEndsWithNewline(table);
         }
     }
 
     private static void EnsureTableAcceptsNewItem(TableSyntaxBase table)
         => EnsureTableEndsWithNewline(table);
+
+    private static void EnsureNodeEndsWithNewline(KeyValueSyntax keyValue)
+    {
+        if (keyValue.EndOfLineToken is null)
+        {
+            keyValue.EndOfLineToken = SyntaxFactory.NewLine();
+            return;
+        }
+
+        if (!keyValue.ToString().EndsWith('\n'))
+        {
+            keyValue.EndOfLineToken.TrailingTrivia ??= [];
+            keyValue.EndOfLineToken.TrailingTrivia.Add(SyntaxFactory.NewLineTrivia());
+        }
+    }
+
+    private static void EnsureTableHeaderEndsWithNewline(TableSyntaxBase table)
+    {
+        if (table.EndOfLineToken is null)
+        {
+            table.EndOfLineToken = SyntaxFactory.NewLine();
+            return;
+        }
+
+        if (!table.ToString().EndsWith('\n'))
+        {
+            table.EndOfLineToken.TrailingTrivia ??= [];
+            table.EndOfLineToken.TrailingTrivia.Add(SyntaxFactory.NewLineTrivia());
+        }
+    }
 
     private static KeyValueSyntax CreateKeyValueWithNewline(string key, string value)
         => new(key, new StringValueSyntax(value))
@@ -415,8 +626,31 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
             EndOfLineToken = SyntaxFactory.NewLine(),
         };
 
-    private static string NormalizeSyntaxText(SyntaxNode? node)
-        => node?.ToString().Trim() ?? string.Empty;
+    private static string DecodeTableName(KeySyntax? name)
+        => DecodeKeyName(name);
+
+    private static string DecodeKeyName(KeySyntax? key)
+    {
+        if (key is null)
+        {
+            return string.Empty;
+        }
+
+        if (!key.DotKeys.Any())
+        {
+            if (key.Key is StringValueSyntax strKey && strKey.Value is not null)
+            {
+                return strKey.Value.Trim();
+            }
+
+            if (key.Key is BareKeySyntax bareKey)
+            {
+                return (bareKey.Key?.Text ?? bareKey.ToString()).Trim();
+            }
+        }
+
+        return key.ToString().Trim();
+    }
 
     private static string NormalizeVersionToken(string raw)
     {
@@ -430,11 +664,6 @@ public sealed class VfoxTomlGenerator : IVfoxTomlGenerator
 
         return trimmed;
     }
-
-    private static bool LooksLikeExactSemVerToken(string candidate)
-        => !string.IsNullOrWhiteSpace(candidate) &&
-           char.IsAsciiDigit(candidate[0]) &&
-           candidate.Contains('.', StringComparison.Ordinal);
 
     private static string NormalizeNewlines(string text)
     {

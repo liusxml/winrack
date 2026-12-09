@@ -1,6 +1,5 @@
 using System.Collections.Frozen;
 using System.Text;
-using System.Text.RegularExpressions;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
@@ -17,11 +16,11 @@ namespace ChonkyBird.WinRack.Core.Vfox.Config;
 
 /// <summary>
 /// Manages reflection-free reads and safe updates of <c>vfox</c>'s <c>config.yaml</c>.
-/// Non-sensitive configuration updates invoke <c>vfox config</c> natively to preserve user comments,
-/// while credential-bearing proxy writes bypass CLI arguments and perform comment-preserving atomic writes
+/// Non-sensitive configuration updates invoke <c>vfox config</c> natively against the user config to preserve
+/// comments, while credential-bearing proxy writes bypass CLI arguments and perform comment-preserving atomic writes
 /// under <see cref="LockDomain.Vfox"/>.
 /// </summary>
-public sealed partial class VfoxConfigStore
+public sealed class VfoxConfigStore
 {
     private const int MaxConfigBytes = 1024 * 1024;
 
@@ -90,7 +89,9 @@ public sealed partial class VfoxConfigStore
     }
 
     /// <summary>
-    /// Loads and deserializes <c>config.yaml</c> via source-generated <c>VYaml</c>, returning defaults if absent.
+    /// Loads and deserializes <c>config.yaml</c> via source-generated <c>VYaml</c>, merging optional shared
+    /// defaults from <see cref="VfoxEnvironmentInfo.SharedConfigFilePath"/> beneath user settings in
+    /// <see cref="VfoxEnvironmentInfo.ConfigFilePath"/>.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Typed <see cref="VfoxConfigDocument"/> snapshot or structured validation/corruption failure.</returns>
@@ -103,55 +104,7 @@ public sealed partial class VfoxConfigStore
             return WinRackResult.Fail<VfoxConfigDocument>(envFailure.Code, envFailure.Detail, envFailure.Parameters);
         }
 
-        if (string.IsNullOrWhiteSpace(env.ConfigFilePath) || !File.Exists(env.ConfigFilePath))
-        {
-            return WinRackResult.Ok(VfoxConfigDocument.CreateDefault(env.ConfigFilePath, configFileExists: false));
-        }
-
-        try
-        {
-            var (readOk, rawBytes) = await AtomicFileWriter.TryReadBoundedBytesSharedAsync(
-                env.ConfigFilePath,
-                MaxConfigBytes,
-                cancellationToken).ConfigureAwait(false);
-            if (!readOk)
-            {
-                return WinRackResult.Fail<VfoxConfigDocument>(
-                    WinRackErrorCode.ValidationFailed,
-                    $"vfox config.yaml exceeds the {MaxConfigBytes} byte safety limit.");
-            }
-
-            var stripped = AtomicFileWriter.StripUtf8Bom(rawBytes);
-            if (stripped.Length == 0)
-            {
-                return WinRackResult.Ok(VfoxConfigDocument.CreateDefault(env.ConfigFilePath, configFileExists: true));
-            }
-
-            var text = Utf8NoBom.GetString(stripped.Span);
-            if (IsWhitespaceOrCommentsOnly(text))
-            {
-                return WinRackResult.Ok(VfoxConfigDocument.CreateDefault(env.ConfigFilePath, configFileExists: true));
-            }
-
-            var root = VfoxYamlContext.Deserialize(stripped);
-            if (root is null)
-            {
-                return WinRackResult.Ok(VfoxConfigDocument.CreateDefault(env.ConfigFilePath, configFileExists: true));
-            }
-
-            return WinRackResult.Ok(MapToDocument(env.ConfigFilePath, root));
-        }
-        catch (Exception ex) when (
-            ex is YamlException or YamlSerializerException or YamlParserException or YamlTokenizerException or DecoderFallbackException)
-        {
-            return WinRackResult.Fail<VfoxConfigDocument>(
-                WinRackErrorCode.ConfigCorrupted,
-                $"Malformed vfox config.yaml: {ex.Message}");
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            return WinRackResult.Fail<VfoxConfigDocument>(WinRackErrorCode.GeneralError, ex.Message);
-        }
+        return await LoadFromEnvironmentAsync(env, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -185,9 +138,8 @@ public sealed partial class VfoxConfigStore
 
             if (ContainsProxyCredentials(value))
             {
-                var currentLoad = await LoadAsync(cancellationToken).ConfigureAwait(false);
-                var currentEnable = !currentLoad.TryGetSuccess(out var currentDoc) || currentDoc.ProxyEnable;
-                return await SyncProxyAsync(currentEnable, value, cancellationToken).ConfigureAwait(false);
+                // Preserve existing proxy.enable atomically under LockDomain.Vfox when only updating proxy.url.
+                return await SyncProxyCoreAsync(enableOverride: null, value, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -198,23 +150,49 @@ public sealed partial class VfoxConfigStore
             return WinRackResult.Fail<VfoxConfigDocument>(valFailure.Code, valFailure.Detail, valFailure.Parameters);
         }
 
-        var envResult = await ResolveEnvironmentPathsAsync(cancellationToken).ConfigureAwait(false);
-        if (!envResult.TryGetSuccess(out var env))
-        {
-            envResult.TryGetFailure(out var envFailure);
-            return WinRackResult.Fail<VfoxConfigDocument>(envFailure.Code, envFailure.Detail, envFailure.Parameters);
-        }
-
-        var snapshotId = await TryRecordPreChangeSnapshotAsync(
-            env.ConfigFilePath,
-            SensitiveDataRedactor.Redact($"Update vfox {canonicalKey} = {normalizedValue}"),
-            cancellationToken).ConfigureAwait(false);
+        string? recordedSnapshotId = null;
+        VfoxEnvironmentInfo? resolvedEnv = null;
+        var summary = SensitiveDataRedactor.Redact($"Update vfox {canonicalKey} = {normalizedValue}");
 
         var runResult = await _commandRunner.RunWriteAsync(
             "vfox.config.set",
             ["config", canonicalKey, normalizedValue],
             timeout: null,
             hasExplicitTimeout: false,
+            beforeWriteUnderLock: async (env, ct) =>
+            {
+                resolvedEnv = env;
+                if (_changeJournal is null || string.IsNullOrWhiteSpace(env.ConfigFilePath))
+                {
+                    return WinRackResult.Ok();
+                }
+
+                var snapResult = await TryRecordPreChangeSnapshotAsync(env.ConfigFilePath, summary, ct).ConfigureAwait(false);
+                if (!snapResult.TryGetSuccess(out var snapId))
+                {
+                    snapResult.TryGetFailure(out var snapFailure);
+                    return WinRackResult.Fail(snapFailure.Code, snapFailure.Detail, snapFailure.Parameters);
+                }
+
+                recordedSnapshotId = snapId;
+                return WinRackResult.Ok();
+            },
+            afterWriteSuccessUnderLock: async (env, ct) =>
+            {
+                if (recordedSnapshotId is null || _changeJournal is null)
+                {
+                    return WinRackResult.Ok();
+                }
+
+                var finResult = await _changeJournal.FinalizePostChangeStateAsync(recordedSnapshotId, ct).ConfigureAwait(false);
+                if (!finResult.TryGetSuccess(out _))
+                {
+                    finResult.TryGetFailure(out var finFailure);
+                    return WinRackResult.Fail(finFailure.Code, finFailure.Detail, finFailure.Parameters);
+                }
+
+                return WinRackResult.Ok();
+            },
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
         if (!runResult.TryGetSuccess(out _))
@@ -223,26 +201,29 @@ public sealed partial class VfoxConfigStore
             return WinRackResult.Fail<VfoxConfigDocument>(runFailure.Code, runFailure.Detail, runFailure.Parameters);
         }
 
-        if (snapshotId is not null && _changeJournal is not null)
-        {
-            await _changeJournal.FinalizePostChangeStateAsync(snapshotId, cancellationToken).ConfigureAwait(false);
-        }
-
-        return await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return resolvedEnv is not null
+            ? await LoadFromEnvironmentAsync(resolvedEnv, cancellationToken).ConfigureAwait(false)
+            : await LoadAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Updates <c>proxy.enable</c> and <c>proxy.url</c> in <c>config.yaml</c> via comment-preserving atomic YAML replacement
-    /// under <see cref="LockDomain.Vfox"/> so embedded proxy credentials never traverse process command lines.
+    /// Updates <c>proxy.enable</c> and <c>proxy.url</c> in user <c>config.yaml</c> via comment-preserving atomic YAML
+    /// replacement under <see cref="LockDomain.Vfox"/> so embedded proxy credentials never traverse process command lines.
     /// </summary>
     /// <param name="enable">Whether the HTTP/HTTPS proxy should be enabled.</param>
     /// <param name="proxyUrl">Optional proxy endpoint URL (supports <c>user:pass@host:port</c>; rejects Scoop sentinels).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Updated <see cref="VfoxConfigDocument"/> or validation failure.</returns>
-    public async ValueTask<WinRackResult<VfoxConfigDocument>> SyncProxyAsync(
+    public ValueTask<WinRackResult<VfoxConfigDocument>> SyncProxyAsync(
         bool enable,
         string? proxyUrl,
         CancellationToken cancellationToken = default)
+        => SyncProxyCoreAsync(enableOverride: enable, proxyUrl, cancellationToken);
+
+    private async ValueTask<WinRackResult<VfoxConfigDocument>> SyncProxyCoreAsync(
+        bool? enableOverride,
+        string? proxyUrl,
+        CancellationToken cancellationToken)
     {
         if (IsScoopProxySentinel(proxyUrl))
         {
@@ -289,9 +270,7 @@ public sealed partial class VfoxConfigStore
             return WinRackResult.Fail<VfoxConfigDocument>(lockFailure.Code, lockFailure.Detail, lockFailure.Parameters);
         }
 
-        var redactedSummary = SensitiveDataRedactor.Redact(
-            $"Sync vfox proxy (enable={enable}, url={normalizedProxyUrl ?? "<empty>"})");
-
+        string redactedSummary;
         await using (lease.ConfigureAwait(false))
         {
             byte[]? existingBytes = null;
@@ -315,26 +294,50 @@ public sealed partial class VfoxConfigStore
                 existingText = Utf8NoBom.GetString(stripped.Span);
             }
 
-            var updatedYaml = UpsertProxySectionPreservingComments(existingText, enable, normalizedProxyUrl);
+            var effectiveEnable = enableOverride ?? await ResolveExistingProxyEnableUnderLockAsync(env, existingText, cancellationToken).ConfigureAwait(false);
+            redactedSummary = SensitiveDataRedactor.Redact(
+                $"Sync vfox proxy (enable={effectiveEnable}, url={normalizedProxyUrl ?? "<empty>"})");
+
+            var updatedYaml = UpsertProxySectionPreservingComments(existingText, effectiveEnable, normalizedProxyUrl);
             var newBytes = Utf8NoBom.GetBytes(updatedYaml);
 
-            var snapshotId = await TryRecordPreChangeSnapshotFromBytesAsync(
-                env.ConfigFilePath,
-                existingBytes,
-                redactedSummary,
-                cancellationToken).ConfigureAwait(false);
-
-            var parentDir = Path.GetDirectoryName(env.ConfigFilePath);
-            if (!string.IsNullOrEmpty(parentDir))
+            if (_changeJournal is not null)
             {
-                Directory.CreateDirectory(parentDir);
+                var snapResult = await RecordPreChangeSnapshotFromBytesAsync(
+                    env.ConfigFilePath,
+                    existingBytes,
+                    redactedSummary,
+                    cancellationToken).ConfigureAwait(false);
+                if (!snapResult.TryGetSuccess(out var snapshotId))
+                {
+                    snapResult.TryGetFailure(out var snapFailure);
+                    return WinRackResult.Fail<VfoxConfigDocument>(snapFailure.Code, snapFailure.Detail, snapFailure.Parameters);
+                }
+
+                var parentDir = Path.GetDirectoryName(env.ConfigFilePath);
+                if (!string.IsNullOrEmpty(parentDir))
+                {
+                    Directory.CreateDirectory(parentDir);
+                }
+
+                await _atomicFileWriter.WriteAllBytesAsync(env.ConfigFilePath, newBytes, cancellationToken).ConfigureAwait(false);
+
+                var finalizeResult = await _changeJournal.FinalizePostChangeStateAsync(snapshotId, cancellationToken).ConfigureAwait(false);
+                if (!finalizeResult.TryGetSuccess(out _))
+                {
+                    finalizeResult.TryGetFailure(out var finFailure);
+                    return WinRackResult.Fail<VfoxConfigDocument>(finFailure.Code, finFailure.Detail, finFailure.Parameters);
+                }
             }
-
-            await _atomicFileWriter.WriteAllBytesAsync(env.ConfigFilePath, newBytes, cancellationToken).ConfigureAwait(false);
-
-            if (snapshotId is not null && _changeJournal is not null)
+            else
             {
-                await _changeJournal.FinalizePostChangeStateAsync(snapshotId, cancellationToken).ConfigureAwait(false);
+                var parentDir = Path.GetDirectoryName(env.ConfigFilePath);
+                if (!string.IsNullOrEmpty(parentDir))
+                {
+                    Directory.CreateDirectory(parentDir);
+                }
+
+                await _atomicFileWriter.WriteAllBytesAsync(env.ConfigFilePath, newBytes, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -344,7 +347,7 @@ public sealed partial class VfoxConfigStore
             AuditOutcome.Success,
             WinRackErrorCode.None).ConfigureAwait(false);
 
-        return await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return await LoadFromEnvironmentAsync(env, cancellationToken).ConfigureAwait(false);
     }
 
     internal static string UpsertProxySectionPreservingComments(string existingYaml, bool enable, string? proxyUrl)
@@ -353,7 +356,6 @@ public sealed partial class VfoxConfigStore
             ? []
             : existingYaml.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').ToList();
 
-        // Trim single trailing empty sentinel produced when content ends with '\n'.
         var hadTrailingNewline = lines.Count > 0 && lines[^1].Length == 0;
         if (hadTrailingNewline)
         {
@@ -404,23 +406,29 @@ public sealed partial class VfoxConfigStore
             if (TryMatchChildKey(line, "enable"))
             {
                 enableIndex = i;
-                lines[i] = ReplaceScalarPreservingTrailingComment(line, "enable", enableScalar);
+                var removedCount = ReplaceScalarAndStripContinuations(lines, i, "enable", enableScalar, ref sectionEndExclusive);
+                _ = removedCount;
             }
             else if (TryMatchChildKey(line, "url"))
             {
                 urlIndex = i;
-                lines[i] = ReplaceScalarPreservingTrailingComment(line, "url", quotedUrl);
+                var removedCount = ReplaceScalarAndStripContinuations(lines, i, "url", quotedUrl, ref sectionEndExclusive);
+                _ = removedCount;
             }
         }
 
-        // Handle inline empty object `proxy: {}` on header line by normalizing header to `proxy:`.
+        // Normalize `proxy: {}` / `"proxy": {}` / `'proxy': {}` header to standard section header.
         var headerLine = lines[proxyHeaderIndex];
         var headerTrimmed = StripUnquotedInlineComment(headerLine, out var headerComment).TrimEnd();
-        if (!headerTrimmed.Equals("proxy:", StringComparison.Ordinal))
+        if (!headerTrimmed.Equals("proxy:", StringComparison.Ordinal) &&
+            !headerTrimmed.Equals("\"proxy\":", StringComparison.Ordinal) &&
+            !headerTrimmed.Equals("'proxy':", StringComparison.Ordinal))
         {
+            var colonIdx = headerTrimmed.IndexOf(':');
+            var keyPrefix = colonIdx > 0 ? headerTrimmed[..(colonIdx + 1)] : "proxy:";
             lines[proxyHeaderIndex] = string.IsNullOrEmpty(headerComment)
-                ? "proxy:"
-                : $"proxy:{headerComment}";
+                ? keyPrefix
+                : $"{keyPrefix}{headerComment}";
         }
 
         var insertCursor = lastChildLineIndex + 1;
@@ -444,6 +452,82 @@ public sealed partial class VfoxConfigStore
         }
     }
 
+    private static int ReplaceScalarAndStripContinuations(
+        List<string> lines,
+        int keyLineIndex,
+        string keyName,
+        string scalarValue,
+        ref int sectionEndExclusive)
+    {
+        var originalLine = lines[keyLineIndex];
+        var trimmedStart = originalLine.TrimStart();
+        var keyIndentCount = originalLine.Length - trimmedStart.Length;
+        var indent = originalLine[..keyIndentCount];
+        _ = StripUnquotedInlineComment(originalLine, out var trailingComment);
+
+        var formatted = $"{indent}{keyName}: {scalarValue}";
+        lines[keyLineIndex] = string.IsNullOrEmpty(trailingComment)
+            ? formatted
+            : $"{formatted}{trailingComment}";
+
+        // Strip continuation lines (folded `>`/`>-`, literal `|`/`|-`, or deeper-indented multiline scalar text).
+        var removeCount = 0;
+        var scanIdx = keyLineIndex + 1;
+        while (scanIdx < sectionEndExclusive)
+        {
+            var nextLine = lines[scanIdx];
+            if (nextLine.Trim().Length == 0)
+            {
+                // Keep trailing blank lines unless another deeper continuation line follows inside the scalar.
+                if (HasDeeperContinuationAfterBlank(lines, scanIdx + 1, sectionEndExclusive, keyIndentCount))
+                {
+                    scanIdx++;
+                    continue;
+                }
+
+                break;
+            }
+
+            var nextIndentCount = nextLine.Length - nextLine.TrimStart().Length;
+            if (nextIndentCount > keyIndentCount)
+            {
+                removeCount = scanIdx - keyLineIndex;
+                scanIdx++;
+                continue;
+            }
+
+            break;
+        }
+
+        if (removeCount > 0)
+        {
+            lines.RemoveRange(keyLineIndex + 1, removeCount);
+            sectionEndExclusive -= removeCount;
+        }
+
+        return removeCount;
+    }
+
+    private static bool HasDeeperContinuationAfterBlank(
+        List<string> lines,
+        int startIndex,
+        int endExclusive,
+        int keyIndentCount)
+    {
+        for (var i = startIndex; i < endExclusive; i++)
+        {
+            var trimmed = lines[i].TrimStart();
+            if (trimmed.Length == 0)
+            {
+                continue;
+            }
+
+            return lines[i].Length - trimmed.Length > keyIndentCount;
+        }
+
+        return false;
+    }
+
     private static int FindTopLevelSectionHeaderIndex(List<string> lines, string sectionName)
     {
         for (var i = 0; i < lines.Count; i++)
@@ -454,8 +538,7 @@ public sealed partial class VfoxConfigStore
                 continue;
             }
 
-            var withoutComment = StripUnquotedInlineComment(line, out _).TrimEnd();
-            if (withoutComment.StartsWith($"{sectionName}:", StringComparison.OrdinalIgnoreCase))
+            if (TryMatchYamlKeyBeforeColon(line, sectionName))
             {
                 return i;
             }
@@ -500,27 +583,37 @@ public sealed partial class VfoxConfigStore
     }
 
     private static bool TryMatchChildKey(string line, string keyName)
+        => TryMatchYamlKeyBeforeColon(line.TrimStart(), keyName);
+
+    private static bool TryMatchYamlKeyBeforeColon(string trimmedStart, string expectedKey)
     {
-        var trimmed = line.TrimStart();
-        if (!trimmed.StartsWith(keyName, StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrEmpty(trimmedStart) || trimmedStart.StartsWith('#'))
         {
             return false;
         }
 
-        var rest = trimmed[keyName.Length..].TrimStart();
+        if (trimmedStart[0] is '"' or '\'')
+        {
+            var quote = trimmedStart[0];
+            var closeIdx = trimmedStart.IndexOf(quote, 1);
+            if (closeIdx <= 1)
+            {
+                return false;
+            }
+
+            var unquoted = trimmedStart[1..closeIdx];
+            var afterQuote = trimmedStart[(closeIdx + 1)..].TrimStart();
+            return afterQuote.StartsWith(':') &&
+                   unquoted.Equals(expectedKey, StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (!trimmedStart.StartsWith(expectedKey, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var rest = trimmedStart[expectedKey.Length..].TrimStart();
         return rest.StartsWith(':');
-    }
-
-    private static string ReplaceScalarPreservingTrailingComment(string line, string keyName, string scalarValue)
-    {
-        var trimmedStart = line.TrimStart();
-        var indent = line[..(line.Length - trimmedStart.Length)];
-        _ = StripUnquotedInlineComment(line, out var trailingComment);
-
-        var formatted = $"{indent}{keyName}: {scalarValue}";
-        return string.IsNullOrEmpty(trailingComment)
-            ? formatted
-            : $"{formatted}{trailingComment}";
     }
 
     private static string StripUnquotedInlineComment(string line, out string trailingComment)
@@ -542,8 +635,7 @@ public sealed partial class VfoxConfigStore
             else if (ch == '#' && !inSingle && !inDouble && (i == 0 || char.IsWhiteSpace(line[i - 1])))
             {
                 var contentPart = line[..i].TrimEnd();
-                var commentStart = contentPart.Length;
-                trailingComment = line[commentStart..];
+                trailingComment = line[contentPart.Length..];
                 return contentPart;
             }
         }
@@ -668,7 +760,172 @@ public sealed partial class VfoxConfigStore
                !string.IsNullOrWhiteSpace(uri.Host);
     }
 
-    private static VfoxConfigDocument MapToDocument(string configPath, VfoxYamlRoot root)
+    private static async ValueTask<WinRackResult<VfoxConfigDocument>> LoadFromEnvironmentAsync(
+        VfoxEnvironmentInfo env,
+        CancellationToken cancellationToken)
+    {
+        var sharedExists = !string.IsNullOrWhiteSpace(env.SharedConfigFilePath) && File.Exists(env.SharedConfigFilePath);
+        var userExists = !string.IsNullOrWhiteSpace(env.ConfigFilePath) && File.Exists(env.ConfigFilePath);
+
+        if (!sharedExists && !userExists)
+        {
+            return WinRackResult.Ok(VfoxConfigDocument.CreateDefault(env.ConfigFilePath, configFileExists: false));
+        }
+
+        VfoxYamlRoot? sharedRoot = null;
+        if (sharedExists)
+        {
+            var sharedRead = await ReadYamlRootAsync(env.SharedConfigFilePath!, cancellationToken).ConfigureAwait(false);
+            if (!sharedRead.TryGetSuccess(out sharedRoot))
+            {
+                sharedRead.TryGetFailure(out var sharedFailure);
+                return WinRackResult.Fail<VfoxConfigDocument>(sharedFailure.Code, sharedFailure.Detail, sharedFailure.Parameters);
+            }
+        }
+
+        VfoxYamlRoot? userRoot = null;
+        if (userExists)
+        {
+            var userRead = await ReadYamlRootAsync(env.ConfigFilePath!, cancellationToken).ConfigureAwait(false);
+            if (!userRead.TryGetSuccess(out userRoot))
+            {
+                userRead.TryGetFailure(out var userFailure);
+                return WinRackResult.Fail<VfoxConfigDocument>(userFailure.Code, userFailure.Detail, userFailure.Parameters);
+            }
+        }
+
+        var merged = MergeYamlRoots(sharedRoot, userRoot);
+        if (merged is null)
+        {
+            return WinRackResult.Ok(VfoxConfigDocument.CreateDefault(env.ConfigFilePath, configFileExists: true));
+        }
+
+        return WinRackResult.Ok(MapToDocument(env.ConfigFilePath, merged));
+    }
+
+    private static async ValueTask<WinRackResult<VfoxYamlRoot?>> ReadYamlRootAsync(
+        string configFilePath,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var (readOk, rawBytes) = await AtomicFileWriter.TryReadBoundedBytesSharedAsync(
+                configFilePath,
+                MaxConfigBytes,
+                cancellationToken).ConfigureAwait(false);
+            if (!readOk)
+            {
+                return WinRackResult.Fail<VfoxYamlRoot?>(
+                    WinRackErrorCode.ValidationFailed,
+                    $"vfox config.yaml exceeds the {MaxConfigBytes} byte safety limit.");
+            }
+
+            var stripped = AtomicFileWriter.StripUtf8Bom(rawBytes);
+            if (stripped.Length == 0)
+            {
+                return WinRackResult.Ok<VfoxYamlRoot?>(null);
+            }
+
+            var text = Utf8NoBom.GetString(stripped.Span);
+            if (IsWhitespaceOrCommentsOnly(text))
+            {
+                return WinRackResult.Ok<VfoxYamlRoot?>(null);
+            }
+
+            return WinRackResult.Ok(VfoxYamlContext.Deserialize(stripped));
+        }
+        catch (Exception ex) when (
+            ex is YamlException or YamlSerializerException or YamlParserException or YamlTokenizerException or DecoderFallbackException)
+        {
+            return WinRackResult.Fail<VfoxYamlRoot?>(
+                WinRackErrorCode.ConfigCorrupted,
+                $"Malformed vfox config.yaml: {ex.Message}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return WinRackResult.Fail<VfoxYamlRoot?>(WinRackErrorCode.GeneralError, ex.Message);
+        }
+    }
+
+    private static VfoxYamlRoot? MergeYamlRoots(VfoxYamlRoot? shared, VfoxYamlRoot? user)
+    {
+        if (shared is null)
+        {
+            return user;
+        }
+
+        if (user is null)
+        {
+            return shared;
+        }
+
+        return new VfoxYamlRoot
+        {
+            Storage = new VfoxYamlStorage
+            {
+                SdkPath = NullIfWhiteSpace(user.Storage?.SdkPath) ?? NullIfWhiteSpace(shared.Storage?.SdkPath),
+            },
+            Proxy = new VfoxYamlProxy
+            {
+                Enable = user.Proxy?.Enable ?? shared.Proxy?.Enable,
+                Url = NullIfWhiteSpace(user.Proxy?.Url) ?? NullIfWhiteSpace(shared.Proxy?.Url),
+            },
+            Path = new VfoxYamlPath
+            {
+                Mode = NullIfWhiteSpace(user.Path?.Mode) ?? NullIfWhiteSpace(shared.Path?.Mode),
+                Preserve = user.Path?.Preserve ?? shared.Path?.Preserve,
+            },
+            LegacyVersionFile = new VfoxYamlLegacyVersionFile
+            {
+                Enable = user.LegacyVersionFile?.Enable ?? shared.LegacyVersionFile?.Enable,
+                Strategy = NullIfWhiteSpace(user.LegacyVersionFile?.Strategy) ?? NullIfWhiteSpace(shared.LegacyVersionFile?.Strategy),
+            },
+            Registry = new VfoxYamlRegistry
+            {
+                Address = NullIfWhiteSpace(user.Registry?.Address) ?? NullIfWhiteSpace(shared.Registry?.Address),
+            },
+            Diagnostics = new VfoxYamlDiagnostics
+            {
+                Ignore = user.Diagnostics?.Ignore ?? shared.Diagnostics?.Ignore,
+            },
+        };
+    }
+
+    private static async ValueTask<bool> ResolveExistingProxyEnableUnderLockAsync(
+        VfoxEnvironmentInfo env,
+        string userYamlText,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(userYamlText) && !IsWhitespaceOrCommentsOnly(userYamlText))
+        {
+            try
+            {
+                var userRoot = VfoxYamlContext.Deserialize(Utf8NoBom.GetBytes(userYamlText));
+                if (userRoot?.Proxy?.Enable is { } explicitEnable)
+                {
+                    return explicitEnable;
+                }
+            }
+            catch (Exception ex) when (
+                ex is YamlException or YamlSerializerException or YamlParserException or YamlTokenizerException)
+            {
+                // Ignore malformed pre-existing YAML here; default safely below.
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(env.SharedConfigFilePath) && File.Exists(env.SharedConfigFilePath))
+        {
+            var sharedRead = await ReadYamlRootAsync(env.SharedConfigFilePath, cancellationToken).ConfigureAwait(false);
+            if (sharedRead.TryGetSuccess(out var sharedRoot) && sharedRoot?.Proxy?.Enable is { } sharedEnable)
+            {
+                return sharedEnable;
+            }
+        }
+
+        return true;
+    }
+
+    private static VfoxConfigDocument MapToDocument(string? configPath, VfoxYamlRoot root)
     {
         var pathMode = ParsePathMode(root.Path?.Mode);
         var strategy = ParseLegacyStrategy(root.LegacyVersionFile?.Strategy);
@@ -716,7 +973,19 @@ public sealed partial class VfoxConfigStore
         => string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
 
     private static bool IsWhitespaceOrCommentsOnly(string text)
-        => CommentOrWhitespaceOnlyRegex().IsMatch(text);
+    {
+        using var reader = new StringReader(text);
+        while (reader.ReadLine() is { } line)
+        {
+            var trimmed = line.TrimStart();
+            if (trimmed.Length > 0 && !trimmed.StartsWith('#'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private async ValueTask<WinRackResult<VfoxEnvironmentInfo>> ResolveEnvironmentPathsAsync(CancellationToken cancellationToken)
     {
@@ -724,25 +993,23 @@ public sealed partial class VfoxConfigStore
         if (_settingsStore is not null)
         {
             var settingsResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-            if (settingsResult.TryGetSuccess(out var loaded))
+            if (!settingsResult.TryGetSuccess(out var loaded))
             {
-                settings = loaded.Settings;
+                settingsResult.TryGetFailure(out var failure);
+                return WinRackResult.Fail<VfoxEnvironmentInfo>(failure.Code, failure.Detail, failure.Parameters);
             }
+
+            settings = loaded.Settings;
         }
 
         return _pathResolver.ResolvePaths(settings);
     }
 
-    private async ValueTask<string?> TryRecordPreChangeSnapshotAsync(
-        string? configPath,
+    private async ValueTask<WinRackResult<string>> TryRecordPreChangeSnapshotAsync(
+        string configPath,
         string sourceSummary,
         CancellationToken cancellationToken)
     {
-        if (_changeJournal is null || string.IsNullOrWhiteSpace(configPath))
-        {
-            return null;
-        }
-
         byte[]? existingBytes = null;
         if (File.Exists(configPath))
         {
@@ -750,30 +1017,29 @@ public sealed partial class VfoxConfigStore
                 configPath,
                 MaxConfigBytes,
                 cancellationToken).ConfigureAwait(false);
-            if (readOk)
+            if (!readOk)
             {
-                existingBytes = bytes;
+                return WinRackResult.Fail<string>(
+                    WinRackErrorCode.ValidationFailed,
+                    $"vfox config.yaml exceeds the {MaxConfigBytes} byte safety limit.");
             }
+
+            existingBytes = bytes;
         }
 
-        return await TryRecordPreChangeSnapshotFromBytesAsync(
+        return await RecordPreChangeSnapshotFromBytesAsync(
             configPath,
             existingBytes,
             sourceSummary,
             cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<string?> TryRecordPreChangeSnapshotFromBytesAsync(
+    private async ValueTask<WinRackResult<string>> RecordPreChangeSnapshotFromBytesAsync(
         string configPath,
         byte[]? existingBytes,
         string sourceSummary,
         CancellationToken cancellationToken)
     {
-        if (_changeJournal is null)
-        {
-            return null;
-        }
-
         var existedBefore = existingBytes is not null;
         var entry = new ChangeSnapshotEntry(
             SnapshotTargetKind.YamlFile,
@@ -786,13 +1052,19 @@ public sealed partial class VfoxConfigStore
             PreviousHash: existedBefore ? FileChangeJournal.ComputeSha256Hex(existingBytes!) : null,
             PostChangeHash: null);
 
-        var result = await _changeJournal.RecordSnapshotAsync(
+        var result = await _changeJournal!.RecordSnapshotAsync(
             ChangeTrigger.VfoxConfig,
             sourceSummary,
             [entry],
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        return result.TryGetSuccess(out var snapshot) ? snapshot.SnapshotId : null;
+        if (!result.TryGetSuccess(out var snapshot))
+        {
+            result.TryGetFailure(out var failure);
+            return WinRackResult.Fail<string>(failure.Code, failure.Detail, failure.Parameters);
+        }
+
+        return WinRackResult.Ok(snapshot.SnapshotId);
     }
 
     private async ValueTask WriteAuditBestEffortAsync(
@@ -824,7 +1096,4 @@ public sealed partial class VfoxConfigStore
             // Audit log failures must not abort completed vfox configuration mutations.
         }
     }
-
-    [GeneratedRegex(@"^(?:\s*(?:#[^\r\n]*)?(?:\r?\n|$))*$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 500)]
-    private static partial Regex CommentOrWhitespaceOnlyRegex();
 }

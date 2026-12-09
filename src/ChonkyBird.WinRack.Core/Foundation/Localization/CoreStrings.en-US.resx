@@ -132,4 +132,13 @@
   <data name="LauncherContextMenuDefaultLabel" xml:space="preserve">
     <value>Add to WinRack</value>
   </data>
+  <data name="Vfox_ShellHook_PowerShell_Notes" xml:space="preserve">
+    <value>Add to $PROFILE for automatic project-level .vfox.toml directory switching.</value>
+  </data>
+  <data name="Vfox_ShellHook_GitBash_Notes" xml:space="preserve">
+    <value>Add to ~/.bashrc for automatic project-level .vfox.toml directory switching.</value>
+  </data>
+  <data name="Vfox_ShellHook_Cmd_Notes" xml:space="preserve">
+    <value>cmd.exe has no native shell hook; rely on global mode (vfox use -g) and open a new CMD session after WM_SETTINGCHANGE.</value>
+  </data>
 </root>

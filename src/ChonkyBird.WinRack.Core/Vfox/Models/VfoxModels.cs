@@ -174,7 +174,60 @@ public sealed partial record VfoxSemVer(
             return -1;
         }
 
-        return string.Compare(PreRelease, other.PreRelease, StringComparison.OrdinalIgnoreCase);
+        return ComparePreReleaseIdentifiers(PreRelease!, other.PreRelease!);
+    }
+
+    private static int ComparePreReleaseIdentifiers(string leftPreRelease, string rightPreRelease)
+    {
+        var leftParts = leftPreRelease.Split('.');
+        var rightParts = rightPreRelease.Split('.');
+        var commonCount = Math.Min(leftParts.Length, rightParts.Length);
+
+        for (var i = 0; i < commonCount; i++)
+        {
+            var cmp = CompareSingleIdentifier(leftParts[i], rightParts[i]);
+            if (cmp != 0)
+            {
+                return cmp;
+            }
+        }
+
+        return leftParts.Length.CompareTo(rightParts.Length);
+    }
+
+    private static int CompareSingleIdentifier(string left, string right)
+    {
+        var leftNumeric = IsAsciiDigitsOnly(left);
+        var rightNumeric = IsAsciiDigitsOnly(right);
+
+        if (leftNumeric && rightNumeric)
+        {
+            var leftNorm = TrimLeadingZeros(left);
+            var rightNorm = TrimLeadingZeros(right);
+            var lenCmp = leftNorm.Length.CompareTo(rightNorm.Length);
+            return lenCmp != 0 ? lenCmp : string.Compare(leftNorm, rightNorm, StringComparison.Ordinal);
+        }
+
+        if (leftNumeric)
+        {
+            return -1;
+        }
+
+        if (rightNumeric)
+        {
+            return 1;
+        }
+
+        return string.Compare(left, right, StringComparison.Ordinal);
+    }
+
+    private static bool IsAsciiDigitsOnly(string value)
+        => value.Length > 0 && value.All(static ch => char.IsAsciiDigit(ch));
+
+    private static string TrimLeadingZeros(string digits)
+    {
+        var trimmed = digits.TrimStart('0');
+        return trimmed.Length == 0 ? "0" : trimmed;
     }
 
     /// <summary>
@@ -208,7 +261,7 @@ public sealed partial record VfoxSemVer(
             : $"{Major}.{Minor}.{Patch}-{PreRelease}";
 
     [GeneratedRegex(
-        @"(?:^|[\svV])(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?",
+        @"(?:^|\s)[vV]?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?=$|\s)",
         RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 500)]
     private static partial Regex SemVerRegex();
@@ -231,7 +284,8 @@ public sealed partial record VfoxSemVer(
 /// <see langword="true"/> when <c>vfox</c> is installed via Scoop (<c>&lt;ScoopRoot&gt;\apps\vfox\</c>), allowing WinRack
 /// to offer self-upgrades cleanly.
 /// </param>
-/// <param name="ConfigFilePath">Expected path to <c>config.yaml</c> inside <paramref name="VfoxHome"/>.</param>
+/// <param name="ConfigFilePath">Expected path to upstream user <c>config.yaml</c> targeted by <c>vfox config</c>.</param>
+/// <param name="SharedConfigFilePath">Optional path to shared <c>config.yaml</c> under <c>VFOX_HOME</c> when distinct from <paramref name="ConfigFilePath"/>.</param>
 public sealed record VfoxEnvironmentInfo(
     string? VfoxHome,
     VfoxHomeSource HomeSource,
@@ -241,7 +295,8 @@ public sealed record VfoxEnvironmentInfo(
     VfoxSemVer? Version,
     bool IsVersionSupported,
     bool IsScoopManaged,
-    string? ConfigFilePath);
+    string? ConfigFilePath,
+    string? SharedConfigFilePath = null);
 
 /// <summary>
 /// Represents a single installed SDK version reported by <c>vfox list</c>.
@@ -346,6 +401,9 @@ public enum VfoxDoctorSeverity
 /// <param name="RequiresAdopt">
 /// <see langword="true"/> when an SDK predates receipt tracking and benefits from <c>vfox doctor --adopt</c>.
 /// </param>
+/// <param name="Ignored">
+/// <see langword="true"/> when <c>vfox</c> reports this finding as muted via <c>diagnostics.ignore</c>.
+/// </param>
 public sealed record VfoxDoctorIssue(
     string Code,
     VfoxDoctorSeverity Severity,
@@ -354,7 +412,8 @@ public sealed record VfoxDoctorIssue(
     string? Version = null,
     string? SuggestedAction = null,
     bool IsSdkDrift = false,
-    bool RequiresAdopt = false);
+    bool RequiresAdopt = false,
+    bool Ignored = false);
 
 /// <summary>
 /// Consolidated report produced by <c>vfox doctor --json</c>.
@@ -558,11 +617,15 @@ public sealed record ShellHookSnippet(
 
 internal sealed class VfoxDoctorJsonDocument
 {
+    public bool? Ok { get; set; }
+
     public bool? Healthy { get; set; }
 
-    public List<VfoxDoctorJsonItem>? Issues { get; set; }
+    public List<VfoxDoctorJsonItem?>? Findings { get; set; }
 
-    public List<VfoxDoctorJsonItem>? Checks { get; set; }
+    public List<VfoxDoctorJsonItem?>? Issues { get; set; }
+
+    public List<VfoxDoctorJsonItem?>? Checks { get; set; }
 }
 
 internal sealed class VfoxDoctorJsonItem
@@ -591,12 +654,16 @@ internal sealed class VfoxDoctorJsonItem
 
     public string? Version { get; set; }
 
+    public string? Fix { get; set; }
+
     public string? SuggestedAction { get; set; }
 
     public string? Suggestion { get; set; }
+
+    public bool? Ignored { get; set; }
 }
 
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(VfoxDoctorJsonDocument))]
-[JsonSerializable(typeof(List<VfoxDoctorJsonItem>))]
+[JsonSerializable(typeof(List<VfoxDoctorJsonItem?>))]
 internal sealed partial class VfoxJsonContext : JsonSerializerContext;

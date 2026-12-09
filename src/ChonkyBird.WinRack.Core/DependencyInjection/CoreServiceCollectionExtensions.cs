@@ -275,7 +275,8 @@ public static class CoreServiceCollectionExtensions
 
         services.TryAddSingleton(sp => new VfoxTomlGenerator(
             sp.GetRequiredService<IVfoxService>(),
-            sp.GetService<AtomicFileWriter>()));
+            sp.GetService<AtomicFileWriter>(),
+            sp.GetService<ICrossProcessLockManager>()));
         services.TryAddSingleton<IVfoxTomlGenerator>(sp => sp.GetRequiredService<VfoxTomlGenerator>());
 
         services.TryAddSingleton<ShellHookSnippetProvider>();

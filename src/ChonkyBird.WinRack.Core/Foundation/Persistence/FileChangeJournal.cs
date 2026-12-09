@@ -858,6 +858,11 @@ public sealed partial class FileChangeJournal : IChangeJournal
             domains.Add(LockDomain.Scoop);
         }
 
+        if (trigger == ChangeTrigger.VfoxConfig)
+        {
+            domains.Add(LockDomain.Vfox);
+        }
+
         if (trigger == ChangeTrigger.LauncherRegistry)
         {
             domains.Add(LockDomain.Launcher);

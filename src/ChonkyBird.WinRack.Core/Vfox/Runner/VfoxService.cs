@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Execution;
 using ChonkyBird.WinRack.Core.Foundation.Interop;
@@ -9,23 +10,41 @@ using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Vfox.Abstractions;
 using ChonkyBird.WinRack.Core.Vfox.Models;
 using ChonkyBird.WinRack.Core.Vfox.Paths;
+using Tomlyn;
+using Tomlyn.Parsing;
+using Tomlyn.Syntax;
 
 namespace ChonkyBird.WinRack.Core.Vfox.Runner;
 
 /// <summary>
 /// Default implementation of <see cref="IVfoxService"/> backed by <see cref="IVfoxPathResolver"/>
-/// and <see cref="VfoxCommandRunner"/>.
+/// and <see cref="VfoxCommandRunner"/> aligned with upstream <c>vfox v1.1.0</c> CLI contracts.
 /// </summary>
 public sealed partial class VfoxService : IVfoxService
 {
+    private const int MaxManifestBytes = 1024 * 1024;
     private static readonly char[] LineSplitChars = ['\r', '\n'];
+    private static readonly char[] TreeAndBulletTrimChars = ['│', '├', '└', '─', '┬', '-', '*', '>', '•', '→', '|', ' '];
     private static readonly char[] BulletTrimChars = ['-', '*', '>', '•', '→', '|', ' '];
     private static readonly char[] ColumnSplitChars = ['\t', ' '];
+    private static readonly char[] VersionTrailingPunctuation = ['*', ',', ';', ')', ']', ':'];
 
     private static readonly FrozenSet<string> SkippedHeaderTokens =
         FrozenSet.ToFrozenSet(
             ["NAME", "SDK", "PLUGIN", "VERSION", "VERSIONS", "ALIAS", "PATH", "LOCATION", "AVAILABLE"],
             StringComparer.OrdinalIgnoreCase);
+
+    private static readonly string[] InlineMarkerTags =
+    [
+        "(installed)",
+        "[installed]",
+        "(global)",
+        "[global]",
+        "(current)",
+        "(linked)",
+        "[linked]",
+        "(external)",
+    ];
 
     private readonly IVfoxPathResolver _pathResolver;
     private readonly VfoxCommandRunner _commandRunner;
@@ -60,14 +79,11 @@ public sealed partial class VfoxService : IVfoxService
     /// <inheritdoc />
     public async ValueTask<WinRackResult<VfoxEnvironmentInfo>> ProbeEnvironmentAsync(CancellationToken cancellationToken = default)
     {
-        WinRackSettings? settings = null;
-        if (_settingsStore is not null)
+        var settingsResult = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
+        if (!settingsResult.TryGetSuccess(out var settings))
         {
-            var settingsResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-            if (settingsResult.TryGetSuccess(out var loaded))
-            {
-                settings = loaded.Settings;
-            }
+            settingsResult.TryGetFailure(out var failure);
+            return WinRackResult.Fail<VfoxEnvironmentInfo>(failure.Code, failure.Detail, failure.Parameters);
         }
 
         return await _pathResolver.ProbeAsync(settings, cancellationToken).ConfigureAwait(false);
@@ -82,26 +98,40 @@ public sealed partial class VfoxService : IVfoxService
             return PropagateFailure<IReadOnlyList<VfoxInstalledSdk>>(listResult);
         }
 
-        var currentMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var currentResult = await _commandRunner.RunReadAsync(["current"], cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (currentResult.TryGetSuccess(out var currentCmd))
+        var globalBySdk = await ResolveGlobalSelectionsAsync(cancellationToken).ConfigureAwait(false);
+        if (!globalBySdk.TryGetSuccess(out var globalMap))
         {
-            ParseCurrentOutput(currentCmd.StandardOutput, currentMap);
+            globalBySdk.TryGetFailure(out var globalFailure);
+            return WinRackResult.Fail<IReadOnlyList<VfoxInstalledSdk>>(
+                globalFailure.Code,
+                globalFailure.Detail,
+                globalFailure.Parameters);
         }
 
-        return WinRackResult.Ok<IReadOnlyList<VfoxInstalledSdk>>(ParseInstalledSdks(listCmd.StandardOutput, currentMap));
+        return WinRackResult.Ok<IReadOnlyList<VfoxInstalledSdk>>(ParseInstalledSdks(listCmd.StandardOutput, globalMap));
     }
 
     /// <inheritdoc />
     public async ValueTask<WinRackResult<IReadOnlyList<VfoxPluginInfo>>> ListAvailablePluginsAsync(CancellationToken cancellationToken = default)
     {
-        var result = await _commandRunner.RunReadAsync(["available"], cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (!result.TryGetSuccess(out var cmd))
+        var availableResult = await _commandRunner.RunReadAsync(["available"], cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (!availableResult.TryGetSuccess(out var cmd))
         {
-            return PropagateFailure<IReadOnlyList<VfoxPluginInfo>>(result);
+            return PropagateFailure<IReadOnlyList<VfoxPluginInfo>>(availableResult);
         }
 
-        return WinRackResult.Ok<IReadOnlyList<VfoxPluginInfo>>(ParseAvailablePlugins(cmd.StandardOutput));
+        var settingsResult = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
+        if (!settingsResult.TryGetSuccess(out var settings))
+        {
+            settingsResult.TryGetFailure(out var settingsFailure);
+            return WinRackResult.Fail<IReadOnlyList<VfoxPluginInfo>>(
+                settingsFailure.Code,
+                settingsFailure.Detail,
+                settingsFailure.Parameters);
+        }
+
+        var installedPlugins = await CollectInstalledPluginNamesAsync(settings, cancellationToken).ConfigureAwait(false);
+        return WinRackResult.Ok<IReadOnlyList<VfoxPluginInfo>>(ParseAvailablePlugins(cmd.StandardOutput, installedPlugins));
     }
 
     /// <inheritdoc />
@@ -146,7 +176,7 @@ public sealed partial class VfoxService : IVfoxService
             {
                 return ValueTask.FromResult(WinRackResult.Fail<VfoxCommandResult>(
                     WinRackErrorCode.ValidationFailed,
-                    "Plugin source must be a valid http(s) URL or local path."));
+                    "Plugin source must be a credential-free http(s) URL or a safe local directory path."));
             }
 
             args.Add("-s");
@@ -168,14 +198,22 @@ public sealed partial class VfoxService : IVfoxService
         string pluginName,
         Action<ProcessOutputLine>? onOutputLine = null,
         CancellationToken cancellationToken = default)
-        => RunSingleIdentifierWriteAsync(
+    {
+        if (!VfoxCommandRunner.TryValidateIdentifier(pluginName, out var normalizedPlugin))
+        {
+            return ValueTask.FromResult(WinRackResult.Fail<VfoxCommandResult>(
+                WinRackErrorCode.ValidationFailed,
+                "Invalid vfox plugin identifier."));
+        }
+
+        return _commandRunner.RunWriteAsync(
             "vfox.plugin.remove",
-            "remove",
-            pluginName,
+            ["remove", "--yes", normalizedPlugin],
+            timeout: null,
             hasExplicitTimeout: false,
-            postLockAction: null,
-            onOutputLine,
-            cancellationToken);
+            onOutputLine: onOutputLine,
+            cancellationToken: cancellationToken);
+    }
 
     /// <inheritdoc />
     public ValueTask<WinRackResult<VfoxCommandResult>> UpdatePluginAsync(
@@ -201,6 +239,7 @@ public sealed partial class VfoxService : IVfoxService
             timeout: null,
             hasExplicitTimeout: true,
             onOutputLine: onOutputLine,
+            validateCommandResult: ValidateBulkPluginUpdateResult,
             cancellationToken: cancellationToken);
 
     /// <inheritdoc />
@@ -378,20 +417,45 @@ public sealed partial class VfoxService : IVfoxService
     }
 
     /// <inheritdoc />
-    public async ValueTask<WinRackResult<IReadOnlyList<VfoxLinkCandidate>>> DetectExternalSdksAsync(CancellationToken cancellationToken = default)
+    public async ValueTask<WinRackResult<IReadOnlyList<VfoxLinkCandidate>>> DetectExternalSdksAsync(
+        string sdkName,
+        CancellationToken cancellationToken = default)
     {
-        var result = await _commandRunner.RunReadAsync(["link", "--detect"], cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (!VfoxCommandRunner.TryValidateIdentifier(sdkName, out var normalizedSdk))
+        {
+            return WinRackResult.Fail<IReadOnlyList<VfoxLinkCandidate>>(
+                WinRackErrorCode.ValidationFailed,
+                "Invalid SDK identifier for vfox link --detect.");
+        }
+
+        var result = await _commandRunner.RunReadAsync(
+            ["link", "--detect", normalizedSdk],
+            allowNonZeroExit: true,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         if (!result.TryGetSuccess(out var cmd))
         {
             return PropagateFailure<IReadOnlyList<VfoxLinkCandidate>>(result);
         }
 
-        return WinRackResult.Ok<IReadOnlyList<VfoxLinkCandidate>>(ParseLinkCandidates(cmd.StandardOutput));
+        var candidates = ParseLinkCandidates(cmd.StandardOutput, normalizedSdk);
+        var isNonInteractivePromptExit = cmd.ExitCode == 1 &&
+            (candidates.Count > 0 ||
+             cmd.StandardOutput.Contains("Use the -y flag", StringComparison.OrdinalIgnoreCase) ||
+             cmd.StandardError.Contains("Use the -y flag", StringComparison.OrdinalIgnoreCase));
+
+        if (cmd.ExitCode == 0 || isNonInteractivePromptExit)
+        {
+            return WinRackResult.Ok<IReadOnlyList<VfoxLinkCandidate>>(candidates);
+        }
+
+        var failure = VfoxCommandRunner.MapNonZeroExitFailure(cmd.ExitCode, cmd.StandardOutput, cmd.StandardError);
+        return WinRackResult.Fail<IReadOnlyList<VfoxLinkCandidate>>(failure.Code, failure.Detail, failure.Parameters);
     }
 
     /// <inheritdoc />
     public ValueTask<WinRackResult<VfoxCommandResult>> LinkExternalSdkAsync(
         string sdkName,
+        string versionLabel,
         string directoryPath,
         Action<ProcessOutputLine>? onOutputLine = null,
         CancellationToken cancellationToken = default)
@@ -401,6 +465,14 @@ public sealed partial class VfoxService : IVfoxService
             return ValueTask.FromResult(WinRackResult.Fail<VfoxCommandResult>(
                 WinRackErrorCode.ValidationFailed,
                 "Invalid SDK identifier for external link."));
+        }
+
+        if (!VfoxCommandRunner.TryValidateToken(versionLabel, out var normalizedVersion) ||
+            normalizedVersion.Contains('@', StringComparison.Ordinal))
+        {
+            return ValueTask.FromResult(WinRackResult.Fail<VfoxCommandResult>(
+                WinRackErrorCode.ValidationFailed,
+                "External link version label must be a valid non-empty token without '@'."));
         }
 
         if (!LocalPathGuard.TryNormalizeLocalPath(directoryPath, out var normalizedDir) ||
@@ -413,7 +485,7 @@ public sealed partial class VfoxService : IVfoxService
 
         return _commandRunner.RunWriteAsync(
             "vfox.link.external",
-            ["link", normalizedSdk, normalizedDir],
+            ["link", $"{normalizedSdk}@{normalizedVersion}", normalizedDir],
             timeout: null,
             hasExplicitTimeout: false,
             onOutputLine: onOutputLine,
@@ -423,13 +495,36 @@ public sealed partial class VfoxService : IVfoxService
     /// <inheritdoc />
     public async ValueTask<WinRackResult<VfoxDoctorReport>> RunDoctorAsync(CancellationToken cancellationToken = default)
     {
-        var result = await _commandRunner.RunReadAsync(["doctor", "--json"], cancellationToken: cancellationToken).ConfigureAwait(false);
+        var result = await _commandRunner.RunReadAsync(
+            ["doctor", "--json"],
+            allowNonZeroExit: true,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         if (!result.TryGetSuccess(out var cmd))
         {
             return PropagateFailure<VfoxDoctorReport>(result);
         }
 
-        return WinRackResult.Ok(ParseDoctorOutput(cmd.StandardOutput));
+        var trimmed = cmd.StandardOutput.Trim();
+        if (cmd.ExitCode == 0)
+        {
+            if ((trimmed.StartsWith('{') || trimmed.StartsWith('[')) &&
+                TryParseDoctorJson(trimmed, cmd.StandardOutput, out var okReport))
+            {
+                return WinRackResult.Ok(okReport);
+            }
+
+            return WinRackResult.Ok(ParseDoctorTextOutput(cmd.StandardOutput));
+        }
+
+        if (cmd.ExitCode == 1 &&
+            (trimmed.StartsWith('{') || trimmed.StartsWith('[')) &&
+            TryParseDoctorJson(trimmed, cmd.StandardOutput, out var findingExitReport))
+        {
+            return WinRackResult.Ok(findingExitReport);
+        }
+
+        var failure = VfoxCommandRunner.MapNonZeroExitFailure(cmd.ExitCode, cmd.StandardOutput, cmd.StandardError);
+        return WinRackResult.Fail<VfoxDoctorReport>(failure.Code, failure.Detail, failure.Parameters);
     }
 
     /// <inheritdoc />
@@ -470,6 +565,295 @@ public sealed partial class VfoxService : IVfoxService
             cancellationToken: cancellationToken);
     }
 
+    private async ValueTask<WinRackResult<WinRackSettings?>> LoadSettingsAsync(CancellationToken cancellationToken)
+    {
+        if (_settingsStore is null)
+        {
+            return WinRackResult.Ok<WinRackSettings?>(null);
+        }
+
+        var settingsResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
+        if (!settingsResult.TryGetSuccess(out var loaded))
+        {
+            settingsResult.TryGetFailure(out var failure);
+            return WinRackResult.Fail<WinRackSettings?>(failure.Code, failure.Detail, failure.Parameters);
+        }
+
+        return WinRackResult.Ok<WinRackSettings?>(loaded.Settings);
+    }
+
+    private async ValueTask<WinRackResult<Dictionary<string, string>>> ResolveGlobalSelectionsAsync(
+        CancellationToken cancellationToken)
+    {
+        var globalBySdk = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        var settingsResult = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
+        if (!settingsResult.TryGetSuccess(out var settings))
+        {
+            settingsResult.TryGetFailure(out var settingsFailure);
+            return WinRackResult.Fail<Dictionary<string, string>>(
+                settingsFailure.Code,
+                settingsFailure.Detail,
+                settingsFailure.Parameters);
+        }
+
+        var envResult = _pathResolver.ResolvePaths(settings);
+        if (envResult.TryGetSuccess(out var env) && !string.IsNullOrWhiteSpace(env.ConfigFilePath))
+        {
+            var userHomeDir = Path.GetDirectoryName(env.ConfigFilePath);
+            if (!string.IsNullOrWhiteSpace(userHomeDir))
+            {
+                var globalTomlPath = Path.Combine(userHomeDir, ".vfox.toml");
+                if (File.Exists(globalTomlPath))
+                {
+                    await TryReadGlobalTomlAsync(globalTomlPath, globalBySdk, cancellationToken).ConfigureAwait(false);
+                    return WinRackResult.Ok(globalBySdk);
+                }
+
+                var globalToolVersionsPath = Path.Combine(userHomeDir, ".tool-versions");
+                if (File.Exists(globalToolVersionsPath))
+                {
+                    await TryReadToolVersionsAsync(globalToolVersionsPath, globalBySdk, cancellationToken).ConfigureAwait(false);
+                    return WinRackResult.Ok(globalBySdk);
+                }
+            }
+        }
+
+        // Fall back to `vfox current` only when no global-scope manifest file exists on disk.
+        var currentResult = await _commandRunner.RunReadAsync(["current"], cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (currentResult.TryGetSuccess(out var currentCmd))
+        {
+            ParseCurrentOutput(currentCmd.StandardOutput, globalBySdk);
+        }
+
+        return WinRackResult.Ok(globalBySdk);
+    }
+
+    private async ValueTask<HashSet<string>> CollectInstalledPluginNamesAsync(
+        WinRackSettings? settings,
+        CancellationToken cancellationToken)
+    {
+        var installed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var envResult = _pathResolver.ResolvePaths(settings);
+        if (envResult.TryGetSuccess(out var env))
+        {
+            AddPluginDirectoryNames(env.VfoxHome, installed);
+            var userHome = Path.GetDirectoryName(env.ConfigFilePath);
+            if (!string.IsNullOrWhiteSpace(userHome))
+            {
+                AddPluginDirectoryNames(userHome, installed);
+            }
+        }
+
+        var listResult = await _commandRunner.RunReadAsync(["list"], cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (listResult.TryGetSuccess(out var listCmd))
+        {
+            foreach (var sdk in ParseInstalledSdks(listCmd.StandardOutput, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)))
+            {
+                installed.Add(sdk.SdkName);
+            }
+        }
+
+        return installed;
+    }
+
+    private static void AddPluginDirectoryNames(string? rootDirectory, HashSet<string> installed)
+    {
+        if (string.IsNullOrWhiteSpace(rootDirectory))
+        {
+            return;
+        }
+
+        foreach (var folderName in (string[])["plugin", "plugins"])
+        {
+            var pluginsDir = Path.Combine(rootDirectory, folderName);
+            if (!Directory.Exists(pluginsDir))
+            {
+                continue;
+            }
+
+            try
+            {
+                foreach (var dir in Directory.EnumerateDirectories(pluginsDir))
+                {
+                    var name = Path.GetFileName(dir);
+                    if (!string.IsNullOrWhiteSpace(name))
+                    {
+                        installed.Add(name);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Best-effort plugin directory inspection.
+            }
+        }
+    }
+
+    private static async ValueTask TryReadGlobalTomlAsync(
+        string filePath,
+        Dictionary<string, string> globalBySdk,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var (ok, bytes) = await AtomicFileWriter.TryReadBoundedBytesSharedAsync(
+                filePath,
+                MaxManifestBytes,
+                cancellationToken).ConfigureAwait(false);
+            if (!ok)
+            {
+                return;
+            }
+
+            var content = System.Text.Encoding.UTF8.GetString(AtomicFileWriter.StripUtf8Bom(bytes).Span);
+            var doc = SyntaxParser.Parse(content, ".vfox.toml", validate: true);
+            if (doc.HasErrors)
+            {
+                return;
+            }
+
+            var toolsTable = doc.Tables.OfType<TableSyntax>()
+                .FirstOrDefault(static t => string.Equals(t.Name?.ToString().Trim(), "tools", StringComparison.OrdinalIgnoreCase));
+            if (toolsTable is null)
+            {
+                return;
+            }
+
+            foreach (var item in toolsTable.Items)
+            {
+                var key = DecodeTomlKey(item.Key);
+                var ver = ExtractVersionFromTomlValue(item.Value);
+                if (!string.IsNullOrWhiteSpace(key) && !string.IsNullOrWhiteSpace(ver))
+                {
+                    globalBySdk[key] = NormalizeVersionString(ver);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or TomlException)
+        {
+            // Ignore unreadable global manifest and allow explicit vfox list markers.
+        }
+    }
+
+    private static async ValueTask TryReadToolVersionsAsync(
+        string filePath,
+        Dictionary<string, string> globalBySdk,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var (ok, bytes) = await AtomicFileWriter.TryReadBoundedBytesSharedAsync(
+                filePath,
+                MaxManifestBytes,
+                cancellationToken).ConfigureAwait(false);
+            if (!ok)
+            {
+                return;
+            }
+
+            var content = System.Text.Encoding.UTF8.GetString(AtomicFileWriter.StripUtf8Bom(bytes).Span);
+            foreach (var rawLine in SplitLines(content))
+            {
+                var trimmed = rawLine.Trim();
+                if (string.IsNullOrWhiteSpace(trimmed) || trimmed.StartsWith('#'))
+                {
+                    continue;
+                }
+
+                var parts = trimmed.Split(ColumnSplitChars, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length >= 2 &&
+                    VfoxCommandRunner.TryValidateIdentifier(parts[0], out var sdkName))
+                {
+                    globalBySdk[sdkName] = NormalizeVersionString(parts[1]);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Ignore unreadable .tool-versions and allow explicit vfox list markers.
+        }
+    }
+
+    private static string? DecodeTomlKey(KeySyntax? key)
+    {
+        if (key is null)
+        {
+            return null;
+        }
+
+        if (key.Key is StringValueSyntax strKey)
+        {
+            return strKey.Value;
+        }
+
+        if (key.Key is BareKeySyntax bareKey)
+        {
+            return bareKey.Key?.Text ?? bareKey.ToString().Trim();
+        }
+
+        return key.ToString().Trim().Trim('"', '\'');
+    }
+
+    private static string? ExtractVersionFromTomlValue(ValueSyntax? value)
+    {
+        if (value is StringValueSyntax strVal)
+        {
+            return strVal.Value;
+        }
+
+        if (value is InlineTableSyntax inlineTable)
+        {
+            foreach (var item in inlineTable.Items)
+            {
+                if (item.KeyValue is { } kv &&
+                    string.Equals(DecodeTomlKey(kv.Key), "version", StringComparison.OrdinalIgnoreCase) &&
+                    kv.Value is StringValueSyntax innerStr)
+                {
+                    return innerStr.Value;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static WinRackFailure? ValidateBulkPluginUpdateResult(VfoxCommandResult result)
+    {
+        List<string> failedPlugins = [];
+        List<string> failureMessages = [];
+
+        foreach (var rawLine in SplitLines($"{result.StandardOutput}\n{result.StandardError}"))
+        {
+            var line = rawLine.Trim();
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            var match = UpdatePluginFailedRegex().Match(line);
+            if (match.Success)
+            {
+                var pluginName = match.Groups[1].Value.Trim();
+                if (!failedPlugins.Contains(pluginName, StringComparer.OrdinalIgnoreCase))
+                {
+                    failedPlugins.Add(pluginName);
+                }
+
+                failureMessages.Add(line);
+            }
+        }
+
+        if (failedPlugins.Count == 0)
+        {
+            return null;
+        }
+
+        var detail = SensitiveDataRedactor.Redact(
+            $"One or more plugins failed during vfox update --all (other plugins may have updated): {string.Join("; ", failureMessages)}");
+        return new WinRackFailure(WinRackErrorCode.GeneralError, detail);
+    }
+
     private static WinRackResult<string> BuildSdkVersionSpecifier(string sdkName, string version)
     {
         if (!VfoxCommandRunner.TryValidateIdentifier(sdkName, out var normalizedSdk))
@@ -496,6 +880,13 @@ public sealed partial class VfoxService : IVfoxService
         if (Uri.TryCreate(candidate, UriKind.Absolute, out var uri) &&
             (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
         {
+            // Never pass embedded HTTP/HTTPS credentials on process command lines or cleartext transports.
+            if (!string.IsNullOrEmpty(uri.UserInfo) ||
+                uri.GetLeftPart(UriPartial.Authority).Contains('@', StringComparison.Ordinal))
+            {
+                return false;
+            }
+
             normalizedSource = candidate;
             return true;
         }
@@ -525,8 +916,30 @@ public sealed partial class VfoxService : IVfoxService
     {
         foreach (var rawLine in SplitLines(output))
         {
-            var cleaned = CleanBulletLine(rawLine);
-            if (string.IsNullOrWhiteSpace(cleaned) || IsDividerOrHeader(cleaned))
+            var trimmed = rawLine.Trim();
+            if (string.IsNullOrWhiteSpace(trimmed) || IsDividerOrHeader(trimmed))
+            {
+                continue;
+            }
+
+            // Native `vfox current`: `<sdk> -> <version>` or `<sdk> -> N/A`
+            var arrowIdx = trimmed.IndexOf("->", StringComparison.Ordinal);
+            if (arrowIdx > 0)
+            {
+                var leftSdk = trimmed[..arrowIdx].Trim().TrimStart(BulletTrimChars).Trim();
+                var rightVer = StripMarkerWords(trimmed[(arrowIdx + 2)..]);
+                if (VfoxCommandRunner.TryValidateIdentifier(leftSdk, out var normalizedLeftSdk) &&
+                    !string.IsNullOrWhiteSpace(rightVer) &&
+                    !rightVer.Equals("N/A", StringComparison.OrdinalIgnoreCase))
+                {
+                    activeBySdk[normalizedLeftSdk] = NormalizeVersionString(rightVer);
+                }
+
+                continue;
+            }
+
+            var cleaned = CleanBulletLine(trimmed);
+            if (string.IsNullOrWhiteSpace(cleaned))
             {
                 continue;
             }
@@ -541,7 +954,10 @@ public sealed partial class VfoxService : IVfoxService
             if (tokens.Length >= 2 && IsSdkHeaderCandidate(tokens[0]))
             {
                 var versionCandidate = StripMarkerWords(tokens[1]);
-                if (!string.IsNullOrWhiteSpace(versionCandidate) && !SkippedHeaderTokens.Contains(versionCandidate))
+                if (!string.IsNullOrWhiteSpace(versionCandidate) &&
+                    !versionCandidate.Equals("->", StringComparison.Ordinal) &&
+                    !versionCandidate.Equals("N/A", StringComparison.OrdinalIgnoreCase) &&
+                    !SkippedHeaderTokens.Contains(versionCandidate))
                 {
                     activeBySdk[tokens[0].TrimEnd(':')] = NormalizeVersionString(versionCandidate);
                 }
@@ -560,7 +976,7 @@ public sealed partial class VfoxService : IVfoxService
         foreach (var rawLine in SplitLines(output))
         {
             var trimmed = rawLine.Trim();
-            if (string.IsNullOrWhiteSpace(trimmed) || IsDividerOrHeader(trimmed))
+            if (string.IsNullOrWhiteSpace(trimmed) || IsListPreambleOrDivider(trimmed))
             {
                 continue;
             }
@@ -572,7 +988,7 @@ public sealed partial class VfoxService : IVfoxService
                 continue;
             }
 
-            var line = CleanBulletLine(trimmed);
+            var line = CleanTreeOrBulletLine(trimmed);
             if (string.IsNullOrWhiteSpace(line))
             {
                 continue;
@@ -588,18 +1004,19 @@ public sealed partial class VfoxService : IVfoxService
                 continue;
             }
 
-            var tokens = line.Split(ColumnSplitChars, StringSplitOptions.RemoveEmptyEntries);
-            if (currentSectionSdk is not null && rawLine.Length > trimmed.Length && char.IsWhiteSpace(rawLine[0]))
+            var isNestedRow = rawLine.Length > 0 && (char.IsWhiteSpace(rawLine[0]) || rawLine[0] == '│');
+            if (currentSectionSdk is not null && (isNestedRow || ContainsTreeBranchPrefix(trimmed)))
             {
-                var versionToken = ExtractFirstVersionToken(tokens);
-                if (versionToken is not null)
+                var versionLabel = ExtractVersionLabelFromTreeLine(line);
+                if (!string.IsNullOrWhiteSpace(versionLabel))
                 {
-                    AddInstalledEntry(currentSectionSdk, versionToken, isGlobal, isLinked, trimmed, grouped, orderedSdks);
+                    AddInstalledEntry(currentSectionSdk, versionLabel, isGlobal, isLinked, trimmed, grouped, orderedSdks);
                 }
 
                 continue;
             }
 
+            var tokens = line.Split(ColumnSplitChars, StringSplitOptions.RemoveEmptyEntries);
             if (tokens.Length >= 2 && IsSdkHeaderCandidate(tokens[0]))
             {
                 currentSectionSdk = tokens[0].TrimEnd(':');
@@ -657,22 +1074,29 @@ public sealed partial class VfoxService : IVfoxService
         return results;
     }
 
-    private static List<VfoxPluginInfo> ParseAvailablePlugins(string output)
+    private static List<VfoxPluginInfo> ParseAvailablePlugins(
+        string output,
+        HashSet<string> installedPlugins)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var plugins = new List<VfoxPluginInfo>();
 
         foreach (var rawLine in SplitLines(output))
         {
-            var cleaned = CleanBulletLine(rawLine);
-            if (string.IsNullOrWhiteSpace(cleaned) || IsDividerOrHeader(cleaned))
+            var trimmed = rawLine.Trim();
+            if (string.IsNullOrWhiteSpace(trimmed) ||
+                IsDividerOrHeader(trimmed) ||
+                trimmed.StartsWith("AVAILABLE PLUGINS", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.StartsWith("Use 'vfox add", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
-            var isInstalled = rawLine.Contains("(installed)", StringComparison.OrdinalIgnoreCase) ||
-                rawLine.Contains("[installed]", StringComparison.OrdinalIgnoreCase) ||
-                rawLine.TrimStart().StartsWith('*');
+            var cleaned = CleanBulletLine(trimmed);
+            if (string.IsNullOrWhiteSpace(cleaned))
+            {
+                continue;
+            }
 
             var columns = SplitTableColumns(cleaned);
             if (columns.Count == 0)
@@ -693,7 +1117,10 @@ public sealed partial class VfoxService : IVfoxService
             string? sourceUrl = null;
             for (var i = 1; i < columns.Count; i++)
             {
-                var part = StripMarkerWords(columns[i]);
+                var part = StripMarkerWords(columns[i])
+                    .Replace("✓", string.Empty, StringComparison.Ordinal)
+                    .Replace("✗", string.Empty, StringComparison.Ordinal)
+                    .Trim();
                 if (string.IsNullOrWhiteSpace(part))
                 {
                     continue;
@@ -710,7 +1137,11 @@ public sealed partial class VfoxService : IVfoxService
                 }
             }
 
-            plugins.Add(new VfoxPluginInfo(normalizedName, category, sourceUrl, isInstalled));
+            plugins.Add(new VfoxPluginInfo(
+                normalizedName,
+                category,
+                sourceUrl,
+                IsInstalled: installedPlugins.Contains(normalizedName)));
         }
 
         return plugins;
@@ -723,22 +1154,46 @@ public sealed partial class VfoxService : IVfoxService
 
         foreach (var rawLine in SplitLines(output))
         {
-            var cleaned = CleanBulletLine(rawLine);
-            if (string.IsNullOrWhiteSpace(cleaned) ||
-                IsDividerOrHeader(cleaned) ||
-                cleaned.StartsWith("Please ", StringComparison.OrdinalIgnoreCase) ||
-                cleaned.StartsWith("Select ", StringComparison.OrdinalIgnoreCase))
+            var trimmed = rawLine.Trim();
+            if (string.IsNullOrWhiteSpace(trimmed) ||
+                IsDividerOrHeader(trimmed) ||
+                trimmed.StartsWith("Available versions:", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.StartsWith("Please ", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.StartsWith("Select ", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
-            var tokens = cleaned.Split([',', ' ', '\t', '|'], StringSplitOptions.RemoveEmptyEntries);
+            var cleaned = CleanBulletLine(trimmed);
+            if (string.IsNullOrWhiteSpace(cleaned))
+            {
+                continue;
+            }
+
+            // Upstream `vfox search` in non-interactive mode emits `- 21.0.1 (LTS) [jre 21.0.1+12] (installed)`:
+            // read only the primary version field right after the bullet, ignoring nested additions.
+            if (trimmed.StartsWith('-') || trimmed.StartsWith('*') || trimmed.StartsWith("->", StringComparison.Ordinal))
+            {
+                var firstField = cleaned.Split([' ', '\t', '(', '['], 2, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+                if (firstField is not null)
+                {
+                    var candidate = StripMarkerWords(firstField).TrimEnd(VersionTrailingPunctuation);
+                    if (LooksLikeSearchVersionToken(candidate) && seen.Add(candidate))
+                    {
+                        versions.Add(candidate);
+                    }
+                }
+
+                continue;
+            }
+
+            var withoutBracketMeta = BracketedMetadataRegex().Replace(cleaned, string.Empty);
+            var tokens = withoutBracketMeta.Split([',', ' ', '\t', '|'], StringSplitOptions.RemoveEmptyEntries);
             foreach (var rawToken in tokens)
             {
-                var candidate = StripMarkerWords(rawToken);
+                var candidate = StripMarkerWords(rawToken).TrimEnd(VersionTrailingPunctuation);
                 if (string.IsNullOrWhiteSpace(candidate) ||
                     SkippedHeaderTokens.Contains(candidate) ||
-                    candidate.Equals("(latest)", StringComparison.OrdinalIgnoreCase) ||
                     candidate.Equals("latest", StringComparison.OrdinalIgnoreCase) ||
                     candidate.Equals("<-", StringComparison.Ordinal) ||
                     candidate.Equals("->", StringComparison.Ordinal))
@@ -765,7 +1220,9 @@ public sealed partial class VfoxService : IVfoxService
         foreach (var rawLine in SplitLines(output))
         {
             var trimmed = rawLine.Trim();
-            if (string.IsNullOrWhiteSpace(trimmed) || IsDividerOrHeader(trimmed))
+            if (string.IsNullOrWhiteSpace(trimmed) ||
+                IsDividerOrHeader(trimmed) ||
+                trimmed.StartsWith("No aliases defined", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -777,9 +1234,40 @@ public sealed partial class VfoxService : IVfoxService
             }
 
             var cleaned = CleanBulletLine(trimmed);
+
+            // Native `vfox alias list`: `<sdk>@<alias> -> <sdk>@<version>` (check before generic column parser).
+            var arrowIdx = cleaned.IndexOf("->", StringComparison.Ordinal);
+            if (arrowIdx > 0)
+            {
+                var left = cleaned[..arrowIdx].Trim();
+                var right = cleaned[(arrowIdx + 2)..].Trim();
+
+                if (TrySplitSdkAtVersion(left, out var leftSdk, out var leftAlias) &&
+                    TrySplitSdkAtVersion(right, out var rightSdk, out var rightVer) &&
+                    string.Equals(leftSdk, rightSdk, StringComparison.OrdinalIgnoreCase) &&
+                    VfoxCommandRunner.TryValidateIdentifier(leftAlias, out var normAlias) &&
+                    VfoxCommandRunner.TryValidateToken(rightVer, out var normVer))
+                {
+                    AddAliasEntry(leftSdk, normAlias, NormalizeVersionString(normVer), entries, seen);
+                    continue;
+                }
+
+                if (currentSdk is not null &&
+                    VfoxCommandRunner.TryValidateIdentifier(left, out var scopedAlias) &&
+                    VfoxCommandRunner.TryValidateToken(right, out var scopedTarget))
+                {
+                    var resolved = TrySplitSdkAtVersion(scopedTarget, out _, out var innerVer)
+                        ? innerVer
+                        : scopedTarget;
+                    AddAliasEntry(currentSdk, scopedAlias, NormalizeVersionString(resolved), entries, seen);
+                    continue;
+                }
+            }
+
             var columns = SplitTableColumns(cleaned);
             if (columns.Count == 3 &&
                 VfoxCommandRunner.TryValidateIdentifier(columns[0], out var colSdk) &&
+                !columns[0].Contains('@', StringComparison.Ordinal) &&
                 VfoxCommandRunner.TryValidateIdentifier(columns[1], out var colAlias) &&
                 VfoxCommandRunner.TryValidateToken(columns[2], out var colVersion) &&
                 !SkippedHeaderTokens.Contains(colSdk))
@@ -809,36 +1297,47 @@ public sealed partial class VfoxService : IVfoxService
         return entries;
     }
 
-    private static List<VfoxLinkCandidate> ParseLinkCandidates(string output)
+    private static List<VfoxLinkCandidate> ParseLinkCandidates(string output, string requestedSdk)
     {
         var candidates = new List<VfoxLinkCandidate>();
         foreach (var rawLine in SplitLines(output))
         {
-            var cleaned = CleanBulletLine(rawLine);
-            if (string.IsNullOrWhiteSpace(cleaned) || IsDividerOrHeader(cleaned))
+            var trimmed = rawLine.Trim();
+            if (string.IsNullOrWhiteSpace(trimmed) ||
+                IsDividerOrHeader(trimmed) ||
+                trimmed.StartsWith("Found:", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.StartsWith("Skipping ", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.StartsWith("No new ", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.StartsWith("Use the -y flag", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
+            var cleaned = CleanBulletLine(trimmed);
             var pathMatch = WindowsPathRegex().Match(cleaned);
             if (!pathMatch.Success)
             {
                 continue;
             }
 
-            var path = pathMatch.Value.TrimEnd(')', ']', ',', ';');
-            if (!LocalPathGuard.TryNormalizeLocalPath(path, out var normalizedPath))
+            // Upstream `vfox link --detect` prints `  <sdk>@<version>  <path>  (<note>)`.
+            var candidatePath = TrailingNoteRegex().Replace(pathMatch.Value, string.Empty).Trim().TrimEnd(')', ']', ',', ';');
+            if (!LocalPathGuard.TryNormalizeLocalPath(candidatePath, out var normalizedPath))
             {
                 continue;
             }
 
             var prefix = cleaned[..pathMatch.Index].Trim();
-            var prefixTokens = prefix.Split([' ', '\t', '|', '@', ':'], StringSplitOptions.RemoveEmptyEntries);
-            if (prefixTokens.Length == 0 || !VfoxCommandRunner.TryValidateIdentifier(prefixTokens[0], out var sdkName))
+            if (TrySplitSdkAtVersion(prefix, out var atSdk, out var atVersion))
             {
+                candidates.Add(new VfoxLinkCandidate(atSdk, normalizedPath, NormalizeVersionString(atVersion)));
                 continue;
             }
 
+            var prefixTokens = prefix.Split([' ', '\t', '|', '@', ':'], StringSplitOptions.RemoveEmptyEntries);
+            var sdkName = prefixTokens.Length > 0 && VfoxCommandRunner.TryValidateIdentifier(prefixTokens[0], out var parsedSdk)
+                ? parsedSdk
+                : requestedSdk;
             var detectedVersion = prefixTokens.Length >= 2 ? NormalizeVersionString(prefixTokens[1]) : null;
             candidates.Add(new VfoxLinkCandidate(sdkName, normalizedPath, detectedVersion));
         }
@@ -846,15 +1345,8 @@ public sealed partial class VfoxService : IVfoxService
         return candidates;
     }
 
-    private static VfoxDoctorReport ParseDoctorOutput(string rawOutput)
+    private static VfoxDoctorReport ParseDoctorTextOutput(string rawOutput)
     {
-        var trimmed = rawOutput.Trim();
-        if ((trimmed.StartsWith('{') || trimmed.StartsWith('[')) &&
-            TryParseDoctorJson(trimmed, rawOutput, out var jsonReport))
-        {
-            return jsonReport;
-        }
-
         var issues = new List<VfoxDoctorIssue>();
         foreach (var rawLine in SplitLines(rawOutput))
         {
@@ -880,7 +1372,8 @@ public sealed partial class VfoxService : IVfoxService
                 RequiresAdopt: requiresAdopt));
         }
 
-        var healthy = issues.All(static issue => issue.Severity is VfoxDoctorSeverity.Ok or VfoxDoctorSeverity.Info);
+        var healthy = issues.Where(static i => !i.Ignored)
+            .All(static issue => issue.Severity is VfoxDoctorSeverity.Ok or VfoxDoctorSeverity.Info);
         return new VfoxDoctorReport(healthy, issues, rawOutput, ParsedFromJson: false);
     }
 
@@ -889,8 +1382,8 @@ public sealed partial class VfoxService : IVfoxService
         report = default!;
         try
         {
-            List<VfoxDoctorJsonItem>? items = null;
-            bool? explicitHealthy = null;
+            List<VfoxDoctorJsonItem?>? items = null;
+            bool hasEnvelope = false;
 
             if (trimmedJson.StartsWith('['))
             {
@@ -901,12 +1394,17 @@ public sealed partial class VfoxService : IVfoxService
                 var doc = JsonSerializer.Deserialize(trimmedJson, VfoxJsonContext.Default.VfoxDoctorJsonDocument);
                 if (doc is not null)
                 {
-                    explicitHealthy = doc.Healthy;
-                    items = doc.Issues ?? doc.Checks;
+                    hasEnvelope = doc.Ok.HasValue || doc.Healthy.HasValue || doc.Findings is not null || doc.Issues is not null || doc.Checks is not null;
+                    items = doc.Findings ?? doc.Issues ?? doc.Checks;
                 }
             }
 
-            if (items is null && explicitHealthy is null)
+            if (items is null && !hasEnvelope)
+            {
+                return false;
+            }
+
+            if (items is not null && items.Any(static item => item is null))
             {
                 return false;
             }
@@ -916,11 +1414,17 @@ public sealed partial class VfoxService : IVfoxService
             {
                 foreach (var item in items)
                 {
+                    if (item is null)
+                    {
+                        continue;
+                    }
+
                     var code = FirstNonEmpty(item.Code, item.Id) ?? "doctor.check";
                     var message = FirstNonEmpty(item.Message, item.Summary, item.Detail) ?? code;
                     var severity = ClassifyDoctorSeverity(message, FirstNonEmpty(item.Severity, item.Status, item.Level));
                     var sdkName = FirstNonEmpty(item.SdkName, item.Sdk, item.Tool);
-                    var suggestedAction = FirstNonEmpty(item.SuggestedAction, item.Suggestion);
+                    var suggestedAction = FirstNonEmpty(item.Fix, item.SuggestedAction, item.Suggestion);
+                    var ignored = item.Ignored ?? false;
 
                     var isDrift = code.Contains("sdk.drift", StringComparison.OrdinalIgnoreCase) ||
                         code.Contains("drift", StringComparison.OrdinalIgnoreCase) ||
@@ -938,11 +1442,16 @@ public sealed partial class VfoxService : IVfoxService
                         Version: item.Version,
                         SuggestedAction: suggestedAction,
                         IsSdkDrift: isDrift,
-                        RequiresAdopt: requiresAdopt));
+                        RequiresAdopt: requiresAdopt,
+                        Ignored: ignored));
                 }
             }
 
-            var healthy = explicitHealthy ?? issues.All(static issue => issue.Severity is VfoxDoctorSeverity.Ok or VfoxDoctorSeverity.Info);
+            // Treat non-ignored Warning and Error findings as unhealthy even when upstream `ok` only flags errors.
+            var healthy = issues
+                .Where(static issue => !issue.Ignored)
+                .All(static issue => issue.Severity is VfoxDoctorSeverity.Ok or VfoxDoctorSeverity.Info);
+
             report = new VfoxDoctorReport(healthy, issues, rawOutput, ParsedFromJson: true);
             return true;
         }
@@ -1012,6 +1521,18 @@ public sealed partial class VfoxService : IVfoxService
     private static string CleanBulletLine(string rawLine)
         => rawLine.Trim().TrimStart(BulletTrimChars).Trim();
 
+    private static string CleanTreeOrBulletLine(string rawLine)
+        => rawLine.Trim().TrimStart(TreeAndBulletTrimChars).Trim();
+
+    private static bool ContainsTreeBranchPrefix(string trimmedLine)
+        => trimmedLine.StartsWith('├') || trimmedLine.StartsWith('└') || trimmedLine.StartsWith('│');
+
+    private static bool IsListPreambleOrDivider(string trimmed)
+        => IsDividerOrHeader(trimmed) ||
+           trimmed.Equals("All installed sdk versions", StringComparison.OrdinalIgnoreCase) ||
+           trimmed.Equals("No sdk installed", StringComparison.OrdinalIgnoreCase) ||
+           trimmed.StartsWith("you don't have any sdk", StringComparison.OrdinalIgnoreCase);
+
     private static bool IsDividerOrHeader(string line)
     {
         if (line.All(static ch => ch is '-' or '=' or '+' or '|' or ' '))
@@ -1026,12 +1547,28 @@ public sealed partial class VfoxService : IVfoxService
     private static bool TryParseTreeSectionHeader(string rawLine, out string sdkName)
     {
         sdkName = string.Empty;
-        if (rawLine.Length == 0 || char.IsWhiteSpace(rawLine[0]))
+        if (rawLine.Length == 0 || char.IsWhiteSpace(rawLine[0]) || rawLine[0] == '│')
         {
             return false;
         }
 
         var trimmed = rawLine.Trim();
+
+        // Upstream `vfox list`: top-level SDK branches rendered as `├─┬java` or `└─┬nodejs`.
+        if (trimmed.StartsWith("├─┬", StringComparison.Ordinal) ||
+            trimmed.StartsWith("└─┬", StringComparison.Ordinal))
+        {
+            var treeCandidate = trimmed[3..].Trim();
+            if (VfoxCommandRunner.TryValidateIdentifier(treeCandidate, out var treeSdk) &&
+                !SkippedHeaderTokens.Contains(treeSdk))
+            {
+                sdkName = treeSdk;
+                return true;
+            }
+
+            return false;
+        }
+
         if (!trimmed.EndsWith(':'))
         {
             return false;
@@ -1046,6 +1583,21 @@ public sealed partial class VfoxService : IVfoxService
 
         sdkName = normalized;
         return true;
+    }
+
+    private static string ExtractVersionLabelFromTreeLine(string line)
+    {
+        var label = line;
+        foreach (var marker in (string[])[" (linked", " [linked", " (external", " [alias:", " <-", " <—", " (global)", " [global]", " (current)"])
+        {
+            var idx = label.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (idx >= 0)
+            {
+                label = label[..idx];
+            }
+        }
+
+        return StripMarkerWords(label);
     }
 
     private static bool TrySplitSdkAtVersion(string line, out string sdk, out string version)
@@ -1077,13 +1629,14 @@ public sealed partial class VfoxService : IVfoxService
     private static bool ContainsGlobalMarker(string line)
         => line.TrimStart().StartsWith('*') ||
            line.Contains("<-", StringComparison.Ordinal) ||
+           line.Contains("<—", StringComparison.Ordinal) ||
            line.Contains("(global)", StringComparison.OrdinalIgnoreCase) ||
            line.Contains("[global]", StringComparison.OrdinalIgnoreCase) ||
            line.Contains("(current)", StringComparison.OrdinalIgnoreCase);
 
     private static bool ContainsLinkedMarker(string line)
-        => line.Contains("(linked)", StringComparison.OrdinalIgnoreCase) ||
-           line.Contains("[linked]", StringComparison.OrdinalIgnoreCase) ||
+        => line.Contains("(linked", StringComparison.OrdinalIgnoreCase) ||
+           line.Contains("[linked", StringComparison.OrdinalIgnoreCase) ||
            line.Contains("(external)", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsSdkHeaderCandidate(string token)
@@ -1100,6 +1653,7 @@ public sealed partial class VfoxService : IVfoxService
             var cleaned = StripMarkerWords(token);
             if (!string.IsNullOrWhiteSpace(cleaned) &&
                 !cleaned.Equals("<-", StringComparison.Ordinal) &&
+                !cleaned.Equals("<—", StringComparison.Ordinal) &&
                 !cleaned.Equals("->", StringComparison.Ordinal))
             {
                 return cleaned;
@@ -1108,18 +1662,6 @@ public sealed partial class VfoxService : IVfoxService
 
         return null;
     }
-
-    private static readonly string[] InlineMarkerTags =
-    [
-        "(installed)",
-        "[installed]",
-        "(global)",
-        "[global]",
-        "(current)",
-        "(linked)",
-        "[linked]",
-        "(external)",
-    ];
 
     private static string StripMarkerWords(string token)
     {
@@ -1234,4 +1776,13 @@ public sealed partial class VfoxService : IVfoxService
 
     [GeneratedRegex(@"[A-Za-z]:\\[^\r\n]+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 500)]
     private static partial Regex WindowsPathRegex();
+
+    [GeneratedRegex(@"\s{2,}\([^)]*\)\s*$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 500)]
+    private static partial Regex TrailingNoteRegex();
+
+    [GeneratedRegex(@"\[[^\]]*\]", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 500)]
+    private static partial Regex BracketedMetadataRegex();
+
+    [GeneratedRegex(@"Update plugin\(([^)]+)\) failed", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 500)]
+    private static partial Regex UpdatePluginFailedRegex();
 }

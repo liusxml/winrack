@@ -79,9 +79,7 @@ public sealed class VfoxPathResolver : IVfoxPathResolver
             homeResolution.HomeSource,
             scoopRoots);
 
-        var configFilePath = homeResolution.VfoxHome is not null
-            ? Path.Combine(homeResolution.VfoxHome, ConfigYamlFileName)
-            : null;
+        var (userConfigPath, sharedConfigPath) = ResolveConfigFilePaths(homeResolution.VfoxHome);
 
         return WinRackResult.Ok(new VfoxEnvironmentInfo(
             VfoxHome: homeResolution.VfoxHome,
@@ -92,7 +90,8 @@ public sealed class VfoxPathResolver : IVfoxPathResolver
             Version: null,
             IsVersionSupported: false,
             IsScoopManaged: isScoopManaged,
-            ConfigFilePath: configFilePath));
+            ConfigFilePath: userConfigPath,
+            SharedConfigFilePath: sharedConfigPath));
     }
 
     /// <inheritdoc />
@@ -132,7 +131,7 @@ public sealed class VfoxPathResolver : IVfoxPathResolver
         if (!execResult.TryGetSuccess(out var processOutput))
         {
             execResult.TryGetFailure(out var execFailure);
-            if (execFailure.Code == WinRackErrorCode.ProcessTimeout)
+            if (execFailure.Code is WinRackErrorCode.ProcessTimeout or WinRackErrorCode.Cancelled)
             {
                 return WinRackResult.Fail<VfoxEnvironmentInfo>(
                     execFailure.Code,
@@ -140,6 +139,11 @@ public sealed class VfoxPathResolver : IVfoxPathResolver
                     execFailure.Parameters);
             }
 
+            return WinRackResult.Ok(env);
+        }
+
+        if (processOutput.ExitCode != 0)
+        {
             return WinRackResult.Ok(env);
         }
 
@@ -191,6 +195,45 @@ public sealed class VfoxPathResolver : IVfoxPathResolver
         return WinRackResult.Ok(env);
     }
 
+    private (string? UserConfigPath, string? SharedConfigPath) ResolveConfigFilePaths(string? vfoxHome)
+    {
+        var userHome = ResolveUserHomeDirectory();
+        var effectiveUserHome = userHome ?? vfoxHome;
+        var userConfigPath = effectiveUserHome is not null
+            ? Path.Combine(effectiveUserHome, ConfigYamlFileName)
+            : null;
+
+        string? sharedConfigPath = null;
+        if (!string.IsNullOrWhiteSpace(vfoxHome) &&
+            !string.IsNullOrWhiteSpace(effectiveUserHome) &&
+            !string.Equals(
+                vfoxHome.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                effectiveUserHome.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                StringComparison.OrdinalIgnoreCase))
+        {
+            sharedConfigPath = Path.Combine(vfoxHome, ConfigYamlFileName);
+        }
+
+        return (userConfigPath, sharedConfigPath);
+    }
+
+    private string? ResolveUserHomeDirectory()
+    {
+        if (!LocalPathGuard.TryNormalizeLocalPath(_userProfileDirectory, out var safeProfile))
+        {
+            return null;
+        }
+
+        var dotVfox = Path.Combine(safeProfile, ".vfox");
+        var legacyDotVersionFox = Path.Combine(safeProfile, ".version-fox");
+        if (Directory.Exists(dotVfox))
+        {
+            return dotVfox;
+        }
+
+        return Directory.Exists(legacyDotVersionFox) ? legacyDotVersionFox : dotVfox;
+    }
+
     private sealed record HomeResolution(
         string? VfoxHome,
         VfoxHomeSource HomeSource,
@@ -198,6 +241,8 @@ public sealed class VfoxPathResolver : IVfoxPathResolver
 
     private WinRackResult<HomeResolution> ResolveHome(WinRackSettings? settings)
     {
+        var (_, hasBothUserHomes) = ResolveUserHomeFlags();
+
         if (!string.IsNullOrWhiteSpace(settings?.CustomVfoxHome))
         {
             if (!LocalPathGuard.TryNormalizeLocalPath(settings.CustomVfoxHome, out var safeCustomHome))
@@ -210,7 +255,7 @@ public sealed class VfoxPathResolver : IVfoxPathResolver
             return WinRackResult.Ok(new HomeResolution(
                 safeCustomHome,
                 VfoxHomeSource.CustomSettings,
-                HasBothDotVfoxAndLegacyHome: false));
+                hasBothUserHomes));
         }
 
         var envVfoxHome = _environmentVariableReader("VFOX_HOME");
@@ -219,7 +264,7 @@ public sealed class VfoxPathResolver : IVfoxPathResolver
             return WinRackResult.Ok(new HomeResolution(
                 safeEnvHome,
                 VfoxHomeSource.EnvironmentVariable,
-                HasBothDotVfoxAndLegacyHome: false));
+                hasBothUserHomes));
         }
 
         if (!LocalPathGuard.TryNormalizeLocalPath(_userProfileDirectory, out var safeProfile))
@@ -231,25 +276,38 @@ public sealed class VfoxPathResolver : IVfoxPathResolver
         var legacyDotVersionFox = Path.Combine(safeProfile, ".version-fox");
         var dotVfoxExists = Directory.Exists(dotVfox);
         var legacyExists = Directory.Exists(legacyDotVersionFox);
-        var hasBoth = dotVfoxExists && legacyExists;
 
         if (dotVfoxExists)
         {
-            return WinRackResult.Ok(new HomeResolution(dotVfox, VfoxHomeSource.DefaultDotVfox, hasBoth));
+            return WinRackResult.Ok(new HomeResolution(dotVfox, VfoxHomeSource.DefaultDotVfox, hasBothUserHomes));
         }
 
         if (legacyExists)
         {
-            return WinRackResult.Ok(new HomeResolution(legacyDotVersionFox, VfoxHomeSource.LegacyDotVersionFox, hasBoth));
+            return WinRackResult.Ok(new HomeResolution(legacyDotVersionFox, VfoxHomeSource.LegacyDotVersionFox, hasBothUserHomes));
         }
 
         return WinRackResult.Ok(new HomeResolution(dotVfox, VfoxHomeSource.None, false));
     }
 
+    private (bool DotVfoxExists, bool HasBoth) ResolveUserHomeFlags()
+    {
+        if (!LocalPathGuard.TryNormalizeLocalPath(_userProfileDirectory, out var safeProfile))
+        {
+            return (false, false);
+        }
+
+        var dotVfox = Path.Combine(safeProfile, ".vfox");
+        var legacyDotVersionFox = Path.Combine(safeProfile, ".version-fox");
+        var dotExists = Directory.Exists(dotVfox);
+        var legacyExists = Directory.Exists(legacyDotVersionFox);
+        return (dotExists, dotExists && legacyExists);
+    }
+
     private List<string> CollectCandidateScoopRoots(WinRackSettings? settings)
     {
         List<string> roots = [];
-        HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         void AddIfValidLocal(string? candidate)
         {
@@ -315,13 +373,7 @@ public sealed class VfoxPathResolver : IVfoxPathResolver
             }
         }
 
-        var pathValue = _environmentVariableReader("PATH");
-        if (string.IsNullOrWhiteSpace(pathValue) && _freshEnvironmentProvider is not null)
-        {
-            var fresh = _freshEnvironmentProvider.GetFreshEnvironment();
-            fresh.TryGetValue("PATH", out pathValue);
-        }
-
+        var pathValue = ResolveEffectivePathVariable();
         if (!string.IsNullOrWhiteSpace(pathValue))
         {
             foreach (var segment in pathValue.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -340,6 +392,35 @@ public sealed class VfoxPathResolver : IVfoxPathResolver
         }
 
         return (null, VfoxExecutableSource.None, false);
+    }
+
+    private string? ResolveEffectivePathVariable()
+    {
+        if (_useFreshEnvironment && _freshEnvironmentProvider is not null)
+        {
+            var fresh = _freshEnvironmentProvider.GetFreshEnvironment();
+            if (fresh.TryGetValue("PATH", out var freshPath) && !string.IsNullOrWhiteSpace(freshPath))
+            {
+                return freshPath;
+            }
+        }
+
+        var inherited = _environmentVariableReader("PATH");
+        if (!string.IsNullOrWhiteSpace(inherited))
+        {
+            return inherited;
+        }
+
+        if (_freshEnvironmentProvider is not null)
+        {
+            var fresh = _freshEnvironmentProvider.GetFreshEnvironment();
+            if (fresh.TryGetValue("PATH", out var fallbackFresh))
+            {
+                return fallbackFresh;
+            }
+        }
+
+        return null;
     }
 
     private static bool HasScoopVfoxAppPrefix(string executablePath, IReadOnlyList<string> scoopRoots)

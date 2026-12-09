@@ -115,36 +115,64 @@ public sealed class VfoxCommandRunner
     /// <param name="arguments">Discrete command-line argument tokens.</param>
     /// <param name="timeout">Optional execution timeout; defaults to <see cref="ProcessExecutionRequest.DefaultShortProbeTimeout"/>.</param>
     /// <param name="onOutputLine">Optional output stream callback.</param>
+    /// <param name="allowNonZeroExit">
+    /// When <see langword="true"/>, returns <see cref="VfoxCommandResult"/> even on nonzero exit codes so callers
+    /// such as <c>vfox doctor --json</c> can inspect structured output.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>ANSI-cleaned command result or structured error.</returns>
     public async ValueTask<WinRackResult<VfoxCommandResult>> RunReadAsync(
         IReadOnlyList<string> arguments,
         TimeSpan? timeout = null,
         Action<ProcessOutputLine>? onOutputLine = null,
+        bool allowNonZeroExit = false,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(arguments);
-        return await ExecuteCoreAsync(
+
+        var settingsResult = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
+        if (!settingsResult.TryGetSuccess(out var settings))
+        {
+            settingsResult.TryGetFailure(out var settingsFailure);
+            return WinRackResult.Fail<VfoxCommandResult>(
+                settingsFailure.Code,
+                settingsFailure.Detail,
+                settingsFailure.Parameters);
+        }
+
+        return await ExecuteWithSettingsAsync(
+            settings,
             arguments,
             timeout ?? ProcessExecutionRequest.DefaultShortProbeTimeout,
             onOutputLine,
+            allowNonZeroExit,
+            beforeRunAsync: null,
+            afterSuccessAsync: null,
+            validateResult: null,
             cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Executes a mutating <c>vfox</c> command under <see cref="LockDomain.Vfox"/>, running
+    /// Executes a mutating <c>vfox</c> command under <see cref="LockDomain.Vfox"/>, loading settings prior to
+    /// acquiring the lease, finalizing optional under-lock callbacks before lease disposal, and running
     /// <paramref name="postLockAction"/> strictly after the domain lock lease has been released.
     /// </summary>
     /// <param name="lockOperation">Operation identifier recorded on the lock lease and audit log.</param>
     /// <param name="arguments">Discrete command-line argument tokens.</param>
-    /// <param name="timeout">Optional timeout (<see langword="null"/> disables fixed timeout for long downloads/installs).</param>
+    /// <param name="timeout">
+    /// Optional explicit execution timeout; when non-null, honored directly without requiring
+    /// <paramref name="hasExplicitTimeout"/>. Pass <see langword="null"/> with <paramref name="hasExplicitTimeout"/> =
+    /// <see langword="true"/> for unbounded install/add/update invocations.
+    /// </param>
     /// <param name="hasExplicitTimeout">
-    /// When <see langword="false"/> and <paramref name="timeout"/> is <see langword="null"/>, uses
-    /// <see cref="ProcessExecutionRequest.DefaultShortProbeTimeout"/>. Pass <see langword="true"/> with
-    /// <see langword="null"/> for unbounded install/add/update invocations.
+    /// Disambiguates <paramref name="timeout"/> == <see langword="null"/> between unbounded (<see langword="true"/>)
+    /// and default short probe timeout (<see langword="false"/>).
     /// </param>
     /// <param name="onOutputLine">Optional streaming output handler.</param>
     /// <param name="postLockAction">Optional action (for example <c>WM_SETTINGCHANGE</c> broadcast) executed only after success and lock release.</param>
+    /// <param name="beforeWriteUnderLock">Optional under-lock hook executed after resolving verified paths and before launching <c>vfox</c>.</param>
+    /// <param name="afterWriteSuccessUnderLock">Optional under-lock hook executed after <c>vfox</c> succeeds and strictly before releasing <see cref="LockDomain.Vfox"/>.</param>
+    /// <param name="validateCommandResult">Optional validator that may promote a logical CLI error printed on exit code 0 into a <see cref="WinRackFailure"/>.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Command result including broadcast outcome, or structured failure.</returns>
     public async ValueTask<WinRackResult<VfoxCommandResult>> RunWriteAsync(
@@ -154,10 +182,30 @@ public sealed class VfoxCommandRunner
         bool hasExplicitTimeout = false,
         Action<ProcessOutputLine>? onOutputLine = null,
         Func<bool>? postLockAction = null,
+        Func<VfoxEnvironmentInfo, CancellationToken, ValueTask<WinRackResult>>? beforeWriteUnderLock = null,
+        Func<VfoxEnvironmentInfo, CancellationToken, ValueTask<WinRackResult>>? afterWriteSuccessUnderLock = null,
+        Func<VfoxCommandResult, WinRackFailure?>? validateCommandResult = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(lockOperation);
         ArgumentNullException.ThrowIfNull(arguments);
+
+        // Load settings BEFORE acquiring LockDomain.Vfox so corrupt-settings recovery obeys Settings -> Vfox lock order.
+        var settingsResult = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
+        if (!settingsResult.TryGetSuccess(out var settings))
+        {
+            settingsResult.TryGetFailure(out var settingsFailure);
+            await WriteAuditBestEffortAsync(
+                lockOperation,
+                arguments,
+                AuditOutcome.Failed,
+                settingsFailure.Code,
+                settingsFailure.Detail).ConfigureAwait(false);
+            return WinRackResult.Fail<VfoxCommandResult>(
+                settingsFailure.Code,
+                settingsFailure.Detail,
+                settingsFailure.Parameters);
+        }
 
         var lockResult = await _lockManager.AcquireAsync(
             LockDomain.Vfox,
@@ -173,16 +221,21 @@ public sealed class VfoxCommandRunner
         }
 
         WinRackResult<VfoxCommandResult> execResult;
-        var effectiveTimeout = hasExplicitTimeout
-            ? timeout
-            : ProcessExecutionRequest.DefaultShortProbeTimeout;
+        var effectiveTimeout = timeout ?? (hasExplicitTimeout
+            ? null
+            : ProcessExecutionRequest.DefaultShortProbeTimeout);
 
         await using (lease.ConfigureAwait(false))
         {
-            execResult = await ExecuteCoreAsync(
+            execResult = await ExecuteWithSettingsAsync(
+                settings,
                 arguments,
                 effectiveTimeout,
                 onOutputLine,
+                allowNonZeroExit: false,
+                beforeWriteUnderLock,
+                afterWriteSuccessUnderLock,
+                validateCommandResult,
                 cancellationToken).ConfigureAwait(false);
         }
 
@@ -201,7 +254,15 @@ public sealed class VfoxCommandRunner
         var broadcastOk = false;
         if (postLockAction is not null)
         {
-            broadcastOk = postLockAction();
+            try
+            {
+                broadcastOk = postLockAction();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // Post-lock notification failure must not discard completed CLI state or audit logging.
+                broadcastOk = false;
+            }
         }
 
         await WriteAuditBestEffortAsync(
@@ -214,22 +275,48 @@ public sealed class VfoxCommandRunner
         return WinRackResult.Ok(commandResult with { EnvironmentBroadcastSucceeded = broadcastOk });
     }
 
-    private async ValueTask<WinRackResult<VfoxCommandResult>> ExecuteCoreAsync(
+    internal static WinRackFailure MapNonZeroExitFailure(int exitCode, string cleanedOut, string cleanedErr)
+    {
+        var combined = string.IsNullOrWhiteSpace(cleanedErr) ? cleanedOut : $"{cleanedErr}\n{cleanedOut}";
+        var errorCode = LooksLikeDeveloperModeError(combined)
+            ? WinRackErrorCode.DeveloperModeDisabled
+            : WinRackErrorCode.GeneralError;
+        var redactedDetail = SensitiveDataRedactor.Redact(
+            string.IsNullOrWhiteSpace(combined)
+                ? string.Create(CultureInfo.InvariantCulture, $"vfox exited with code {exitCode}.")
+                : combined.Trim());
+
+        return new WinRackFailure(errorCode, redactedDetail);
+    }
+
+    private async ValueTask<WinRackResult<WinRackSettings?>> LoadSettingsAsync(CancellationToken cancellationToken)
+    {
+        if (_settingsStore is null)
+        {
+            return WinRackResult.Ok<WinRackSettings?>(null);
+        }
+
+        var settingsResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
+        if (!settingsResult.TryGetSuccess(out var loaded))
+        {
+            settingsResult.TryGetFailure(out var failure);
+            return WinRackResult.Fail<WinRackSettings?>(failure.Code, failure.Detail, failure.Parameters);
+        }
+
+        return WinRackResult.Ok<WinRackSettings?>(loaded.Settings);
+    }
+
+    private async ValueTask<WinRackResult<VfoxCommandResult>> ExecuteWithSettingsAsync(
+        WinRackSettings? settings,
         IReadOnlyList<string> arguments,
         TimeSpan? timeout,
         Action<ProcessOutputLine>? onOutputLine,
+        bool allowNonZeroExit,
+        Func<VfoxEnvironmentInfo, CancellationToken, ValueTask<WinRackResult>>? beforeRunAsync,
+        Func<VfoxEnvironmentInfo, CancellationToken, ValueTask<WinRackResult>>? afterSuccessAsync,
+        Func<VfoxCommandResult, WinRackFailure?>? validateResult,
         CancellationToken cancellationToken)
     {
-        WinRackSettings? settings = null;
-        if (_settingsStore is not null)
-        {
-            var settingsResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-            if (settingsResult.TryGetSuccess(out var loaded))
-            {
-                settings = loaded.Settings;
-            }
-        }
-
         var envResult = await _pathResolver.ResolveVerifiedAsync(settings, cancellationToken).ConfigureAwait(false);
         if (!envResult.TryGetSuccess(out var env))
         {
@@ -238,6 +325,19 @@ public sealed class VfoxCommandRunner
                 envFailure.Code,
                 envFailure.Detail,
                 envFailure.Parameters);
+        }
+
+        if (beforeRunAsync is not null)
+        {
+            var preResult = await beforeRunAsync(env, cancellationToken).ConfigureAwait(false);
+            if (!preResult.IsSuccess)
+            {
+                preResult.TryGetFailure(out var preFailure);
+                return WinRackResult.Fail<VfoxCommandResult>(
+                    preFailure.Code,
+                    preFailure.Detail,
+                    preFailure.Parameters);
+            }
         }
 
         var additionalEnv = !string.IsNullOrWhiteSpace(env.VfoxHome)
@@ -270,21 +370,35 @@ public sealed class VfoxCommandRunner
 
         var cleanedOut = AnsiLogParser.StripAnsi(execOutput.StandardOutput);
         var cleanedErr = AnsiLogParser.StripAnsi(execOutput.StandardError);
-        if (execOutput.ExitCode != 0)
+        if (execOutput.ExitCode != 0 && !allowNonZeroExit)
         {
-            var combined = string.IsNullOrWhiteSpace(cleanedErr) ? cleanedOut : $"{cleanedErr}\n{cleanedOut}";
-            var errorCode = LooksLikeDeveloperModeError(combined)
-                ? WinRackErrorCode.DeveloperModeDisabled
-                : WinRackErrorCode.GeneralError;
-            var redactedDetail = SensitiveDataRedactor.Redact(
-                string.IsNullOrWhiteSpace(combined)
-                    ? string.Create(CultureInfo.InvariantCulture, $"vfox exited with code {execOutput.ExitCode}.")
-                    : combined.Trim());
-
-            return WinRackResult.Fail<VfoxCommandResult>(errorCode, redactedDetail);
+            var failure = MapNonZeroExitFailure(execOutput.ExitCode, cleanedOut, cleanedErr);
+            return WinRackResult.Fail<VfoxCommandResult>(failure.Code, failure.Detail, failure.Parameters);
         }
 
-        return WinRackResult.Ok(new VfoxCommandResult(execOutput.ExitCode, cleanedOut, cleanedErr));
+        var commandResult = new VfoxCommandResult(execOutput.ExitCode, cleanedOut, cleanedErr);
+        if (validateResult is not null && validateResult(commandResult) is { } validationFailure)
+        {
+            return WinRackResult.Fail<VfoxCommandResult>(
+                validationFailure.Code,
+                validationFailure.Detail,
+                validationFailure.Parameters);
+        }
+
+        if (afterSuccessAsync is not null)
+        {
+            var postResult = await afterSuccessAsync(env, cancellationToken).ConfigureAwait(false);
+            if (!postResult.IsSuccess)
+            {
+                postResult.TryGetFailure(out var postFailure);
+                return WinRackResult.Fail<VfoxCommandResult>(
+                    postFailure.Code,
+                    postFailure.Detail,
+                    postFailure.Parameters);
+            }
+        }
+
+        return WinRackResult.Ok(commandResult);
     }
 
     private static bool LooksLikeDeveloperModeError(string output)

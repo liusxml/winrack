@@ -188,22 +188,29 @@ public interface IVfoxService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Scans unmanaged system SDK installations using <c>vfox link --detect</c>.
+    /// Runs read-only candidate discovery for a single SDK plugin via <c>vfox link --detect &lt;sdk&gt;</c>
+    /// without auto-registering discovered directories.
     /// </summary>
+    /// <param name="sdkName">Target SDK plugin identifier to scan for external installations.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Detected unmanaged SDK directory candidates.</returns>
-    ValueTask<WinRackResult<IReadOnlyList<VfoxLinkCandidate>>> DetectExternalSdksAsync(CancellationToken cancellationToken = default);
+    ValueTask<WinRackResult<IReadOnlyList<VfoxLinkCandidate>>> DetectExternalSdksAsync(
+        string sdkName,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Links an existing unmanaged local SDK directory into <c>vfox</c> under <c>LockDomain.Vfox</c>.
+    /// Links an existing unmanaged local SDK directory into <c>vfox</c> as <c>&lt;sdk&gt;@&lt;versionLabel&gt;</c>
+    /// under <c>LockDomain.Vfox</c>.
     /// </summary>
     /// <param name="sdkName">Target SDK plugin identifier.</param>
+    /// <param name="versionLabel">User-assigned version label for the linked SDK directory.</param>
     /// <param name="directoryPath">Validated local directory path of the external SDK installation.</param>
     /// <param name="onOutputLine">Optional streaming output handler.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>CLI command outcome.</returns>
     ValueTask<WinRackResult<VfoxCommandResult>> LinkExternalSdkAsync(
         string sdkName,
+        string versionLabel,
         string directoryPath,
         Action<ProcessOutputLine>? onOutputLine = null,
         CancellationToken cancellationToken = default);

@@ -23,7 +23,7 @@ namespace ChonkyBird.WinRack.Core.Tests.Vfox;
 public sealed class VfoxServiceAndConfigTests
 {
     [Fact]
-    public async Task VfoxPathResolverFollowsFourTierHomePriorityAndValidatesSemVer()
+    public async Task VfoxPathResolverFollowsFourTierHomePriorityUsesFreshPathAndValidatesSemVer()
     {
         using var sandbox = new IsolatedWinRackSandbox();
         var ct = TestContext.Current.CancellationToken;
@@ -56,6 +56,8 @@ public sealed class VfoxServiceAndConfigTests
         Assert.Equal(dotVfox, bothInfo.VfoxHome);
         Assert.Equal(VfoxHomeSource.DefaultDotVfox, bothInfo.HomeSource);
         Assert.True(bothInfo.HasBothDotVfoxAndLegacyHome);
+        Assert.Equal(Path.Combine(dotVfox, "config.yaml"), bothInfo.ConfigFilePath);
+        Assert.Null(bothInfo.SharedConfigFilePath);
         Assert.Null(bothInfo.ExecutablePath);
 
         // Tier 4 fallback when .vfox is absent.
@@ -71,7 +73,8 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True(notFound.TryGetFailure(out var notFoundFailure));
         Assert.Equal(WinRackErrorCode.VfoxNotFound, notFoundFailure.Code);
 
-        // Tier 2: VFOX_HOME + Scoop shims discovery + version < 1.1.0 rejected.
+        // Tier 2: VFOX_HOME models shared config separately from user config.yaml.
+        Directory.CreateDirectory(dotVfox);
         envVars["VFOX_HOME"] = envHome;
         envVars["SCOOP"] = scoopRoot;
         var scoopShimDir = Path.Combine(scoopRoot, "shims");
@@ -84,6 +87,13 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True(oldVerResult.TryGetFailure(out var oldVerFailure));
         Assert.Equal(WinRackErrorCode.VfoxVersionTooOld, oldVerFailure.Code);
 
+        // Nonzero exit during `--version` probe must fail verification even if stdout prints 1.1.0.
+        var badProbePath = Path.Combine(scoopShimDir, "vfox.cmd");
+        await File.WriteAllTextAsync(badProbePath, "@echo off\necho vfox version 1.1.0\nexit /b 1\n", new UTF8Encoding(false), ct);
+        var nonzeroProbe = await resolver.ResolveVerifiedAsync(cancellationToken: ct);
+        Assert.True(nonzeroProbe.TryGetFailure(out var nonzeroFailure));
+        Assert.Equal(WinRackErrorCode.VfoxVersionTooOld, nonzeroFailure.Code);
+
         // Scoop current takes precedence over Scoop shims and reports IsScoopManaged=true.
         var scoopCurrentDir = Path.Combine(scoopAppDir, "current");
         Directory.CreateDirectory(scoopCurrentDir);
@@ -93,14 +103,47 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True(verifiedResult.TryGetSuccess(out var verifiedInfo));
         Assert.Equal(envHome, verifiedInfo.VfoxHome);
         Assert.Equal(VfoxHomeSource.EnvironmentVariable, verifiedInfo.HomeSource);
+        Assert.Equal(Path.Combine(dotVfox, "config.yaml"), verifiedInfo.ConfigFilePath);
+        Assert.Equal(Path.Combine(envHome, "config.yaml"), verifiedInfo.SharedConfigFilePath);
         Assert.Equal(VfoxExecutableSource.ScoopCurrent, verifiedInfo.ExecutableSource);
         Assert.True(verifiedInfo.IsScoopManaged);
         Assert.True(verifiedInfo.IsVersionSupported);
         Assert.Equal(new VfoxSemVer(1, 1, 0), verifiedInfo.Version);
 
-        // Tier 1: customVfoxHome in WinRackSettings overrides VFOX_HOME, and unsafe UNC is rejected.
+        // Cancellation forwarded during ProbeAsync instead of degrading into missing version.
+        using var cancelCts = new CancellationTokenSource();
+        await cancelCts.CancelAsync();
+        var cancelledProbe = await resolver.ProbeAsync(cancellationToken: cancelCts.Token);
+        Assert.True(cancelledProbe.TryGetFailure(out var cancelFailure));
+        Assert.Equal(WinRackErrorCode.Cancelled, cancelFailure.Code);
+
+        // Fresh-environment mode checks IFreshEnvironmentProvider PATH before non-empty inherited PATH.
+        var stalePathDir = Path.Combine(sandbox.RootDirectory, "stale-path");
+        var freshPathDir = Path.Combine(sandbox.RootDirectory, "fresh-path");
+        Directory.CreateDirectory(stalePathDir);
+        Directory.CreateDirectory(freshPathDir);
+        WriteVfoxCmd(Path.Combine(freshPathDir, "vfox.cmd"), versionOutput: "vfox version 1.1.0");
+        var emptyProgramDataDir = Path.Combine(sandbox.RootDirectory, "empty-progdata");
+        Directory.CreateDirectory(emptyProgramDataDir);
+        var freshResolver = new VfoxPathResolver(
+            processRunner,
+            freshEnvironmentProvider: new StaticFreshEnvProvider(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["PATH"] = freshPathDir,
+            }),
+            environmentVariableReader: name => string.Equals(name, "PATH", StringComparison.OrdinalIgnoreCase) ? stalePathDir : null,
+            userProfileDirectory: sandbox.UserProfileDirectory,
+            programDataDirectory: emptyProgramDataDir,
+            executableFileName: "vfox.cmd",
+            useFreshEnvironment: true);
+        var freshPaths = freshResolver.ResolvePaths();
+        Assert.True(freshPaths.TryGetSuccess(out var freshEnvInfo));
+        Assert.Equal(VfoxExecutableSource.Path, freshEnvInfo.ExecutableSource);
+        Assert.Equal(Path.Combine(freshPathDir, "vfox.cmd"), freshEnvInfo.ExecutablePath);
+
+        // Tier 1 customVfoxHome and unsafe UNC rejection.
         var customExe = Path.Combine(customHome, "vfox.cmd");
-        WriteVfoxCmd(customExe, versionOutput: "vfox 1.2.3-beta.1");
+        WriteVfoxCmd(customExe, versionOutput: "vfox version 1.2.3-beta.1");
         var customSettings = WinRackSettings.CreateDefault() with { CustomVfoxHome = customHome };
         var customVerified = await resolver.ResolveVerifiedAsync(customSettings, ct);
         Assert.True(customVerified.TryGetSuccess(out var customInfo));
@@ -117,48 +160,56 @@ public sealed class VfoxServiceAndConfigTests
     }
 
     [Fact]
-    public void VfoxSemVerParsesAndComparesCorrectly()
+    public void VfoxSemVerRequiresCompleteTokenAndOrdersPreReleasePerSemVer2()
     {
         Assert.True(VfoxSemVer.TryParse("vfox version 1.1.0", out var v110));
         Assert.NotNull(v110);
         Assert.True(v110.IsSupported);
         Assert.Equal("1.1.0", v110.ToString());
 
-        Assert.True(VfoxSemVer.TryParse("v1.0.9-rc1", out var v109));
-        Assert.NotNull(v109);
-        Assert.False(v109.IsSupported);
-        Assert.Equal("1.0.9-rc1", v109.ToString());
-
-        Assert.True(VfoxSemVer.TryParse("1.1.0-alpha.1", out var v110Pre));
-        Assert.True(VfoxSemVer.TryParse("1.1.0-beta.1", out var v110Beta));
-        Assert.NotNull(v110Pre);
-        Assert.NotNull(v110Beta);
-
-        Assert.True(v110 > v109);
-        Assert.True(v110 >= v109);
-        Assert.True(v109 < v110);
-        Assert.True(v109 <= v110);
-        Assert.True(v110 > v110Pre);
-        Assert.True(v110Pre < v110);
-        Assert.True(v110Pre < v110Beta);
-        Assert.True(v110 >= new VfoxSemVer(1, 1, 0));
-        Assert.True(v110 <= new VfoxSemVer(1, 1, 0));
+        Assert.False(VfoxSemVer.TryParse("vfox version 1.1", out _));
+        Assert.False(VfoxSemVer.TryParse("vfox version 1.1.0oops", out _));
         Assert.False(VfoxSemVer.TryParse("no version here", out _));
         Assert.False(VfoxSemVer.TryParse(null, out _));
+
+        Assert.True(VfoxSemVer.TryParse("1.1.0-rc.2", out var rc2));
+        Assert.True(VfoxSemVer.TryParse("1.1.0-rc.10", out var rc10));
+        Assert.True(VfoxSemVer.TryParse("1.1.0-RC.1", out var upperRc));
+        Assert.True(VfoxSemVer.TryParse("1.1.0-rc.1", out var lowerRc));
+        Assert.True(VfoxSemVer.TryParse("1.1.0-1", out var numericPre));
+        Assert.True(VfoxSemVer.TryParse("1.1.0-alpha", out var alphaPre));
+
+        Assert.NotNull(rc2);
+        Assert.NotNull(rc10);
+        Assert.NotNull(upperRc);
+        Assert.NotNull(lowerRc);
+        Assert.NotNull(numericPre);
+        Assert.NotNull(alphaPre);
+
+        Assert.True(rc10 > rc2);
+        Assert.True(rc2 < rc10);
+        Assert.True(upperRc < lowerRc);
+        Assert.True(numericPre < alphaPre);
+        Assert.True(v110 > rc10);
+        Assert.True(v110 >= new VfoxSemVer(1, 1, 0));
+        Assert.True(v110 <= new VfoxSemVer(1, 1, 0));
     }
 
     [Fact]
-    public async Task VfoxCommandRunnerEnforcesLockOrderBroadcastPostLockAndRedactsAuditAndDevMode()
+    public async Task VfoxCommandRunnerLoadsSettingsBeforeLockClosesStdinAndHandlesFailuresSafely()
     {
         using var sandbox = new IsolatedWinRackSandbox();
         var ct = TestContext.Current.CancellationToken;
-        var harness = CreateHarness(sandbox, ct);
-        WriteVfoxCmd(harness.VfoxExePath, versionOutput: "vfox version 1.1.0");
+        var harness = CreateHarness(sandbox);
+        WriteDispatchVfoxCmd(harness.VfoxExePath, harness.FixturesDir, harness.ArgsLogPath);
 
+        // Corrupt settings.json must recover under LockDomain.Settings BEFORE acquiring LockDomain.Vfox.
+        await File.WriteAllTextAsync(harness.PathProvider.SettingsFilePath, "{corrupt json", ct);
         var broadcastCalledWithReleasedLock = false;
-        var runOk = await harness.CommandRunner.RunWriteAsync(
+        var runAfterCorruptSettings = await harness.CommandRunner.RunWriteAsync(
             "vfox.test.write",
             ["use", "-g", "nodejs@20.11.0"],
+            timeout: TimeSpan.FromSeconds(10),
             postLockAction: () =>
             {
                 var probeLock = harness.LockManager.AcquireAsync(LockDomain.Vfox, "probe.postlock", TimeSpan.Zero, ct)
@@ -175,11 +226,37 @@ public sealed class VfoxServiceAndConfigTests
             },
             cancellationToken: ct);
 
-        Assert.True(runOk.TryGetSuccess(out var result));
+        Assert.True(runAfterCorruptSettings.TryGetSuccess(out var result));
         Assert.True(result.EnvironmentBroadcastSucceeded);
         Assert.True(broadcastCalledWithReleasedLock);
 
-        // Simulate generic failure containing a secret URL -> GeneralError with redacted detail.
+        // Verify real child process sees closed stdin EOF immediately (0 lines read, no hang).
+        var stdinProbe = await harness.CommandRunner.RunReadAsync(["stdin-probe"], cancellationToken: ct);
+        Assert.True(stdinProbe.TryGetSuccess(out var stdinCmd));
+        Assert.Equal("0", stdinCmd.StandardOutput.Trim());
+
+        // Post-lock exception must not mask completed mutation or abort audit logging.
+        var throwingBroadcastRes = await harness.CommandRunner.RunWriteAsync(
+            "vfox.test.throwpost",
+            ["use", "-g", "nodejs@20.11.0"],
+            postLockAction: static () => throw new InvalidOperationException("Broadcast failure"),
+            cancellationToken: ct);
+        Assert.True(throwingBroadcastRes.TryGetSuccess(out var throwBroadcastCmd));
+        Assert.False(throwBroadcastCmd.EnvironmentBroadcastSucceeded);
+
+        // Settings forward-schema failure must fail rather than falling back to defaults.
+        await File.WriteAllTextAsync(harness.PathProvider.SettingsFilePath, "{\"schemaVersion\": 999}", ct);
+        var schemaFailRes = await harness.CommandRunner.RunWriteAsync(
+            "vfox.test.schemafail",
+            ["use", "-g", "nodejs@20.11.0"],
+            cancellationToken: ct);
+        Assert.True(schemaFailRes.TryGetFailure(out var schemaFailure));
+        Assert.Equal(WinRackErrorCode.UnsupportedSchemaVersion, schemaFailure.Code);
+
+        // Restore valid settings for remaining checks.
+        File.Delete(harness.PathProvider.SettingsFilePath);
+
+        // Generic failure containing a secret URL -> GeneralError with redacted detail.
         WriteVfoxCmd(
             harness.VfoxExePath,
             versionOutput: "vfox version 1.1.0",
@@ -191,7 +268,7 @@ public sealed class VfoxServiceAndConfigTests
         Assert.Equal(WinRackErrorCode.GeneralError, genericFailure.Code);
         Assert.DoesNotContain("TopSecret99", genericFailure.Detail, StringComparison.Ordinal);
 
-        // Simulate Developer Mode symlink privilege error (0x80070522).
+        // Developer Mode symlink privilege error (0x80070522).
         WriteVfoxCmd(
             harness.VfoxExePath,
             versionOutput: "vfox version 1.1.0",
@@ -208,12 +285,12 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True(devModeResult.TryGetFailure(out var devModeFailure));
         Assert.Equal(WinRackErrorCode.DeveloperModeDisabled, devModeFailure.Code);
 
-        // Lock busy contention test via isolated execution flow (mirrors cross-process/cross-worker lock ownership).
+        // Lock contention test via suppressed ExecutionContext flow.
         var outerLease = await harness.LockManager.AcquireAsync(LockDomain.Vfox, "outer.hold", TimeSpan.FromSeconds(5), ct);
         Assert.True(outerLease.TryGetSuccess(out var held));
         await using (held)
         {
-            var busyLockManager = new FileCrossProcessLockManager(sandbox.CreatePathProvider(), ProcessRole.Cli);
+            var busyLockManager = new FileCrossProcessLockManager(harness.PathProvider, ProcessRole.Cli);
             var busyRunner = new VfoxCommandRunner(
                 harness.PathResolver,
                 new CliWrapProcessRunner(new Win32FreshEnvironmentProvider()),
@@ -227,7 +304,7 @@ public sealed class VfoxServiceAndConfigTests
             using (ExecutionContext.SuppressFlow())
             {
                 busyTask = Task.Run(
-                    () => busyRunner.RunWriteAsync("vfox.test.busy", ["list"], cancellationToken: ct).AsTask(),
+                    async () => await busyRunner.RunWriteAsync("vfox.test.busy", ["list"], cancellationToken: ct),
                     ct);
             }
 
@@ -238,8 +315,8 @@ public sealed class VfoxServiceAndConfigTests
 
         var auditRead = await harness.AuditLogWriter.ReadMergedAsync(cancellationToken: ct);
         Assert.True(auditRead.TryGetSuccess(out var auditEntries));
-        Assert.Equal(2, auditEntries.Count);
         Assert.Contains(auditEntries, static e => e.Operation == "vfox.test.write" && e.Outcome == AuditOutcome.Success);
+        Assert.Contains(auditEntries, static e => e.Operation == "vfox.test.throwpost" && e.Outcome == AuditOutcome.Success);
         Assert.Contains(auditEntries, static e => e.Operation == "vfox.test.devmode" && e.ErrorCode == WinRackErrorCode.DeveloperModeDisabled);
 
         Assert.False(VfoxCommandRunner.TryValidateIdentifier("-bad", out _));
@@ -249,14 +326,24 @@ public sealed class VfoxServiceAndConfigTests
     }
 
     [Fact]
-    public async Task VfoxServiceHandlesLifecycleGlobalBroadcastDoctorDriftAdoptAndLinking()
+    public async Task VfoxServiceHandlesUpstreamVfox110ContractsAndSecurityGuards()
     {
         using var sandbox = new IsolatedWinRackSandbox();
         var ct = TestContext.Current.CancellationToken;
         var externalNodeDir = Path.Combine(sandbox.RootDirectory, "external-node");
         Directory.CreateDirectory(externalNodeDir);
 
-        var harness = CreateHarness(sandbox, ct);
+        var harness = CreateHarness(sandbox);
+        var installedPluginDir = Path.Combine(harness.VfoxHome, "plugin", "nodejs");
+        Directory.CreateDirectory(installedPluginDir);
+
+        // User global `.vfox.toml` provides global active versions (even if project/session `vfox current` differs).
+        await File.WriteAllTextAsync(
+            Path.Combine(harness.UserVfoxHome, ".vfox.toml"),
+            "[tools]\nnodejs = \"20.11.0\"\njava = { version = \"21.0.1+12\", vendor = \"openjdk\" }\n",
+            new UTF8Encoding(false),
+            ct);
+
         var broadcastCount = 0;
         var lockHeldDuringBroadcast = true;
         var service = new VfoxService(
@@ -279,79 +366,137 @@ public sealed class VfoxServiceAndConfigTests
                 return true;
             });
 
+        // Upstream `vfox 1.1.0` fixtures.
         WriteFixture(harness.FixturesDir, "list.txt",
-            "nodejs:\n" +
-            "  \u001b[32m-> 20.11.0\u001b[0m (global)\n" +
-            "  18.20.4\n" +
-            "python:\n" +
-            "  3.12.2 (linked)\n");
-        WriteFixture(harness.FixturesDir, "current.txt", "python 3.12.2\n");
+            "All installed sdk versions\n" +
+            "├─┬java\n" +
+            "│ └──21.0.1+12 (linked → C:\\jdk21) [alias: lts]\n" +
+            "└─┬nodejs\n" +
+            "  ├──20.11.0\n" +
+            "  └──18.20.4\n");
+        WriteFixture(harness.FixturesDir, "current.txt", "nodejs -> 18.20.4\npython -> N/A\n");
         WriteFixture(harness.FixturesDir, "available.txt",
-            "NAME | CATEGORY | URL\n" +
-            "nodejs | runtime | https://github.com/version-fox/vfox-nodejs (installed)\n" +
-            "flutter | mobile | https://github.com/version-fox/vfox-flutter\n");
-        WriteFixture(harness.FixturesDir, "search.txt", "22.12.0, 20.11.0, 18.20.4\n");
+            "AVAILABLE PLUGINS\n\n" +
+            "  nodejs   ✓  https://github.com/version-fox/vfox-nodejs\n" +
+            "  flutter  ✓  https://github.com/version-fox/vfox-flutter\n" +
+            "  custom   ✗  https://example.com/custom-plugin\n\n" +
+            "  Use 'vfox add <plugin>' to install\n");
+        WriteFixture(harness.FixturesDir, "search.txt",
+            "Available versions:\n" +
+            " - 21.0.1 (LTS) [jre 21.0.1+12] (installed)\n" +
+            " - 17.0.10+7 (LTS)\n");
         WriteFixture(harness.FixturesDir, "alias.txt",
-            "nodejs | lts | 20.11.0\n" +
-            "nodejs | work | 22.12.0\n");
-        WriteFixture(harness.FixturesDir, "linkdetect.txt", $"nodejs 20.10.0 {externalNodeDir}\n");
+            "nodejs@lts -> nodejs@20.11.0\n" +
+            "nodejs@work -> nodejs@18.20.4\n");
+        WriteFixture(harness.FixturesDir, "linkdetect.txt",
+            $"Found:\n  nodejs@20.10.0  {externalNodeDir}  (preinstalled)\nUse the -y flag to link what was found in non-interactive environments\n");
         WriteFixture(
             harness.FixturesDir,
             "doctor.txt",
             """
             {
-              "healthy": false,
-              "issues": [
+              "ok": false,
+              "findings": [
                 {
                   "code": "sdk.drift",
                   "severity": "warning",
-                  "message": "Flutter SDK files modified in place; run vfox install --reinstall flutter@3.24.0",
-                  "sdkName": "flutter",
+                  "message": "Flutter SDK files modified in place",
+                  "sdk": "flutter",
                   "version": "3.24.0",
-                  "suggestedAction": "vfox install --reinstall flutter@3.24.0"
+                  "fix": "vfox install --reinstall flutter@3.24.0",
+                  "ignored": false
                 },
                 {
                   "code": "sdk.receipt.missing",
                   "severity": "warning",
-                  "message": "Run vfox doctor --adopt to adopt pre-receipt SDK installs"
+                  "message": "Run vfox doctor --adopt to record receipts",
+                  "ignored": true
+                },
+                {
+                  "code": "path.shadowed",
+                  "severity": "error",
+                  "message": "System node shadows vfox shim"
                 }
               ]
             }
             """);
 
-        WriteDispatchVfoxCmd(harness.VfoxExePath, harness.FixturesDir, harness.ArgsLogPath);
+        WriteDispatchVfoxCmd(harness.VfoxExePath, harness.FixturesDir, harness.ArgsLogPath, linkDetectExitCode: 1, doctorExitCode: 1);
 
         var envProbe = await service.ProbeEnvironmentAsync(ct);
         Assert.True(envProbe.TryGetSuccess(out var envInfo));
         Assert.True(envInfo.IsVersionSupported);
 
+        // Verify tree parser + global `.vfox.toml` precedence over session `vfox current` (20.11.0 wins over 18.20.4!).
         var installed = await service.ListInstalledSdksAsync(ct);
         Assert.True(installed.TryGetSuccess(out var sdks));
         Assert.Equal(2, sdks.Count);
+        Assert.DoesNotContain(sdks, static s => s.SdkName.Equals("All", StringComparison.OrdinalIgnoreCase));
+        var javaSdk = Assert.Single(sdks, static s => s.SdkName == "java");
+        Assert.Equal("21.0.1+12", javaSdk.ActiveGlobalVersion);
+        Assert.True(javaSdk.Versions[0].IsLinkedExternal);
+        Assert.Equal("21.0.1+12", javaSdk.Versions[0].Version);
         var nodeSdk = Assert.Single(sdks, static s => s.SdkName == "nodejs");
         Assert.Equal("20.11.0", nodeSdk.ActiveGlobalVersion);
-        var pythonSdk = Assert.Single(sdks, static s => s.SdkName == "python");
-        Assert.Equal("3.12.2", pythonSdk.ActiveGlobalVersion);
-        Assert.True(pythonSdk.Versions[0].IsLinkedExternal);
 
+        // Verify `.tool-versions` fallback when `.vfox.toml` is absent.
+        File.Delete(Path.Combine(harness.UserVfoxHome, ".vfox.toml"));
+        await File.WriteAllTextAsync(
+            Path.Combine(harness.UserVfoxHome, ".tool-versions"),
+            "# global versions\nnodejs 20.11.0\n",
+            new UTF8Encoding(false),
+            ct);
+        var toolVersionsRes = await service.ListInstalledSdksAsync(ct);
+        Assert.True(toolVersionsRes.TryGetSuccess(out var toolVersionsSdks));
+        Assert.Equal("20.11.0", Assert.Single(toolVersionsSdks, static s => s.SdkName == "nodejs").ActiveGlobalVersion);
+
+        // Verify fallback to `vfox current` when neither `.vfox.toml` nor `.tool-versions` exists.
+        File.Delete(Path.Combine(harness.UserVfoxHome, ".tool-versions"));
+        var installedFallback = await service.ListInstalledSdksAsync(ct);
+        Assert.True(installedFallback.TryGetSuccess(out var fallbackSdks));
+        var nodeFallback = Assert.Single(fallbackSdks, static s => s.SdkName == "nodejs");
+        Assert.Equal("18.20.4", nodeFallback.ActiveGlobalVersion);
+
+        // Verify `vfox available`: `Use` footer is skipped, `✓` does not mark uninstalled plugins as installed.
         var avail = await service.ListAvailablePluginsAsync(ct);
         Assert.True(avail.TryGetSuccess(out var plugins));
-        Assert.Equal(2, plugins.Count);
-        Assert.True(plugins[0].IsInstalled);
-        Assert.Equal("https://github.com/version-fox/vfox-nodejs", plugins[0].SourceUrl);
+        Assert.Equal(3, plugins.Count);
+        Assert.DoesNotContain(plugins, static p => p.Name.Equals("Use", StringComparison.OrdinalIgnoreCase));
+        Assert.True(Assert.Single(plugins, static p => p.Name == "nodejs").IsInstalled);
+        Assert.False(Assert.Single(plugins, static p => p.Name == "flutter").IsInstalled);
+        Assert.False(Assert.Single(plugins, static p => p.Name == "custom").IsInstalled);
 
-        var versions = await service.SearchVersionsAsync("nodejs", ct);
+        // Verify `vfox search` reads only primary version token, excluding `[jre 21.0.1+12]`.
+        var versions = await service.SearchVersionsAsync("java", ct);
         Assert.True(versions.TryGetSuccess(out var verList));
-        Assert.Equal(["22.12.0", "20.11.0", "18.20.4"], verList);
+        Assert.Equal(["21.0.1", "17.0.10+7"], verList);
 
+        // Verify `vfox alias list` native `sdk@alias -> sdk@version` format.
+        var aliasesRes = await service.ListAliasesAsync("nodejs", ct);
+        Assert.True(aliasesRes.TryGetSuccess(out var aliasList));
+        Assert.Equal(2, aliasList.Count);
+        Assert.Contains(aliasList, static a => a.SdkName == "nodejs" && a.AliasName == "lts" && a.ResolvedVersion == "20.11.0");
+
+        // Verify `vfox doctor --json` native schema even with exit code 1.
         var doctorRes = await service.RunDoctorAsync(ct);
         Assert.True(doctorRes.TryGetSuccess(out var report));
         Assert.True(report.ParsedFromJson);
         Assert.False(report.Healthy);
-        Assert.Contains(report.Issues, static i => i.IsSdkDrift && i.SdkName == "flutter" && i.Version == "3.24.0");
-        Assert.Contains(report.Issues, static i => i.RequiresAdopt);
+        Assert.Contains(report.Issues, static i => i.IsSdkDrift && i.SdkName == "flutter" && i.Version == "3.24.0" && i.SuggestedAction == "vfox install --reinstall flutter@3.24.0");
+        Assert.Contains(report.Issues, static i => i.RequiresAdopt && i.Ignored);
+        Assert.Contains(report.Issues, static i => i.Code == "path.shadowed" && i.Severity == VfoxDoctorSeverity.Error);
 
-        // Mutations + WM_SETTINGCHANGE verification.
+        // Verify null element inside doctor JSON array returns clean failure instead of NullReferenceException.
+        WriteFixture(harness.FixturesDir, "doctor.txt", "{\"issues\":[null]}");
+        var nullDoctorRes = await service.RunDoctorAsync(ct);
+        Assert.True(nullDoctorRes.TryGetFailure(out _));
+
+        // Plugin source with embedded HTTP or HTTPS credentials must be rejected (CWE-319 / CWE-214).
+        Assert.True((await service.AddPluginAsync("nodejs", "http://alice:pass@example.com/plug", cancellationToken: ct)).IsFailure);
+        Assert.True((await service.AddPluginAsync("nodejs", "https://alice:pass@github.com/example/plug", cancellationToken: ct)).IsFailure);
+        Assert.True((await service.AddPluginAsync("nodejs", "ftp://invalid.local/plug", cancellationToken: ct)).IsFailure);
+
+        // Mutations + `--yes` removal + `<sdk>@<version>` link + post-lock WM_SETTINGCHANGE.
         Assert.True((await service.AddPluginAsync("nodejs", "https://github.com/version-fox/vfox-nodejs", cancellationToken: ct)).IsSuccess);
         Assert.True((await service.UpdatePluginAsync("nodejs", cancellationToken: ct)).IsSuccess);
         Assert.True((await service.UpdateAllPluginsAsync(cancellationToken: ct)).IsSuccess);
@@ -364,30 +509,43 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True((await service.RemovePluginAsync("nodejs", cancellationToken: ct)).IsSuccess);
         Assert.True((await service.AdoptDoctorReceiptsAsync(cancellationToken: ct)).IsSuccess);
 
-        var detected = await service.DetectExternalSdksAsync(ct);
+        // Scoped `vfox link --detect <sdk>` handles exit code 1 non-interactive discovery output.
+        var detected = await service.DetectExternalSdksAsync("nodejs", ct);
         Assert.True(detected.TryGetSuccess(out var linkCandidates));
-        Assert.Single(linkCandidates);
-        Assert.Equal(externalNodeDir, linkCandidates[0].DirectoryPath);
+        var linkCandidate = Assert.Single(linkCandidates);
+        Assert.Equal("nodejs", linkCandidate.SdkName);
+        Assert.Equal("20.10.0", linkCandidate.DetectedVersion);
+        Assert.Equal(externalNodeDir, linkCandidate.DirectoryPath);
 
-        Assert.True((await service.LinkExternalSdkAsync("nodejs", externalNodeDir, cancellationToken: ct)).IsSuccess);
-        Assert.True((await service.LinkExternalSdkAsync("nodejs", @"\\unc\bad", cancellationToken: ct)).IsFailure);
+        Assert.True((await service.LinkExternalSdkAsync("nodejs", "20.10.0-custom", externalNodeDir, cancellationToken: ct)).IsSuccess);
+        Assert.True((await service.LinkExternalSdkAsync("nodejs", "bad@ver", externalNodeDir, cancellationToken: ct)).IsFailure);
+        Assert.True((await service.LinkExternalSdkAsync("nodejs", "20.10.0", @"\\unc\bad", cancellationToken: ct)).IsFailure);
 
         Assert.Equal(2, broadcastCount);
         Assert.False(lockHeldDuringBroadcast);
 
         var loggedArgs = await File.ReadAllTextAsync(harness.ArgsLogPath, ct);
         Assert.Contains("add -s https://github.com/version-fox/vfox-nodejs nodejs", loggedArgs, StringComparison.Ordinal);
+        Assert.Contains("remove --yes nodejs", loggedArgs, StringComparison.Ordinal);
         Assert.Contains("install --reinstall flutter@3.24.0", loggedArgs, StringComparison.Ordinal);
         Assert.Contains("use -g nodejs@20.11.0", loggedArgs, StringComparison.Ordinal);
         Assert.Contains("unuse -g nodejs", loggedArgs, StringComparison.Ordinal);
         Assert.Contains("doctor --adopt", loggedArgs, StringComparison.Ordinal);
+        Assert.Contains($"link nodejs@20.10.0-custom {externalNodeDir}", loggedArgs, StringComparison.Ordinal);
 
-        // Text-fallback vfox doctor parsing & validation rejection branches.
+        // Bulk update printing per-plugin failure on exit code 0 must promote to GeneralError.
+        WriteFixture(harness.FixturesDir, "updateall.txt", "[1/2]: Updating nodejs plugin...\nUpdate plugin(broken) failed, network timeout\n");
+        var partialUpdate = await service.UpdateAllPluginsAsync(cancellationToken: ct);
+        Assert.True(partialUpdate.TryGetFailure(out var updateFailure));
+        Assert.Equal(WinRackErrorCode.GeneralError, updateFailure.Code);
+        Assert.Contains("broken", updateFailure.Detail, StringComparison.Ordinal);
+
+        // Text fallback doctor when exit code 0 prints plain diagnostics.
+        WriteDispatchVfoxCmd(harness.VfoxExePath, harness.FixturesDir, harness.ArgsLogPath, linkDetectExitCode: 0, doctorExitCode: 0);
         WriteFixture(
             harness.FixturesDir,
             "doctor.txt",
             "[WARN] sdk.drift detected in flutter; run vfox install --reinstall\n" +
-            "[WARN] legacy install missing receipt; run vfox doctor --adopt\n" +
             "[ERROR] shadowed binary on PATH\n" +
             "[OK] registry reachable\n");
         var textDoctor = await service.RunDoctorAsync(ct);
@@ -395,141 +553,191 @@ public sealed class VfoxServiceAndConfigTests
         Assert.False(textReport.ParsedFromJson);
         Assert.False(textReport.Healthy);
         Assert.Contains(textReport.Issues, static i => i.IsSdkDrift && i.Severity == VfoxDoctorSeverity.Warning);
-        Assert.Contains(textReport.Issues, static i => i.RequiresAdopt);
         Assert.Contains(textReport.Issues, static i => i.Severity == VfoxDoctorSeverity.Error);
         Assert.Contains(textReport.Issues, static i => i.Severity == VfoxDoctorSeverity.Ok);
 
+        // Array-root JSON doctor output & validation failure branches across IVfoxService.
+        WriteFixture(
+            harness.FixturesDir,
+            "doctor.txt",
+            """[{"code":"doctor.ok","severity":"ok","message":"Environment healthy"}]""");
+        var arrayDoctor = await service.RunDoctorAsync(ct);
+        Assert.True(arrayDoctor.TryGetSuccess(out var arrayReport));
+        Assert.True(arrayReport.Healthy);
+        Assert.Single(arrayReport.Issues);
+
         Assert.True((await service.SearchVersionsAsync("-bad", ct)).IsFailure);
-        Assert.True((await service.AddPluginAsync("nodejs", "ftp://invalid.local/plug", cancellationToken: ct)).IsFailure);
+        Assert.True((await service.RemovePluginAsync("-bad", cancellationToken: ct)).IsFailure);
+        Assert.True((await service.UpdatePluginAsync("-bad", cancellationToken: ct)).IsFailure);
         Assert.True((await service.InstallVersionAsync("bad name", "1.0.0", cancellationToken: ct)).IsFailure);
+        Assert.True((await service.UninstallVersionAsync("bad name", "1.0.0", cancellationToken: ct)).IsFailure);
         Assert.True((await service.UseGlobalVersionAsync("nodejs", "bad\nver", cancellationToken: ct)).IsFailure);
         Assert.True((await service.UnuseGlobalVersionAsync("-bad", cancellationToken: ct)).IsFailure);
+        Assert.True((await service.ListAliasesAsync("-bad", ct)).IsFailure);
         Assert.True((await service.SetAliasAsync("-bad", "lts", "1.0.0", cancellationToken: ct)).IsFailure);
         Assert.True((await service.UnsetAliasAsync("-bad", "lts", cancellationToken: ct)).IsFailure);
+        Assert.True((await service.DetectExternalSdksAsync("-bad", ct)).IsFailure);
     }
 
     [Fact]
-    public async Task VfoxConfigStoreReadsYamlDelegatesCliWritesAndSyncsCredentialProxyWithoutLeaking()
+    public async Task VfoxConfigStoreMergesSharedAndUserYamlPreservesMultilineAndQuotedProxyAndLocksRollback()
     {
         using var sandbox = new IsolatedWinRackSandbox();
         var ct = TestContext.Current.CancellationToken;
-        var harness = CreateHarness(sandbox, ct);
+        var harness = CreateHarness(sandbox);
         WriteDispatchVfoxCmd(harness.VfoxExePath, harness.FixturesDir, harness.ArgsLogPath);
 
-        // Absent config.yaml -> returns default v1.1.0 document.
-        var initialLoad = await harness.ConfigStore.LoadAsync(ct);
-        Assert.True(initialLoad.TryGetSuccess(out var initialDoc));
-        Assert.False(initialDoc.ConfigFileExists);
-        Assert.Equal(VfoxPathMode.Baseline, initialDoc.PathMode);
-        Assert.True(initialDoc.LegacyVersionFileEnable);
-        Assert.Equal(VfoxLegacyVersionStrategy.LatestInstalled, initialDoc.LegacyVersionFileStrategy);
+        // Shared config under VFOX_HOME provides base registry & path defaults; user config under ~/.vfox overrides.
+        await File.WriteAllTextAsync(
+            harness.SharedConfigFilePath,
+            "registry:\n  address: https://shared.example.com/vfox\npath:\n  mode: legacy\n",
+            new UTF8Encoding(false),
+            ct);
 
-        // Pre-populate YAML with UTF-8 BOM and comments to verify BOM stripping, VYaml read, and comment preservation.
+        var sharedOnlyLoad = await harness.ConfigStore.LoadAsync(ct);
+        Assert.True(sharedOnlyLoad.TryGetSuccess(out var sharedDoc));
+        Assert.True(sharedDoc.ConfigFileExists);
+        Assert.Equal(harness.UserConfigFilePath, sharedDoc.ConfigFilePath);
+        Assert.Equal("https://shared.example.com/vfox", sharedDoc.RegistryAddress);
+        Assert.Equal(VfoxPathMode.Legacy, sharedDoc.PathMode);
+
+        // User YAML with UTF-8 BOM, folded multiline proxy scalar, and quoted key `"proxy":` section.
         const string initialYaml =
             "# Top config comment\n" +
             "storage:\n" +
             "  sdkPath: \"C:\\\\vfox-sdks\"\n" +
-            "proxy:\n" +
+            "\"proxy\":\n" +
             "  # Keep proxy note\n" +
-            "  enable: false # old proxy toggle\n" +
+            "  enable: true # preserve enable flag\n" +
+            "  url: >-\n" +
+            "    http://stale-folded.example.com:3128/\n" +
+            "    old-path\n" +
             "path:\n" +
-            "  mode: legacy\n" +
+            "  mode: aggressive\n" +
             "  preserve:\n" +
             "    - \"C:\\\\tools\\\\python\"\n" +
             "legacyVersionFile:\n" +
             "  enable: false\n" +
             "  strategy: specified\n" +
-            "registry:\n" +
-            "  address: https://mirror.example.com/vfox\n" +
             "diagnostics:\n" +
             "  ignore:\n" +
             "    - path.shadowed\n";
 
         var bomBytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(initialYaml)).ToArray();
-        await File.WriteAllBytesAsync(harness.ConfigFilePath, bomBytes, ct);
+        await File.WriteAllBytesAsync(harness.UserConfigFilePath, bomBytes, ct);
 
         var loadedRes = await harness.ConfigStore.LoadAsync(ct);
         Assert.True(loadedRes.TryGetSuccess(out var loaded));
-        Assert.True(loaded.ConfigFileExists);
-        Assert.Equal(VfoxPathMode.Legacy, loaded.PathMode);
-        Assert.False(loaded.LegacyVersionFileEnable);
-        Assert.Equal(VfoxLegacyVersionStrategy.Specified, loaded.LegacyVersionFileStrategy);
+        Assert.Equal(VfoxPathMode.Aggressive, loaded.PathMode);
+        Assert.Equal("https://shared.example.com/vfox", loaded.RegistryAddress);
         Assert.Equal(["C:\\tools\\python"], loaded.PathPreserve);
         Assert.Equal(["path.shadowed"], loaded.DiagnosticsIgnore);
-        Assert.Equal("https://mirror.example.com/vfox", loaded.RegistryAddress);
 
-        // Scoop proxy sentinels must be rejected.
-        Assert.True((await harness.ConfigStore.SyncProxyAsync(true, "default", ct)).IsFailure);
+        // Scoop proxy sentinels, allowlist, and malformed YAML / value validations.
+        var emptyConfigStore = new VfoxConfigStore(
+            harness.PathResolver,
+            harness.CommandRunner,
+            harness.LockManager,
+            AtomicFileWriter.Default,
+            harness.SettingsStore,
+            harness.ChangeJournal,
+            harness.AuditLogWriter,
+            sandbox.TimeProvider);
+        Assert.True((await emptyConfigStore.SyncProxyAsync(true, "default", ct)).IsFailure);
         Assert.True((await harness.ConfigStore.SetValueAsync("proxy.url", "currentuser", ct)).IsFailure);
-
-        // Non-allowlisted key and non-local sdkPath must fail.
         Assert.True((await harness.ConfigStore.SetValueAsync("unknown.key", "x", ct)).IsFailure);
         Assert.True((await harness.ConfigStore.SetValueAsync("storage.sdkPath", @"\\remote\share", ct)).IsFailure);
+        Assert.True((await harness.ConfigStore.SetValueAsync("proxy.enable", "notbool", ct)).IsFailure);
+        Assert.True((await harness.ConfigStore.SetValueAsync("path.mode", "bogus", ct)).IsFailure);
+        Assert.True((await harness.ConfigStore.SetValueAsync("legacyVersionFile.strategy", "bogus", ct)).IsFailure);
+        Assert.True((await harness.ConfigStore.SetValueAsync("proxy.url", "ftp://bad-scheme", ct)).IsFailure);
 
-        // Non-sensitive setting goes through native `vfox config` and snapshots in ChangeJournal.
-        var customSdkDir = Path.Combine(sandbox.RootDirectory, "custom-sdks");
-        Assert.True((await harness.ConfigStore.SetValueAsync("storage.sdkPath", customSdkDir, ct)).IsSuccess);
+        // Valid CLI config keys + corrupt YAML detection.
+        var validSdkStorage = Path.Combine(sandbox.RootDirectory, "custom-sdk-storage");
+        Assert.True((await harness.ConfigStore.SetValueAsync("storage.sdkPath", validSdkStorage, ct)).IsSuccess);
         Assert.True((await harness.ConfigStore.SetValueAsync("legacyVersionFile.enable", "true", ct)).IsSuccess);
         Assert.True((await harness.ConfigStore.SetValueAsync("legacyVersionFile.strategy", "latest_available", ct)).IsSuccess);
-        Assert.True((await harness.ConfigStore.SetValueAsync("legacyVersionFile.strategy", "bogus", ct)).IsFailure);
-        Assert.True((await harness.ConfigStore.SetValueAsync("path.mode", "bogus", ct)).IsFailure);
-        Assert.True((await harness.ConfigStore.SetValueAsync("proxy.enable", "notbool", ct)).IsFailure);
-        var setModeRes = await harness.ConfigStore.SetValueAsync("path.mode", "aggressive", ct);
-        Assert.True(setModeRes.IsSuccess);
-        var argsBeforeSecret = await File.ReadAllTextAsync(harness.ArgsLogPath, ct);
-        Assert.Contains("config path.mode aggressive", argsBeforeSecret, StringComparison.Ordinal);
 
-        // Test comment-only and malformed YAML loading + inserting missing proxy section + clearing proxy.
-        var tempYamlBackup = await File.ReadAllBytesAsync(harness.ConfigFilePath, ct);
-        await File.WriteAllTextAsync(harness.ConfigFilePath, "# only comments\n\n", ct);
-        var commentOnlyLoad = await harness.ConfigStore.LoadAsync(ct);
-        Assert.True(commentOnlyLoad.TryGetSuccess(out var commentOnlyDoc));
-        Assert.True(commentOnlyDoc.ConfigFileExists);
+        await File.WriteAllTextAsync(harness.UserConfigFilePath, "path: [\n", new UTF8Encoding(false), ct);
+        var corruptYaml = await harness.ConfigStore.LoadAsync(ct);
+        Assert.True(corruptYaml.TryGetFailure(out var corruptYamlFailure));
+        Assert.Equal(WinRackErrorCode.ConfigCorrupted, corruptYamlFailure.Code);
 
-        await File.WriteAllTextAsync(harness.ConfigFilePath, "path: [\n", ct);
-        var corruptLoad = await harness.ConfigStore.LoadAsync(ct);
-        Assert.True(corruptLoad.TryGetFailure(out var corruptFailure));
-        Assert.Equal(WinRackErrorCode.ConfigCorrupted, corruptFailure.Code);
-
-        // Missing proxy section insertion + `proxy: {}` normalization + clearing URL.
-        await File.WriteAllTextAsync(harness.ConfigFilePath, "path:\n  mode: baseline\n", ct);
+        // Insert missing `proxy:` block and normalize `proxy: {}` without comments lost.
+        await File.WriteAllTextAsync(harness.UserConfigFilePath, "path:\n  mode: baseline\n", new UTF8Encoding(false), ct);
         Assert.True((await harness.ConfigStore.SyncProxyAsync(false, null, ct)).IsSuccess);
-        var afterInsert = await File.ReadAllTextAsync(harness.ConfigFilePath, ct);
-        Assert.Contains("proxy:\n  enable: false\n  url: \"\"", afterInsert.Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
-
-        await File.WriteAllTextAsync(harness.ConfigFilePath, "proxy: {}\n", ct);
+        await File.WriteAllTextAsync(harness.UserConfigFilePath, "proxy: {}\n", new UTF8Encoding(false), ct);
         Assert.True((await harness.ConfigStore.SyncProxyAsync(true, "http://127.0.0.1:8888", ct)).IsSuccess);
 
-        // Restore original commented YAML for credential-bearing proxy test.
-        await File.WriteAllBytesAsync(harness.ConfigFilePath, tempYamlBackup, ct);
+        // Many leading blank lines before keys must not time out regex / throw from LoadAsync.
+        var manyBlankYaml = new string('\n', 6000) + "path:\n  mode: legacy\n";
+        await File.WriteAllTextAsync(harness.UserConfigFilePath, manyBlankYaml, new UTF8Encoding(false), ct);
+        var blankLinesLoad = await harness.ConfigStore.LoadAsync(ct);
+        Assert.True(blankLinesLoad.TryGetSuccess(out var blankLoaded));
+        Assert.Equal(VfoxPathMode.Legacy, blankLoaded.PathMode);
 
-        // Credential-bearing proxy via SetValueAsync bypasses vfox CLI completely and preserves comments!
+        // Restore rich YAML and test non-sensitive `vfox config` with finalized under-lock snapshot.
+        await File.WriteAllBytesAsync(harness.UserConfigFilePath, bomBytes, ct);
+        var setModeRes = await harness.ConfigStore.SetValueAsync("path.mode", "baseline", ct);
+        Assert.True(setModeRes.IsSuccess);
+
+        // Credential-bearing proxy via SetValueAsync bypasses vfox CLI, strips folded scalar continuation, preserves enable & quoted section!
         const string secretProxy = "http://alice:S3cr3tPass@127.0.0.1:7890";
         var syncRes = await harness.ConfigStore.SetValueAsync("proxy.url", secretProxy, ct);
         Assert.True(syncRes.TryGetSuccess(out var syncedDoc));
+        Assert.True(syncedDoc.ProxyEnable);
         Assert.Equal(secretProxy, syncedDoc.ProxyUrl);
         Assert.NotNull(syncedDoc.RedactedProxyUrl);
         Assert.DoesNotContain("S3cr3tPass", syncedDoc.RedactedProxyUrl, StringComparison.Ordinal);
 
-        var rawYamlAfter = await File.ReadAllTextAsync(harness.ConfigFilePath, ct);
+        var rawYamlAfter = await File.ReadAllTextAsync(harness.UserConfigFilePath, ct);
         Assert.Contains("# Top config comment", rawYamlAfter, StringComparison.Ordinal);
         Assert.Contains("# Keep proxy note", rawYamlAfter, StringComparison.Ordinal);
-        Assert.Contains("# old proxy toggle", rawYamlAfter, StringComparison.Ordinal);
-        Assert.Contains("url: \"http://alice:S3cr3tPass@127.0.0.1:7890\"", rawYamlAfter, StringComparison.Ordinal);
+        Assert.DoesNotContain("old-path", rawYamlAfter, StringComparison.Ordinal);
+        Assert.DoesNotContain("stale-folded", rawYamlAfter, StringComparison.Ordinal);
+        Assert.Equal(1, CountOccurrences(rawYamlAfter, "\"proxy\":"));
+        Assert.DoesNotContain("\nproxy:", rawYamlAfter, StringComparison.Ordinal);
 
-        // Secret must NEVER appear in vfox CLI args or ChangeJournal snapshot summaries/audit logs.
         var allCliArgs = await File.ReadAllTextAsync(harness.ArgsLogPath, ct);
         Assert.DoesNotContain("S3cr3tPass", allCliArgs, StringComparison.Ordinal);
         Assert.DoesNotContain("proxy.url", allCliArgs, StringComparison.Ordinal);
 
+        // Verify FileChangeJournal snapshots exist, finalize PostChangeHash, redact summaries, and acquire LockDomain.Vfox on RollbackAsync.
         var snapshots = await harness.ChangeJournal.ListSnapshotsAsync(ct);
         Assert.True(snapshots.TryGetSuccess(out var snapList));
-        Assert.True(snapList.Count >= 2);
+        Assert.NotEmpty(snapList);
         Assert.All(snapList, s =>
         {
             Assert.Equal(ChangeTrigger.VfoxConfig, s.Trigger);
+            Assert.False(string.IsNullOrEmpty(s.Entries[0].PostChangeHash));
             Assert.DoesNotContain("S3cr3tPass", s.SourceSummary, StringComparison.Ordinal);
         });
+
+        var latestSnap = snapList[0];
+        var vfoxHold = await harness.LockManager.AcquireAsync(LockDomain.Vfox, "test.hold", TimeSpan.FromSeconds(5), ct);
+        Assert.True(vfoxHold.TryGetSuccess(out var vfoxLease));
+        await using (vfoxLease)
+        {
+            var rollbackJournal = new FileChangeJournal(
+                harness.PathProvider,
+                lockManager: new FileCrossProcessLockManager(harness.PathProvider, ProcessRole.Cli));
+
+            Task<WinRackResult> rollbackTask;
+            using (ExecutionContext.SuppressFlow())
+            {
+                rollbackTask = Task.Run(
+                    async () => await rollbackJournal.RollbackAsync(latestSnap.SnapshotId, cancellationToken: ct),
+                    ct);
+            }
+
+            var busyRollback = await rollbackTask;
+            Assert.True(busyRollback.TryGetFailure(out var rollbackFailure));
+            Assert.Equal(WinRackErrorCode.LockBusy, rollbackFailure.Code);
+        }
+
+        // Now rollback succeeds cleanly once LockDomain.Vfox is released.
+        var rollbackOk = await harness.ChangeJournal.RollbackAsync(latestSnap.SnapshotId, cancellationToken: ct);
+        Assert.True(rollbackOk.IsSuccess);
 
         var auditEntries = await harness.AuditLogWriter.ReadMergedAsync(cancellationToken: ct);
         Assert.True(auditEntries.TryGetSuccess(out var logs));
@@ -537,26 +745,29 @@ public sealed class VfoxServiceAndConfigTests
     }
 
     [Fact]
-    public async Task VfoxTomlGeneratorInvertsAliasesPreservesCommentsAndSupportsOverwrite()
+    public async Task VfoxTomlGeneratorPreservesInlineTablesQuotedKeysCommentsAndSerializesConcurrentExports()
     {
         using var sandbox = new IsolatedWinRackSandbox();
         var ct = TestContext.Current.CancellationToken;
         var projectDir = Path.Combine(sandbox.RootDirectory, "my-app");
         Directory.CreateDirectory(projectDir);
 
-        var harness = CreateHarness(sandbox, ct);
+        var harness = CreateHarness(sandbox);
         WriteFixture(harness.FixturesDir, "list.txt",
-            "nodejs:\n" +
-            "  20.11.0\n" +
-            "  22.12.0\n" +
-            "python:\n" +
-            "  3.12.2\n");
+            "All installed sdk versions\n" +
+            "├─┬nodejs\n" +
+            "│ ├──20.11.0\n" +
+            "│ └──22.12.0\n" +
+            "├─┬java\n" +
+            "│ └──21.0.2+13\n" +
+            "└─┬python\n" +
+            "  └──3.12.2\n");
         WriteFixture(harness.FixturesDir, "alias.txt",
-            "nodejs | lts | 20.11.0\n");
+            "nodejs@lts -> nodejs@20.11.0\n");
         WriteDispatchVfoxCmd(harness.VfoxExePath, harness.FixturesDir, harness.ArgsLogPath);
 
         var vfoxService = new VfoxService(harness.PathResolver, harness.CommandRunner, harness.SettingsStore);
-        var generator = new VfoxTomlGenerator(vfoxService);
+        var generator = new VfoxTomlGenerator(vfoxService, AtomicFileWriter.Default, harness.LockManager);
 
         var tomlPath = Path.Combine(projectDir, ".vfox.toml");
         const string initialToml =
@@ -564,129 +775,138 @@ public sealed class VfoxServiceAndConfigTests
             "[env]\n" +
             "NODE_ENV = \"development\" # env comment\n\n" +
             "[tools]\n" +
-            "# Keep tools header\n" +
-            "nodejs = \"18.0.0\" # inline keep\n" +
-            "go = \"1.22.0\"\n\n" +
-            "[hooks]\n" +
-            "pre_install = \"echo hi\"\n";
+            "\"nodejs\" = \"18.0.0\" # inline keep\n" +
+            "java = { version = \"17.0.9\", vendor = \"openjdk\" }\n" +
+            "# final comment without trailing newline";
         await File.WriteAllTextAsync(tomlPath, initialToml, new UTF8Encoding(false), ct);
 
-        // Select alias "lts" -> must invert to exact "20.11.0" cleanly while adding python.
+        // IncrementalMerge: preserves quoted key slot without duplicating, updates java inline table version preserving vendor, appends python safely on new line after EOF comment!
         var mergeResult = await generator.GenerateAsync(
             projectDir,
             [
                 new VfoxTomlSelection("nodejs", "lts"),
+                new VfoxTomlSelection("java", "21.0.2+13"),
                 new VfoxTomlSelection("python", "3.12.2"),
             ],
             VfoxTomlWriteMode.IncrementalMerge,
             ct);
 
         Assert.True(mergeResult.TryGetSuccess(out var merged));
-        Assert.True(merged.FileExistedBefore);
         Assert.Equal("20.11.0", merged.ResolvedTools["nodejs"]);
+        Assert.Equal("21.0.2+13", merged.ResolvedTools["java"]);
         Assert.Equal("3.12.2", merged.ResolvedTools["python"]);
         Assert.DoesNotContain("\"lts\"", merged.Content, StringComparison.Ordinal);
-        Assert.Contains("# Header comment", merged.Content, StringComparison.Ordinal);
         Assert.Contains("NODE_ENV = \"development\" # env comment", merged.Content, StringComparison.Ordinal);
-        Assert.Contains("nodejs = \"20.11.0\" # inline keep", merged.Content, StringComparison.Ordinal);
-        Assert.Contains("go = \"1.22.0\"", merged.Content, StringComparison.Ordinal);
-        Assert.Contains("python = \"3.12.2\"", merged.Content, StringComparison.Ordinal);
-        Assert.Contains("[hooks]", merged.Content, StringComparison.Ordinal);
+        Assert.Contains("\"nodejs\" = \"20.11.0\" # inline keep", merged.Content, StringComparison.Ordinal);
+        Assert.Contains("java = { version = \"21.0.2+13\", vendor = \"openjdk\" }", merged.Content, StringComparison.Ordinal);
+        Assert.Contains("# final comment without trailing newline\npython = \"3.12.2\"", merged.Content, StringComparison.Ordinal);
 
-        // Unresolved non-version alias must fail cleanly.
-        var badAlias = await generator.GenerateAsync(
-            projectDir,
-            [new VfoxTomlSelection("nodejs", "unknownalias")],
-            VfoxTomlWriteMode.IncrementalMerge,
-            ct);
-        Assert.True(badAlias.TryGetFailure(out var badAliasFailure));
-        Assert.Equal(WinRackErrorCode.ValidationFailed, badAliasFailure.Code);
+        // Concurrent incremental exports for distinct SDKs must both persist without overwriting each other!
+        await File.WriteAllTextAsync(tomlPath, "[tools]\ngo = \"1.22.0\"\n", new UTF8Encoding(false), ct);
+        var t1 = Task.Run(async () => await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("nodejs", "20.11.0")], VfoxTomlWriteMode.IncrementalMerge, ct), ct);
+        var t2 = Task.Run(async () => await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("python", "3.12.2")], VfoxTomlWriteMode.IncrementalMerge, ct), ct);
+        var concurrentResults = await Task.WhenAll(t1, t2);
+        Assert.All(concurrentResults, static r => Assert.True(r.IsSuccess));
+        var combinedContent = await File.ReadAllTextAsync(tomlPath, ct);
+        Assert.Contains("go = \"1.22.0\"", combinedContent, StringComparison.Ordinal);
+        Assert.Contains("nodejs = \"20.11.0\"", combinedContent, StringComparison.Ordinal);
+        Assert.Contains("python = \"3.12.2\"", combinedContent, StringComparison.Ordinal);
 
-        // Duplicate SDKs and unsafe project path must fail cleanly.
-        var dup = await generator.GenerateAsync(
-            projectDir,
-            [
-                new VfoxTomlSelection("nodejs", "20.11.0"),
-                new VfoxTomlSelection("nodejs", "22.12.0"),
-            ],
-            cancellationToken: ct);
-        Assert.True(dup.IsFailure);
-        Assert.True((await generator.GenerateAsync(@"\\bad\share", [new VfoxTomlSelection("nodejs", "20.11.0")], cancellationToken: ct)).IsFailure);
+        // Reject undefined write mode, non-installed typos, unresolved aliases, duplicate SDKs, unsafe dirs, empty selections, malformed TOML, and deep nesting TomlException.
+        Assert.True((await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("nodejs", "20.11.0")], (VfoxTomlWriteMode)99, ct)).IsFailure);
+        Assert.True((await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("nodejs", "20.11.typo")], VfoxTomlWriteMode.IncrementalMerge, ct)).IsFailure);
+        Assert.True((await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("nodejs", "unknownalias")], VfoxTomlWriteMode.IncrementalMerge, ct)).IsFailure);
+        Assert.True((await generator.GenerateAsync(projectDir, [], VfoxTomlWriteMode.IncrementalMerge, ct)).IsFailure);
+        Assert.True((await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("nodejs", "20.11.0"), new VfoxTomlSelection("nodejs", "22.12.0")], VfoxTomlWriteMode.IncrementalMerge, ct)).IsFailure);
+        Assert.True((await generator.GenerateAsync(@"\\unc\bad", [new VfoxTomlSelection("nodejs", "20.11.0")], VfoxTomlWriteMode.IncrementalMerge, ct)).IsFailure);
 
-        // Full overwrite replaces document cleanly.
-        var overwriteResult = await generator.GenerateAsync(
-            projectDir,
-            [new VfoxTomlSelection("nodejs", "lts")],
-            VfoxTomlWriteMode.FullOverwrite,
-            ct);
-        Assert.True(overwriteResult.TryGetSuccess(out var overwritten));
-        Assert.DoesNotContain("[env]", overwritten.Content, StringComparison.Ordinal);
-        Assert.Contains("nodejs = \"20.11.0\"", overwritten.Content, StringComparison.Ordinal);
-
-        // Incremental merge when `.vfox.toml` exists with `[env]` only (no `[tools]` yet).
-        await File.WriteAllTextAsync(tomlPath, "[env]\nFOO = \"bar\"", new UTF8Encoding(false), ct);
-        var addToolsSection = await generator.GenerateAsync(
-            projectDir,
-            [new VfoxTomlSelection("python", "3.12.2")],
-            VfoxTomlWriteMode.IncrementalMerge,
-            ct);
-        Assert.True(addToolsSection.TryGetSuccess(out var addedTools));
-        Assert.Contains("[env]\nFOO = \"bar\"", addedTools.Content, StringComparison.Ordinal);
-        Assert.Contains("[tools]\npython = \"3.12.2\"", addedTools.Content, StringComparison.Ordinal);
-
-        // Malformed existing `.vfox.toml` triggers ConfigCorrupted.
-        await File.WriteAllTextAsync(tomlPath, "[tools\nbad", new UTF8Encoding(false), ct);
-        var corruptToml = await generator.GenerateAsync(
-            projectDir,
-            [new VfoxTomlSelection("nodejs", "20.11.0")],
-            VfoxTomlWriteMode.IncrementalMerge,
-            ct);
-        Assert.True(corruptToml.TryGetFailure(out var corruptTomlFailure));
-        Assert.Equal(WinRackErrorCode.ConfigCorrupted, corruptTomlFailure.Code);
-
-        // Brand-new `.vfox.toml` creation & empty batch rejection.
-        File.Delete(tomlPath);
-        var freshCreation = await generator.GenerateAsync(
-            projectDir,
-            [new VfoxTomlSelection("nodejs", "20.11.0")],
-            VfoxTomlWriteMode.IncrementalMerge,
-            ct);
-        Assert.True(freshCreation.TryGetSuccess(out var createdFresh));
-        Assert.False(createdFresh.FileExistedBefore);
-        Assert.True((await generator.GenerateAsync(projectDir, [], cancellationToken: ct)).IsFailure);
-
-        // Incremental merge with root key-value only (no tables yet) and then empty `[tools]` section.
+        // Existing `.vfox.toml` without `[tools]` adds `[tools]` section cleanly after root keys and `[env]`.
         await File.WriteAllTextAsync(tomlPath, "min_version = \"1.1.0\"", new UTF8Encoding(false), ct);
-        var rootKvMerge = await generator.GenerateAsync(
-            projectDir,
-            [new VfoxTomlSelection("nodejs", "20.11.0")],
-            VfoxTomlWriteMode.IncrementalMerge,
-            ct);
-        Assert.True(rootKvMerge.TryGetSuccess(out var rootKvMerged));
-        Assert.Contains("min_version = \"1.1.0\"", rootKvMerged.Content, StringComparison.Ordinal);
-        Assert.Contains("[tools]\nnodejs = \"20.11.0\"", rootKvMerged.Content, StringComparison.Ordinal);
+        var rootMerge = await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("nodejs", "20.11.0")], VfoxTomlWriteMode.IncrementalMerge, ct);
+        Assert.True(rootMerge.TryGetSuccess(out var rootMergedDoc));
+        Assert.Contains("[tools]\nnodejs = \"20.11.0\"", rootMergedDoc.Content, StringComparison.Ordinal);
 
         await File.WriteAllTextAsync(tomlPath, "[tools]\n", new UTF8Encoding(false), ct);
-        var emptyToolsMerge = await generator.GenerateAsync(
-            projectDir,
-            [new VfoxTomlSelection("python", "3.12.2")],
-            VfoxTomlWriteMode.IncrementalMerge,
-            ct);
-        Assert.True(emptyToolsMerge.TryGetSuccess(out var emptyToolsMerged));
-        Assert.Contains("python = \"3.12.2\"", emptyToolsMerged.Content, StringComparison.Ordinal);
+        Assert.True((await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("python", "3.12.2")], VfoxTomlWriteMode.IncrementalMerge, ct)).IsSuccess);
+
+        await File.WriteAllTextAsync(tomlPath, "[tools\nbad", new UTF8Encoding(false), ct);
+        var badTomlRes = await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("nodejs", "20.11.0")], VfoxTomlWriteMode.IncrementalMerge, ct);
+        Assert.True(badTomlRes.TryGetFailure(out var badTomlFailure));
+        Assert.Equal(WinRackErrorCode.ConfigCorrupted, badTomlFailure.Code);
+
+        var deepArrays = new string('[', 80) + "1" + new string(']', 80);
+        await File.WriteAllTextAsync(tomlPath, $"deep = {deepArrays}\n", new UTF8Encoding(false), ct);
+        var deepRes = await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("nodejs", "20.11.0")], VfoxTomlWriteMode.IncrementalMerge, ct);
+        Assert.True(deepRes.TryGetFailure(out var deepFailure));
+        Assert.Equal(WinRackErrorCode.ConfigCorrupted, deepFailure.Code);
+
+        // Whitespace-only existing `.vfox.toml` and empty non-tools section without trailing newline (`[env]`).
+        await File.WriteAllTextAsync(tomlPath, "   \n", new UTF8Encoding(false), ct);
+        Assert.True((await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("nodejs", "20.11.0")], VfoxTomlWriteMode.IncrementalMerge, ct)).IsSuccess);
+
+        await File.WriteAllTextAsync(tomlPath, "[env]", new UTF8Encoding(false), ct);
+        var afterEmptyTable = await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("nodejs", "20.11.0")], VfoxTomlWriteMode.IncrementalMerge, ct);
+        Assert.True(afterEmptyTable.TryGetSuccess(out var afterEmptyDoc));
+        Assert.Contains("[tools]\nnodejs = \"20.11.0\"", afterEmptyDoc.Content, StringComparison.Ordinal);
+
+        // Oversized existing `.vfox.toml` (> 1 MiB) and generated `.vfox.toml` crossing 1 MiB cap both fail cleanly.
+        await File.WriteAllTextAsync(tomlPath, new string('#', (1024 * 1024) + 16), new UTF8Encoding(false), ct);
+        Assert.True((await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("nodejs", "20.11.0")], VfoxTomlWriteMode.IncrementalMerge, ct)).IsFailure);
+
+        await File.WriteAllTextAsync(tomlPath, "#" + new string('a', (1024 * 1024) - 8) + "\n", new UTF8Encoding(false), ct);
+        Assert.True((await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("nodejs", "20.11.0")], VfoxTomlWriteMode.IncrementalMerge, ct)).IsFailure);
+
+        // Lock contention during `.vfox.toml` merge propagates LockBusy.
+        var tomlHold = await harness.LockManager.AcquireAsync(LockDomain.Vfox, "hold.toml", TimeSpan.FromSeconds(5), ct);
+        Assert.True(tomlHold.TryGetSuccess(out var tomlHoldLease));
+        await using (tomlHoldLease)
+        {
+            var busyGenerator = new VfoxTomlGenerator(
+                vfoxService,
+                AtomicFileWriter.Default,
+                new FileCrossProcessLockManager(harness.PathProvider, ProcessRole.Cli));
+            Task<WinRackResult<VfoxTomlGenerationResult>> busyGenTask;
+            using (ExecutionContext.SuppressFlow())
+            {
+                busyGenTask = Task.Run(
+                    async () => await busyGenerator.GenerateAsync(projectDir, [new VfoxTomlSelection("nodejs", "20.11.0")], VfoxTomlWriteMode.IncrementalMerge, ct),
+                    ct);
+            }
+
+            var busyGenRes = await busyGenTask;
+            Assert.True(busyGenRes.TryGetFailure(out var busyGenFailure));
+            Assert.Equal(WinRackErrorCode.LockBusy, busyGenFailure.Code);
+        }
+
+        // Fresh creation when `.vfox.toml` is absent.
+        File.Delete(tomlPath);
+        var freshRes = await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("nodejs", "20.11.0")], VfoxTomlWriteMode.IncrementalMerge, ct);
+        Assert.True(freshRes.TryGetSuccess(out var freshDoc));
+        Assert.False(freshDoc.FileExistedBefore);
+
+        // Full overwrite replaces cleanly.
+        var overwriteRes = await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("nodejs", "lts")], VfoxTomlWriteMode.FullOverwrite, ct);
+        Assert.True(overwriteRes.TryGetSuccess(out var overwritten));
+        Assert.DoesNotContain("deep =", overwritten.Content, StringComparison.Ordinal);
+        Assert.Contains("nodejs = \"20.11.0\"", overwritten.Content, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ShellHookSnippetProviderReturnsReadOnlyGuidanceAndDiWiresVfox()
+    public void ShellHookSnippetProviderLocalizesNotesAndDiWiresVfox()
     {
         var snippets = new ShellHookSnippetProvider();
-        var all = snippets.GetSnippets();
-        Assert.Equal(3, all.Count);
-        Assert.True(snippets.GetSnippet(ShellHookKind.PowerShell).SupportsNativeHook);
-        Assert.Contains("vfox activate pwsh", snippets.GetSnippet(ShellHookKind.PowerShell).SnippetCommand, StringComparison.Ordinal);
-        Assert.Contains("vfox activate bash", snippets.GetSnippet(ShellHookKind.GitBash).SnippetCommand, StringComparison.Ordinal);
-        Assert.False(snippets.GetSnippet(ShellHookKind.Cmd).SupportsNativeHook);
-        Assert.Null(snippets.GetSnippet(ShellHookKind.Cmd).SnippetCommand);
+        var enAll = snippets.GetSnippets(new CultureInfo("en-US"));
+        var zhCnCmd = snippets.GetSnippet(ShellHookKind.Cmd, new CultureInfo("zh-CN"));
+        var zhTwPwsh = snippets.GetSnippet(ShellHookKind.PowerShell, new CultureInfo("zh-TW"));
+
+        Assert.Equal(3, enAll.Count);
+        Assert.True(enAll[0].SupportsNativeHook);
+        Assert.Contains("vfox activate pwsh", enAll[0].SnippetCommand, StringComparison.Ordinal);
+        Assert.Contains("vfox activate bash", snippets.GetSnippet(ShellHookKind.GitBash, new CultureInfo("en-US")).SnippetCommand, StringComparison.Ordinal);
+        Assert.False(zhCnCmd.SupportsNativeHook);
+        Assert.Null(zhCnCmd.SnippetCommand);
+        Assert.Contains("全局模式", zhCnCmd.Notes, StringComparison.Ordinal);
+        Assert.Contains("加入 $PROFILE", zhTwPwsh.Notes, StringComparison.Ordinal);
 
         using var sandbox = new IsolatedWinRackSandbox();
         var services = new ServiceCollection();
@@ -703,14 +923,16 @@ public sealed class VfoxServiceAndConfigTests
         Assert.NotNull(provider.GetRequiredService<ShellHookSnippetProvider>());
     }
 
-    private static TestHarness CreateHarness(IsolatedWinRackSandbox sandbox, CancellationToken ct)
+    private static TestHarness CreateHarness(IsolatedWinRackSandbox sandbox)
     {
         var pathProvider = sandbox.CreatePathProvider();
         pathProvider.EnsureDirectoriesExist();
 
+        var userVfoxHome = Path.Combine(sandbox.UserProfileDirectory, ".vfox");
         var vfoxHome = Path.Combine(sandbox.RootDirectory, "vfox-home");
         var vfoxBinDir = Path.Combine(sandbox.RootDirectory, "vfox-bin");
         var fixturesDir = Path.Combine(vfoxBinDir, "fixtures");
+        Directory.CreateDirectory(userVfoxHome);
         Directory.CreateDirectory(vfoxHome);
         Directory.CreateDirectory(fixturesDir);
 
@@ -722,7 +944,7 @@ public sealed class VfoxServiceAndConfigTests
 
         var processRunner = new CliWrapProcessRunner(new Win32FreshEnvironmentProvider());
         var lockManager = new FileCrossProcessLockManager(pathProvider, ProcessRole.Gui);
-        var auditWriter = new JsonlAuditLogWriter(pathProvider, ProcessRole.Gui);
+        var auditWriter = new JsonlAuditLogWriter(pathProvider, ProcessRole.Gui, sandbox.TimeProvider);
         var changeJournal = new FileChangeJournal(pathProvider, lockManager: lockManager);
         var settingsStore = new WinRackSettingsStore(pathProvider, lockManager, changeJournal: changeJournal);
         var pathResolver = new VfoxPathResolver(
@@ -750,8 +972,8 @@ public sealed class VfoxServiceAndConfigTests
             auditWriter,
             sandbox.TimeProvider);
 
-        _ = ct;
         return new TestHarness(
+            pathProvider,
             pathResolver,
             commandRunner,
             configStore,
@@ -762,7 +984,23 @@ public sealed class VfoxServiceAndConfigTests
             Path.Combine(vfoxBinDir, "vfox.cmd"),
             fixturesDir,
             Path.Combine(vfoxBinDir, "args.log"),
+            vfoxHome,
+            userVfoxHome,
+            Path.Combine(userVfoxHome, "config.yaml"),
             Path.Combine(vfoxHome, "config.yaml"));
+    }
+
+    private static int CountOccurrences(string text, string value)
+    {
+        var count = 0;
+        var index = 0;
+        while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index += value.Length;
+        }
+
+        return count;
     }
 
     private static void WriteVfoxCmd(
@@ -786,7 +1024,12 @@ public sealed class VfoxServiceAndConfigTests
         File.WriteAllText(scriptPath, sb.ToString().Replace("\r\n", "\n", StringComparison.Ordinal), new UTF8Encoding(false));
     }
 
-    private static void WriteDispatchVfoxCmd(string scriptPath, string fixturesDir, string argsLogPath)
+    private static void WriteDispatchVfoxCmd(
+        string scriptPath,
+        string fixturesDir,
+        string argsLogPath,
+        int linkDetectExitCode = 0,
+        int doctorExitCode = 0)
     {
         var content = $$"""
             @echo off
@@ -795,6 +1038,10 @@ public sealed class VfoxServiceAndConfigTests
               exit /b 0
             )
             echo %* >> "{{argsLogPath}}"
+            if "%~1"=="stdin-probe" (
+              find /c /v ""
+              exit /b 0
+            )
             if "%~1"=="list" (
               if exist "{{fixturesDir}}\list.txt" type "{{fixturesDir}}\list.txt"
               exit /b 0
@@ -811,17 +1058,21 @@ public sealed class VfoxServiceAndConfigTests
               if exist "{{fixturesDir}}\search.txt" type "{{fixturesDir}}\search.txt"
               exit /b 0
             )
+            if "%~1"=="update" if "%~2"=="--all" (
+              if exist "{{fixturesDir}}\updateall.txt" type "{{fixturesDir}}\updateall.txt"
+              exit /b 0
+            )
             if "%~1"=="alias" if "%~2"=="list" (
               if exist "{{fixturesDir}}\alias.txt" type "{{fixturesDir}}\alias.txt"
               exit /b 0
             )
             if "%~1"=="link" if "%~2"=="--detect" (
               if exist "{{fixturesDir}}\linkdetect.txt" type "{{fixturesDir}}\linkdetect.txt"
-              exit /b 0
+              exit /b {{linkDetectExitCode}}
             )
             if "%~1"=="doctor" if "%~2"=="--json" (
               if exist "{{fixturesDir}}\doctor.txt" type "{{fixturesDir}}\doctor.txt"
-              exit /b 0
+              exit /b {{doctorExitCode}}
             )
             exit /b 0
             """;
@@ -835,7 +1086,16 @@ public sealed class VfoxServiceAndConfigTests
             content.Replace("\r\n", "\n", StringComparison.Ordinal),
             new UTF8Encoding(false));
 
+    private sealed class StaticFreshEnvProvider(IReadOnlyDictionary<string, string> env) : IFreshEnvironmentProvider
+    {
+        public IReadOnlyDictionary<string, string> GetFreshEnvironment() => env;
+
+        public IReadOnlyDictionary<string, string?> BuildChildEnvironmentOverrides()
+            => env.ToDictionary(static kv => kv.Key, static kv => (string?)kv.Value, StringComparer.OrdinalIgnoreCase);
+    }
+
     private sealed record TestHarness(
+        IWinRackPathProvider PathProvider,
         IVfoxPathResolver PathResolver,
         VfoxCommandRunner CommandRunner,
         VfoxConfigStore ConfigStore,
@@ -846,5 +1106,8 @@ public sealed class VfoxServiceAndConfigTests
         string VfoxExePath,
         string FixturesDir,
         string ArgsLogPath,
-        string ConfigFilePath);
+        string VfoxHome,
+        string UserVfoxHome,
+        string UserConfigFilePath,
+        string SharedConfigFilePath);
 }
