@@ -85,27 +85,33 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage
     /// Explorer context menu activation or single-file drag-and-drop.
     /// </summary>
     /// <param name="prefillTargetPath">Optional local file, <c>.lnk</c>, <c>.url</c>, or directory path.</param>
-    /// <returns>A task that completes when the dialog workflow closes.</returns>
-    internal async Task PresentAddShortcutDialogAsync(string? prefillTargetPath = null)
+    /// <returns>
+    /// <see langword="true"/> if the dialog workflow finished (saved or dismissed by the user);
+    /// <see langword="false"/> if the page unloaded or cancelled before presentation completed.
+    /// </returns>
+    internal async Task<bool> PresentAddShortcutDialogAsync(string? prefillTargetPath = null)
     {
         if (_disposed)
         {
-            return;
+            return false;
         }
 
-        await EnsureLoadedAsync().ConfigureAwait(true);
+        try
+        {
+            await EnsureLoadedAsync().ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (_disposed)
+        {
+            return false;
+        }
+
         if (_disposed)
         {
-            return;
+            return false;
         }
 
         var dialogViewModel = ViewModel.CreateAddDialogViewModel(prefillTargetPath);
-        var result = await _dialogService.ShowContentDialogAsync(
-            () => new AddShortcutDialog(dialogViewModel, _localization)).ConfigureAwait(true);
-        if (result == ContentDialogResult.Primary && !_disposed)
-        {
-            _ = await ViewModel.CommitAddOrEditAsync(dialogViewModel).ConfigureAwait(true);
-        }
+        return await PresentAddOrEditDialogLoopAsync(dialogViewModel).ConfigureAwait(true);
     }
 
     /// <summary>
@@ -220,12 +226,41 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage
         }
 
         var dialogViewModel = ViewModel.CreateEditDialogViewModel(item);
-        var result = await _dialogService.ShowContentDialogAsync(
-            () => new AddShortcutDialog(dialogViewModel, _localization)).ConfigureAwait(true);
-        if (result == ContentDialogResult.Primary && !_disposed)
+        _ = await PresentAddOrEditDialogLoopAsync(dialogViewModel).ConfigureAwait(true);
+    }
+
+    private async Task<bool> PresentAddOrEditDialogLoopAsync(AddShortcutDialogViewModel dialogViewModel)
+    {
+        while (!_disposed)
         {
-            _ = await ViewModel.CommitAddOrEditAsync(dialogViewModel).ConfigureAwait(true);
+            var result = await _dialogService.ShowContentDialogAsync(
+                () => new AddShortcutDialog(dialogViewModel, _localization)).ConfigureAwait(true);
+            if (_disposed)
+            {
+                return false;
+            }
+
+            if (result != ContentDialogResult.Primary)
+            {
+                return true;
+            }
+
+            dialogViewModel.SaveErrorMessage = null;
+            var saved = await ViewModel.CommitAddOrEditAsync(dialogViewModel).ConfigureAwait(true);
+            if (_disposed)
+            {
+                return false;
+            }
+
+            if (saved)
+            {
+                return true;
+            }
+
+            dialogViewModel.SaveErrorMessage = ViewModel.ErrorBanner;
         }
+
+        return false;
     }
 
     private void OnRowDeleteClick(object sender, RoutedEventArgs e)

@@ -18,7 +18,8 @@ internal sealed record TargetInspectionResult(
     string SuggestedAlias,
     string? NoticeMessage,
     string? ErrorMessage,
-    bool IsUnsupportedTarget);
+    bool IsUnsupportedTarget,
+    bool WasImportedFromShortcutFile = false);
 
 internal sealed record AliasEvaluationResult(
     bool IsHardBlock,
@@ -174,7 +175,7 @@ internal static class ShortcutDialogInputHelper
     {
         var report = collisionDetector.CheckAlias(rawAlias, existingEntries, excludeAliasId);
 
-        if (report.Kind == AliasCollisionKind.None &&
+        if (report.Kind is AliasCollisionKind.None or AliasCollisionKind.ShadowedByPath &&
             batchDuplicateAliases is not null &&
             batchDuplicateAliases.Contains(report.Alias))
         {
@@ -361,7 +362,8 @@ internal static class ShortcutDialogInputHelper
             SuggestedAlias: SanitizeAliasCandidate(Path.GetFileNameWithoutExtension(shortcutFilePath)),
             NoticeMessage: notice,
             ErrorMessage: null,
-            IsUnsupportedTarget: false);
+            IsUnsupportedTarget: false,
+            WasImportedFromShortcutFile: true);
     }
 
     private static bool LooksLikeUnsupportedShellTarget(string candidate)

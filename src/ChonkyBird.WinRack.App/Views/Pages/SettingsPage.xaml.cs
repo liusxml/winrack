@@ -211,7 +211,7 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
         }
     }
 
-    private void OnClassicContextMenuToggled(object sender, RoutedEventArgs e)
+    private async void OnClassicContextMenuToggled(object sender, RoutedEventArgs e)
     {
         if (_isSyncingSelectors || !ViewModel.HasLoaded)
         {
@@ -226,7 +226,12 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
 
         if (ViewModel.SetClassicContextMenuCommand.CanExecute(desired))
         {
-            _ = ViewModel.SetClassicContextMenuCommand.ExecuteAsync(desired);
+            await ViewModel.SetClassicContextMenuCommand.ExecuteAsync(desired).ConfigureAwait(true);
+        }
+
+        if (_subscribed)
+        {
+            SyncClassicContextMenuToggle();
         }
     }
 }

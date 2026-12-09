@@ -770,7 +770,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 IsContextMenuRegistered = registeredNow;
                 if (saveResult.TryGetSuccess(out var saved))
                 {
-                    ApplyLoadedSettings(saved);
+                    EnableClassicContextMenu = saved.EnableClassicContextMenu;
                     StatusMessage = enabled
                         ? _errorCodeLocalizer.Localization.GetStringOrFallback(
                             "Settings_HostIntegration_ContextMenuEnabled",
@@ -874,7 +874,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 IsContextMenuRegistered = ctxRegisteredNow;
                 if (loadedSettings.TryGetSuccess(out var loaded))
                 {
-                    ApplyLoadedSettings(loaded.Settings);
+                    EnableClassicContextMenu = loaded.Settings.EnableClassicContextMenu;
                 }
 
                 if (failureMessage is not null)

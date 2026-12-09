@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Localization;
+using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Foundation.Updates;
 using ChonkyBird.WinRack.Core.Launcher.Models;
 using ChonkyBird.WinRack.Presentation.Localization;
@@ -435,6 +436,394 @@ public sealed class RunViewModelTests
         var loadedAfterCleanup = await sandbox.SettingsStore.LoadAsync(ct);
         Assert.True(loadedAfterCleanup.TryGetSuccess(out var cleanedSettings));
         Assert.False(cleanedSettings.Settings.EnableClassicContextMenu);
+    }
+
+    [Fact]
+    public async Task RunPageAndHelperEdgeCasesCoverAllTargetKindsValidationHealthAndBatchShadowBlocking()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        var localization = new FakeLocalizationService { CurrentLanguage = WinRackLanguage.EnUs };
+        var localizer = new ErrorCodeLocalizer(localization);
+        var dialog = new FakeDialogService { NextConfirmationResult = true };
+        var picker = new FakeFilePickerService();
+        var shellLauncher = new FakeShellLauncher();
+        var dispatcher = new InlineUiDispatcher();
+        var taskDrawer = new TaskDrawerViewModel(dispatcher, new FakeClipboardService(), localizer, sandbox.TimeProvider);
+
+        // 1. Metadata clearing across consecutive .lnk imports + rejected .lnk sticky across alias edits.
+        var appAExe = Path.Combine(sandbox.RootDirectory, "alpha.exe");
+        var appBExe = Path.Combine(sandbox.RootDirectory, "beta.exe");
+        var appIcon = Path.Combine(sandbox.RootDirectory, "alpha.ico");
+        await File.WriteAllBytesAsync(appAExe, [0x4D, 0x5A], ct);
+        await File.WriteAllBytesAsync(appBExe, [0x4D, 0x5A], ct);
+        await File.WriteAllBytesAsync(appIcon, [0x00, 0x00, 0x01, 0x00], ct);
+
+        var lnkWithMeta = Path.Combine(sandbox.RootDirectory, "WithMeta.lnk");
+        var lnkNoMeta = Path.Combine(sandbox.RootDirectory, "NoMeta.lnk");
+        var corruptLnk = Path.Combine(sandbox.RootDirectory, "CorruptShortcut.lnk");
+        Assert.True(sandbox.ShortcutFileService.CreateOrUpdateShortcut(
+            lnkWithMeta,
+            ShortcutTargetKind.Executable,
+            appAExe,
+            arguments: "--verbose",
+            workingDirectory: sandbox.RootDirectory,
+            iconPath: appIcon).IsSuccess);
+        Assert.True(sandbox.ShortcutFileService.CreateOrUpdateShortcut(
+            lnkNoMeta,
+            ShortcutTargetKind.Executable,
+            appBExe).IsSuccess);
+        await File.WriteAllTextAsync(corruptLnk, "not a shell link", ct);
+
+        var dialogVm = new AddShortcutDialogViewModel(
+            sandbox.CollisionDetector,
+            localizer,
+            picker,
+            dispatcher,
+            [],
+            prefillTargetPath: lnkWithMeta);
+        Assert.Equal("--verbose", dialogVm.Arguments);
+        Assert.Equal(sandbox.RootDirectory, dialogVm.WorkingDirectory);
+        Assert.Equal(appIcon, dialogVm.IconPath);
+        Assert.NotEmpty(dialogVm.DialogTitle);
+        Assert.Equal(3, dialogVm.AvailableKinds.Count);
+
+        // Importing lnkNoMeta clears all previous shortcut metadata fields.
+        dialogVm.ApplyTargetInput(lnkNoMeta, overwriteAliasIfEmpty: false);
+        Assert.Equal(appBExe, dialogVm.TargetPath);
+        Assert.Equal(string.Empty, dialogVm.Arguments);
+        Assert.Equal(string.Empty, dialogVm.WorkingDirectory);
+        Assert.Equal(string.Empty, dialogVm.IconPath);
+
+        // Corrupt/unreadable .lnk target remains blocked even if Alias or WorkingDirectory changes.
+        dialogVm.ApplyTargetInput(corruptLnk, overwriteAliasIfEmpty: false);
+        Assert.True(dialogVm.HasTargetValidationMessage);
+        Assert.False(dialogVm.CanConfirm);
+        dialogVm.Alias = "new-alias";
+        Assert.True(dialogVm.HasTargetValidationMessage);
+        Assert.False(dialogVm.CanConfirm);
+
+        // Replacing target with a valid path clears rejection, and URL / Directory modes validate properly.
+        dialogVm.TargetPath = "https://www.example.com/guide";
+        dialogVm.Kind = ShortcutTargetKind.Url;
+        Assert.False(dialogVm.CanBrowseTarget);
+        await dialogVm.BrowseTargetCommand.ExecuteAsync(null);
+        Assert.True(dialogVm.CanConfirm);
+        var urlRequest = dialogVm.BuildRequest();
+        Assert.Equal(ShortcutTargetKind.Url, urlRequest.Kind);
+        Assert.Equal("https://www.example.com/guide", urlRequest.TargetPath);
+
+        dialogVm.TargetPath = "ftp://invalid.local";
+        Assert.False(dialogVm.CanConfirm);
+        Assert.True(dialogVm.HasTargetValidationMessage);
+
+        // SaveErrorMessage flag notification & executable field errors.
+        dialogVm.SaveErrorMessage = "Save blocked by unmanaged file.";
+        Assert.True(dialogVm.HasSaveError);
+        dialogVm.Kind = ShortcutTargetKind.Executable;
+        dialogVm.ApplyTargetInput(appBExe, overwriteAliasIfEmpty: false);
+        Assert.False(dialogVm.HasSaveError);
+        dialogVm.WorkingDirectory = @"relative\path";
+        Assert.False(dialogVm.CanConfirm);
+        dialogVm.WorkingDirectory = string.Empty;
+        dialogVm.IconPath = @"\\server\share\icon.ico";
+        Assert.False(dialogVm.CanConfirm);
+        dialogVm.IconPath = string.Empty;
+        Assert.True(dialogVm.CanConfirm);
+
+        // Directory pick + drive root / punctuation / >32-char alias suggestions.
+        dialogVm.Kind = ShortcutTargetKind.Directory;
+        picker.NextFolder = sandbox.RootDirectory;
+        await dialogVm.BrowseTargetCommand.ExecuteAsync(null);
+        Assert.Equal(ShortcutTargetKind.Directory, dialogVm.Kind);
+        Assert.Equal(sandbox.RootDirectory, dialogVm.TargetPath);
+        Assert.Equal("drive-d", new AddShortcutDialogViewModel(
+            sandbox.CollisionDetector, localizer, picker, dispatcher, [], prefillTargetPath: @"D:\").Alias);
+        Assert.Equal("example", new AddShortcutDialogViewModel(
+            sandbox.CollisionDetector, localizer, picker, dispatcher, [], prefillTargetPath: "https://www.example.com/docs").Alias);
+        Assert.Equal("tool", new AddShortcutDialogViewModel(
+            sandbox.CollisionDetector, localizer, picker, dispatcher, [], prefillTargetPath: Path.Combine(sandbox.RootDirectory, "---.exe")).Alias);
+        Assert.Equal(32, new AddShortcutDialogViewModel(
+            sandbox.CollisionDetector, localizer, picker, dispatcher, [], prefillTargetPath: Path.Combine(sandbox.RootDirectory, new string('a', 40) + ".exe")).Alias.Length);
+        var invalidInputDialog = new AddShortcutDialogViewModel(
+            sandbox.CollisionDetector, localizer, picker, dispatcher, []);
+        invalidInputDialog.ApplyTargetInput(string.Empty, overwriteAliasIfEmpty: false);
+        Assert.False(invalidInputDialog.CanConfirm);
+        invalidInputDialog.ApplyTargetInput(@"::{CLSID}", overwriteAliasIfEmpty: false);
+        Assert.False(invalidInputDialog.CanConfirm);
+        invalidInputDialog.ApplyTargetInput(@"relative\foo.exe", overwriteAliasIfEmpty: false);
+        Assert.False(invalidInputDialog.CanConfirm);
+
+        // 2. Batch duplicates must hard-block even when the shared alias is PATH-shadowed.
+        var shadowExe = Path.Combine(sandbox.FakePathBinDirectory, "dup-shadow.exe");
+        await File.WriteAllBytesAsync(shadowExe, [0x4D, 0x5A], ct);
+        var subOne = Path.Combine(sandbox.RootDirectory, "s1");
+        var subTwo = Path.Combine(sandbox.RootDirectory, "s2");
+        Directory.CreateDirectory(subOne);
+        Directory.CreateDirectory(subTwo);
+        var shadowCandidate1 = Path.Combine(subOne, "dup-shadow.exe");
+        var shadowCandidate2 = Path.Combine(subTwo, "dup-shadow.exe");
+        await File.WriteAllBytesAsync(shadowCandidate1, [0x4D, 0x5A], ct);
+        await File.WriteAllBytesAsync(shadowCandidate2, [0x4D, 0x5A], ct);
+
+        var shadowBatch = new BatchAddShortcutViewModel(
+            [shadowCandidate1, shadowCandidate2],
+            sandbox.CollisionDetector,
+            localizer,
+            []);
+        shadowBatch.Items[1].Alias = shadowBatch.Items[0].Alias;
+        shadowBatch.Items[0].AllowShadowedAlias = true;
+        shadowBatch.Items[1].AllowShadowedAlias = true;
+        Assert.True(shadowBatch.Items[0].HasHardError);
+        Assert.True(shadowBatch.Items[1].HasHardError);
+        Assert.False(shadowBatch.CanConfirm);
+
+        // Distinct shadowed aliases remain overridable.
+        shadowBatch.Items[1].Alias = "dup-shadow-alt";
+        Assert.False(shadowBatch.Items[0].HasHardError);
+        Assert.False(shadowBatch.Items[1].HasHardError);
+        Assert.True(shadowBatch.CanConfirm);
+
+        // 3. RunViewModel health variants (Healthy, Url, Directory, ShortcutFileMissing, TargetMismatch) + failure paths.
+        var folderTarget = Path.Combine(sandbox.RootDirectory, "workspace-dir");
+        Directory.CreateDirectory(folderTarget);
+        var fileMissingExe = Path.Combine(sandbox.RootDirectory, "missingfile.exe");
+        var mismatchExe = Path.Combine(sandbox.RootDirectory, "mismatch.exe");
+        await File.WriteAllBytesAsync(fileMissingExe, [0x4D, 0x5A], ct);
+        await File.WriteAllBytesAsync(mismatchExe, [0x4D, 0x5A], ct);
+
+        Assert.True((await sandbox.ShortcutCatalogService.AddAsync(
+            new ShortcutUpsertRequest("webdocs", ShortcutTargetKind.Url, "https://example.com/winrack"), ct)).IsSuccess);
+        Assert.True((await sandbox.ShortcutCatalogService.AddAsync(
+            new ShortcutUpsertRequest("work", ShortcutTargetKind.Directory, folderTarget), ct)).IsSuccess);
+        Assert.True((await sandbox.ShortcutCatalogService.AddAsync(
+            new ShortcutUpsertRequest("nofile", ShortcutTargetKind.Executable, fileMissingExe), ct)).IsSuccess);
+        Assert.True((await sandbox.ShortcutCatalogService.AddAsync(
+            new ShortcutUpsertRequest("tampered", ShortcutTargetKind.Executable, mismatchExe), ct)).IsSuccess);
+
+        // Delete nofile.lnk & tamper tampered.lnk on disk to exercise health badges via real FS.
+        File.Delete(Path.Combine(sandbox.PathProvider.RunDirectory, "nofile.lnk"));
+        Assert.True(sandbox.ShortcutFileService.CreateOrUpdateShortcut(
+            Path.Combine(sandbox.PathProvider.RunDirectory, "tampered.lnk"),
+            ShortcutTargetKind.Executable,
+            appAExe).IsSuccess);
+
+        var runVm = new RunViewModel(
+            sandbox.ShortcutCatalogService,
+            sandbox.ShortcutReconciler,
+            sandbox.UserPathRegistrar,
+            sandbox.CollisionDetector,
+            sandbox.PathProvider,
+            dialog,
+            picker,
+            shellLauncher,
+            localizer,
+            dispatcher,
+            taskDrawer: taskDrawer);
+
+        await runVm.LoadCommand.ExecuteAsync(null);
+        Assert.Equal(4, runVm.TotalCount);
+        Assert.Equal(2, runVm.BrokenUserCount);
+        Assert.True(runVm.HasBrokenUserShortcuts);
+        Assert.True(runVm.HasSelectedShortcut);
+        Assert.False(runVm.IsFilteredEmpty);
+
+        var webRow = runVm.FilteredShortcuts.Single(static i => i.Alias == "webdocs");
+        Assert.Equal(ShortcutTargetKind.Url, webRow.Kind);
+        Assert.True(webRow.IsHealthy);
+        Assert.True(webRow.IsUserCustom);
+        Assert.False(webRow.IsScoopManaged);
+        Assert.False(webRow.HasArguments);
+        Assert.False(webRow.HasWorkingDirectory);
+        Assert.False(webRow.HasIconPath);
+        Assert.False(webRow.HasHealthDetail);
+        Assert.False(webRow.HasScoopSource);
+        Assert.NotEmpty(webRow.CreatedAtDisplay);
+        Assert.NotEmpty(webRow.ShortcutFilePath);
+        runVm.OpenTargetLocationCommand.Execute(webRow);
+        Assert.Contains("https://example.com/winrack", shellLauncher.OpenedUrls);
+
+        Assert.Contains(runVm.FilteredShortcuts, static i => i.Alias == "nofile" && i.HealthStatus == ShortcutHealthStatus.ShortcutFileMissing);
+        Assert.Contains(runVm.FilteredShortcuts, static i => i.Alias == "tampered" && i.HealthStatus == ShortcutHealthStatus.TargetMismatch);
+
+        // UserCustom filter + unmanaged file blocking CommitAddOrEditAsync & partial CommitBatchAddAsync.
+        runVm.OwnerFilter = RunOwnerFilter.UserCustom;
+        Assert.Equal(4, runVm.FilteredShortcuts.Count);
+
+        var blockedAlias = "unmanaged-clash";
+        await File.WriteAllTextAsync(Path.Combine(sandbox.PathProvider.RunDirectory, $"{blockedAlias}.lnk"), "clash", ct);
+        var blockedVm = runVm.CreateAddDialogViewModel(appAExe);
+        blockedVm.Alias = blockedAlias;
+        Assert.False(await runVm.CommitAddOrEditAsync(blockedVm, ct));
+        Assert.True(runVm.HasErrorBanner);
+
+        var partialBatch = runVm.CreateBatchAddDialogViewModel([appBExe]);
+        partialBatch.Items[0].Alias = blockedAlias;
+        var partialResult = await runVm.CommitBatchAddAsync(partialBatch, ct);
+        Assert.Equal(0, partialResult.AddedCount);
+        Assert.Single(partialResult.Failures);
+        Assert.True(runVm.HasErrorBanner);
+
+        // Cancelled reset keeps corrupt state.
+        dialog.NextConfirmationResult = false;
+        await runVm.ResetCorruptCatalogCommand.ExecuteAsync(null);
+    }
+
+    [Fact]
+    public async Task RunViewModelAndSettingsViewModelHandleHealthFailuresAndUnsavedPreferencePreservation()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        var localization = new FakeLocalizationService { CurrentLanguage = WinRackLanguage.EnUs };
+        var localizer = new ErrorCodeLocalizer(localization);
+        var dialog = new FakeDialogService { NextConfirmationResult = true };
+        var picker = new FakeFilePickerService();
+        var shellLauncher = new FakeShellLauncher();
+        var dispatcher = new InlineUiDispatcher();
+        var taskDrawer = new TaskDrawerViewModel(dispatcher, new FakeClipboardService(), localizer, sandbox.TimeProvider);
+        var updateChecker = new StubManualUpdateChecker((_, _) =>
+            Task.FromResult(WinRackResult.Ok(new UpdateCheckResult(
+                false,
+                "1.0.0",
+                "1.0.0",
+                new Uri("https://github.com/liusxml/WinRack/releases/latest"),
+                sandbox.TimeProvider.GetUtcNow()))));
+
+        var appExe = Path.Combine(sandbox.AppDirectory, "WinRack.App.exe");
+        var toolExe = Path.Combine(sandbox.RootDirectory, "tool.exe");
+        await File.WriteAllBytesAsync(appExe, [0x4D, 0x5A], ct);
+        await File.WriteAllBytesAsync(toolExe, [0x4D, 0x5A], ct);
+        Assert.True((await sandbox.ShortcutCatalogService.AddAsync(
+            new ShortcutUpsertRequest("mytool", ShortcutTargetKind.Executable, toolExe), ct)).IsSuccess);
+
+        // Failed InspectHealthAsync surfaces TargetInaccessible + ErrorBanner rather than fabricating Healthy.
+        var failingCatalog = new FailingHealthCatalogDecorator(sandbox.ShortcutCatalogService);
+        var runVm = new RunViewModel(
+            failingCatalog,
+            sandbox.ShortcutReconciler,
+            sandbox.UserPathRegistrar,
+            sandbox.CollisionDetector,
+            sandbox.PathProvider,
+            dialog,
+            picker,
+            shellLauncher,
+            localizer,
+            dispatcher,
+            taskDrawer: taskDrawer);
+
+        await runVm.LoadCommand.ExecuteAsync(null);
+        Assert.True(runVm.HasErrorBanner);
+        var degradedHealthRow = Assert.Single(runVm.FilteredShortcuts);
+        Assert.Equal(ShortcutHealthStatus.TargetInaccessible, degradedHealthRow.HealthStatus);
+        Assert.False(degradedHealthRow.IsHealthy);
+        Assert.Equal(1, runVm.BrokenUserCount);
+
+        // SettingsViewModel preserves unsaved Theme/Language/CustomScoopRoot edits across host toggles & cleanup.
+        var settingsVm = new SettingsViewModel(
+            sandbox.SettingsStore,
+            sandbox.ChangeJournal,
+            updateChecker,
+            sandbox.PathProvider,
+            sandbox.ScoopPathResolver,
+            dialog,
+            shellLauncher,
+            localizer,
+            dispatcher,
+            appVersion: "1.0.0",
+            taskDrawer: taskDrawer,
+            contextMenuRegistrar: sandbox.ContextMenuRegistrar,
+            userPathRegistrar: sandbox.UserPathRegistrar,
+            appExecutablePath: appExe,
+            isProcessElevated: () => true);
+
+        await settingsVm.LoadCommand.ExecuteAsync(null);
+        Assert.True(settingsVm.IsRunningElevated);
+        Assert.Contains("not", settingsVm.ClassicContextMenuStatusText, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("not", settingsVm.RunPathStatusText, StringComparison.OrdinalIgnoreCase);
+
+        var unsavedScoopRoot = Path.Combine(sandbox.RootDirectory, "unsaved-scoop");
+        settingsVm.SelectedTheme = WinRackTheme.Dark;
+        settingsVm.SelectedLanguage = WinRackLanguage.ZhTw;
+        settingsVm.CustomScoopRoot = unsavedScoopRoot;
+
+        await settingsVm.SetClassicContextMenuCommand.ExecuteAsync(true);
+        Assert.True(settingsVm.IsContextMenuRegistered);
+        Assert.Equal(WinRackTheme.Dark, settingsVm.SelectedTheme);
+        Assert.Equal(WinRackLanguage.ZhTw, settingsVm.SelectedLanguage);
+        Assert.Equal(unsavedScoopRoot, settingsVm.CustomScoopRoot);
+
+        await settingsVm.CleanupHostEnvironmentCommand.ExecuteAsync(null);
+        Assert.False(settingsVm.IsContextMenuRegistered);
+        Assert.Equal(WinRackTheme.Dark, settingsVm.SelectedTheme);
+        Assert.Equal(WinRackLanguage.ZhTw, settingsVm.SelectedLanguage);
+        Assert.Equal(unsavedScoopRoot, settingsVm.CustomScoopRoot);
+
+        // LockBusy failure from registrar resets state cleanly without crashing.
+        var lockBusyVm = new SettingsViewModel(
+            sandbox.SettingsStore,
+            sandbox.ChangeJournal,
+            updateChecker,
+            sandbox.PathProvider,
+            sandbox.ScoopPathResolver,
+            dialog,
+            shellLauncher,
+            localizer,
+            dispatcher,
+            contextMenuRegistrar: new FailingContextMenuRegistrar(),
+            userPathRegistrar: sandbox.UserPathRegistrar,
+            appExecutablePath: appExe);
+        await lockBusyVm.LoadCommand.ExecuteAsync(null);
+        await lockBusyVm.SetClassicContextMenuCommand.ExecuteAsync(true);
+        Assert.False(lockBusyVm.IsContextMenuRegistered);
+        Assert.False(string.IsNullOrWhiteSpace(lockBusyVm.ErrorBanner));
+    }
+
+    private sealed class FailingHealthCatalogDecorator(
+        ChonkyBird.WinRack.Core.Launcher.Services.IShortcutCatalogService inner)
+        : ChonkyBird.WinRack.Core.Launcher.Services.IShortcutCatalogService
+    {
+        public ValueTask<WinRackResult<ShortcutCatalogLoadResult>> LoadAsync(CancellationToken cancellationToken = default)
+            => inner.LoadAsync(cancellationToken);
+
+        public ValueTask<WinRackResult<ShortcutEntry>> AddAsync(ShortcutUpsertRequest request, CancellationToken cancellationToken = default)
+            => inner.AddAsync(request, cancellationToken);
+
+        public ValueTask<WinRackResult<ShortcutEntry>> UpdateAsync(string aliasId, ShortcutUpsertRequest request, CancellationToken cancellationToken = default)
+            => inner.UpdateAsync(aliasId, request, cancellationToken);
+
+        public ValueTask<WinRackResult<ShortcutEntry>> RemoveAsync(string aliasId, bool requireScoopManaged = false, CancellationToken cancellationToken = default)
+            => inner.RemoveAsync(aliasId, requireScoopManaged, cancellationToken);
+
+        public ValueTask<WinRackResult<IReadOnlyList<ShortcutEntry>>> RemoveByScoopAppAsync(string scoopAppName, ShortcutScoopScope? scoopScope = null, CancellationToken cancellationToken = default)
+            => inner.RemoveByScoopAppAsync(scoopAppName, scoopScope, cancellationToken);
+
+        public ValueTask<WinRackResult<IReadOnlyList<ShortcutDiagnosticItem>>> InspectHealthAsync(CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Fail<IReadOnlyList<ShortcutDiagnosticItem>>(
+                WinRackErrorCode.LockBusy,
+                "Simulated concurrent handle during health inspection."));
+
+        public ValueTask<WinRackResult<ShortcutsDocument>> ResetCorruptCatalogAsync(CancellationToken cancellationToken = default)
+            => inner.ResetCorruptCatalogAsync(cancellationToken);
+    }
+
+    private sealed class FailingContextMenuRegistrar
+        : ChonkyBird.WinRack.Core.Launcher.Registry.IContextMenuRegistrar
+    {
+        public ValueTask<WinRackResult<bool>> IsRegisteredAsync(CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(false));
+
+        public ValueTask<WinRackResult<ChonkyBird.WinRack.Core.Launcher.Registry.ContextMenuMutationResult>> RegisterAsync(
+            string appExecutablePath,
+            string? menuLabel = null,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Fail<ChonkyBird.WinRack.Core.Launcher.Registry.ContextMenuMutationResult>(
+                WinRackErrorCode.LockBusy,
+                "Simulated LockBusy during context menu registration."));
+
+        public ValueTask<WinRackResult<ChonkyBird.WinRack.Core.Launcher.Registry.ContextMenuMutationResult>> UnregisterAsync(
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(
+                new ChonkyBird.WinRack.Core.Launcher.Registry.ContextMenuMutationResult(false, null)));
     }
 
     private static void CreateDirectoryJunction(string linkPath, string targetPath)

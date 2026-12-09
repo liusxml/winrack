@@ -22,6 +22,8 @@ public sealed partial class AddShortcutDialogViewModel : ObservableObject
     private readonly IReadOnlyList<ShortcutEntry> _existingEntries;
     private readonly bool _isInitializing;
     private bool _suppressTargetAutoParse;
+    private string? _rejectedTargetInput;
+    private string? _rejectedTargetErrorMessage;
 
     /// <summary>
     /// Initializes a new <see cref="AddShortcutDialogViewModel"/>.
@@ -85,6 +87,7 @@ public sealed partial class AddShortcutDialogViewModel : ObservableObject
         AliasValidationMessage = null;
         TargetValidationMessage = null;
         NormalizationNotice = null;
+        SaveErrorMessage = null;
         HasHardAliasError = false;
         IsShadowedByPathWarning = false;
         ShadowingPathsDisplay = string.Empty;
@@ -198,6 +201,12 @@ public sealed partial class AddShortcutDialogViewModel : ObservableObject
     public partial string? NormalizationNotice { get; set; }
 
     /// <summary>
+    /// Gets or sets an inline save error returned by the catalog service when persistence fails.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? SaveErrorMessage { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether an unrecoverable alias error blocks saving.
     /// </summary>
     [ObservableProperty]
@@ -253,6 +262,11 @@ public sealed partial class AddShortcutDialogViewModel : ObservableObject
     public bool HasNormalizationNotice => !string.IsNullOrWhiteSpace(NormalizationNotice);
 
     /// <summary>
+    /// Gets a value indicating whether <see cref="SaveErrorMessage"/> should be displayed.
+    /// </summary>
+    public bool HasSaveError => !string.IsNullOrWhiteSpace(SaveErrorMessage);
+
+    /// <summary>
     /// Parses a file, shortcut, folder, or URL target string, expanding <c>.lnk</c>/<c>.url</c> metadata and
     /// normalizing Scoop versioned paths where applicable.
     /// </summary>
@@ -265,21 +279,43 @@ public sealed partial class AddShortcutDialogViewModel : ObservableObject
         _suppressTargetAutoParse = true;
         try
         {
+            if (inspection.IsValid)
+            {
+                _rejectedTargetInput = null;
+                _rejectedTargetErrorMessage = null;
+            }
+            else
+            {
+                _rejectedTargetInput = inspection.NormalizedTarget;
+                _rejectedTargetErrorMessage = inspection.ErrorMessage;
+            }
+
             Kind = inspection.Kind;
             TargetPath = inspection.NormalizedTarget;
-            if (!string.IsNullOrWhiteSpace(inspection.Arguments))
-            {
-                Arguments = inspection.Arguments;
-            }
+            SaveErrorMessage = null;
 
-            if (!string.IsNullOrWhiteSpace(inspection.WorkingDirectory))
+            if (inspection.WasImportedFromShortcutFile || !inspection.IsValid)
             {
-                WorkingDirectory = inspection.WorkingDirectory;
+                Arguments = inspection.Arguments ?? string.Empty;
+                WorkingDirectory = inspection.WorkingDirectory ?? string.Empty;
+                IconPath = inspection.IconPath ?? string.Empty;
             }
-
-            if (!string.IsNullOrWhiteSpace(inspection.IconPath))
+            else
             {
-                IconPath = inspection.IconPath;
+                if (!string.IsNullOrWhiteSpace(inspection.Arguments))
+                {
+                    Arguments = inspection.Arguments;
+                }
+
+                if (!string.IsNullOrWhiteSpace(inspection.WorkingDirectory))
+                {
+                    WorkingDirectory = inspection.WorkingDirectory;
+                }
+
+                if (!string.IsNullOrWhiteSpace(inspection.IconPath))
+                {
+                    IconPath = inspection.IconPath;
+                }
             }
 
             if (overwriteAliasIfEmpty &&
@@ -349,11 +385,18 @@ public sealed partial class AddShortcutDialogViewModel : ObservableObject
         }
     }
 
+    partial void OnSaveErrorMessageChanged(string? value)
+    {
+        _ = value;
+        OnPropertyChanged(nameof(HasSaveError));
+    }
+
     partial void OnAliasChanged(string value)
     {
         _ = value;
         if (!_isInitializing)
         {
+            SaveErrorMessage = null;
             ForceShadowedOverride = false;
             Revalidate();
         }
@@ -366,6 +409,7 @@ public sealed partial class AddShortcutDialogViewModel : ObservableObject
         OnPropertyChanged(nameof(CanBrowseTarget));
         if (!_isInitializing)
         {
+            SaveErrorMessage = null;
             Revalidate();
         }
     }
@@ -377,7 +421,15 @@ public sealed partial class AddShortcutDialogViewModel : ObservableObject
             return;
         }
 
+        SaveErrorMessage = null;
         var trimmed = value?.Trim() ?? string.Empty;
+        if (_rejectedTargetInput is not null &&
+            !string.Equals(trimmed, _rejectedTargetInput, StringComparison.OrdinalIgnoreCase))
+        {
+            _rejectedTargetInput = null;
+            _rejectedTargetErrorMessage = null;
+        }
+
         var extension = Path.GetExtension(trimmed);
         if ((string.Equals(extension, ".lnk", StringComparison.OrdinalIgnoreCase) ||
              string.Equals(extension, ".url", StringComparison.OrdinalIgnoreCase)) &&
@@ -459,6 +511,15 @@ public sealed partial class AddShortcutDialogViewModel : ObservableObject
         if (precomputedInspection is not null && !precomputedInspection.IsValid)
         {
             TargetValidationMessage = precomputedInspection.ErrorMessage;
+            OnPropertyChanged(nameof(HasTargetValidationMessage));
+            return false;
+        }
+
+        if (precomputedInspection is null &&
+            _rejectedTargetInput is not null &&
+            string.Equals(TargetPath.Trim(), _rejectedTargetInput, StringComparison.OrdinalIgnoreCase))
+        {
+            TargetValidationMessage = _rejectedTargetErrorMessage;
             OnPropertyChanged(nameof(HasTargetValidationMessage));
             return false;
         }

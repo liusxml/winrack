@@ -14,6 +14,12 @@
     HorizontalScrollMode="Disabled"
     VerticalScrollBarVisibility="Auto">
     <StackPanel MinWidth="460" MaxWidth="540" Spacing="12">
+      <InfoBar
+        IsClosable="False"
+        IsOpen="{x:Bind ViewModel.HasSaveError, Mode=OneWay}"
+        Message="{x:Bind ViewModel.SaveErrorMessage, Mode=OneWay}"
+        Severity="Error" />
+
       <ComboBox
         x:Name="KindComboBox"
         x:Uid="RunAddKindCombo"

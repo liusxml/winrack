@@ -182,17 +182,25 @@ public sealed partial class MainWindow : Window
         {
             while (!_allowClose &&
                    !_isClosingDrainInProgress &&
-                   _pendingAddLaunchTargets.TryDequeue(out var targetPath))
+                   _pendingAddLaunchTargets.TryPeek(out var targetPath))
             {
                 if (ContentFrame.Content is not RunPage)
                 {
                     ViewModel.NavigateToCommand.Execute(AppPageKey.Run);
                 }
 
-                if (ContentFrame.Content is RunPage runPage)
+                if (ContentFrame.Content is not RunPage runPage)
                 {
-                    await runPage.PresentAddShortcutDialogAsync(targetPath).ConfigureAwait(true);
+                    break;
                 }
+
+                var presented = await runPage.PresentAddShortcutDialogAsync(targetPath).ConfigureAwait(true);
+                if (!presented)
+                {
+                    break;
+                }
+
+                _pendingAddLaunchTargets.TryDequeue(out _);
             }
         }
         finally
@@ -429,7 +437,16 @@ public sealed partial class MainWindow : Window
     }
 
     private void OnNavigationServiceNavigated(object? sender, AppNavigationEventArgs e)
-        => SyncNavigationSelection(e.PageKey);
+    {
+        SyncNavigationSelection(e.PageKey);
+        if (e.PageKey == AppPageKey.Run &&
+            _isShellInitialized &&
+            !_isDrainingAddLaunchQueue &&
+            _pendingAddLaunchTargets.Count > 0)
+        {
+            _ = DrainAddLaunchQueueAsync();
+        }
+    }
 
     private void SyncNavigationSelection(AppPageKey pageKey)
     {

@@ -5,6 +5,7 @@ using ChonkyBird.WinRack.Core.Launcher.Registry;
 using ChonkyBird.WinRack.Core.Launcher.Services;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
+using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -37,6 +38,7 @@ public sealed partial class RunViewModel : ObservableObject
     private readonly IUiDispatcher _uiDispatcher;
     private readonly Func<bool> _isProcessElevated;
     private readonly Func<IReadOnlyList<string>> _desktopCandidateEnumerator;
+    private readonly TaskDrawerViewModel? _taskDrawer;
     private readonly List<RunShortcutItem> _allItems = [];
     private readonly bool _isInitializing;
 
@@ -57,6 +59,7 @@ public sealed partial class RunViewModel : ObservableObject
     /// <param name="uiDispatcher">UI thread dispatcher.</param>
     /// <param name="isProcessElevated">Optional elevation probe override for testing.</param>
     /// <param name="desktopCandidateEnumerator">Optional Desktop file enumerator override for testing.</param>
+    /// <param name="taskDrawer">Optional shared drawer tracker registering Run writes for window-close protection.</param>
     public RunViewModel(
         IShortcutCatalogService catalogService,
         ShortcutReconciler shortcutReconciler,
@@ -69,7 +72,8 @@ public sealed partial class RunViewModel : ObservableObject
         ErrorCodeLocalizer errorCodeLocalizer,
         IUiDispatcher uiDispatcher,
         Func<bool>? isProcessElevated = null,
-        Func<IReadOnlyList<string>>? desktopCandidateEnumerator = null)
+        Func<IReadOnlyList<string>>? desktopCandidateEnumerator = null,
+        TaskDrawerViewModel? taskDrawer = null)
     {
         ArgumentNullException.ThrowIfNull(catalogService);
         ArgumentNullException.ThrowIfNull(shortcutReconciler);
@@ -94,6 +98,7 @@ public sealed partial class RunViewModel : ObservableObject
         _uiDispatcher = uiDispatcher;
         _isProcessElevated = isProcessElevated ?? (static () => Environment.IsPrivilegedProcess);
         _desktopCandidateEnumerator = desktopCandidateEnumerator ?? EnumerateDefaultDesktopCandidates;
+        _taskDrawer = taskDrawer;
 
         _isInitializing = true;
         SearchQuery = string.Empty;
@@ -311,39 +316,32 @@ public sealed partial class RunViewModel : ObservableObject
             return false;
         }
 
-        await DispatchAsync(() =>
-        {
-            IsBusy = true;
-            ErrorBanner = null;
-        }).ConfigureAwait(false);
-
-        try
-        {
-            var request = dialogViewModel.BuildRequest();
-            var saveResult = dialogViewModel.EditingAliasId is { } editingAliasId
-                ? await _catalogService.UpdateAsync(editingAliasId, request, cancellationToken).ConfigureAwait(false)
-                : await _catalogService.AddAsync(request, cancellationToken).ConfigureAwait(false);
-
-            if (!saveResult.TryGetSuccess(out var savedEntry))
+        return await ExecuteTrackedWriteAsync(
+            async writeToken =>
             {
-                saveResult.TryGetFailure(out var failure);
-                var message = _errorCodeLocalizer.FormatFailure(failure);
-                await DispatchAsync(() => ErrorBanner = message).ConfigureAwait(false);
-                return false;
-            }
+                var request = dialogViewModel.BuildRequest();
+                var saveResult = dialogViewModel.EditingAliasId is { } editingAliasId
+                    ? await _catalogService.UpdateAsync(editingAliasId, request, writeToken).ConfigureAwait(false)
+                    : await _catalogService.AddAsync(request, writeToken).ConfigureAwait(false);
 
-            await ReloadCatalogCoreAsync(preferredSelectionAliasId: savedEntry.AliasId, cancellationToken)
-                .ConfigureAwait(false);
-            await DispatchAsync(() => StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
-                "Run_Status_SavedShortcut",
-                $"Saved Win+R alias '{savedEntry.Alias}'.",
-                savedEntry.Alias)).ConfigureAwait(false);
-            return true;
-        }
-        finally
-        {
-            await DispatchAsync(() => IsBusy = false).ConfigureAwait(false);
-        }
+                if (!saveResult.TryGetSuccess(out var savedEntry))
+                {
+                    saveResult.TryGetFailure(out var failure);
+                    var message = _errorCodeLocalizer.FormatFailure(failure);
+                    await DispatchAsync(() => ErrorBanner = message).ConfigureAwait(false);
+                    return false;
+                }
+
+                await ReloadCatalogCoreAsync(preferredSelectionAliasId: savedEntry.AliasId, writeToken)
+                    .ConfigureAwait(false);
+                await DispatchAsync(() => StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+                    "Run_Status_SavedShortcut",
+                    $"Saved Win+R alias '{savedEntry.Alias}'.",
+                    savedEntry.Alias)).ConfigureAwait(false);
+                return true;
+            },
+            cancelledFallback: false,
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -373,54 +371,47 @@ public sealed partial class RunViewModel : ObservableObject
             return new BatchCommitResult(0, [degradedMessage]);
         }
 
-        await DispatchAsync(() =>
-        {
-            IsBusy = true;
-            ErrorBanner = null;
-        }).ConfigureAwait(false);
-
-        var addedCount = 0;
-        string? lastAddedId = null;
-        List<string> failures = [];
-
-        try
-        {
-            foreach (var request in requests)
+        return await ExecuteTrackedWriteAsync(
+            async writeToken =>
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                var result = await _catalogService.AddAsync(request, cancellationToken).ConfigureAwait(false);
-                if (result.TryGetSuccess(out var created))
-                {
-                    addedCount++;
-                    lastAddedId = created.AliasId;
-                }
-                else
-                {
-                    result.TryGetFailure(out var failure);
-                    failures.Add($"{request.Alias}: {_errorCodeLocalizer.FormatFailure(failure)}");
-                }
-            }
+                var addedCount = 0;
+                string? lastAddedId = null;
+                List<string> failures = [];
 
-            await ReloadCatalogCoreAsync(preferredSelectionAliasId: lastAddedId, cancellationToken).ConfigureAwait(false);
-
-            await DispatchAsync(() =>
-            {
-                StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
-                    "Run_Status_BatchAdded",
-                    $"Added {addedCount} shortcut(s).",
-                    addedCount);
-                if (failures.Count > 0)
+                foreach (var request in requests)
                 {
-                    ErrorBanner = string.Join(" | ", failures);
+                    writeToken.ThrowIfCancellationRequested();
+                    var result = await _catalogService.AddAsync(request, writeToken).ConfigureAwait(false);
+                    if (result.TryGetSuccess(out var created))
+                    {
+                        addedCount++;
+                        lastAddedId = created.AliasId;
+                    }
+                    else
+                    {
+                        result.TryGetFailure(out var failure);
+                        failures.Add($"{request.Alias}: {_errorCodeLocalizer.FormatFailure(failure)}");
+                    }
                 }
-            }).ConfigureAwait(false);
 
-            return new BatchCommitResult(addedCount, failures);
-        }
-        finally
-        {
-            await DispatchAsync(() => IsBusy = false).ConfigureAwait(false);
-        }
+                await ReloadCatalogCoreAsync(preferredSelectionAliasId: lastAddedId, writeToken).ConfigureAwait(false);
+
+                await DispatchAsync(() =>
+                {
+                    StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+                        "Run_Status_BatchAdded",
+                        $"Added {addedCount} shortcut(s).",
+                        addedCount);
+                    if (failures.Count > 0)
+                    {
+                        ErrorBanner = string.Join(" | ", failures);
+                    }
+                }).ConfigureAwait(false);
+
+                return new BatchCommitResult(addedCount, failures);
+            },
+            cancelledFallback: new BatchCommitResult(0, []),
+            cancellationToken).ConfigureAwait(false);
     }
 
     partial void OnSearchQueryChanged(string value)
@@ -511,75 +502,55 @@ public sealed partial class RunViewModel : ObservableObject
 
     [RelayCommand]
     private async Task RegisterRunPathAsync(CancellationToken cancellationToken = default)
-    {
-        await DispatchAsync(() =>
-        {
-            IsBusy = true;
-            ErrorBanner = null;
-        }).ConfigureAwait(false);
-
-        try
-        {
-            var result = await _userPathRegistrar.EnsureRunDirectoryRegisteredAsync(cancellationToken)
-                .ConfigureAwait(false);
-            if (!result.TryGetSuccess(out _))
+        => await ExecuteTrackedWriteAsync(
+            async writeToken =>
             {
-                result.TryGetFailure(out var failure);
-                var message = _errorCodeLocalizer.FormatFailure(failure);
-                await DispatchAsync(() => ErrorBanner = message).ConfigureAwait(false);
-                return;
-            }
+                var result = await _userPathRegistrar.EnsureRunDirectoryRegisteredAsync(writeToken)
+                    .ConfigureAwait(false);
+                if (!result.TryGetSuccess(out _))
+                {
+                    result.TryGetFailure(out var failure);
+                    var message = _errorCodeLocalizer.FormatFailure(failure);
+                    await DispatchAsync(() => ErrorBanner = message).ConfigureAwait(false);
+                    return;
+                }
 
-            await DispatchAsync(() =>
-            {
-                IsRunDirectoryOnPath = true;
-                StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
-                    "Run_Status_PathRegistered",
-                    "Added WinRack run/ directory to User PATH.");
-            }).ConfigureAwait(false);
-        }
-        finally
-        {
-            await DispatchAsync(() => IsBusy = false).ConfigureAwait(false);
-        }
-    }
+                await DispatchAsync(() =>
+                {
+                    IsRunDirectoryOnPath = true;
+                    StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                        "Run_Status_PathRegistered",
+                        "Added WinRack run/ directory to User PATH.");
+                }).ConfigureAwait(false);
+            },
+            cancellationToken).ConfigureAwait(false);
 
     [RelayCommand]
     private async Task ReconcileAsync(CancellationToken cancellationToken = default)
-    {
-        await DispatchAsync(() =>
-        {
-            IsBusy = true;
-            ErrorBanner = null;
-        }).ConfigureAwait(false);
-
-        try
-        {
-            var result = await _shortcutReconciler.ReconcileAsync(cancellationToken).ConfigureAwait(false);
-            if (!result.TryGetSuccess(out var summary))
+        => await ExecuteTrackedWriteAsync(
+            async writeToken =>
             {
-                result.TryGetFailure(out var failure);
-                var message = _errorCodeLocalizer.FormatFailure(failure);
-                await DispatchAsync(() => ErrorBanner = message).ConfigureAwait(false);
-                return;
-            }
+                var result = await _shortcutReconciler.ReconcileAsync(writeToken).ConfigureAwait(false);
+                if (!result.TryGetSuccess(out var summary))
+                {
+                    result.TryGetFailure(out var failure);
+                    var message = _errorCodeLocalizer.FormatFailure(failure);
+                    await DispatchAsync(() => ErrorBanner = message).ConfigureAwait(false);
+                    return;
+                }
 
-            await ReloadCatalogCoreAsync(preferredSelectionAliasId: SelectedShortcut?.AliasId, cancellationToken)
-                .ConfigureAwait(false);
+                await ReloadCatalogCoreAsync(preferredSelectionAliasId: SelectedShortcut?.AliasId, writeToken)
+                    .ConfigureAwait(false);
 
-            var removedCount = summary.RemovedScoopManagedEntries.Count;
-            var preservedCount = summary.PreservedBrokenUserEntries.Count;
-            await DispatchAsync(() => StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
-                "Run_Status_Reconciled",
-                $"Reconciled shortcuts: removed {removedCount} dead Scoop link(s), preserved {preservedCount} broken user shortcut(s).",
-                removedCount,
-                preservedCount)).ConfigureAwait(false);
-        }
-        finally
-        {
-            await DispatchAsync(() => IsBusy = false).ConfigureAwait(false);
-        }
-    }
+                var removedCount = summary.RemovedScoopManagedEntries.Count;
+                var preservedCount = summary.PreservedBrokenUserEntries.Count;
+                await DispatchAsync(() => StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+                    "Run_Status_Reconciled",
+                    $"Reconciled shortcuts: removed {removedCount} dead Scoop link(s), preserved {preservedCount} broken user shortcut(s).",
+                    removedCount,
+                    preservedCount)).ConfigureAwait(false);
+            },
+            cancellationToken).ConfigureAwait(false);
 
     [RelayCommand]
     private async Task DeleteShortcutAsync(RunShortcutItem? item, CancellationToken cancellationToken = default)
@@ -614,35 +585,27 @@ public sealed partial class RunViewModel : ObservableObject
             return;
         }
 
-        await DispatchAsync(() =>
-        {
-            IsBusy = true;
-            ErrorBanner = null;
-        }).ConfigureAwait(false);
-
-        try
-        {
-            var removeResult = await _catalogService.RemoveAsync(
-                target.AliasId,
-                requireScoopManaged: false,
-                cancellationToken).ConfigureAwait(false);
-            if (removeResult.TryGetFailure(out var failure))
+        await ExecuteTrackedWriteAsync(
+            async writeToken =>
             {
-                var message = _errorCodeLocalizer.FormatFailure(failure);
-                await DispatchAsync(() => ErrorBanner = message).ConfigureAwait(false);
-                return;
-            }
+                var removeResult = await _catalogService.RemoveAsync(
+                    target.AliasId,
+                    requireScoopManaged: false,
+                    writeToken).ConfigureAwait(false);
+                if (removeResult.TryGetFailure(out var failure))
+                {
+                    var message = _errorCodeLocalizer.FormatFailure(failure);
+                    await DispatchAsync(() => ErrorBanner = message).ConfigureAwait(false);
+                    return;
+                }
 
-            await ReloadCatalogCoreAsync(preferredSelectionAliasId: null, cancellationToken).ConfigureAwait(false);
-            await DispatchAsync(() => StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
-                "Run_Status_DeletedShortcut",
-                $"Deleted Win+R alias '{target.Alias}'.",
-                target.Alias)).ConfigureAwait(false);
-        }
-        finally
-        {
-            await DispatchAsync(() => IsBusy = false).ConfigureAwait(false);
-        }
+                await ReloadCatalogCoreAsync(preferredSelectionAliasId: null, writeToken).ConfigureAwait(false);
+                await DispatchAsync(() => StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+                    "Run_Status_DeletedShortcut",
+                    $"Deleted Win+R alias '{target.Alias}'.",
+                    target.Alias)).ConfigureAwait(false);
+            },
+            cancellationToken).ConfigureAwait(false);
     }
 
     [RelayCommand]
@@ -662,6 +625,43 @@ public sealed partial class RunViewModel : ObservableObject
             return;
         }
 
+        await ExecuteTrackedWriteAsync(
+            async writeToken =>
+            {
+                var resetResult = await _catalogService.ResetCorruptCatalogAsync(writeToken)
+                    .ConfigureAwait(false);
+                if (resetResult.TryGetFailure(out var failure))
+                {
+                    var message = _errorCodeLocalizer.FormatFailure(failure);
+                    await DispatchAsync(() => ErrorBanner = message).ConfigureAwait(false);
+                    return;
+                }
+
+                await ReloadCatalogCoreAsync(preferredSelectionAliasId: null, writeToken).ConfigureAwait(false);
+                await DispatchAsync(() => StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                    "Run_Status_CatalogReset",
+                    "Initialized a fresh shortcuts catalog.")).ConfigureAwait(false);
+            },
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task ExecuteTrackedWriteAsync(
+        Func<CancellationToken, Task> operation,
+        CancellationToken cancellationToken)
+        => _ = await ExecuteTrackedWriteAsync(
+            async writeToken =>
+            {
+                await operation(writeToken).ConfigureAwait(false);
+                return true;
+            },
+            cancelledFallback: false,
+            cancellationToken).ConfigureAwait(false);
+
+    private async Task<T> ExecuteTrackedWriteAsync<T>(
+        Func<CancellationToken, Task<T>> operation,
+        T cancelledFallback,
+        CancellationToken cancellationToken)
+    {
         await DispatchAsync(() =>
         {
             IsBusy = true;
@@ -670,23 +670,18 @@ public sealed partial class RunViewModel : ObservableObject
 
         try
         {
-            var resetResult = await _catalogService.ResetCorruptCatalogAsync(cancellationToken)
-                .ConfigureAwait(false);
-            if (resetResult.TryGetFailure(out var failure))
-            {
-                var message = _errorCodeLocalizer.FormatFailure(failure);
-                await DispatchAsync(() => ErrorBanner = message).ConfigureAwait(false);
-                return;
-            }
-
-            await ReloadCatalogCoreAsync(preferredSelectionAliasId: null, cancellationToken).ConfigureAwait(false);
-            await DispatchAsync(() => StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
-                "Run_Status_CatalogReset",
-                "Initialized a fresh shortcuts catalog.")).ConfigureAwait(false);
+            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var writeScope = _taskDrawer?.TrackWriteOperation(writeCts);
+            return await operation(writeCts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Ignore cancellation triggered by user-confirmed shutdown mid-write.
+            return cancelledFallback;
         }
         finally
         {
-            await DispatchAsync(() => IsBusy = false).ConfigureAwait(false);
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsBusy = false).ConfigureAwait(false);
         }
     }
 
@@ -732,15 +727,19 @@ public sealed partial class RunViewModel : ObservableObject
         }
 
         var healthResult = await _catalogService.InspectHealthAsync(cancellationToken).ConfigureAwait(false);
+        string? healthErrorBanner = null;
         if (!healthResult.TryGetSuccess(out var diagnostics))
         {
+            healthResult.TryGetFailure(out var healthFailure);
+            healthErrorBanner = _errorCodeLocalizer.FormatFailure(healthFailure);
             diagnostics = catalogLoad.Document.Items
                 .Select(entry => new ShortcutDiagnosticItem(
                     entry,
-                    ShortcutHealthStatus.Healthy,
+                    ShortcutHealthStatus.TargetInaccessible,
                     Path.Combine(
                         _pathProvider.RunDirectory,
-                        entry.Kind == ShortcutTargetKind.Url ? $"{entry.Alias}.url" : $"{entry.Alias}.lnk")))
+                        entry.Kind == ShortcutTargetKind.Url ? $"{entry.Alias}.url" : $"{entry.Alias}.lnk"),
+                    Detail: healthErrorBanner))
                 .ToArray();
         }
 
@@ -749,6 +748,10 @@ public sealed partial class RunViewModel : ObservableObject
             _rawEntries = catalogLoad.Document.Items;
             IsReadOnlyDegraded = catalogLoad.IsReadOnlyDegraded;
             CorruptBackupPath = catalogLoad.CorruptBackupPath;
+            if (healthErrorBanner is not null)
+            {
+                ErrorBanner = healthErrorBanner;
+            }
 
             _allItems.Clear();
             var brokenUser = 0;
