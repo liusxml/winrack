@@ -36,11 +36,15 @@ public sealed class RunShortcutItem
     /// <param name="ownerDisplay">Localized ownership badge label.</param>
     /// <param name="kindDisplay">Localized target kind label.</param>
     /// <param name="healthDisplay">Localized health status label.</param>
+    /// <param name="isHealthUnknown">
+    /// <see langword="true"/> when catalog health inspection failed before checking entries.
+    /// </param>
     public RunShortcutItem(
         ShortcutDiagnosticItem diagnostic,
         string ownerDisplay,
         string kindDisplay,
-        string healthDisplay)
+        string healthDisplay,
+        bool isHealthUnknown = false)
     {
         ArgumentNullException.ThrowIfNull(diagnostic);
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerDisplay);
@@ -51,6 +55,7 @@ public sealed class RunShortcutItem
         OwnerDisplay = ownerDisplay;
         KindDisplay = kindDisplay;
         HealthDisplay = healthDisplay;
+        IsHealthUnknown = isHealthUnknown;
     }
 
     /// <summary>
@@ -139,6 +144,11 @@ public sealed class RunShortcutItem
     public string HealthDisplay { get; }
 
     /// <summary>
+    /// Gets a value indicating whether health could not be verified because inspection failed.
+    /// </summary>
+    public bool IsHealthUnknown { get; }
+
+    /// <summary>
     /// Gets the formatted creation timestamp for detail inspection.
     /// </summary>
     public string CreatedAtDisplay => Entry.CreatedAtUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
@@ -146,12 +156,12 @@ public sealed class RunShortcutItem
     /// <summary>
     /// Gets a value indicating whether the shortcut passed health checks cleanly.
     /// </summary>
-    public bool IsHealthy => HealthStatus == ShortcutHealthStatus.Healthy;
+    public bool IsHealthy => !IsHealthUnknown && HealthStatus == ShortcutHealthStatus.Healthy;
 
     /// <summary>
     /// Gets a value indicating whether the shortcut requires attention or repair.
     /// </summary>
-    public bool IsBroken => !IsHealthy;
+    public bool IsBroken => !IsHealthUnknown && HealthStatus != ShortcutHealthStatus.Healthy;
 
     /// <summary>
     /// Gets a value indicating whether the entry is managed by Scoop.

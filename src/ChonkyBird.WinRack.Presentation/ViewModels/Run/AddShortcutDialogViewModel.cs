@@ -286,7 +286,7 @@ public sealed partial class AddShortcutDialogViewModel : ObservableObject
             }
             else
             {
-                _rejectedTargetInput = inspection.NormalizedTarget;
+                _rejectedTargetInput = NormalizeComparableLocalPath(inspection.NormalizedTarget);
                 _rejectedTargetErrorMessage = inspection.ErrorMessage;
             }
 
@@ -294,13 +294,13 @@ public sealed partial class AddShortcutDialogViewModel : ObservableObject
             TargetPath = inspection.NormalizedTarget;
             SaveErrorMessage = null;
 
-            if (inspection.WasImportedFromShortcutFile || !inspection.IsValid)
+            if (inspection.IsValid && inspection.WasImportedFromShortcutFile)
             {
                 Arguments = inspection.Arguments ?? string.Empty;
                 WorkingDirectory = inspection.WorkingDirectory ?? string.Empty;
                 IconPath = inspection.IconPath ?? string.Empty;
             }
-            else
+            else if (inspection.IsValid)
             {
                 if (!string.IsNullOrWhiteSpace(inspection.Arguments))
                 {
@@ -422,18 +422,18 @@ public sealed partial class AddShortcutDialogViewModel : ObservableObject
         }
 
         SaveErrorMessage = null;
-        var trimmed = value?.Trim() ?? string.Empty;
+        var comparableInput = NormalizeComparableLocalPath(value);
         if (_rejectedTargetInput is not null &&
-            !string.Equals(trimmed, _rejectedTargetInput, StringComparison.OrdinalIgnoreCase))
+            !string.Equals(comparableInput, _rejectedTargetInput, StringComparison.OrdinalIgnoreCase))
         {
             _rejectedTargetInput = null;
             _rejectedTargetErrorMessage = null;
         }
 
-        var extension = Path.GetExtension(trimmed);
+        var extension = Path.GetExtension(comparableInput);
         if ((string.Equals(extension, ".lnk", StringComparison.OrdinalIgnoreCase) ||
              string.Equals(extension, ".url", StringComparison.OrdinalIgnoreCase)) &&
-            LocalPathGuard.TryNormalizeLocalPath(trimmed, out var safeShortcutPath) &&
+            LocalPathGuard.TryNormalizeLocalPath(comparableInput, out var safeShortcutPath) &&
             File.Exists(safeShortcutPath))
         {
             ApplyTargetInput(safeShortcutPath, overwriteAliasIfEmpty: true);
@@ -517,7 +517,7 @@ public sealed partial class AddShortcutDialogViewModel : ObservableObject
 
         if (precomputedInspection is null &&
             _rejectedTargetInput is not null &&
-            string.Equals(TargetPath.Trim(), _rejectedTargetInput, StringComparison.OrdinalIgnoreCase))
+            string.Equals(NormalizeComparableLocalPath(TargetPath), _rejectedTargetInput, StringComparison.OrdinalIgnoreCase))
         {
             TargetValidationMessage = _rejectedTargetErrorMessage;
             OnPropertyChanged(nameof(HasTargetValidationMessage));
@@ -582,4 +582,9 @@ public sealed partial class AddShortcutDialogViewModel : ObservableObject
         OnPropertyChanged(nameof(HasTargetValidationMessage));
         return error is null;
     }
+
+    private static string NormalizeComparableLocalPath(string? value)
+        => LocalPathGuard.TryNormalizeLocalPath(value, out var normalized)
+            ? normalized
+            : value?.Trim().Trim('"') ?? string.Empty;
 }

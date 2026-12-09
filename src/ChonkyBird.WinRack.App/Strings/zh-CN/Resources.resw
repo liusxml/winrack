@@ -534,6 +534,9 @@
   <data name="Run_Health_TargetMissing" xml:space="preserve">
     <value>目标失效</value>
   </data>
+  <data name="Run_Health_Unknown" xml:space="preserve">
+    <value>未知</value>
+  </data>
   <data name="Run_Kind_Directory" xml:space="preserve">
     <value>文件夹</value>
   </data>

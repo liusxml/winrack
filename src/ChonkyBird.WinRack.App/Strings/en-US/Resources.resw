@@ -534,6 +534,9 @@
   <data name="Run_Health_TargetMissing" xml:space="preserve">
     <value>Target missing</value>
   </data>
+  <data name="Run_Health_Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
   <data name="Run_Kind_Directory" xml:space="preserve">
     <value>Folder</value>
   </data>

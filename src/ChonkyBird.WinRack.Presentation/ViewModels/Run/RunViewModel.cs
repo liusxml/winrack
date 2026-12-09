@@ -309,10 +309,14 @@ public sealed partial class RunViewModel : ObservableObject
 
         if (IsReadOnlyDegraded)
         {
-            await DispatchAsync(() => ErrorBanner = _errorCodeLocalizer.Localization.GetStringOrFallback(
+            var degradedMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
                 "Run_Error_ReadOnlyDegraded",
-                "Shortcuts catalog is in read-only recovery mode. Reset the corrupt catalog before saving changes."))
-                .ConfigureAwait(false);
+                "Shortcuts catalog is in read-only recovery mode. Reset the corrupt catalog before saving changes.");
+            await DispatchAsync(() =>
+            {
+                ErrorBanner = degradedMessage;
+                dialogViewModel.SaveErrorMessage = degradedMessage;
+            }).ConfigureAwait(false);
             return false;
         }
 
@@ -328,7 +332,11 @@ public sealed partial class RunViewModel : ObservableObject
                 {
                     saveResult.TryGetFailure(out var failure);
                     var message = _errorCodeLocalizer.FormatFailure(failure);
-                    await DispatchAsync(() => ErrorBanner = message).ConfigureAwait(false);
+                    await DispatchAsync(() =>
+                    {
+                        ErrorBanner = message;
+                        dialogViewModel.SaveErrorMessage = message;
+                    }).ConfigureAwait(false);
                     return false;
                 }
 
@@ -340,7 +348,7 @@ public sealed partial class RunViewModel : ObservableObject
                     savedEntry.Alias)).ConfigureAwait(false);
                 return true;
             },
-            cancelledFallback: false,
+            cancelledFallbackFactory: static () => false,
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -371,13 +379,13 @@ public sealed partial class RunViewModel : ObservableObject
             return new BatchCommitResult(0, [degradedMessage]);
         }
 
+        var addedCount = 0;
+        string? lastAddedId = null;
+        List<string> failures = [];
+
         return await ExecuteTrackedWriteAsync(
             async writeToken =>
             {
-                var addedCount = 0;
-                string? lastAddedId = null;
-                List<string> failures = [];
-
                 foreach (var request in requests)
                 {
                     writeToken.ThrowIfCancellationRequested();
@@ -410,7 +418,7 @@ public sealed partial class RunViewModel : ObservableObject
 
                 return new BatchCommitResult(addedCount, failures);
             },
-            cancelledFallback: new BatchCommitResult(0, []),
+            cancelledFallbackFactory: () => new BatchCommitResult(addedCount, [.. failures]),
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -654,12 +662,12 @@ public sealed partial class RunViewModel : ObservableObject
                 await operation(writeToken).ConfigureAwait(false);
                 return true;
             },
-            cancelledFallback: false,
+            cancelledFallbackFactory: static () => false,
             cancellationToken).ConfigureAwait(false);
 
     private async Task<T> ExecuteTrackedWriteAsync<T>(
         Func<CancellationToken, Task<T>> operation,
-        T cancelledFallback,
+        Func<T> cancelledFallbackFactory,
         CancellationToken cancellationToken)
     {
         await DispatchAsync(() =>
@@ -677,7 +685,7 @@ public sealed partial class RunViewModel : ObservableObject
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             // Ignore cancellation triggered by user-confirmed shutdown mid-write.
-            return cancelledFallback;
+            return cancelledFallbackFactory();
         }
         finally
         {
@@ -727,8 +735,9 @@ public sealed partial class RunViewModel : ObservableObject
         }
 
         var healthResult = await _catalogService.InspectHealthAsync(cancellationToken).ConfigureAwait(false);
+        var diagnosticsAvailable = healthResult.TryGetSuccess(out var diagnostics);
         string? healthErrorBanner = null;
-        if (!healthResult.TryGetSuccess(out var diagnostics))
+        if (!diagnosticsAvailable)
         {
             healthResult.TryGetFailure(out var healthFailure);
             healthErrorBanner = _errorCodeLocalizer.FormatFailure(healthFailure);
@@ -755,14 +764,16 @@ public sealed partial class RunViewModel : ObservableObject
 
             _allItems.Clear();
             var brokenUser = 0;
-            foreach (var diag in diagnostics)
+            foreach (var diag in diagnostics!)
             {
-                if (diag.Entry.Owner == ShortcutOwner.UserCustom && diag.Status != ShortcutHealthStatus.Healthy)
+                if (diagnosticsAvailable &&
+                    diag.Entry.Owner == ShortcutOwner.UserCustom &&
+                    diag.Status != ShortcutHealthStatus.Healthy)
                 {
                     brokenUser++;
                 }
 
-                _allItems.Add(BuildRowItem(diag));
+                _allItems.Add(BuildRowItem(diag, isHealthUnknown: !diagnosticsAvailable));
             }
 
             BrokenUserCount = brokenUser;
@@ -771,7 +782,7 @@ public sealed partial class RunViewModel : ObservableObject
         }).ConfigureAwait(false);
     }
 
-    private RunShortcutItem BuildRowItem(ShortcutDiagnosticItem diagnostic)
+    private RunShortcutItem BuildRowItem(ShortcutDiagnosticItem diagnostic, bool isHealthUnknown)
     {
         var ownerDisplay = diagnostic.Entry.Owner == ShortcutOwner.ScoopManaged
             ? _errorCodeLocalizer.Localization.GetStringOrFallback("Run_Owner_ScoopManaged", "Scoop")
@@ -785,17 +796,19 @@ public sealed partial class RunViewModel : ObservableObject
             _ => diagnostic.Entry.Kind.ToString(),
         };
 
-        var healthDisplay = diagnostic.Status switch
-        {
-            ShortcutHealthStatus.Healthy => _errorCodeLocalizer.Localization.GetStringOrFallback("Run_Health_Healthy", "Healthy"),
-            ShortcutHealthStatus.TargetMissing => _errorCodeLocalizer.Localization.GetStringOrFallback("Run_Health_TargetMissing", "Target missing"),
-            ShortcutHealthStatus.ShortcutFileMissing => _errorCodeLocalizer.Localization.GetStringOrFallback("Run_Health_ShortcutMissing", "File missing"),
-            ShortcutHealthStatus.TargetMismatch => _errorCodeLocalizer.Localization.GetStringOrFallback("Run_Health_TargetMismatch", "Target mismatch"),
-            ShortcutHealthStatus.TargetInaccessible => _errorCodeLocalizer.Localization.GetStringOrFallback("Run_Health_TargetInaccessible", "Inaccessible"),
-            _ => diagnostic.Status.ToString(),
-        };
+        var healthDisplay = isHealthUnknown
+            ? _errorCodeLocalizer.Localization.GetStringOrFallback("Run_Health_Unknown", "Unknown")
+            : diagnostic.Status switch
+            {
+                ShortcutHealthStatus.Healthy => _errorCodeLocalizer.Localization.GetStringOrFallback("Run_Health_Healthy", "Healthy"),
+                ShortcutHealthStatus.TargetMissing => _errorCodeLocalizer.Localization.GetStringOrFallback("Run_Health_TargetMissing", "Target missing"),
+                ShortcutHealthStatus.ShortcutFileMissing => _errorCodeLocalizer.Localization.GetStringOrFallback("Run_Health_ShortcutMissing", "File missing"),
+                ShortcutHealthStatus.TargetMismatch => _errorCodeLocalizer.Localization.GetStringOrFallback("Run_Health_TargetMismatch", "Target mismatch"),
+                ShortcutHealthStatus.TargetInaccessible => _errorCodeLocalizer.Localization.GetStringOrFallback("Run_Health_TargetInaccessible", "Inaccessible"),
+                _ => diagnostic.Status.ToString(),
+            };
 
-        return new RunShortcutItem(diagnostic, ownerDisplay, kindDisplay, healthDisplay);
+        return new RunShortcutItem(diagnostic, ownerDisplay, kindDisplay, healthDisplay, isHealthUnknown);
     }
 
     private void ApplyFilter(string? preferredAliasId = null)

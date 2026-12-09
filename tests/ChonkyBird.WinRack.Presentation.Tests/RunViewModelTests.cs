@@ -495,11 +495,22 @@ public sealed class RunViewModelTests
         Assert.Equal(string.Empty, dialogVm.WorkingDirectory);
         Assert.Equal(string.Empty, dialogVm.IconPath);
 
-        // Corrupt/unreadable .lnk target remains blocked even if Alias or WorkingDirectory changes.
+        // Corrupt/unreadable .lnk keeps existing manually-entered metadata intact and rejects quoted re-pastes.
+        dialogVm.Arguments = "--manual-arg";
+        dialogVm.WorkingDirectory = sandbox.RootDirectory;
+        dialogVm.IconPath = appIcon;
         dialogVm.ApplyTargetInput(corruptLnk, overwriteAliasIfEmpty: false);
         Assert.True(dialogVm.HasTargetValidationMessage);
         Assert.False(dialogVm.CanConfirm);
+        Assert.Equal("--manual-arg", dialogVm.Arguments);
+        Assert.Equal(sandbox.RootDirectory, dialogVm.WorkingDirectory);
+        Assert.Equal(appIcon, dialogVm.IconPath);
+
         dialogVm.Alias = "new-alias";
+        Assert.True(dialogVm.HasTargetValidationMessage);
+        Assert.False(dialogVm.CanConfirm);
+
+        dialogVm.TargetPath = $"\"{corruptLnk}\"";
         Assert.True(dialogVm.HasTargetValidationMessage);
         Assert.False(dialogVm.CanConfirm);
 
@@ -537,8 +548,10 @@ public sealed class RunViewModelTests
         await dialogVm.BrowseTargetCommand.ExecuteAsync(null);
         Assert.Equal(ShortcutTargetKind.Directory, dialogVm.Kind);
         Assert.Equal(sandbox.RootDirectory, dialogVm.TargetPath);
-        Assert.Equal("drive-d", new AddShortcutDialogViewModel(
-            sandbox.CollisionDetector, localizer, picker, dispatcher, [], prefillTargetPath: @"D:\").Alias);
+        var sandboxDriveRoot = Path.GetPathRoot(sandbox.RootDirectory)!;
+        var expectedDriveAlias = $"drive-{char.ToLowerInvariant(sandboxDriveRoot[0])}";
+        Assert.Equal(expectedDriveAlias, new AddShortcutDialogViewModel(
+            sandbox.CollisionDetector, localizer, picker, dispatcher, [], prefillTargetPath: sandboxDriveRoot).Alias);
         Assert.Equal("example", new AddShortcutDialogViewModel(
             sandbox.CollisionDetector, localizer, picker, dispatcher, [], prefillTargetPath: "https://www.example.com/docs").Alias);
         Assert.Equal("tool", new AddShortcutDialogViewModel(
@@ -656,6 +669,8 @@ public sealed class RunViewModelTests
         blockedVm.Alias = blockedAlias;
         Assert.False(await runVm.CommitAddOrEditAsync(blockedVm, ct));
         Assert.True(runVm.HasErrorBanner);
+        Assert.True(blockedVm.HasSaveError);
+        Assert.Equal(runVm.ErrorBanner, blockedVm.SaveErrorMessage);
 
         var partialBatch = runVm.CreateBatchAddDialogViewModel([appBExe]);
         partialBatch.Items[0].Alias = blockedAlias;
@@ -696,7 +711,7 @@ public sealed class RunViewModelTests
         Assert.True((await sandbox.ShortcutCatalogService.AddAsync(
             new ShortcutUpsertRequest("mytool", ShortcutTargetKind.Executable, toolExe), ct)).IsSuccess);
 
-        // Failed InspectHealthAsync surfaces TargetInaccessible + ErrorBanner rather than fabricating Healthy.
+        // Failed InspectHealthAsync surfaces unknown health + ErrorBanner without counting unverified items as broken.
         var failingCatalog = new FailingHealthCatalogDecorator(sandbox.ShortcutCatalogService);
         var runVm = new RunViewModel(
             failingCatalog,
@@ -714,9 +729,41 @@ public sealed class RunViewModelTests
         await runVm.LoadCommand.ExecuteAsync(null);
         Assert.True(runVm.HasErrorBanner);
         var degradedHealthRow = Assert.Single(runVm.FilteredShortcuts);
-        Assert.Equal(ShortcutHealthStatus.TargetInaccessible, degradedHealthRow.HealthStatus);
+        Assert.True(degradedHealthRow.IsHealthUnknown);
         Assert.False(degradedHealthRow.IsHealthy);
-        Assert.Equal(1, runVm.BrokenUserCount);
+        Assert.False(degradedHealthRow.IsBroken);
+        Assert.Equal("Unknown", degradedHealthRow.HealthDisplay);
+        Assert.Equal(0, runVm.BrokenUserCount);
+
+        // Shutdown cancellation mid-batch preserves completed additions in BatchCommitResult.
+        var secondBatchExe = Path.Combine(sandbox.RootDirectory, "batch-two.exe");
+        await File.WriteAllBytesAsync(secondBatchExe, [0x4D, 0x5A], ct);
+        var cancelAfterFirstCatalog = new CancellingSecondAddCatalogDecorator(sandbox.ShortcutCatalogService);
+        var batchShutdownVm = new RunViewModel(
+            cancelAfterFirstCatalog,
+            sandbox.ShortcutReconciler,
+            sandbox.UserPathRegistrar,
+            sandbox.CollisionDetector,
+            sandbox.PathProvider,
+            dialog,
+            picker,
+            shellLauncher,
+            localizer,
+            dispatcher,
+            taskDrawer: taskDrawer);
+        Task<bool>? shutdownDrainTask = null;
+        cancelAfterFirstCatalog.OnFirstAddCompleted = () =>
+            shutdownDrainTask = taskDrawer.CancelAndWaitForShutdownAsync(TimeSpan.FromSeconds(5));
+
+        var shutdownBatchVm = batchShutdownVm.CreateBatchAddDialogViewModel([appExe, secondBatchExe]);
+        shutdownBatchVm.Items[0].Alias = "batch-one";
+        shutdownBatchVm.Items[1].Alias = "batch-two";
+        var shutdownBatchResult = await batchShutdownVm.CommitBatchAddAsync(shutdownBatchVm, ct);
+        Assert.Equal(1, shutdownBatchResult.AddedCount);
+        Assert.Empty(shutdownBatchResult.Failures);
+        Assert.NotNull(shutdownDrainTask);
+        Assert.True(await shutdownDrainTask);
+        Assert.False(taskDrawer.HasActiveBlockingOperation);
 
         // SettingsViewModel preserves unsaved Theme/Language/CustomScoopRoot edits across host toggles & cleanup.
         var settingsVm = new SettingsViewModel(
@@ -801,6 +848,46 @@ public sealed class RunViewModelTests
             => ValueTask.FromResult(WinRackResult.Fail<IReadOnlyList<ShortcutDiagnosticItem>>(
                 WinRackErrorCode.LockBusy,
                 "Simulated concurrent handle during health inspection."));
+
+        public ValueTask<WinRackResult<ShortcutsDocument>> ResetCorruptCatalogAsync(CancellationToken cancellationToken = default)
+            => inner.ResetCorruptCatalogAsync(cancellationToken);
+    }
+
+    private sealed class CancellingSecondAddCatalogDecorator(
+        ChonkyBird.WinRack.Core.Launcher.Services.IShortcutCatalogService inner)
+        : ChonkyBird.WinRack.Core.Launcher.Services.IShortcutCatalogService
+    {
+        private int _addCount;
+
+        public Action? OnFirstAddCompleted { get; set; }
+
+        public ValueTask<WinRackResult<ShortcutCatalogLoadResult>> LoadAsync(CancellationToken cancellationToken = default)
+            => inner.LoadAsync(cancellationToken);
+
+        public async ValueTask<WinRackResult<ShortcutEntry>> AddAsync(
+            ShortcutUpsertRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            var result = await inner.AddAsync(request, cancellationToken).ConfigureAwait(false);
+            if (++_addCount == 1)
+            {
+                OnFirstAddCompleted?.Invoke();
+            }
+
+            return result;
+        }
+
+        public ValueTask<WinRackResult<ShortcutEntry>> UpdateAsync(string aliasId, ShortcutUpsertRequest request, CancellationToken cancellationToken = default)
+            => inner.UpdateAsync(aliasId, request, cancellationToken);
+
+        public ValueTask<WinRackResult<ShortcutEntry>> RemoveAsync(string aliasId, bool requireScoopManaged = false, CancellationToken cancellationToken = default)
+            => inner.RemoveAsync(aliasId, requireScoopManaged, cancellationToken);
+
+        public ValueTask<WinRackResult<IReadOnlyList<ShortcutEntry>>> RemoveByScoopAppAsync(string scoopAppName, ShortcutScoopScope? scoopScope = null, CancellationToken cancellationToken = default)
+            => inner.RemoveByScoopAppAsync(scoopAppName, scoopScope, cancellationToken);
+
+        public ValueTask<WinRackResult<IReadOnlyList<ShortcutDiagnosticItem>>> InspectHealthAsync(CancellationToken cancellationToken = default)
+            => inner.InspectHealthAsync(cancellationToken);
 
         public ValueTask<WinRackResult<ShortcutsDocument>> ResetCorruptCatalogAsync(CancellationToken cancellationToken = default)
             => inner.ResetCorruptCatalogAsync(cancellationToken);

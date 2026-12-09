@@ -247,17 +247,17 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage
 
             dialogViewModel.SaveErrorMessage = null;
             var saved = await ViewModel.CommitAddOrEditAsync(dialogViewModel).ConfigureAwait(true);
-            if (_disposed)
-            {
-                return false;
-            }
-
             if (saved)
             {
                 return true;
             }
 
-            dialogViewModel.SaveErrorMessage = ViewModel.ErrorBanner;
+            if (_disposed)
+            {
+                return false;
+            }
+
+            dialogViewModel.SaveErrorMessage ??= ViewModel.ErrorBanner;
         }
 
         return false;

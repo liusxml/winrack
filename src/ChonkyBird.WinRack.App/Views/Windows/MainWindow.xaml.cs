@@ -195,12 +195,18 @@ public sealed partial class MainWindow : Window
                 }
 
                 var presented = await runPage.PresentAddShortcutDialogAsync(targetPath).ConfigureAwait(true);
-                if (!presented)
+                if (presented)
                 {
-                    break;
+                    _pendingAddLaunchTargets.TryDequeue(out _);
+                    continue;
                 }
 
-                _pendingAddLaunchTargets.TryDequeue(out _);
+                if (ContentFrame.Content is RunPage currentRunPage && !ReferenceEquals(currentRunPage, runPage))
+                {
+                    continue;
+                }
+
+                break;
             }
         }
         finally
