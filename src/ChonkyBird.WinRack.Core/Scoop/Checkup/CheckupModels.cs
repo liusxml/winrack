@@ -67,6 +67,7 @@ public enum CheckupSeverity
 /// <param name="Buckets">Configured local Scoop buckets.</param>
 /// <param name="WinRackDataDirectory">WinRack managed data root directory.</param>
 /// <param name="ScoopConfigLoadFailure">Structured error when Scoop <c>config.json</c> exists but could not be parsed.</param>
+/// <param name="AdditionalEnvironmentVariables">Optional transient environment variables (such as onboarding proxy settings) passed to child commands without persistence.</param>
 public sealed record CheckupContext(
     ScoopRootResolution? Roots,
     WinRackSettings Settings,
@@ -74,7 +75,8 @@ public sealed record CheckupContext(
     IReadOnlyList<ScoopInstalledApp> InstalledApps,
     IReadOnlyList<ScoopBucketInfo> Buckets,
     string WinRackDataDirectory,
-    WinRackFailure? ScoopConfigLoadFailure = null);
+    WinRackFailure? ScoopConfigLoadFailure = null,
+    IReadOnlyDictionary<string, string?>? AdditionalEnvironmentVariables = null);
 
 /// <summary>
 /// Individual rule evaluation result produced by <see cref="ICheckupRule"/>.

@@ -8,6 +8,10 @@ using ChonkyBird.WinRack.Core.Foundation.Updates;
 using ChonkyBird.WinRack.Core.Launcher.Interop;
 using ChonkyBird.WinRack.Core.Launcher.Registry;
 using ChonkyBird.WinRack.Core.Launcher.Services;
+using ChonkyBird.WinRack.Core.Orchestration.Bootstrap;
+using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
+using ChonkyBird.WinRack.Core.Orchestration.Launching;
+using ChonkyBird.WinRack.Core.Orchestration.Security;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Checkup.Rules;
 using ChonkyBird.WinRack.Core.Scoop.Config;
@@ -280,6 +284,60 @@ public static class CoreServiceCollectionExtensions
         services.TryAddSingleton<IVfoxTomlGenerator>(sp => sp.GetRequiredService<VfoxTomlGenerator>());
 
         services.TryAddSingleton<ShellHookSnippetProvider>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers WinRack <c>Core.Orchestration</c> cross-domain services including headless policy enforcement,
+    /// <c>PATH</c> shadow conflict analysis, support bundle export, cold-start onboarding bootstrap,
+    /// and fresh-environment shortcut launching.
+    /// </summary>
+    /// <param name="services">Target dependency injection service collection.</param>
+    /// <returns>The updated <see cref="IServiceCollection"/> collection for chaining.</returns>
+    public static IServiceCollection AddWinRackCoreOrchestration(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.TryAddSingleton(_ => new HeadlessPolicyGuard());
+
+        services.TryAddSingleton<IPathConflictAnalyzer>(sp => new PathConflictAnalyzer(
+            sp.GetRequiredService<IWinRackPathProvider>(),
+            sp.GetRequiredService<IScoopPathResolver>(),
+            sp.GetRequiredService<IVfoxPathResolver>(),
+            sp.GetRequiredService<IFreshEnvironmentProvider>(),
+            sp.GetService<IVfoxService>(),
+            sp.GetService<WinRackSettingsStore>(),
+            sp.GetRequiredService<TimeProvider>()));
+
+        services.TryAddSingleton<ISupportBundleExporter>(sp => new SupportBundleExporter(
+            sp.GetRequiredService<IWinRackPathProvider>(),
+            sp.GetRequiredService<IScoopPathResolver>(),
+            sp.GetRequiredService<IVfoxPathResolver>(),
+            sp.GetRequiredService<ICheckupEngine>(),
+            sp.GetRequiredService<IPathConflictAnalyzer>(),
+            sp.GetRequiredService<IShortcutCatalogService>(),
+            sp.GetService<IAuditLogWriter>(),
+            sp.GetService<WinRackSettingsStore>(),
+            sp.GetService<IScoopScanner>(),
+            sp.GetRequiredService<TimeProvider>()));
+
+        services.TryAddSingleton<IBootstrapOrchestrator>(sp => new BootstrapOrchestrator(
+            sp.GetRequiredService<IScoopPathResolver>(),
+            sp.GetRequiredService<IScoopCommandExecutor>(),
+            sp.GetRequiredService<ICheckupEngine>(),
+            sp.GetRequiredService<IVfoxPathResolver>(),
+            sp.GetRequiredService<IProcessRunner>(),
+            sp.GetRequiredService<WinRackSettingsStore>(),
+            sp.GetRequiredService<TimeProvider>(),
+            lockManager: sp.GetRequiredService<ICrossProcessLockManager>()));
+
+        services.TryAddSingleton<IFreshEnvironmentLauncher>(sp => new FreshEnvironmentLauncher(
+            sp.GetRequiredService<IShortcutCatalogService>(),
+            sp.GetRequiredService<IFreshEnvironmentProvider>(),
+            sp.GetService<IAuditLogWriter>(),
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetService<ICrossProcessLockManager>()?.ProcessRole ?? ProcessRole.Cli));
 
         return services;
     }

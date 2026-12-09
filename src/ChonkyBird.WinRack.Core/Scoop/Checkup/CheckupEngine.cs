@@ -64,13 +64,30 @@ public sealed class CheckupEngine : ICheckupEngine
     }
 
     /// <inheritdoc />
-    public async ValueTask<WinRackResult<CheckupReport>> RunAsync(
+    public ValueTask<WinRackResult<CheckupReport>> RunAsync(
+        bool includeExternalScoopCheckup = false,
+        CancellationToken cancellationToken = default)
+        => RunCoreAsync(settingsOverride: null, includeExternalScoopCheckup, cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<WinRackResult<CheckupReport>> RunWithSettingsAsync(
+        WinRackSettings settings,
         bool includeExternalScoopCheckup = false,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(settings);
+        return RunCoreAsync(settings, includeExternalScoopCheckup, cancellationToken);
+    }
+
+    private async ValueTask<WinRackResult<CheckupReport>> RunCoreAsync(
+        WinRackSettings? settingsOverride,
+        bool includeExternalScoopCheckup,
+        CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var contextResult = await BuildContextAsync(cancellationToken).ConfigureAwait(false);
+        var contextResult = await BuildContextAsync(settingsOverride, additionalEnvironmentVariables: null, cancellationToken)
+            .ConfigureAwait(false);
         if (!contextResult.TryGetSuccess(out var context))
         {
             contextResult.TryGetFailure(out var ctxFailure);
@@ -171,8 +188,15 @@ public sealed class CheckupEngine : ICheckupEngine
     }
 
     /// <inheritdoc />
+    public ValueTask<WinRackResult> ApplyFixAsync(
+        string ruleId,
+        CancellationToken cancellationToken = default)
+        => ApplyFixAsync(ruleId, additionalEnvironmentVariables: null, cancellationToken);
+
+    /// <inheritdoc />
     public async ValueTask<WinRackResult> ApplyFixAsync(
         string ruleId,
+        IReadOnlyDictionary<string, string?>? additionalEnvironmentVariables,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(ruleId))
@@ -188,7 +212,8 @@ public sealed class CheckupEngine : ICheckupEngine
                 $"Unknown checkup rule '{ruleId}'.");
         }
 
-        var contextResult = await BuildContextAsync(cancellationToken).ConfigureAwait(false);
+        var contextResult = await BuildContextAsync(settingsOverride: null, additionalEnvironmentVariables, cancellationToken)
+            .ConfigureAwait(false);
         if (!contextResult.TryGetSuccess(out var context))
         {
             contextResult.TryGetFailure(out var ctxFailure);
@@ -231,19 +256,30 @@ public sealed class CheckupEngine : ICheckupEngine
         return WinRackResult.Ok();
     }
 
-    private async ValueTask<WinRackResult<CheckupContext>> BuildContextAsync(CancellationToken cancellationToken)
+    private async ValueTask<WinRackResult<CheckupContext>> BuildContextAsync(
+        WinRackSettings? settingsOverride,
+        IReadOnlyDictionary<string, string?>? additionalEnvironmentVariables,
+        CancellationToken cancellationToken)
     {
-        var settingsResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (!settingsResult.TryGetSuccess(out var loadedSettings))
+        WinRackSettings settings;
+        if (settingsOverride is not null)
         {
-            settingsResult.TryGetFailure(out var settingsFailure);
-            return WinRackResult.Fail<CheckupContext>(
-                settingsFailure.Code,
-                settingsFailure.Detail,
-                settingsFailure.Parameters);
+            settings = settingsOverride;
         }
+        else
+        {
+            var settingsResult = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
+            if (!settingsResult.TryGetSuccess(out var loadedSettings))
+            {
+                settingsResult.TryGetFailure(out var settingsFailure);
+                return WinRackResult.Fail<CheckupContext>(
+                    settingsFailure.Code,
+                    settingsFailure.Detail,
+                    settingsFailure.Parameters);
+            }
 
-        var settings = loadedSettings.Settings;
+            settings = loadedSettings.Settings;
+        }
         var rootsResult = _pathResolver.Resolve(settings);
         ScoopRootResolution? roots = null;
         if (rootsResult.TryGetSuccess(out var resolvedRoots))
@@ -277,6 +313,7 @@ public sealed class CheckupEngine : ICheckupEngine
             installedApps,
             buckets,
             _pathProvider.DataRoot,
-            configFailure));
+            configFailure,
+            additionalEnvironmentVariables));
     }
 }

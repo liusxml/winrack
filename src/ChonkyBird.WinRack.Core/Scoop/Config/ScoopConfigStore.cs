@@ -145,6 +145,7 @@ public sealed class ScoopConfigStore
     {
         CommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
+        AllowDuplicateProperties = false,
     };
 
     private static readonly JsonNodeOptions NodeOptions = new()

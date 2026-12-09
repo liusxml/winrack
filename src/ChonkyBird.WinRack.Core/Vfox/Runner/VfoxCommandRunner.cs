@@ -153,6 +153,38 @@ public sealed class VfoxCommandRunner
     }
 
     /// <summary>
+    /// Executes a read-only <c>vfox</c> command using an explicit <paramref name="settings"/> snapshot without
+    /// invoking <see cref="WinRackSettingsStore.LoadAsync"/> or triggering corruption recovery on disk.
+    /// </summary>
+    /// <param name="settings">Pre-loaded read-only WinRack settings snapshot, or <see langword="null"/> for defaults.</param>
+    /// <param name="arguments">Discrete command-line argument tokens.</param>
+    /// <param name="timeout">Optional execution timeout; defaults to <see cref="ProcessExecutionRequest.DefaultShortProbeTimeout"/>.</param>
+    /// <param name="onOutputLine">Optional output stream callback.</param>
+    /// <param name="allowNonZeroExit">Whether nonzero exit codes still return <see cref="VfoxCommandResult"/>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>ANSI-cleaned command result or structured error.</returns>
+    public ValueTask<WinRackResult<VfoxCommandResult>> RunReadWithSettingsAsync(
+        WinRackSettings? settings,
+        IReadOnlyList<string> arguments,
+        TimeSpan? timeout = null,
+        Action<ProcessOutputLine>? onOutputLine = null,
+        bool allowNonZeroExit = false,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        return ExecuteWithSettingsAsync(
+            settings,
+            arguments,
+            timeout ?? ProcessExecutionRequest.DefaultShortProbeTimeout,
+            onOutputLine,
+            allowNonZeroExit,
+            beforeRunAsync: null,
+            afterSuccessAsync: null,
+            validateResult: null,
+            cancellationToken);
+    }
+
+    /// <summary>
     /// Executes a mutating <c>vfox</c> command under <see cref="LockDomain.Vfox"/>, loading settings prior to
     /// acquiring the lease, finalizing optional under-lock callbacks before lease disposal, and running
     /// <paramref name="postLockAction"/> strictly after the domain lock lease has been released.

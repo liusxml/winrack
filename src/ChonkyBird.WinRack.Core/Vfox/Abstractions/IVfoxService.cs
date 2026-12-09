@@ -1,5 +1,6 @@
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Execution;
+using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Vfox.Models;
 
 namespace ChonkyBird.WinRack.Core.Vfox.Abstractions;
@@ -221,6 +222,18 @@ public interface IVfoxService
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Parsed doctor report including <c>sdk.drift</c> and receipt adoption flags.</returns>
     ValueTask<WinRackResult<VfoxDoctorReport>> RunDoctorAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Runs read-only <c>vfox doctor --json</c> using the supplied <paramref name="settings"/> snapshot without
+    /// reloading or triggering corruption recovery on <c>settings.json</c>.
+    /// </summary>
+    /// <param name="settings">Pre-loaded settings snapshot, or <see langword="null"/> for defaults.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Parsed doctor report including <c>sdk.drift</c> and receipt adoption flags.</returns>
+    ValueTask<WinRackResult<VfoxDoctorReport>> RunDoctorWithSettingsAsync(
+        WinRackSettings? settings,
+        CancellationToken cancellationToken = default)
+        => RunDoctorAsync(cancellationToken);
 
     /// <summary>
     /// Executes <c>vfox doctor --adopt</c> under <c>LockDomain.Vfox</c> to record receipts for pre-existing SDK installs.
