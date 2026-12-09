@@ -1344,4 +1344,265 @@
   <data name="Sdks_Settings_RegistryReset" xml:space="preserve">
     <value>已將倉庫鏡像覆寫重設為 vfox 預設值。</value>
   </data>
+  <data name="Onboarding_WindowTitle" xml:space="preserve">
+    <value>WinRack 環境初始化精靈</value>
+  </data>
+  <data name="OnboardingTitleBarText.Text" xml:space="preserve">
+    <value>WinRack · 環境初始化</value>
+  </data>
+  <data name="OnboardingHeading.Text" xml:space="preserve">
+    <value>歡迎使用 WinRack</value>
+  </data>
+  <data name="OnboardingSubtitle.Text" xml:space="preserve">
+    <value>安全引導安裝 Scoop、Windows 前置環境與 vfox。您可自由勾選項目、隨時略過，或於檢視降級提醒後進入工作台。</value>
+  </data>
+  <data name="OnboardingProxySectionTitle.Text" xml:space="preserve">
+    <value>步驟 1 · 暫時下載代理（可選）</value>
+  </data>
+  <data name="OnboardingProxyTextBox.Header" xml:space="preserve">
+    <value>代理位址（HTTP / HTTPS / SOCKS）</value>
+  </data>
+  <data name="OnboardingProxyTextBox.PlaceholderText" xml:space="preserve">
+    <value>例如 http://127.0.0.1:7890</value>
+  </data>
+  <data name="OnboardingProxyPrivacyCaption.Text" xml:space="preserve">
+    <value>僅於初始化期間透過子處理序環境變數傳遞，絕不寫入日誌、命令列引數或永久設定檔。</value>
+  </data>
+  <data name="OnboardingCoreToolsSectionTitle.Text" xml:space="preserve">
+    <value>步驟 2 與 3 · 核心工具與 Windows 系統前提</value>
+  </data>
+  <data name="OnboardingInstallScoopCheckBox.Content" xml:space="preserve">
+    <value>缺少時自動安裝 Scoop（透過 get.scoop.sh 單次引導）</value>
+  </data>
+  <data name="OnboardingEnableLongPathsCheckBox.Content" xml:space="preserve">
+    <value>開啟 Windows 長路徑支援（若未開啟將觸發 UAC 權限提升）</value>
+  </data>
+  <data name="OnboardingEnableDeveloperModeCheckBox.Content" xml:space="preserve">
+    <value>開啟 Windows 開發人員模式（用於安全符號連結，需 UAC 權限提升）</value>
+  </data>
+  <data name="OnboardingInstallGitCheckBox.Content" xml:space="preserve">
+    <value>缺少 Git 時透過 Scoop 自動安裝 main/git</value>
+  </data>
+  <data name="OnboardingInstallVfoxCheckBox.Content" xml:space="preserve">
+    <value>缺少 vfox 時透過 Scoop 自動安裝</value>
+  </data>
+  <data name="OnboardingUpgradeVfoxCheckBox.Content" xml:space="preserve">
+    <value>當 Scoop 託管的 vfox 低於 v1.1.0 時自動升級</value>
+  </data>
+  <data name="OnboardingBaselinesSectionTitle.Text" xml:space="preserve">
+    <value>步驟 4 · Scoop 建議最佳化基線</value>
+  </data>
+  <data name="OnboardingAria2BaselineCheckBox.Content" xml:space="preserve">
+    <value>啟用 aria2 多執行緒加速下載（aria2-split=5）</value>
+  </data>
+  <data name="OnboardingExtractToolsBaselineCheckBox.Content" xml:space="preserve">
+    <value>安裝封存與 MSI 解壓工具（7zip、lessmsi、innounp、dark）</value>
+  </data>
+  <data name="OnboardingExtrasBucketBaselineCheckBox.Content" xml:space="preserve">
+    <value>加入官方 extras 軟體來源</value>
+  </data>
+  <data name="OnboardingStepResultsHeading.Text" xml:space="preserve">
+    <value>步驟執行結果</value>
+  </data>
+  <data name="OnboardingWarningsHeading.Text" xml:space="preserve">
+    <value>降級通知與手動修復指引</value>
+  </data>
+  <data name="OnboardingOutputExpander.Header" xml:space="preserve">
+    <value>安裝輸出日誌</value>
+  </data>
+  <data name="OnboardingSkipButton.Content" xml:space="preserve">
+    <value>略過引導</value>
+  </data>
+  <data name="OnboardingCancelButton.Content" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="OnboardingRunSetupButton.Content" xml:space="preserve">
+    <value>開始設定</value>
+  </data>
+  <data name="OnboardingEnterAppButton.Content" xml:space="preserve">
+    <value>進入 WinRack</value>
+  </data>
+  <data name="Onboarding_Progress_Starting" xml:space="preserve">
+    <value>正在準備 WinRack 環境初始化...</value>
+  </data>
+  <data name="Onboarding_Cancelled" xml:space="preserve">
+    <value>冷啟動初始化已取消，您可調整選項後重試，或直接略過進入 WinRack。</value>
+  </data>
+  <data name="Onboarding_CompletedClean" xml:space="preserve">
+    <value>WinRack 環境初始化已全部完成，現在可以進入工作台。</value>
+  </data>
+  <data name="Onboarding_CompletedDegraded" xml:space="preserve">
+    <value>WinRack 初始化已完成，但包含 {0} 項注意事項。可先檢視下方提示，或直接進入 WinRack。</value>
+  </data>
+  <data name="Onboarding_CompletedFailed" xml:space="preserve">
+    <value>初始化遇到阻礙錯誤，請檢視下方步驟詳情並調整選項後重試或略過。</value>
+  </data>
+  <data name="Onboarding_Step_ProxySetup" xml:space="preserve">
+    <value>步驟 1 · 暫時網路代理</value>
+  </data>
+  <data name="Onboarding_Step_InstallScoop" xml:space="preserve">
+    <value>步驟 2 · Scoop 基礎環境</value>
+  </data>
+  <data name="Onboarding_Step_PrerequisitesAndVfox" xml:space="preserve">
+    <value>步驟 3 · 系統前置項與 vfox</value>
+  </data>
+  <data name="Onboarding_Step_ApplyBaselines" xml:space="preserve">
+    <value>步驟 4 · Scoop 最佳化基線</value>
+  </data>
+  <data name="AiCliPageTitle.Text" xml:space="preserve">
+    <value>AI 與 CLI</value>
+  </data>
+  <data name="AiCliRefreshButton.Content" xml:space="preserve">
+    <value>重新整理</value>
+  </data>
+  <data name="AiCliReadinessHeading.Text" xml:space="preserve">
+    <value>同步命令列（winrack.exe）就緒狀態</value>
+  </data>
+  <data name="AiCliSkillHeading.Text" xml:space="preserve">
+    <value>AI 代理人操作規範（SKILL.md）</value>
+  </data>
+  <data name="AiCliCopySkillButton.Content" xml:space="preserve">
+    <value>複製 SKILL.md</value>
+  </data>
+  <data name="AiCliExportSkillButton.Content" xml:space="preserve">
+    <value>匯出 SKILL.md...</value>
+  </data>
+  <data name="AiCliSkillPreviewExpander.Header" xml:space="preserve">
+    <value>預覽 SKILL.md 內容</value>
+  </data>
+  <data name="AiCliPolicyHeading.Text" xml:space="preserve">
+    <value>無頭命令列安全分級（L0–L3）</value>
+  </data>
+  <data name="AiCliAuditHeading.Text" xml:space="preserve">
+    <value>跨角色操作稽核日誌</value>
+  </data>
+  <data name="AiCliOpenAuditFolderButton.Content" xml:space="preserve">
+    <value>開啟稽核目錄</value>
+  </data>
+  <data name="AiCliAuditSearchBox.PlaceholderText" xml:space="preserve">
+    <value>搜尋操作名稱、目標、詳情或錯誤碼...</value>
+  </data>
+  <data name="AiCliAuditRoleFilterCombo.PlaceholderText" xml:space="preserve">
+    <value>依處理序角色篩選</value>
+  </data>
+  <data name="AiCliClearFiltersButton.Content" xml:space="preserve">
+    <value>清除篩選</value>
+  </data>
+  <data name="AiCliAuditEmptyState.Text" xml:space="preserve">
+    <value>找不到符合條件的稽核日誌記錄。</value>
+  </data>
+  <data name="AiCli_CliStatus_Checking" xml:space="preserve">
+    <value>正在檢測 winrack.exe 可用性...</value>
+  </data>
+  <data name="AiCli_CliStatus_Missing" xml:space="preserve">
+    <value>在 WinRack.App.exe 同目錄或使用者/系統 PATH 中找不到 winrack.exe。</value>
+  </data>
+  <data name="AiCli_CliStatus_ReadyOnPath" xml:space="preserve">
+    <value>winrack.exe 已就緒，並可在 PATH 中直接呼叫。</value>
+  </data>
+  <data name="AiCli_CliStatus_ReadyNotOnPath" xml:space="preserve">
+    <value>已在安裝目錄偵測到可用的 winrack.exe，但其目錄尚未加入 PATH。</value>
+  </data>
+  <data name="AiCli_CliStatus_ProbeFailed" xml:space="preserve">
+    <value>已找到 winrack.exe，但執行 env-check --json 失敗（{0}）。</value>
+  </data>
+  <data name="AiCli_SkillSource_Builtin" xml:space="preserve">
+    <value>目前使用內建 SKILL.md 參考規範</value>
+  </data>
+  <data name="AiCli_SkillSource_Packaged" xml:space="preserve">
+    <value>已載入隨附資源：{0}</value>
+  </data>
+  <data name="AiCli_Skill_Copied" xml:space="preserve">
+    <value>已複製 SKILL.md 指引內容至剪貼簿。</value>
+  </data>
+  <data name="AiCli_Skill_SaveFilterLabel" xml:space="preserve">
+    <value>Markdown 文件</value>
+  </data>
+  <data name="AiCli_Skill_Exported" xml:space="preserve">
+    <value>已將 SKILL.md 匯出至 {0}。</value>
+  </data>
+  <data name="AiCli_AuditRole_All" xml:space="preserve">
+    <value>全部角色</value>
+  </data>
+  <data name="AiCli_AuditRole_Gui" xml:space="preserve">
+    <value>桌面端 (GUI)</value>
+  </data>
+  <data name="AiCli_AuditRole_Cli" xml:space="preserve">
+    <value>無頭命令列 (CLI)</value>
+  </data>
+  <data name="AiCli_AuditRole_Uac" xml:space="preserve">
+    <value>提權工作處理序 (UAC)</value>
+  </data>
+  <data name="AiCli_Policy_L0_Title" xml:space="preserve">
+    <value>唯讀查詢與環境診斷</value>
+  </data>
+  <data name="AiCli_Policy_L0_Description" xml:space="preserve">
+    <value>無鎖讀取已裝軟體、本機 Scoop 索引、vfox SDK、稽核日誌與系統健康狀態。</value>
+  </data>
+  <data name="AiCli_Policy_L1_Title" xml:space="preserve">
+    <value>白名單捷徑啟動</value>
+  </data>
+  <data name="AiCli_Policy_L1_Description" xml:space="preserve">
+    <value>僅允許啟動已登記的 Run 短名別名，啟動前從最新登錄重建乾淨環境變數區塊。</value>
+  </data>
+  <data name="AiCli_Policy_L2_Title" xml:space="preserve">
+    <value>受保護的無頭變更操作</value>
+  </data>
+  <data name="AiCli_Policy_L2_Description" xml:space="preserve">
+    <value>受跨處理序寫鎖約束並核驗 ScoopInstaller 官方來源 .git/config 遠端位址；攔截 Scoop 安裝執行階段並導向 sdk install。</value>
+  </data>
+  <data name="AiCli_Policy_L3_Title" xml:space="preserve">
+    <value>僅限互動式桌面端（CLI 拒絕執行）</value>
+  </data>
+  <data name="AiCli_Policy_L3_Description" xml:space="preserve">
+    <value>命令列固定傳回 REQUIRES_INTERACTIVE_GUI（結束代碼 3），須回到桌面端經使用者明確確認。</value>
+  </data>
+  <data name="Dialog_SupportBundle_Title" xml:space="preserve">
+    <value>匯出遮罩診斷支援包</value>
+  </data>
+  <data name="Dialog_SupportBundle_Message" xml:space="preserve">
+    <value>WinRack 會自動遮罩已知憑證與使用者主目錄路徑，不包含完整環境變數、捷徑私有目標與原始稽核詳情，且全程無鎖唯讀。公開上傳或分享前仍請先檢視 ZIP 內容。</value>
+  </data>
+  <data name="Settings_SupportBundle_SaveFilterLabel" xml:space="preserve">
+    <value>ZIP 壓縮檔</value>
+  </data>
+  <data name="Settings_SupportBundle_Exported" xml:space="preserve">
+    <value>已匯出遮罩支援包至 {0}。</value>
+  </data>
+  <data name="Settings_SupportBundle_ExportedTruncated" xml:space="preserve">
+    <value>已匯出遮罩支援包至 {0}（為遵守 10 MB 上限已截斷較早日誌）。</value>
+  </data>
+  <data name="SettingsSupportBundleCard.Header" xml:space="preserve">
+    <value>診斷支援包</value>
+  </data>
+  <data name="SettingsSupportBundleCard.Description" xml:space="preserve">
+    <value>無鎖匯出經雙重遮罩的診斷壓縮檔，包含環境概覽、檢查結論、遮罩設定與近期有限日誌，不含捷徑目標明細與原始稽核列。</value>
+  </data>
+  <data name="SettingsExportSupportBundleButton.Content" xml:space="preserve">
+    <value>匯出支援包...</value>
+  </data>
+  <data name="SettingsOnboardingWizardCard.Header" xml:space="preserve">
+    <value>冷啟動初始化精靈</value>
+  </data>
+  <data name="SettingsOnboardingWizardCard.Description" xml:space="preserve">
+    <value>隨時重新開啟四步初始化精靈，補全 Scoop、長路徑、開發人員模式、vfox 與建議基線最佳化。</value>
+  </data>
+  <data name="SettingsRunOnboardingButton.Content" xml:space="preserve">
+    <value>開啟初始化精靈</value>
+  </data>
+  <data name="AiCli_AuditSearch_AutomationName" xml:space="preserve">
+    <value>篩選稽核日誌項目</value>
+  </data>
+  <data name="AiCli_AuditRoleFilter_AutomationName" xml:space="preserve">
+    <value>依處理序角色篩選稽核日誌</value>
+  </data>
+  <data name="AiCli_AuditOutcome_Success" xml:space="preserve">
+    <value>成功</value>
+  </data>
+  <data name="AiCli_AuditOutcome_Rejected" xml:space="preserve">
+    <value>已攔截</value>
+  </data>
+  <data name="AiCli_AuditOutcome_Failed" xml:space="preserve">
+    <value>失敗</value>
+  </data>
 </root>

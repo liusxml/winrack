@@ -31,6 +31,7 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
 {
     private readonly ThemeService _themeService;
     private readonly ScoopWatcherController _watcherController;
+    private readonly App _app;
     private bool _isSyncingSelectors;
     private bool _subscribed;
 
@@ -39,7 +40,8 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
     /// </summary>
     public SettingsPage()
     {
-        var services = App.CurrentInstance.Services;
+        _app = App.CurrentInstance;
+        var services = _app.Services;
         ViewModel = services.GetRequiredService<SettingsViewModel>();
         _themeService = services.GetRequiredService<ThemeService>();
         _watcherController = services.GetRequiredService<ScoopWatcherController>();
@@ -197,6 +199,9 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
             _ = ViewModel.RollbackSnapshotCommand.ExecuteAsync(snapshot);
         }
     }
+
+    private void OnRunOnboardingClick(object sender, RoutedEventArgs e)
+        => _app.ShowOnboardingWindow();
 
     private void SyncClassicContextMenuToggle()
     {

@@ -1,5 +1,7 @@
 using ChonkyBird.WinRack.Presentation.Localization;
+using ChonkyBird.WinRack.Presentation.ViewModels.AiCli;
 using ChonkyBird.WinRack.Presentation.ViewModels.Apps;
+using ChonkyBird.WinRack.Presentation.ViewModels.Onboarding;
 using ChonkyBird.WinRack.Presentation.ViewModels.Run;
 using ChonkyBird.WinRack.Presentation.ViewModels.Sdks;
 using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
@@ -38,6 +40,8 @@ public static class PresentationServiceCollectionExtensions
         services.TryAddTransient<SdksOverviewViewModel>();
         services.TryAddTransient<SdkPluginsAndVersionsViewModel>();
         services.TryAddTransient<VfoxSettingsViewModel>();
+        services.TryAddTransient<OnboardingViewModel>();
+        services.TryAddTransient<AiCliViewModel>();
         services.TryAddTransient<SettingsViewModel>();
 
         return services;

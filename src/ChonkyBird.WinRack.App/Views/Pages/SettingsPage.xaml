@@ -113,6 +113,27 @@
         <Button x:Uid="SettingsOpenLogsButton" Command="{x:Bind ViewModel.OpenLogsFolderCommand}" />
       </toolkit:SettingsCard>
 
+      <toolkit:SettingsCard x:Uid="SettingsSupportBundleCard">
+        <toolkit:SettingsCard.HeaderIcon>
+          <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE7B8;" />
+        </toolkit:SettingsCard.HeaderIcon>
+        <Button x:Uid="SettingsExportSupportBundleButton" Command="{x:Bind ViewModel.ExportSupportBundleCommand}" />
+      </toolkit:SettingsCard>
+
+      <TextBlock
+        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+        Style="{ThemeResource CaptionTextBlockStyle}"
+        Text="{x:Bind ViewModel.LastExportedBundlePath, Mode=OneWay}"
+        TextWrapping="WrapWholeWords"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.LastExportedBundlePath), Mode=OneWay}" />
+
+      <toolkit:SettingsCard x:Uid="SettingsOnboardingWizardCard">
+        <toolkit:SettingsCard.HeaderIcon>
+          <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE9D9;" />
+        </toolkit:SettingsCard.HeaderIcon>
+        <Button x:Uid="SettingsRunOnboardingButton" Click="OnRunOnboardingClick" />
+      </toolkit:SettingsCard>
+
       <TextBlock x:Uid="SettingsHostIntegrationHeading" Margin="0,12,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" />
 
       <toolkit:SettingsCard x:Uid="SettingsClassicContextMenuCard" Description="{x:Bind ViewModel.ClassicContextMenuStatusText, Mode=OneWay}">

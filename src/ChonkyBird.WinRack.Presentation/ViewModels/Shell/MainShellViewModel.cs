@@ -10,17 +10,10 @@ namespace ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 
 /// <summary>
 /// Coordinates top-level desktop navigation, corrupt-settings recovery warnings,
-/// Phase 1 placeholder routing, and shell-level keyboard shortcuts.
+/// placeholder page mapping, and shell-level keyboard shortcuts.
 /// </summary>
 public sealed partial class MainShellViewModel : ObservableObject, IDisposable
 {
-    private static readonly FrozenDictionary<AppPageKey, PlaceholderNavigationRequest> PlaceholderRoutes =
-        FrozenDictionary.ToFrozenDictionary(
-        [
-            KeyValuePair.Create(AppPageKey.Sdks, new PlaceholderNavigationRequest("Sdks", "Phase 3")),
-            KeyValuePair.Create(AppPageKey.AiCli, new PlaceholderNavigationRequest("AiCli", "Phase 4")),
-        ]);
-
     private static readonly FrozenDictionary<string, AppPageKey> PlaceholderDomainPages =
         FrozenDictionary.ToFrozenDictionary(
         [
@@ -186,9 +179,7 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var navigated = PlaceholderRoutes.TryGetValue(pageKey, out var placeholderRequest)
-            ? _navigationService.NavigateTo(AppPageKey.Placeholder, placeholderRequest)
-            : _navigationService.NavigateTo(pageKey);
+        var navigated = _navigationService.NavigateTo(pageKey);
 
         SetSelectedPageWithoutNavigation(navigated
             ? pageKey

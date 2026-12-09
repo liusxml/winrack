@@ -1344,4 +1344,265 @@
   <data name="Sdks_Settings_RegistryReset" xml:space="preserve">
     <value>Reset registry mirror override to vfox default.</value>
   </data>
+  <data name="Onboarding_WindowTitle" xml:space="preserve">
+    <value>WinRack Environment Setup</value>
+  </data>
+  <data name="OnboardingTitleBarText.Text" xml:space="preserve">
+    <value>WinRack · Environment Setup</value>
+  </data>
+  <data name="OnboardingHeading.Text" xml:space="preserve">
+    <value>Welcome to WinRack</value>
+  </data>
+  <data name="OnboardingSubtitle.Text" xml:space="preserve">
+    <value>Initialize Scoop, Windows prerequisites, and vfox safely. You can customize options, skip at any time, or review any warnings before entering the workbench.</value>
+  </data>
+  <data name="OnboardingProxySectionTitle.Text" xml:space="preserve">
+    <value>Step 1 · Transient Network Proxy (Optional)</value>
+  </data>
+  <data name="OnboardingProxyTextBox.Header" xml:space="preserve">
+    <value>Proxy URL (HTTP / HTTPS / SOCKS)</value>
+  </data>
+  <data name="OnboardingProxyTextBox.PlaceholderText" xml:space="preserve">
+    <value>e.g. http://127.0.0.1:7890</value>
+  </data>
+  <data name="OnboardingProxyPrivacyCaption.Text" xml:space="preserve">
+    <value>Passed solely through child environment variables during bootstrap; never written into logs, CLI arguments, or permanent config.</value>
+  </data>
+  <data name="OnboardingCoreToolsSectionTitle.Text" xml:space="preserve">
+    <value>Steps 2 &amp; 3 · Core Tools &amp; Windows Prerequisites</value>
+  </data>
+  <data name="OnboardingInstallScoopCheckBox.Content" xml:space="preserve">
+    <value>Install Scoop automatically if missing (get.scoop.sh)</value>
+  </data>
+  <data name="OnboardingEnableLongPathsCheckBox.Content" xml:space="preserve">
+    <value>Enable Windows Long Paths (UAC elevation required if disabled)</value>
+  </data>
+  <data name="OnboardingEnableDeveloperModeCheckBox.Content" xml:space="preserve">
+    <value>Enable Windows Developer Mode (UAC elevation required for symlinks)</value>
+  </data>
+  <data name="OnboardingInstallGitCheckBox.Content" xml:space="preserve">
+    <value>Install main/git via Scoop if Git is unavailable</value>
+  </data>
+  <data name="OnboardingInstallVfoxCheckBox.Content" xml:space="preserve">
+    <value>Install vfox SDK manager via Scoop if missing</value>
+  </data>
+  <data name="OnboardingUpgradeVfoxCheckBox.Content" xml:space="preserve">
+    <value>Upgrade Scoop-managed vfox older than v1.1.0 automatically</value>
+  </data>
+  <data name="OnboardingBaselinesSectionTitle.Text" xml:space="preserve">
+    <value>Step 4 · Recommended Scoop Optimization Baselines</value>
+  </data>
+  <data name="OnboardingAria2BaselineCheckBox.Content" xml:space="preserve">
+    <value>Enable aria2 multi-connection downloads (aria2-split=5)</value>
+  </data>
+  <data name="OnboardingExtractToolsBaselineCheckBox.Content" xml:space="preserve">
+    <value>Install archive &amp; MSI extractors (7zip, lessmsi, innounp, dark)</value>
+  </data>
+  <data name="OnboardingExtrasBucketBaselineCheckBox.Content" xml:space="preserve">
+    <value>Add official extras Scoop bucket</value>
+  </data>
+  <data name="OnboardingStepResultsHeading.Text" xml:space="preserve">
+    <value>Step Execution Summary</value>
+  </data>
+  <data name="OnboardingWarningsHeading.Text" xml:space="preserve">
+    <value>Notices &amp; Manual Remediation</value>
+  </data>
+  <data name="OnboardingOutputExpander.Header" xml:space="preserve">
+    <value>Setup Output Log</value>
+  </data>
+  <data name="OnboardingSkipButton.Content" xml:space="preserve">
+    <value>Skip Setup</value>
+  </data>
+  <data name="OnboardingCancelButton.Content" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="OnboardingRunSetupButton.Content" xml:space="preserve">
+    <value>Run Setup</value>
+  </data>
+  <data name="OnboardingEnterAppButton.Content" xml:space="preserve">
+    <value>Enter WinRack</value>
+  </data>
+  <data name="Onboarding_Progress_Starting" xml:space="preserve">
+    <value>Preparing WinRack environment setup...</value>
+  </data>
+  <data name="Onboarding_Cancelled" xml:space="preserve">
+    <value>Cold-start setup was cancelled. You can adjust options and retry, or skip into WinRack.</value>
+  </data>
+  <data name="Onboarding_CompletedClean" xml:space="preserve">
+    <value>WinRack cold-start setup completed successfully. You are ready to enter WinRack.</value>
+  </data>
+  <data name="Onboarding_CompletedDegraded" xml:space="preserve">
+    <value>WinRack setup completed with {0} notice(s). Review the warnings below or enter WinRack now.</value>
+  </data>
+  <data name="Onboarding_CompletedFailed" xml:space="preserve">
+    <value>Setup encountered blocking errors. Review the step details below, adjust options, and retry or skip.</value>
+  </data>
+  <data name="Onboarding_Step_ProxySetup" xml:space="preserve">
+    <value>Step 1 · Transient Proxy</value>
+  </data>
+  <data name="Onboarding_Step_InstallScoop" xml:space="preserve">
+    <value>Step 2 · Scoop Environment</value>
+  </data>
+  <data name="Onboarding_Step_PrerequisitesAndVfox" xml:space="preserve">
+    <value>Step 3 · Windows Prerequisites &amp; vfox</value>
+  </data>
+  <data name="Onboarding_Step_ApplyBaselines" xml:space="preserve">
+    <value>Step 4 · Scoop Baselines</value>
+  </data>
+  <data name="AiCliPageTitle.Text" xml:space="preserve">
+    <value>AI &amp; CLI</value>
+  </data>
+  <data name="AiCliRefreshButton.Content" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="AiCliReadinessHeading.Text" xml:space="preserve">
+    <value>Synchronous CLI (winrack.exe) Readiness</value>
+  </data>
+  <data name="AiCliSkillHeading.Text" xml:space="preserve">
+    <value>AI Agent Skill Document (SKILL.md)</value>
+  </data>
+  <data name="AiCliCopySkillButton.Content" xml:space="preserve">
+    <value>Copy SKILL.md</value>
+  </data>
+  <data name="AiCliExportSkillButton.Content" xml:space="preserve">
+    <value>Export SKILL.md...</value>
+  </data>
+  <data name="AiCliSkillPreviewExpander.Header" xml:space="preserve">
+    <value>Preview SKILL.md Content</value>
+  </data>
+  <data name="AiCliPolicyHeading.Text" xml:space="preserve">
+    <value>Headless Security Tiers (L0–L3)</value>
+  </data>
+  <data name="AiCliAuditHeading.Text" xml:space="preserve">
+    <value>Cross-Role Audit Trail</value>
+  </data>
+  <data name="AiCliOpenAuditFolderButton.Content" xml:space="preserve">
+    <value>Open Audit Folder</value>
+  </data>
+  <data name="AiCliAuditSearchBox.PlaceholderText" xml:space="preserve">
+    <value>Search operation, target, detail, or error code...</value>
+  </data>
+  <data name="AiCliAuditRoleFilterCombo.PlaceholderText" xml:space="preserve">
+    <value>Filter by process role</value>
+  </data>
+  <data name="AiCliClearFiltersButton.Content" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="AiCliAuditEmptyState.Text" xml:space="preserve">
+    <value>No matching audit entries found.</value>
+  </data>
+  <data name="AiCli_CliStatus_Checking" xml:space="preserve">
+    <value>Checking winrack.exe availability...</value>
+  </data>
+  <data name="AiCli_CliStatus_Missing" xml:space="preserve">
+    <value>winrack.exe was not found next to WinRack.App.exe or on User/System PATH.</value>
+  </data>
+  <data name="AiCli_CliStatus_ReadyOnPath" xml:space="preserve">
+    <value>winrack.exe is ready and directly callable on PATH.</value>
+  </data>
+  <data name="AiCli_CliStatus_ReadyNotOnPath" xml:space="preserve">
+    <value>winrack.exe is ready alongside WinRack, but its folder is not yet on PATH.</value>
+  </data>
+  <data name="AiCli_CliStatus_ProbeFailed" xml:space="preserve">
+    <value>Found winrack.exe, but env-check --json failed ({0}).</value>
+  </data>
+  <data name="AiCli_SkillSource_Builtin" xml:space="preserve">
+    <value>Using built-in SKILL.md reference guide</value>
+  </data>
+  <data name="AiCli_SkillSource_Packaged" xml:space="preserve">
+    <value>Loaded packaged asset: {0}</value>
+  </data>
+  <data name="AiCli_Skill_Copied" xml:space="preserve">
+    <value>Copied SKILL.md instructions to clipboard.</value>
+  </data>
+  <data name="AiCli_Skill_SaveFilterLabel" xml:space="preserve">
+    <value>Markdown Document</value>
+  </data>
+  <data name="AiCli_Skill_Exported" xml:space="preserve">
+    <value>Exported SKILL.md to {0}.</value>
+  </data>
+  <data name="AiCli_AuditRole_All" xml:space="preserve">
+    <value>All roles</value>
+  </data>
+  <data name="AiCli_AuditRole_Gui" xml:space="preserve">
+    <value>Desktop (GUI)</value>
+  </data>
+  <data name="AiCli_AuditRole_Cli" xml:space="preserve">
+    <value>Headless (CLI)</value>
+  </data>
+  <data name="AiCli_AuditRole_Uac" xml:space="preserve">
+    <value>Elevation (UAC)</value>
+  </data>
+  <data name="AiCli_Policy_L0_Title" xml:space="preserve">
+    <value>Read-Only Queries &amp; Diagnostics</value>
+  </data>
+  <data name="AiCli_Policy_L0_Description" xml:space="preserve">
+    <value>Lock-free inspection of installed apps, local Scoop catalog, vfox SDKs, audit history, and environment health.</value>
+  </data>
+  <data name="AiCli_Policy_L1_Title" xml:space="preserve">
+    <value>Allowlisted Shortcut Launch</value>
+  </data>
+  <data name="AiCli_Policy_L1_Description" xml:space="preserve">
+    <value>Launches only registered WinRack Run alias entries after rebuilding a clean environment block from the Windows Registry.</value>
+  </data>
+  <data name="AiCli_Policy_L2_Title" xml:space="preserve">
+    <value>Guarded Headless Mutations</value>
+  </data>
+  <data name="AiCli_Policy_L2_Description" xml:space="preserve">
+    <value>Requires domain locks and verifies official ScoopInstaller .git/config remotes; redirects developer runtimes from app install to sdk install.</value>
+  </data>
+  <data name="AiCli_Policy_L3_Title" xml:space="preserve">
+    <value>Interactive Desktop Only (Blocked in CLI)</value>
+  </data>
+  <data name="AiCli_Policy_L3_Description" xml:space="preserve">
+    <value>Rejected cleanly with REQUIRES_INTERACTIVE_GUI (exit code 3) and must be confirmed inside the WinRack desktop app.</value>
+  </data>
+  <data name="Dialog_SupportBundle_Title" xml:space="preserve">
+    <value>Export sanitized diagnostic support bundle</value>
+  </data>
+  <data name="Dialog_SupportBundle_Message" xml:space="preserve">
+    <value>WinRack redacts known credentials and user-profile paths, excludes full environment variables, launcher targets, and raw audit rows, and reads files without acquiring write locks. Review the generated ZIP before sharing it publicly.</value>
+  </data>
+  <data name="Settings_SupportBundle_SaveFilterLabel" xml:space="preserve">
+    <value>ZIP Archive</value>
+  </data>
+  <data name="Settings_SupportBundle_Exported" xml:space="preserve">
+    <value>Exported sanitized support bundle to {0}.</value>
+  </data>
+  <data name="Settings_SupportBundle_ExportedTruncated" xml:space="preserve">
+    <value>Exported sanitized support bundle to {0} (older logs truncated to honor the 10 MB limit).</value>
+  </data>
+  <data name="SettingsSupportBundleCard.Header" xml:space="preserve">
+    <value>Diagnostic Support Bundle</value>
+  </data>
+  <data name="SettingsSupportBundleCard.Description" xml:space="preserve">
+    <value>Exports a lock-free redacted ZIP with environment summary, diagnostics, sanitized configs, and bounded recent logs. Excludes shortcuts targets and raw audit entries.</value>
+  </data>
+  <data name="SettingsExportSupportBundleButton.Content" xml:space="preserve">
+    <value>Export Support Bundle...</value>
+  </data>
+  <data name="SettingsOnboardingWizardCard.Header" xml:space="preserve">
+    <value>Environment Setup Wizard</value>
+  </data>
+  <data name="SettingsOnboardingWizardCard.Description" xml:space="preserve">
+    <value>Re-open the 4-step guided initializer to inspect or apply Scoop, Long Paths, Developer Mode, vfox, and baseline optimizations.</value>
+  </data>
+  <data name="SettingsRunOnboardingButton.Content" xml:space="preserve">
+    <value>Open Setup Wizard</value>
+  </data>
+  <data name="AiCli_AuditSearch_AutomationName" xml:space="preserve">
+    <value>Filter audit log entries</value>
+  </data>
+  <data name="AiCli_AuditRoleFilter_AutomationName" xml:space="preserve">
+    <value>Filter audit log by process role</value>
+  </data>
+  <data name="AiCli_AuditOutcome_Success" xml:space="preserve">
+    <value>Success</value>
+  </data>
+  <data name="AiCli_AuditOutcome_Rejected" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
+  <data name="AiCli_AuditOutcome_Failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
 </root>

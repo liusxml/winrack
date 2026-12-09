@@ -6,6 +6,7 @@ using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Foundation.Updates;
 using ChonkyBird.WinRack.Core.Launcher.Registry;
+using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Scoop.Paths;
 using ChonkyBird.WinRack.Presentation.Localization;
@@ -33,6 +34,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly TaskDrawerViewModel? _taskDrawer;
     private readonly IContextMenuRegistrar? _contextMenuRegistrar;
     private readonly IUserPathRegistrar? _userPathRegistrar;
+    private readonly ISupportBundleExporter? _supportBundleExporter;
+    private readonly IFilePickerService? _filePickerService;
+    private readonly TimeProvider _timeProvider;
     private readonly string? _appExecutablePath;
     private readonly Func<bool> _isProcessElevated;
     private readonly bool _isInitializing;
@@ -57,6 +61,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <param name="userPathRegistrar">Optional WinRack <c>run/</c> User <c>PATH</c> registrar.</param>
     /// <param name="appExecutablePath">Optional host <c>WinRack.App.exe</c> path for context menu registration.</param>
     /// <param name="isProcessElevated">Optional elevation probe override for testing.</param>
+    /// <param name="supportBundleExporter">Optional read-only diagnostic support bundle exporter.</param>
+    /// <param name="filePickerService">Optional save-file picker service for support bundle exports.</param>
+    /// <param name="timeProvider">Optional clock used to timestamp support bundle filenames.</param>
     public SettingsViewModel(
         WinRackSettingsStore settingsStore,
         IChangeJournal changeJournal,
@@ -72,7 +79,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         IContextMenuRegistrar? contextMenuRegistrar = null,
         IUserPathRegistrar? userPathRegistrar = null,
         string? appExecutablePath = null,
-        Func<bool>? isProcessElevated = null)
+        Func<bool>? isProcessElevated = null,
+        ISupportBundleExporter? supportBundleExporter = null,
+        IFilePickerService? filePickerService = null,
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(settingsStore);
         ArgumentNullException.ThrowIfNull(changeJournal);
@@ -96,6 +106,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         _taskDrawer = taskDrawer;
         _contextMenuRegistrar = contextMenuRegistrar;
         _userPathRegistrar = userPathRegistrar;
+        _supportBundleExporter = supportBundleExporter;
+        _filePickerService = filePickerService;
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _appExecutablePath = string.IsNullOrWhiteSpace(appExecutablePath) ? Environment.ProcessPath : appExecutablePath;
         _isProcessElevated = isProcessElevated ?? (static () => Environment.IsPrivilegedProcess);
 
@@ -117,6 +130,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         UpdateStatusMessage = null;
         StatusMessage = null;
         ErrorBanner = null;
+        LastExportedBundlePath = null;
         HasLoaded = false;
         IsBusy = false;
         _isInitializing = false;
@@ -245,6 +259,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial bool IsRunDirectoryOnPath { get; set; }
 
     /// <summary>
+    /// Gets the normalized local path of the most recently exported support bundle archive, if any.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? LastExportedBundlePath { get; set; }
+
+    /// <summary>
     /// Gets a value indicating whether host integration registrars are wired in DI.
     /// </summary>
     public bool CanManageHostIntegration => _contextMenuRegistrar is not null && _userPathRegistrar is not null;
@@ -258,6 +278,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// Gets a value indicating whether settings controls may edit and save preferences.
     /// </summary>
     public bool CanEditSettings => HasLoaded && !IsBusy;
+
+    /// <summary>
+    /// Gets a value indicating whether sanitized diagnostic support bundle export is ready to run.
+    /// </summary>
+    public bool CanExportSupportBundle => !IsBusy && _supportBundleExporter is not null && _filePickerService is not null;
 
     /// <summary>
     /// Gets a value indicating whether the classic Explorer context menu verb can be toggled right now.
@@ -305,6 +330,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnIsBusyChanged(bool value)
     {
+        _ = value;
         if (!_isInitializing)
         {
             NotifyEditableCommandStates();
@@ -313,20 +339,30 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnHasLoadedChanged(bool value)
     {
+        _ = value;
         if (!_isInitializing)
         {
-            NotifyEditableCommandStates();
+            OnPropertyChanged(nameof(CanEditSettings));
+            OnPropertyChanged(nameof(CanToggleClassicContextMenu));
+            OnPropertyChanged(nameof(CanCleanupHostEnvironment));
+            SaveSettingsCommand.NotifyCanExecuteChanged();
+            BrowseCustomScoopRootCommand.NotifyCanExecuteChanged();
+            ClearCustomScoopRootCommand.NotifyCanExecuteChanged();
+            SetClassicContextMenuCommand.NotifyCanExecuteChanged();
+            CleanupHostEnvironmentCommand.NotifyCanExecuteChanged();
         }
     }
 
     private void NotifyEditableCommandStates()
     {
         OnPropertyChanged(nameof(CanEditSettings));
+        OnPropertyChanged(nameof(CanExportSupportBundle));
         OnPropertyChanged(nameof(CanToggleClassicContextMenu));
         OnPropertyChanged(nameof(CanCleanupHostEnvironment));
         SaveSettingsCommand.NotifyCanExecuteChanged();
         BrowseCustomScoopRootCommand.NotifyCanExecuteChanged();
         ClearCustomScoopRootCommand.NotifyCanExecuteChanged();
+        ExportSupportBundleCommand.NotifyCanExecuteChanged();
         RollbackSnapshotCommand.NotifyCanExecuteChanged();
         SetClassicContextMenuCommand.NotifyCanExecuteChanged();
         CleanupHostEnvironmentCommand.NotifyCanExecuteChanged();
@@ -490,6 +526,102 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (LocalPathGuard.TryNormalizeLocalPath(LogsDirectory, out var safeLogsDir))
         {
             _shellLauncher.RevealInExplorer(safeLogsDir);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanExportSupportBundle))]
+    private async Task ExportSupportBundleAsync(CancellationToken cancellationToken = default)
+    {
+        if (_supportBundleExporter is null || _filePickerService is null)
+        {
+            return;
+        }
+
+        var markedBusy = false;
+        try
+        {
+            var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                "Dialog_SupportBundle_Title",
+                "Export sanitized diagnostic support bundle");
+            var confirmMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                "Dialog_SupportBundle_Message",
+                "WinRack redacts known credentials and user-profile paths, excludes full environment variables, launcher targets, and raw audit rows, and reads files without acquiring write locks. Review the generated ZIP before sharing it publicly.");
+
+            var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+                .ConfigureAwait(false);
+            if (!confirmed)
+            {
+                return;
+            }
+
+            var zipLabel = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                "Settings_SupportBundle_SaveFilterLabel",
+                "ZIP Archive");
+            var suggestedFileName = string.Format(
+                CultureInfo.InvariantCulture,
+                "winrack-support-{0:yyyyMMdd-HHmmss}.zip",
+                _timeProvider.GetUtcNow());
+
+            var selectedPath = await _filePickerService.PickSaveFileAsync(
+                suggestedFileName,
+                zipLabel,
+                ".zip",
+                cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(selectedPath))
+            {
+                return;
+            }
+
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                IsBusy = true;
+                markedBusy = true;
+                ErrorBanner = null;
+                StatusMessage = null;
+            }).ConfigureAwait(false);
+
+            var exportResult = await Task.Run(
+                () => _supportBundleExporter.ExportAsync(selectedPath, options: null, cancellationToken).AsTask(),
+                cancellationToken).ConfigureAwait(false);
+
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                if (!exportResult.TryGetSuccess(out var exported))
+                {
+                    exportResult.TryGetFailure(out var failure);
+                    ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+                    return;
+                }
+
+                LastExportedBundlePath = exported.OutputZipPath;
+                StatusMessage = exported.LogsTruncated
+                    ? _errorCodeLocalizer.Localization.FormatOrFallback(
+                        "Settings_SupportBundle_ExportedTruncated",
+                        string.Format(
+                            CultureInfo.CurrentCulture,
+                            "Exported sanitized support bundle to {0} (some older log lines were omitted to respect the 10 MB limit).",
+                            exported.OutputZipPath),
+                        exported.OutputZipPath)
+                    : _errorCodeLocalizer.Localization.FormatOrFallback(
+                        "Settings_SupportBundle_Exported",
+                        string.Format(
+                            CultureInfo.CurrentCulture,
+                            "Exported sanitized support bundle to {0}.",
+                            exported.OutputZipPath),
+                        exported.OutputZipPath);
+                _shellLauncher.RevealInExplorer(exported.OutputZipPath);
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation triggered cleanly across dialog, picker, or bundle generation.
+        }
+        finally
+        {
+            if (markedBusy)
+            {
+                await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsBusy = false).ConfigureAwait(false);
+            }
         }
     }
 
