@@ -23,4 +23,15 @@ public interface IVfoxTomlGenerator
         IReadOnlyList<VfoxTomlSelection> selections,
         VfoxTomlWriteMode writeMode = VfoxTomlWriteMode.IncrementalMerge,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Renders a fresh <c>.vfox.toml</c> preview strictly in-memory without acquiring domain locks or
+    /// writing files to disk, inverting user-selected short aliases into exact installed Semantic Versions.
+    /// </summary>
+    /// <param name="selections">Ordered non-empty SDK version/alias selections (unique per SDK name).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Summary of resolved exact versions and generated TOML preview text, or a structured error.</returns>
+    ValueTask<WinRackResult<VfoxTomlGenerationResult>> RenderPreviewAsync(
+        IReadOnlyList<VfoxTomlSelection> selections,
+        CancellationToken cancellationToken = default);
 }

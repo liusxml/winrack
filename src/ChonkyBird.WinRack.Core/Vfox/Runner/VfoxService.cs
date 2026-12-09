@@ -92,7 +92,26 @@ public sealed partial class VfoxService : IVfoxService
     /// <inheritdoc />
     public async ValueTask<WinRackResult<IReadOnlyList<VfoxInstalledSdk>>> ListInstalledSdksAsync(CancellationToken cancellationToken = default)
     {
-        var listResult = await _commandRunner.RunReadAsync(
+        var settingsResult = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
+        if (!settingsResult.TryGetSuccess(out var settings))
+        {
+            settingsResult.TryGetFailure(out var settingsFailure);
+            return WinRackResult.Fail<IReadOnlyList<VfoxInstalledSdk>>(
+                settingsFailure.Code,
+                settingsFailure.Detail,
+                settingsFailure.Parameters);
+        }
+
+        return await ListInstalledSdksWithSettingsAsync(settings, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<WinRackResult<IReadOnlyList<VfoxInstalledSdk>>> ListInstalledSdksWithSettingsAsync(
+        WinRackSettings? settings,
+        CancellationToken cancellationToken = default)
+    {
+        var listResult = await _commandRunner.RunReadWithSettingsAsync(
+            settings,
             ["list"],
             allowNonZeroExit: true,
             cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -114,7 +133,7 @@ public sealed partial class VfoxService : IVfoxService
             return WinRackResult.Fail<IReadOnlyList<VfoxInstalledSdk>>(listFailure.Code, listFailure.Detail, listFailure.Parameters);
         }
 
-        var globalBySdk = await ResolveGlobalSelectionsAsync(cancellationToken).ConfigureAwait(false);
+        var globalBySdk = await ResolveGlobalSelectionsWithSettingsAsync(settings, cancellationToken).ConfigureAwait(false);
         if (!globalBySdk.TryGetSuccess(out var globalMap))
         {
             globalBySdk.TryGetFailure(out var globalFailure);
@@ -354,9 +373,23 @@ public sealed partial class VfoxService : IVfoxService
     }
 
     /// <inheritdoc />
-    public async ValueTask<WinRackResult<IReadOnlyList<VfoxAliasEntry>>> ListAliasesAsync(
+    public ValueTask<WinRackResult<IReadOnlyList<VfoxAliasEntry>>> ListAliasesAsync(
         string? sdkName = null,
         CancellationToken cancellationToken = default)
+        => ListAliasesCoreAsync(useExplicitSettings: false, explicitSettings: null, sdkName, cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<WinRackResult<IReadOnlyList<VfoxAliasEntry>>> ListAliasesWithSettingsAsync(
+        WinRackSettings? settings,
+        string? sdkName = null,
+        CancellationToken cancellationToken = default)
+        => ListAliasesCoreAsync(useExplicitSettings: true, explicitSettings: settings, sdkName, cancellationToken);
+
+    private async ValueTask<WinRackResult<IReadOnlyList<VfoxAliasEntry>>> ListAliasesCoreAsync(
+        bool useExplicitSettings,
+        WinRackSettings? explicitSettings,
+        string? sdkName,
+        CancellationToken cancellationToken)
     {
         List<string> args = ["alias", "list"];
         string? scopedSdk = null;
@@ -373,7 +406,9 @@ public sealed partial class VfoxService : IVfoxService
             args.Add(normalizedSdk);
         }
 
-        var result = await _commandRunner.RunReadAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var result = useExplicitSettings
+            ? await _commandRunner.RunReadWithSettingsAsync(explicitSettings, args, cancellationToken: cancellationToken).ConfigureAwait(false)
+            : await _commandRunner.RunReadAsync(args, cancellationToken: cancellationToken).ConfigureAwait(false);
         if (!result.TryGetSuccess(out var cmd))
         {
             return PropagateFailure<IReadOnlyList<VfoxAliasEntry>>(result);
@@ -433,9 +468,23 @@ public sealed partial class VfoxService : IVfoxService
     }
 
     /// <inheritdoc />
-    public async ValueTask<WinRackResult<IReadOnlyList<VfoxLinkCandidate>>> DetectExternalSdksAsync(
+    public ValueTask<WinRackResult<IReadOnlyList<VfoxLinkCandidate>>> DetectExternalSdksAsync(
         string sdkName,
         CancellationToken cancellationToken = default)
+        => DetectExternalSdksCoreAsync(useExplicitSettings: false, explicitSettings: null, sdkName, cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<WinRackResult<IReadOnlyList<VfoxLinkCandidate>>> DetectExternalSdksWithSettingsAsync(
+        WinRackSettings? settings,
+        string sdkName,
+        CancellationToken cancellationToken = default)
+        => DetectExternalSdksCoreAsync(useExplicitSettings: true, explicitSettings: settings, sdkName, cancellationToken);
+
+    private async ValueTask<WinRackResult<IReadOnlyList<VfoxLinkCandidate>>> DetectExternalSdksCoreAsync(
+        bool useExplicitSettings,
+        WinRackSettings? explicitSettings,
+        string sdkName,
+        CancellationToken cancellationToken)
     {
         if (!VfoxCommandRunner.TryValidateIdentifier(sdkName, out var normalizedSdk))
         {
@@ -444,10 +493,16 @@ public sealed partial class VfoxService : IVfoxService
                 "Invalid SDK identifier for vfox link --detect.");
         }
 
-        var result = await _commandRunner.RunReadAsync(
-            ["link", "--detect", normalizedSdk],
-            allowNonZeroExit: true,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var result = useExplicitSettings
+            ? await _commandRunner.RunReadWithSettingsAsync(
+                explicitSettings,
+                ["link", "--detect", normalizedSdk],
+                allowNonZeroExit: true,
+                cancellationToken: cancellationToken).ConfigureAwait(false)
+            : await _commandRunner.RunReadAsync(
+                ["link", "--detect", normalizedSdk],
+                allowNonZeroExit: true,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         if (!result.TryGetSuccess(out var cmd))
         {
             return PropagateFailure<IReadOnlyList<VfoxLinkCandidate>>(result);
@@ -625,20 +680,11 @@ public sealed partial class VfoxService : IVfoxService
         return WinRackResult.Ok<WinRackSettings?>(loaded.Settings);
     }
 
-    private async ValueTask<WinRackResult<Dictionary<string, string>>> ResolveGlobalSelectionsAsync(
+    private async ValueTask<WinRackResult<Dictionary<string, string>>> ResolveGlobalSelectionsWithSettingsAsync(
+        WinRackSettings? settings,
         CancellationToken cancellationToken)
     {
         var globalBySdk = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-        var settingsResult = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
-        if (!settingsResult.TryGetSuccess(out var settings))
-        {
-            settingsResult.TryGetFailure(out var settingsFailure);
-            return WinRackResult.Fail<Dictionary<string, string>>(
-                settingsFailure.Code,
-                settingsFailure.Detail,
-                settingsFailure.Parameters);
-        }
 
         var envResult = _pathResolver.ResolvePaths(settings);
         if (envResult.TryGetSuccess(out var env) && !string.IsNullOrWhiteSpace(env.ConfigFilePath))
@@ -1516,8 +1562,6 @@ public sealed partial class VfoxService : IVfoxService
                     return prop.GetString();
                 }
             }
-
-            return element.GetRawText();
         }
 
         return element.GetRawText();

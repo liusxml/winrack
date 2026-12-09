@@ -273,10 +273,7 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
     }
 
     internal static string RedactCredentialsIncludingTokenUserInfo(string input)
-    {
-        var redacted = SensitiveDataRedactor.Redact(input);
-        return TokenOnlyUrlUserInfoRegex().Replace(redacted, "$1://***@");
-    }
+        => SensitiveDataRedactor.Redact(input);
 
     private string SanitizeForBundle(string? raw)
     {
@@ -310,14 +307,97 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
             return false;
         }
 
-        if (string.IsNullOrEmpty(Path.GetDirectoryName(normalizedZipPath)))
+        var parentDir = Path.GetDirectoryName(normalizedZipPath);
+        if (string.IsNullOrEmpty(parentDir))
         {
             errorMessage = "Support bundle destination path must specify a target directory.";
             return false;
         }
 
+        if (!IsSafeExistingAncestorDirectory(parentDir))
+        {
+            errorMessage = "Support bundle destination directory resolves through an unsafe path or reparse target.";
+            return false;
+        }
+
+        if (!TryGetExistingPathAttributes(normalizedZipPath, out var destExists, out var destAttributes, out var attrError))
+        {
+            errorMessage = attrError;
+            return false;
+        }
+
+        if (destExists)
+        {
+            if ((destAttributes & FileAttributes.ReparsePoint) != 0)
+            {
+                errorMessage = "Support bundle destination path cannot point to a symbolic link or reparse point.";
+                return false;
+            }
+
+            if ((destAttributes & FileAttributes.Directory) != 0)
+            {
+                errorMessage = "Support bundle destination path points to an existing directory.";
+                return false;
+            }
+        }
+
         errorMessage = string.Empty;
         return true;
+    }
+
+    private static bool TryGetExistingPathAttributes(
+        string path,
+        out bool exists,
+        out FileAttributes attributes,
+        out string errorMessage)
+    {
+        try
+        {
+            attributes = File.GetAttributes(path);
+            exists = true;
+            errorMessage = string.Empty;
+            return true;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            attributes = default;
+            exists = false;
+            errorMessage = string.Empty;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            attributes = default;
+            exists = false;
+            errorMessage = ex.Message;
+            return false;
+        }
+    }
+
+    private static bool IsSafeExistingAncestorDirectory(string directoryPath)
+    {
+        var current = directoryPath;
+        while (!string.IsNullOrEmpty(current))
+        {
+            if (!TryGetExistingPathAttributes(current, out var exists, out var attrs, out _))
+            {
+                return false;
+            }
+
+            if (exists)
+            {
+                if ((attrs & FileAttributes.Directory) == 0)
+                {
+                    return false;
+                }
+
+                return LocalPathGuard.IsSafeLocalDirectoryTarget(current);
+            }
+
+            current = Path.GetDirectoryName(current);
+        }
+
+        return false;
     }
 
     private async ValueTask<WinRackSettings> TryLoadSettingsWithoutBlockingAsync(CancellationToken cancellationToken)
@@ -1063,12 +1143,6 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 500)]
     private static partial Regex RoleLogFileNameRegex();
-
-    [GeneratedRegex(
-        @"\b(https?|socks4a?|socks5h?|ftp)://([^\s:/@""'`]+)@",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
-        matchTimeoutMilliseconds: 500)]
-    private static partial Regex TokenOnlyUrlUserInfoRegex();
 
     private readonly record struct LogCandidate(
         string FullPath,

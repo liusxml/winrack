@@ -85,7 +85,7 @@
     <value>WinRack CLI - 同步开发环境与快捷启动命令行接口</value>
   </data>
   <data name="CliUsageCommands" xml:space="preserve">
-    <value>用法: winrack &lt;command&gt; [--json]&#10;命令:&#10;  env-check [--json]    检查数据根目录、锁目录及基础环境状态&#10;  --version             显示 CLI 版本号&#10;  --help                显示帮助信息</value>
+    <value>用法: winrack &lt;command&gt; [--json]&#10;命令:&#10;  env-check [--json]                              检查数据根目录、锁目录及基础环境状态&#10;  summary [--json]                                查看受限令牌预算的运行环境与计数摘要&#10;  find &lt;query&gt; [--scope ...] [--limit 15]         检索 Scoop 目录缓存、已装应用与启动别名&#10;  doctor [--no-cache] [--export [&lt;zipPath&gt;]]      执行纯只读全面体检并可选导出脱敏诊断包&#10;  launch &lt;aliasId&gt; [--json]                       在刷新后的注册表环境中启动已登记别名&#10;  app &lt;install|update|uninstall&gt; &lt;name&gt;           安全执行官方源 Scoop 安装、更新与卸载&#10;  sdk &lt;list|current|link-detect|install|...&gt;      查询并管理 vfox SDK 与 .vfox.toml 导出&#10;  run &lt;list|add|remove|reconcile|cleanup-host&gt;    管理 Scoop 托管快捷方式、对账及宿主清理&#10;  journal list [--limit 20] [--json]              查看变更快照列表（回滚仅限桌面 GUI）&#10;  --version                                       显示 CLI 版本号&#10;  --help                                          显示帮助信息</value>
   </data>
   <data name="CliEnvCheckTitle" xml:space="preserve">
     <value>WinRack 环境检查</value>

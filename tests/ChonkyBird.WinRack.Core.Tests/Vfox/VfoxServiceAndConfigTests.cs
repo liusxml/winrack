@@ -533,6 +533,15 @@ public sealed class VfoxServiceAndConfigTests
         WriteFixture(harness.FixturesDir, "list.txt", prevListText);
         WriteDispatchVfoxCmd(harness.VfoxExePath, harness.FixturesDir, harness.ArgsLogPath, linkDetectExitCode: 1, doctorExitCode: 1);
 
+        // Verify `ListInstalledSdksWithSettingsAsync` does not mutate corrupt `settings.json` on disk.
+        await File.WriteAllTextAsync(harness.PathProvider.SettingsFilePath, "{corrupt json", ct);
+        var withSettingsRes = await service.ListInstalledSdksWithSettingsAsync(WinRackSettings.CreateDefault(), ct);
+        Assert.True(withSettingsRes.TryGetSuccess(out var withSettingsSdks));
+        Assert.Equal(2, withSettingsSdks.Count);
+        Assert.Equal("{corrupt json", await File.ReadAllTextAsync(harness.PathProvider.SettingsFilePath, ct));
+        Assert.Empty(Directory.EnumerateFiles(harness.PathProvider.DataRoot, "settings.corrupt-*.bak"));
+        File.Delete(harness.PathProvider.SettingsFilePath);
+
         // Verify `vfox available`: `Use` footer is skipped, `✓` does not mark uninstalled plugins as installed.
         var avail = await service.ListAvailablePluginsAsync(ct);
         Assert.True(avail.TryGetSuccess(out var plugins));
@@ -915,6 +924,8 @@ public sealed class VfoxServiceAndConfigTests
             "  └──3.12.2\n");
         WriteFixture(harness.FixturesDir, "alias.txt",
             "nodejs@lts -> nodejs@20.11.0\n");
+        WriteFixture(harness.FixturesDir, "linkdetect.txt",
+            "  java@21.0.2   C:\\ExternalJava   (detected)\n");
         WriteDispatchVfoxCmd(harness.VfoxExePath, harness.FixturesDir, harness.ArgsLogPath);
 
         var vfoxService = new VfoxService(harness.PathResolver, harness.CommandRunner, harness.SettingsStore);
@@ -1031,6 +1042,32 @@ public sealed class VfoxServiceAndConfigTests
             Assert.Equal(WinRackErrorCode.LockBusy, busyGenFailure.Code);
         }
 
+        // Read-only preview (`RenderPreviewAsync`) inverts aliases without writing `.vfox.toml` or acquiring LockDomain.Vfox.
+        var previewDir = Path.Combine(sandbox.RootDirectory, "preview-only");
+        Directory.CreateDirectory(previewDir);
+        var previewTomlPath = Path.Combine(previewDir, ".vfox.toml");
+        var previewHold = await harness.LockManager.AcquireAsync(LockDomain.Vfox, "hold.preview", TimeSpan.FromSeconds(5), ct);
+        Assert.True(previewHold.TryGetSuccess(out var previewHoldLease));
+        await using (previewHoldLease)
+        {
+            var previewRes = await generator.RenderPreviewAsync(
+                [
+                    new VfoxTomlSelection("nodejs", "lts"),
+                    new VfoxTomlSelection("python", "3.12.2"),
+                ],
+                ct);
+            Assert.True(previewRes.TryGetSuccess(out var previewDoc));
+            Assert.Equal(string.Empty, previewDoc.TargetFilePath);
+            Assert.False(previewDoc.FileExistedBefore);
+            Assert.Equal("20.11.0", previewDoc.ResolvedTools["nodejs"]);
+            Assert.Equal("3.12.2", previewDoc.ResolvedTools["python"]);
+            Assert.Contains("[tools]\nnodejs = \"20.11.0\"\npython = \"3.12.2\"", previewDoc.Content, StringComparison.Ordinal);
+            Assert.False(File.Exists(previewTomlPath));
+
+            Assert.True((await generator.RenderPreviewAsync([], ct)).IsFailure);
+            Assert.True((await generator.RenderPreviewAsync([new VfoxTomlSelection("nodejs", "missingalias")], ct)).IsFailure);
+        }
+
         // Fresh creation when `.vfox.toml` is absent.
         File.Delete(tomlPath);
         var freshRes = await generator.GenerateAsync(projectDir, [new VfoxTomlSelection("nodejs", "20.11.0")], VfoxTomlWriteMode.IncrementalMerge, ct);
@@ -1047,6 +1084,50 @@ public sealed class VfoxServiceAndConfigTests
         Assert.DoesNotContain("REMOVE_ME", onDiskAfterOverwrite, StringComparison.Ordinal);
         Assert.DoesNotContain("python", onDiskAfterOverwrite, StringComparison.Ordinal);
         Assert.Contains("nodejs = \"20.11.0\"", onDiskAfterOverwrite, StringComparison.Ordinal);
+
+        // Settings-aware generator preview leaves corrupt settings.json untouched with zero backup files,
+        // and CreateNewOnly succeeds when absent and fails under LockDomain.Vfox when .vfox.toml already exists.
+        var settingsAwareGenerator = new VfoxTomlGenerator(
+            vfoxService,
+            AtomicFileWriter.Default,
+            harness.LockManager,
+            harness.SettingsStore);
+        const string corruptSettingsJson = "{bad-settings-json";
+        await File.WriteAllTextAsync(harness.PathProvider.SettingsFilePath, corruptSettingsJson, new UTF8Encoding(false), ct);
+        var corruptPreviewRes = await settingsAwareGenerator.RenderPreviewAsync(
+            [new VfoxTomlSelection("nodejs", "lts")],
+            ct);
+        Assert.True(corruptPreviewRes.TryGetSuccess(out var corruptPreviewDoc));
+        Assert.Equal("20.11.0", corruptPreviewDoc.ResolvedTools["nodejs"]);
+        Assert.Equal(corruptSettingsJson, await File.ReadAllTextAsync(harness.PathProvider.SettingsFilePath, ct));
+        Assert.Empty(Directory.EnumerateFiles(harness.PathProvider.DataRoot, "*.corrupt-*.bak"));
+
+        await File.WriteAllTextAsync(harness.PathProvider.SettingsFilePath, "{}", new UTF8Encoding(false), ct);
+        File.Delete(tomlPath);
+        var createNewSuccess = await settingsAwareGenerator.GenerateAsync(
+            projectDir,
+            [new VfoxTomlSelection("nodejs", "lts")],
+            VfoxTomlWriteMode.CreateNewOnly,
+            ct);
+        Assert.True(createNewSuccess.TryGetSuccess(out var createNewDoc));
+        Assert.False(createNewDoc.FileExistedBefore);
+
+        var createNewConflict = await settingsAwareGenerator.GenerateAsync(
+            projectDir,
+            [new VfoxTomlSelection("python", "3.12.2")],
+            VfoxTomlWriteMode.CreateNewOnly,
+            ct);
+        Assert.True(createNewConflict.TryGetFailure(out var createNewConflictFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, createNewConflictFailure.Code);
+
+        var aliasesWithSettings = await vfoxService.ListAliasesWithSettingsAsync(WinRackSettings.CreateDefault(), "nodejs", ct);
+        Assert.True(aliasesWithSettings.TryGetSuccess(out var loadedAliases));
+        Assert.Contains(loadedAliases, static a => a.AliasName == "lts" && a.ResolvedVersion == "20.11.0");
+
+        var detectedWithSettings = await vfoxService.DetectExternalSdksWithSettingsAsync(WinRackSettings.CreateDefault(), "java", ct);
+        Assert.True(detectedWithSettings.TryGetSuccess(out var detectedCandidates));
+        Assert.Single(detectedCandidates);
+        Assert.Equal(@"C:\ExternalJava", detectedCandidates[0].DirectoryPath);
     }
 
     [Fact]

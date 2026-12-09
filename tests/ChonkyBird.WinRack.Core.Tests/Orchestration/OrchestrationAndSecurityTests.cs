@@ -1574,6 +1574,17 @@ public sealed class OrchestrationAndSecurityTests
         Assert.True((await exporter.ExportAsync(badJsonZip, cancellationToken: ct)).IsSuccess);
         await using var badJsonArchive = await ZipFile.OpenReadAsync(badJsonZip, ct);
         Assert.Null(badJsonArchive.GetEntry("configs/scoop-config.json"));
+
+        // Invalid destination paths (existing directory, UNC, relative, or parent is an existing file) are rejected cleanly.
+        var dirDest = Path.Combine(sandbox.RootDirectory, "existing-dir-dest");
+        Directory.CreateDirectory(dirDest);
+        var fileAsParent = Path.Combine(sandbox.RootDirectory, "file-parent");
+        await File.WriteAllTextAsync(fileAsParent, "not-a-directory", Utf8NoBom, ct);
+
+        Assert.True((await exporter.ExportAsync(dirDest, cancellationToken: ct)).IsFailure);
+        Assert.True((await exporter.ExportAsync(@"\\server\share\bundle.zip", cancellationToken: ct)).IsFailure);
+        Assert.True((await exporter.ExportAsync("relative-bundle.zip", cancellationToken: ct)).IsFailure);
+        Assert.True((await exporter.ExportAsync(Path.Combine(fileAsParent, "bundle.zip"), cancellationToken: ct)).IsFailure);
     }
 
     [Fact]

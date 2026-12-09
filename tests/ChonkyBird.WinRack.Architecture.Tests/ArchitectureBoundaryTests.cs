@@ -255,6 +255,82 @@ public sealed class ArchitectureBoundaryTests
         }
     }
 
+    [Fact]
+    public void CoreOrchestrationShouldBeTheOnlyCrossDomainBridge()
+    {
+        var foundationTypes = ArchRuleDefinition.Types().That()
+            .ResideInAssembly(CoreAssembly)
+            .And().ResideInNamespaceOrBelow("ChonkyBird.WinRack.Core.Foundation");
+
+        string[] domainOrOrchestrationNamespaces =
+        [
+            "ChonkyBird.WinRack.Core.Scoop",
+            "ChonkyBird.WinRack.Core.Vfox",
+            "ChonkyBird.WinRack.Core.Launcher",
+            "ChonkyBird.WinRack.Core.Orchestration",
+        ];
+
+        foreach (var targetNamespace in domainOrOrchestrationNamespaces)
+        {
+            var targetTypes = ArchRuleDefinition.Types().That()
+                .ResideInAssembly(CoreAssembly)
+                .And().ResideInNamespaceOrBelow(targetNamespace);
+
+            foundationTypes.Should().NotDependOnAny(targetTypes)
+                .WithoutRequiringPositiveResults()
+                .Check(SolutionArchitecture);
+        }
+
+        var orchestrationTypes = ArchRuleDefinition.Types().That()
+            .ResideInAssembly(CoreAssembly)
+            .And().ResideInNamespaceOrBelow("ChonkyBird.WinRack.Core.Orchestration");
+        var presentationTypes = ArchRuleDefinition.Types().That().ResideInAssembly(PresentationAssembly);
+        var cliTypes = ArchRuleDefinition.Types().That().ResideInAssembly(CliAssembly);
+
+        orchestrationTypes.Should().NotDependOnAny(presentationTypes)
+            .WithoutRequiringPositiveResults()
+            .Check(SolutionArchitecture);
+        orchestrationTypes.Should().NotDependOnAny(cliTypes)
+            .WithoutRequiringPositiveResults()
+            .Check(SolutionArchitecture);
+    }
+
+    [Fact]
+    public void CliCommandsShouldBeSealedAndComplete()
+    {
+        var commandInterface = typeof(Cli.Commands.ICliCommand);
+        var commandTypes = CliAssembly
+            .GetTypes()
+            .Where(t => t.IsClass && !t.IsAbstract && commandInterface.IsAssignableFrom(t))
+            .ToArray();
+
+        Assert.NotEmpty(commandTypes);
+        Assert.All(commandTypes, static t =>
+        {
+            Assert.True(t.IsSealed, $"CLI command '{t.FullName}' must be sealed.");
+            Assert.Equal("ChonkyBird.WinRack.Cli.Commands", t.Namespace);
+        });
+
+        string[] expectedCommandTypeNames =
+        [
+            "EnvCheckCommand",
+            "SummaryCommand",
+            "FindCommand",
+            "DoctorCommand",
+            "LaunchCommand",
+            "AppCommand",
+            "SdkCommand",
+            "RunCommand",
+            "JournalCommand",
+        ];
+
+        var actualTypeNames = commandTypes.Select(static t => t.Name).ToHashSet(StringComparer.Ordinal);
+        foreach (var expectedName in expectedCommandTypeNames)
+        {
+            Assert.Contains(expectedName, actualTypeNames);
+        }
+    }
+
     private static string FindRepositoryRoot()
     {
         var current = new DirectoryInfo(AppContext.BaseDirectory);

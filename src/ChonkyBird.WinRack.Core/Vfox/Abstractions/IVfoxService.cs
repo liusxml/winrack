@@ -26,6 +26,18 @@ public interface IVfoxService
     ValueTask<WinRackResult<IReadOnlyList<VfoxInstalledSdk>>> ListInstalledSdksAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Lists locally installed SDK plugins and their versions using the supplied <paramref name="settings"/>
+    /// snapshot without reloading or triggering corruption recovery on <c>settings.json</c>.
+    /// </summary>
+    /// <param name="settings">Pre-loaded settings snapshot, or <see langword="null"/> for defaults.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Grouped SDK inventory.</returns>
+    ValueTask<WinRackResult<IReadOnlyList<VfoxInstalledSdk>>> ListInstalledSdksWithSettingsAsync(
+        WinRackSettings? settings,
+        CancellationToken cancellationToken = default)
+        => ListInstalledSdksAsync(cancellationToken);
+
+    /// <summary>
     /// Queries <c>vfox available</c> to enumerate discoverable SDK plugins and their upstream metadata.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -159,6 +171,20 @@ public interface IVfoxService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Lists defined <c>vfox</c> aliases using the supplied <paramref name="settings"/> snapshot without
+    /// reloading or triggering corruption recovery on <c>settings.json</c>.
+    /// </summary>
+    /// <param name="settings">Pre-loaded settings snapshot, or <see langword="null"/> for defaults.</param>
+    /// <param name="sdkName">Optional SDK identifier filter.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Parsed alias-to-version mappings.</returns>
+    ValueTask<WinRackResult<IReadOnlyList<VfoxAliasEntry>>> ListAliasesWithSettingsAsync(
+        WinRackSettings? settings,
+        string? sdkName = null,
+        CancellationToken cancellationToken = default)
+        => ListAliasesAsync(sdkName, cancellationToken);
+
+    /// <summary>
     /// Assigns or updates an alias (<c>vfox alias set</c>) under <c>LockDomain.Vfox</c>.
     /// </summary>
     /// <param name="sdkName">Target SDK identifier.</param>
@@ -198,6 +224,20 @@ public interface IVfoxService
     ValueTask<WinRackResult<IReadOnlyList<VfoxLinkCandidate>>> DetectExternalSdksAsync(
         string sdkName,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Runs read-only candidate discovery for a single SDK plugin using the supplied <paramref name="settings"/>
+    /// snapshot without reloading or triggering corruption recovery on <c>settings.json</c>.
+    /// </summary>
+    /// <param name="settings">Pre-loaded settings snapshot, or <see langword="null"/> for defaults.</param>
+    /// <param name="sdkName">Target SDK plugin identifier to scan for external installations.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Detected unmanaged SDK directory candidates.</returns>
+    ValueTask<WinRackResult<IReadOnlyList<VfoxLinkCandidate>>> DetectExternalSdksWithSettingsAsync(
+        WinRackSettings? settings,
+        string sdkName,
+        CancellationToken cancellationToken = default)
+        => DetectExternalSdksAsync(sdkName, cancellationToken);
 
     /// <summary>
     /// Links an existing unmanaged local SDK directory into <c>vfox</c> as <c>&lt;sdk&gt;@&lt;versionLabel&gt;</c>

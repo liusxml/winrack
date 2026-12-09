@@ -31,6 +31,7 @@ public sealed partial class DiagnosticsAndRedactorTests
             "api_key=key_secret_98765 " +
             "ghp_123456789012345678901234567890 " +
             "github_pat_123456789012345678901234567890 " +
+            "tokenOnly=https://tokensecret@proxy.internal/path " +
             "url=https://winrack.chonkybird.com/docs";
 
         var redacted = SensitiveDataRedactor.Redact(input);
@@ -52,9 +53,11 @@ public sealed partial class DiagnosticsAndRedactorTests
         Assert.DoesNotContain("key_secret_98765", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("ghp_123456", redacted, StringComparison.Ordinal);
         Assert.DoesNotContain("github_pat_123456", redacted, StringComparison.Ordinal);
+        Assert.DoesNotContain("tokensecret", redacted, StringComparison.Ordinal);
 
         Assert.Contains("http://***:***@127.0.0.1:7890", redacted, StringComparison.Ordinal);
         Assert.Contains("***:***@proxy.local:8080", redacted, StringComparison.Ordinal);
+        Assert.Contains("https://***@proxy.internal/path", redacted, StringComparison.Ordinal);
         Assert.Contains("Authorization: Basic ***", redacted, StringComparison.Ordinal);
         Assert.Contains("\"password\":\"***\"", redacted, StringComparison.Ordinal);
         Assert.Contains("\"\\u0070assword\":\"***\"", redacted, StringComparison.Ordinal);

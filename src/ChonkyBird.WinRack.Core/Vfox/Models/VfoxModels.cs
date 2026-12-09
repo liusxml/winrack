@@ -590,6 +590,12 @@ public enum VfoxTomlWriteMode
     /// Replaces the destination <c>.vfox.toml</c> cleanly with only the selected <c>[tools]</c> entries.
     /// </summary>
     FullOverwrite = 1,
+
+    /// <summary>
+    /// Creates a new <c>.vfox.toml</c> and fails with <see cref="WinRackErrorCode.ValidationFailed"/> under
+    /// lock if the target manifest already exists.
+    /// </summary>
+    CreateNewOnly = 2,
 }
 
 /// <summary>

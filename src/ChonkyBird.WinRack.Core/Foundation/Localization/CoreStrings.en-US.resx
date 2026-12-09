@@ -85,7 +85,7 @@
     <value>WinRack CLI - Synchronous developer environment &amp; launcher interface</value>
   </data>
   <data name="CliUsageCommands" xml:space="preserve">
-    <value>Usage: winrack &lt;command&gt; [--json]&#10;Commands:&#10;  env-check [--json]    Inspect data root, lock directory, and environment status&#10;  --version             Show CLI version&#10;  --help                Show this help message</value>
+    <value>Usage: winrack &lt;command&gt; [--json]&#10;Commands:&#10;  env-check [--json]                              Inspect data root, lock directory, and environment status&#10;  summary [--json]                                Show bounded workspace, SDK, and shortcut summary&#10;  find &lt;query&gt; [--scope ...] [--limit 15]         Search Scoop catalog, installed apps, and run aliases&#10;  doctor [--no-cache] [--export [&lt;zipPath&gt;]]      Run read-only diagnostics and optional support export&#10;  launch &lt;aliasId&gt; [--json]                       Launch a registered launcher shortcut in a fresh env&#10;  app &lt;install|update|uninstall&gt; &lt;name&gt;           Manage official Scoop apps safely in headless mode&#10;  sdk &lt;list|current|link-detect|install|...&gt;      Query and manage vfox SDKs and .vfox.toml export&#10;  run &lt;list|add|remove|reconcile|cleanup-host&gt;    Manage ScoopManaged shortcuts and clean host state&#10;  journal list [--limit 20] [--json]              Inspect change journal snapshots (rollback is GUI-only)&#10;  --version                                       Show CLI version&#10;  --help                                          Show this help message</value>
   </data>
   <data name="CliEnvCheckTitle" xml:space="preserve">
     <value>WinRack Environment Check</value>
