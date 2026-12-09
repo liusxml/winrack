@@ -1,0 +1,46 @@
+{
+  "version": "1.0.0",
+  "description": "Open-source Windows developer workbench combining Scoop app management, vfox SDK version switching, zero-resident Win + R shortcuts, and a synchronous --json AI CLI.",
+  "homepage": "https://winrack.chonkybird.com",
+  "license": "Apache-2.0",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/liusxml/winrack/releases/download/v1.0.0/WinRack-1.0.0-win-x64.zip",
+      "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "arm64": {
+      "url": "https://github.com/liusxml/winrack/releases/download/v1.0.0/WinRack-1.0.0-win-arm64.zip",
+      "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  "bin": [
+    "winrack.exe",
+    "WinRack.App.exe"
+  ],
+  "shortcuts": [
+    [
+      "WinRack.App.exe",
+      "WinRack"
+    ]
+  ],
+  "persist": "data",
+  "notes": [
+    "Run 'winrack run cleanup-host' (or use Settings in WinRack.App.exe) before uninstalling if you registered Explorer classic context menus or <WinRackHome>\\run on PATH."
+  ],
+  "checkver": {
+    "github": "https://github.com/liusxml/winrack"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/liusxml/winrack/releases/download/v$version/WinRack-$version-win-x64.zip"
+      },
+      "arm64": {
+        "url": "https://github.com/liusxml/winrack/releases/download/v$version/WinRack-$version-win-arm64.zip"
+      }
+    },
+    "hash": {
+      "url": "$baseurl/SHA256SUMS.txt"
+    }
+  }
+}

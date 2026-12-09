@@ -78,22 +78,22 @@ public sealed partial class AiCliViewModel : ObservableObject
         """
         # WinRack CLI (`winrack.exe`) Agent Skill
 
-        Use `winrack.exe` synchronously with `--json` for machine-readable output. Do not write shell profile hooks or private editor configs directly.
+        Use `winrack.exe` synchronously with `--json` for machine-readable output. Do not edit PowerShell `$PROFILE`, `.bashrc`, CMD `AutoRun`, `HKCU\Environment\PATHEXT`, or Scoop/vfox default configs directly.
 
         ## Core Commands (`--json`)
-        - `winrack.exe summary --json` - Compact workspace summary (`L0`).
+        - `winrack.exe summary --json` - Compact workspace summary (`L0`, `<= 600 tokens`).
         - `winrack.exe env-check --json` - Probe WinRack, Scoop, and `vfox` readiness (`L0`).
-        - `winrack.exe find <query> --json` - Search local Scoop catalog + installed packages (`L0`).
-        - `winrack.exe doctor [--export <zipPath>] --json` - Read-only environment, `vfox`, `PATH`, and launcher diagnostics (`L0`).
-        - `winrack.exe launch <aliasId>` - Launch an allowlisted Run shortcut using fresh registry environment variables (`L1`).
-        - `winrack.exe app list|install|uninstall|update` - Manage Scoop apps (`install` restricted to verified official `main`/`extras`/`versions` buckets; developer runtimes redirect to `sdk install`) (`L2`).
-        - `winrack.exe sdk list|install|uninstall|use|unuse` - Manage `vfox` SDKs without interactive prompts (`L2`).
-        - `winrack.exe run list|reconcile --json` - Inspect shortcuts or reconcile stale `ScoopManaged` entries (`L0`/`L2`).
-        - `winrack.exe journal list|show --json` - Read rollback snapshots without mutating state (`L0`).
+        - `winrack.exe find <query> [--scope all|apps|installed|run] [--limit 15] [--no-cache] --json` - Search local Scoop catalog, installed apps, and shortcuts (`L0`, `<= 2,000 tokens`).
+        - `winrack.exe doctor [--no-cache] [--export [<zipPath>]] --json` - Read-only environment, `vfox`, `PATH`, and launcher diagnostics (`L0`).
+        - `winrack.exe launch <aliasId> --json` - Launch an allowlisted Run shortcut using fresh registry environment variables (`L1`).
+        - `winrack.exe app install|update|uninstall ... --json` - Manage Scoop apps (`install` restricted to verified official `main`/`extras`/`versions` buckets; runtimes blocked with `SDK_MANAGED_BY_VFOX` -> use `sdk install`) (`L2`).
+        - `winrack.exe sdk list|current|link-detect|install|use-global|unuse-global|export-toml --json` - Manage `vfox` SDKs and project `.vfox.toml` without interactive prompts (`L0`/`L2`).
+        - `winrack.exe run list|add|remove|reconcile|cleanup-host --json` - Inspect shortcuts, bind/remove `ScoopManaged` aliases, prune stale entries, or clean host `PATH`/context menu traces (`L0`/`L2`).
+        - `winrack.exe journal list [--limit 20] --json` - List rollback snapshots without mutating state (`L0`).
 
         ## Security Tiers & Exit Codes
-        - `L0` Read-only | `L1` Safe shortcut launch | `L2` Guarded official-origin mutations | `L3` Interactive desktop only (`--global`, `--purge`, `--skip-hash-check`, third-party buckets, `vfox link`, UAC, journal rollback).
-        - Exit codes: `0` success, `1` runtime failure, `2` validation/policy/lock contention, `3` interactive GUI required (`REQUIRES_INTERACTIVE_GUI`), `4` launch error, `130` cancelled.
+        - `L0` Read-only | `L1` Safe shortcut launch | `L2` Guarded official-origin mutations | `L3` Interactive desktop only (`-g`/`--global`, `-p`/`--purge`, `-s`/`--skip-hash-check`, `app bucket`, third-party/tampered buckets, arbitrary local `run add`, `UserCustom` `run remove`, `sdk link`, `journal rollback`, UAC).
+        - Exit codes: `0` success, `1` runtime failure, `2` invalid arguments/validation/ambiguity, `3` interactive GUI or policy guard (`REQUIRES_INTERACTIVE_GUI` / `SDK_MANAGED_BY_VFOX` / `SELF_UPDATE_REQUIRES_EXTERNAL_SHELL`), `4` lock contention (`LOCK_BUSY`), `130` cancelled.
         """;
 
     private readonly IWinRackPathProvider _pathProvider;
