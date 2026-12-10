@@ -985,14 +985,24 @@ public sealed class ScoopScannerAndIndexTests
             k => string.Equals(k, "SCOOP", StringComparison.OrdinalIgnoreCase) ? scoopUser : null,
             sandbox.UserProfileDirectory,
             sandbox.RootDirectory);
-        var scanner = new ScoopScanner(resolver, new CatalogIndexStore(paths, timeProvider: sandbox.TimeProvider), sandbox.TimeProvider);
+        var logger = new CapturingLogger<ScoopScanner>();
+        var scanner = new ScoopScanner(
+            resolver,
+            new CatalogIndexStore(paths, timeProvider: sandbox.TimeProvider),
+            sandbox.TimeProvider,
+            logger);
 
         var snapshot = await scanner.ScanWorkspaceAsync(cancellationToken: ct);
         var onlyApp = Assert.Single(snapshot.InstalledApps);
         Assert.Equal("7zip", onlyApp.Name);
         Assert.False(onlyApp.IsBroken);
+        Assert.Contains(logger.Entries, static e => e.EventId.Id == 1001 && e.Message.Contains("1 apps (0 broken)", StringComparison.Ordinal));
 
         // Verify ScoopFileWatcher filters deep runtime app/persist churn while keeping real Scoop mutations.
+        Assert.False(ScoopFileWatcher.IsRelevantScoopPath(string.Empty, Path.Combine(scoopUser, "apps", "7zip")));
+        Assert.False(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, string.Empty));
+        Assert.False(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, scoopUser));
+        Assert.False(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(sandbox.RootDirectory, "outside.txt")));
         Assert.True(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(scoopUser, "apps", "7zip", "current")));
         Assert.True(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(scoopUser, "apps", "7zip", "current", "scoop-manifest.json")));
         Assert.True(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(scoopUser, "buckets", "main", ".git", "HEAD")));
@@ -1004,6 +1014,23 @@ public sealed class ScoopScannerAndIndexTests
         Assert.False(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(scoopUser, "persist", "googlechrome", "User Data", "Default", "History")));
         Assert.False(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(scoopUser, "persist", "rider", "system", "caches", "index.dat")));
         Assert.False(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(scoopUser, "other", "nested.tmp")));
+
+        // Live ScoopFileWatcher ignores deep persist churn and fires for real metadata changes.
+        var persistNestedDir = Path.Combine(scoopUser, "persist", "rider", "system");
+        Directory.CreateDirectory(persistNestedDir);
+        using var liveWatcher = new ScoopFileWatcher(TimeSpan.FromMilliseconds(40), sandbox.TimeProvider);
+        var detectedTcs = new TaskCompletionSource<ScoopExternalChangeEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        liveWatcher.ExternalChangeDetected += (_, args) => detectedTcs.TrySetResult(args);
+        liveWatcher.Start(scoopUser);
+
+        await File.WriteAllTextAsync(Path.Combine(persistNestedDir, "cache.tmp"), "idle-churn", ct);
+        await Task.Delay(120, ct);
+        Assert.False(detectedTcs.Task.IsCompleted);
+
+        await File.WriteAllTextAsync(Path.Combine(okCurrent, "scoop-install.json"), """{"bucket":"main","architecture":"64bit","hold":true}""", ct);
+        var winner = await Task.WhenAny(detectedTcs.Task, Task.Delay(TimeSpan.FromSeconds(5), ct));
+        Assert.Same(detectedTcs.Task, winner);
+        liveWatcher.Stop();
     }
 
     private static void CreateDirectoryJunction(string linkPath, string targetPath)

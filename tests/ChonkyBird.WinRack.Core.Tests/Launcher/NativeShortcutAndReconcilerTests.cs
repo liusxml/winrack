@@ -1437,6 +1437,13 @@ public sealed class NativeShortcutAndReconcilerTests
         await tempLease.DisposeAsync();
         Assert.Empty(Directory.EnumerateFiles(tempLockRoot, "hkcu-*.lock"));
 
+        // Standard production HKCU scope retains its reusable lock file after release.
+        var prodLockRes = await HkcuRegistryLock.TryAcquireAsync("environment", TimeSpan.FromSeconds(1), ct, tempLockRoot);
+        Assert.True(prodLockRes.TryGetSuccess(out var prodLease));
+        await prodLease.DisposeAsync();
+        var retainedProdLock = Assert.Single(Directory.EnumerateFiles(tempLockRoot, "hkcu-*.lock"));
+        Assert.True(File.Exists(retainedProdLock));
+
         // 2. no_junction Scoop install verifies matching manifest.json versions, existing target under current/, and malformed surrogate safety.
         var noJuncAppDir = Path.Combine(sandbox.RootDirectory, "scoop", "apps", "njtool");
         var njV1Dir = Path.Combine(noJuncAppDir, "1.0.0");

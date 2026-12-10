@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Text;
 using ChonkyBird.WinRack.Core.DependencyInjection;
@@ -311,6 +312,65 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True(genericFail.TryGetFailure(out var genericFailure));
         Assert.Equal(WinRackErrorCode.GeneralError, genericFailure.Code);
         Assert.DoesNotContain("TopSecret99", genericFailure.Detail, StringComparison.Ordinal);
+
+        // Structured logger records non-zero exit (2002) and non-cancelled process failure (2001), while skipping Cancelled.
+        var vfoxLogger = new CapturingLogger<VfoxCommandRunner>();
+        var loggedRunner = new VfoxCommandRunner(
+            harness.PathResolver,
+            new CliWrapProcessRunner(new Win32FreshEnvironmentProvider()),
+            harness.LockManager,
+            harness.SettingsStore,
+            harness.AuditLogWriter,
+            sandbox.TimeProvider,
+            logger: vfoxLogger);
+        var loggedNonZero = await loggedRunner.RunReadAsync(["doctor", "--json"], cancellationToken: ct);
+        Assert.True(loggedNonZero.IsFailure);
+        Assert.Contains(vfoxLogger.Entries, static e => e.EventId.Id == 2002);
+
+        // Real timeout against a slow vfox shim logs process failure (2001) including empty-arg fallback.
+        var slowShimPath = Path.Combine(sandbox.RootDirectory, "slow-vfox.cmd");
+        await File.WriteAllTextAsync(
+            slowShimPath,
+            "@echo off\r\nif \"%~1\"==\"--version\" (\r\n  echo vfox version 1.1.0\r\n  exit /b 0\r\n)\r\nping -n 4 127.0.0.1 >nul\r\nexit /b 0\r\n",
+            ct);
+        var slowEnv = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["PATH"] = sandbox.RootDirectory,
+            ["VFOX_HOME"] = harness.VfoxHome,
+        }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+        var slowResolver = new VfoxPathResolver(
+            new CliWrapProcessRunner(new Win32FreshEnvironmentProvider()),
+            new StaticFreshEnvProvider(slowEnv),
+            key => slowEnv.TryGetValue(key, out var val) ? val : null,
+            sandbox.UserProfileDirectory,
+            sandbox.RootDirectory,
+            "slow-vfox.cmd");
+        var processFailLogger = new CapturingLogger<VfoxCommandRunner>();
+        var timeoutRunner = new VfoxCommandRunner(
+            slowResolver,
+            new CliWrapProcessRunner(new Win32FreshEnvironmentProvider()),
+            harness.LockManager,
+            harness.SettingsStore,
+            logger: processFailLogger);
+        var timeoutRes = await timeoutRunner.RunReadAsync([], timeout: TimeSpan.FromMilliseconds(200), cancellationToken: ct);
+        Assert.True(timeoutRes.TryGetFailure(out var timeoutFailure));
+        Assert.Equal(WinRackErrorCode.ProcessTimeout, timeoutFailure.Code);
+        Assert.Contains(processFailLogger.Entries, static e => e.EventId.Id == 2001 && e.Message.Contains("<empty>", StringComparison.Ordinal));
+
+        // Real cooperative cancellation maps to Cancelled and must not emit warning logs.
+        var cancelledLogger = new CapturingLogger<VfoxCommandRunner>();
+        var cancelledRunner = new VfoxCommandRunner(
+            slowResolver,
+            new CliWrapProcessRunner(new Win32FreshEnvironmentProvider()),
+            harness.LockManager,
+            harness.SettingsStore,
+            logger: cancelledLogger);
+        using var cancelCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cancelCts.CancelAfter(TimeSpan.FromMilliseconds(350));
+        var cancelledRes = await cancelledRunner.RunReadAsync(["list"], timeout: TimeSpan.FromSeconds(5), cancellationToken: cancelCts.Token);
+        Assert.True(cancelledRes.TryGetFailure(out var cancelledFailure));
+        Assert.Equal(WinRackErrorCode.Cancelled, cancelledFailure.Code);
+        Assert.Empty(cancelledLogger.Entries);
 
         // Developer Mode symlink privilege error (0x80070522).
         WriteVfoxCmd(
