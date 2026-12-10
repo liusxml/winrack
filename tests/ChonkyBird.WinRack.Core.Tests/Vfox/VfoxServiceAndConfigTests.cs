@@ -1214,10 +1214,18 @@ public sealed class VfoxServiceAndConfigTests
         var zhCnCmd = snippets.GetSnippet(ShellHookKind.Cmd, new CultureInfo("zh-CN"));
         var zhTwPwsh = snippets.GetSnippet(ShellHookKind.PowerShell, new CultureInfo("zh-TW"));
 
-        Assert.Equal(3, enAll.Count);
+        Assert.Equal(5, enAll.Count);
         Assert.True(enAll[0].SupportsNativeHook);
         Assert.Contains("vfox activate pwsh", enAll[0].SnippetCommand, StringComparison.Ordinal);
         Assert.Contains("vfox activate bash", snippets.GetSnippet(ShellHookKind.GitBash, new CultureInfo("en-US")).SnippetCommand, StringComparison.Ordinal);
+        var nuSnippet = snippets.GetSnippet(ShellHookKind.Nushell, new CultureInfo("zh-CN"));
+        Assert.True(nuSnippet.SupportsNativeHook);
+        Assert.Contains("vfox activate nu", nuSnippet.SnippetCommand, StringComparison.Ordinal);
+        Assert.Contains("config.nu", nuSnippet.Notes, StringComparison.Ordinal);
+        var clinkSnippet = snippets.GetSnippet(ShellHookKind.CmdClink, new CultureInfo("zh-TW"));
+        Assert.True(clinkSnippet.SupportsNativeHook);
+        Assert.Contains("vfox activate clink", clinkSnippet.SnippetCommand, StringComparison.Ordinal);
+        Assert.Contains("clink_vfox.lua", clinkSnippet.Notes, StringComparison.Ordinal);
         Assert.False(zhCnCmd.SupportsNativeHook);
         Assert.Null(zhCnCmd.SnippetCommand);
         Assert.Contains("全局模式", zhCnCmd.Notes, StringComparison.Ordinal);
@@ -1388,6 +1396,13 @@ public sealed class VfoxServiceAndConfigTests
             if "%~1"=="doctor" if "%~2"=="--json" (
               if exist "{{fixturesDir}}\doctor.txt" type "{{fixturesDir}}\doctor.txt"
               exit /b {{doctorExitCode}}
+            )
+            if "%~1"=="info" (
+              if exist "{{fixturesDir}}\info.txt" type "{{fixturesDir}}\info.txt"
+              exit /b 0
+            )
+            if "%~1"=="migrate" (
+              exit /b 0
             )
             exit /b 0
             """;
@@ -1762,6 +1777,123 @@ public sealed class VfoxServiceAndConfigTests
         var emptyFailure = VfoxCommandRunner.MapNonZeroExitFailure(2, string.Empty, "   ");
         Assert.Equal(WinRackErrorCode.GeneralError, emptyFailure.Code);
         Assert.Equal("vfox exited with code 2.", emptyFailure.Detail);
+    }
+
+    [Fact]
+    public async Task VfoxV111ConfigKeysInstallFlagsMigrateAndVersionHomePathWorkEndToEnd()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var ct = TestContext.Current.CancellationToken;
+        var harness = CreateHarness(sandbox);
+        WriteDispatchVfoxCmd(harness.VfoxExePath, harness.FixturesDir, harness.ArgsLogPath);
+
+        // Shared and user config.yaml merge for the 4 new vfox v1.1.1 keys.
+        await File.WriteAllTextAsync(
+            harness.SharedConfigFilePath,
+            """
+            cache:
+              availableHookDuration: 12h
+            gitignore:
+              enable: true
+            diagnostics:
+              onUse: true
+            github:
+              baseUrl: https://mirror.shared.example
+            """,
+            new UTF8Encoding(false),
+            ct);
+
+        await File.WriteAllTextAsync(
+            harness.UserConfigFilePath,
+            """
+            # User comment must survive
+            cache:
+              availableHookDuration: 24h
+            github:
+              baseUrl: https://mirror.user.example
+            """,
+            new UTF8Encoding(false),
+            ct);
+
+        var loadedRes = await harness.ConfigStore.LoadAsync(ct);
+        Assert.True(loadedRes.TryGetSuccess(out var loadedDoc));
+        Assert.Equal("24h", loadedDoc.CacheAvailableHookDuration);
+        Assert.True(loadedDoc.GitignoreEnable);
+        Assert.True(loadedDoc.DiagnosticsOnUse);
+        Assert.Equal("https://mirror.user.example", loadedDoc.GithubBaseUrl);
+
+        // Validate and set all 4 new keys via SetValueAsync, plus clearing github.baseUrl via empty string.
+        Assert.True((await harness.ConfigStore.SetValueAsync("cache.availableHookDuration", "24h", ct)).IsSuccess);
+        Assert.True((await harness.ConfigStore.SetValueAsync("cache.availableHookDuration", "-1", ct)).IsSuccess);
+        Assert.True((await harness.ConfigStore.SetValueAsync("cache.availableHookDuration", "bad-duration", ct)).IsFailure);
+
+        Assert.True((await harness.ConfigStore.SetValueAsync("gitignore.enable", "true", ct)).IsSuccess);
+        Assert.True((await harness.ConfigStore.SetValueAsync("gitignore.enable", "not-bool", ct)).IsFailure);
+
+        Assert.True((await harness.ConfigStore.SetValueAsync("diagnostics.onUse", "false", ct)).IsSuccess);
+
+        Assert.True((await harness.ConfigStore.SetValueAsync("github.baseUrl", "https://ghproxy.example.com/", ct)).IsSuccess);
+        Assert.True((await harness.ConfigStore.SetValueAsync("github.baseUrl", "http://insecure.example.com", ct)).IsFailure);
+        Assert.True((await harness.ConfigStore.SetValueAsync("github.baseUrl", "https://user:pass@mirror.example.com", ct)).IsFailure);
+        Assert.True((await harness.ConfigStore.SetValueAsync("github.baseUrl", "https://mirror.example.com?token=1", ct)).IsFailure);
+
+        var clearGithubRes = await harness.ConfigStore.SetValueAsync("github.baseUrl", string.Empty, ct);
+        Assert.True(clearGithubRes.IsSuccess);
+        var userYamlAfterClear = await File.ReadAllTextAsync(harness.UserConfigFilePath, ct);
+        Assert.Contains("# User comment must survive", userYamlAfterClear, StringComparison.Ordinal);
+        Assert.DoesNotContain("mirror.user.example", userYamlAfterClear, StringComparison.Ordinal);
+
+        // VfoxService: InstallVersionAsync with --use and --as, MigrateStorageAsync with journal snapshot, and GetVersionHomePathAsync.
+        var broadcastCount = 0;
+        var service = new VfoxService(
+            harness.PathResolver,
+            harness.CommandRunner,
+            harness.SettingsStore,
+            broadcastEnvironmentChange: () =>
+            {
+                broadcastCount++;
+                return true;
+            },
+            changeJournal: harness.ChangeJournal);
+
+        var installUseAlias = await service.InstallVersionAsync("nodejs", "22.12.0", reinstall: false, useAfterInstall: true, aliasName: "lts", cancellationToken: ct);
+        Assert.True(installUseAlias.TryGetSuccess(out var installCmd));
+        Assert.True(installCmd.EnvironmentBroadcastSucceeded);
+        Assert.Equal(1, broadcastCount);
+
+        Assert.True((await service.InstallVersionAsync("nodejs", "22.12.0", reinstall: true, useAfterInstall: false, aliasName: "lts", cancellationToken: ct)).IsFailure);
+        Assert.True((await service.InstallVersionAsync("nodejs", "22.12.0", reinstall: false, useAfterInstall: false, aliasName: "-bad", cancellationToken: ct)).IsFailure);
+
+        var targetSdkDir = Path.Combine(sandbox.RootDirectory, "migrated-sdks");
+        var migrateRes = await service.MigrateStorageAsync(targetSdkDir, cancellationToken: ct);
+        Assert.True(migrateRes.TryGetSuccess(out var migrateCmd));
+        Assert.True(migrateCmd.SnapshotFinalized);
+        Assert.True((await service.MigrateStorageAsync(@"\\unc\share\sdks", cancellationToken: ct)).IsFailure);
+
+        var expectedHome = Path.Combine(sandbox.RootDirectory, "vfox-sdks", "java", "v-21.0.5-tem");
+        WriteFixture(harness.FixturesDir, "info.txt", $$"""{"Home":"{{expectedHome.Replace("\\", "\\\\", StringComparison.Ordinal)}}"}""");
+        var homeRes = await service.GetVersionHomePathAsync("java", "21.0.5-tem", ct);
+        Assert.True(homeRes.TryGetSuccess(out var resolvedHome));
+        Assert.Equal(expectedHome, resolvedHome);
+
+        // Plain text fallback & rejection of UNC / malformed info output.
+        WriteFixture(harness.FixturesDir, "info.txt", $"Name: java\nHome: {expectedHome}\n");
+        var textHomeRes = await service.GetVersionHomePathAsync("java", "21.0.5-tem", ct);
+        Assert.True(textHomeRes.TryGetSuccess(out var textHome));
+        Assert.Equal(expectedHome, textHome);
+
+        WriteFixture(harness.FixturesDir, "info.txt", """{"Home":"\\\\unc\\server\\jdk"}""");
+        Assert.True((await service.GetVersionHomePathAsync("java", "21.0.5-tem", ct)).IsFailure);
+        Assert.True((await service.GetVersionHomePathAsync("-bad", "21.0.5", ct)).IsFailure);
+
+        var loggedArgs = await File.ReadAllTextAsync(harness.ArgsLogPath, ct);
+        Assert.Contains("install --use --as lts nodejs@22.12.0", loggedArgs, StringComparison.Ordinal);
+        Assert.Contains($"migrate {targetSdkDir}", loggedArgs, StringComparison.Ordinal);
+        Assert.Contains("info --json java@21.0.5-tem", loggedArgs, StringComparison.Ordinal);
+        Assert.Contains("config cache.availableHookDuration 24h", loggedArgs, StringComparison.Ordinal);
+        Assert.Contains("config gitignore.enable true", loggedArgs, StringComparison.Ordinal);
+        Assert.Contains("config diagnostics.onUse false", loggedArgs, StringComparison.Ordinal);
+        Assert.Contains("config github.baseUrl https://ghproxy.example.com", loggedArgs, StringComparison.Ordinal);
     }
 
     private sealed class HookedFinalizeChangeJournal(

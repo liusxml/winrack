@@ -386,19 +386,33 @@ public sealed class CheckupEngineAndBaselineTests
         Assert.True(missingRes.TryGetSuccess(out var emptyCfg));
         Assert.False(emptyCfg.FileExists);
 
-        // Reject root_path updates to protect upstream config.
+        // Reject root_path and global_path updates to protect upstream config.
         var rootPathBlock = await store.UpdateValuesAsync(
             new Dictionary<string, ScoopConfigValue> { ["root_path"] = ScoopConfigValue.FromString(@"D:\other") },
             cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(rootPathBlock.TryGetFailure(out var rootPathFail));
         Assert.Equal(WinRackErrorCode.ValidationFailed, rootPathFail.Code);
 
-        // Write UTF-8 BOM config with unrelated keys including case-distinct pairs.
+        var globalPathBlock = await store.UpdateValuesAsync(
+            new Dictionary<string, ScoopConfigValue> { ["global_path"] = ScoopConfigValue.FromString(@"D:\other-global") },
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(globalPathBlock.TryGetFailure(out var globalPathFail));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, globalPathFail.Code);
+
+        // Reject unsupported aria2 split tiers.
+        var invalidSplitRes = await store.ApplyAria2BaselineAsync(4, TestContext.Current.CancellationToken);
+        Assert.True(invalidSplitRes.TryGetFailure(out var invalidSplitFail));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, invalidSplitFail.Code);
+
+        // Write UTF-8 BOM config with unrelated keys including case-distinct pairs and global_path.
         var originalJson = """
             {
               "last_update": "2026-12-01T00:00:00Z",
               "scoop_repo": "https://github.com/ScoopInstaller/Scoop",
               "proxy": "127.0.0.1:7890",
+              "global_path": "D:\\Applications\\ScoopGlobal",
+              "use_isolated_path": "SCOOP_ISOLATED_PATH",
+              "cat_style": "changes",
               "VendorKey": 1,
               "vendorkey": 2,
               "aria2-split": 2,
@@ -413,10 +427,13 @@ public sealed class CheckupEngineAndBaselineTests
         Assert.True(baselineCfg.FileExists);
         Assert.True(baselineCfg.Aria2Enabled);
         Assert.False(baselineCfg.Aria2WarningEnabled);
-        Assert.Equal(5, baselineCfg.Aria2Split);
-        Assert.Equal(5, baselineCfg.Aria2MaxConnectionPerServer);
+        Assert.Equal(ScoopConfigStore.DefaultAria2Split, baselineCfg.Aria2Split);
+        Assert.Equal(ScoopConfigStore.DefaultAria2Split, baselineCfg.Aria2MaxConnectionPerServer);
         Assert.Equal("1M", baselineCfg.Aria2MinSplitSize);
         Assert.Equal("127.0.0.1:7890", baselineCfg.Proxy);
+        Assert.Equal(@"D:\Applications\ScoopGlobal", baselineCfg.GlobalPath);
+        Assert.True(baselineCfg.UseIsolatedPath);
+        Assert.Equal("changes", baselineCfg.CatStyle);
 
         // Advance fake clock before second mutation so FileChangeJournal orders newest snapshot unambiguously first.
         sandbox.TimeProvider.Advance(TimeSpan.FromSeconds(1));
@@ -568,16 +585,23 @@ public sealed class CheckupEngineAndBaselineTests
             }
         });
 
+        var wtAppData = Path.Combine(sandbox.RootDirectory, "wt-localappdata");
+        var wtAppsDir = Path.Combine(wtAppData, "Microsoft", "WindowsApps");
+        Directory.CreateDirectory(wtAppsDir);
+        await File.WriteAllTextAsync(Path.Combine(wtAppsDir, "wt.exe"), string.Empty, TestContext.Current.CancellationToken);
+
         ICheckupRule[] rules =
         [
             new BaselineAria2Rule(executor, configStore),
             new BaselineExtractToolsRule(executor, configStore, k => env.TryGetValue(k, out var v) ? v : null),
+            new BaselineScoopPolishRule(configStore),
             new BaselineExtrasBucketRule(executor),
             new BaselineLongPathsRule(stubElevation, journal, () => longPathsValue),
             new BaselineDeveloperModeRule(stubElevation, journal, () => devModeValue, () => devPolicyValue),
             new CoreToolsRule(k => env.TryGetValue(k, out var v) ? v : null),
             new DiskHealthRule(),
             new PowerShellVersionRule(processRunner, k => env.TryGetValue(k, out var v) ? v : null),
+            new WindowsTerminalRule(k => env.TryGetValue(k, out var v) ? v : null, wtAppData, () => true),
         ];
 
         var engine = new CheckupEngine(
@@ -592,18 +616,22 @@ public sealed class CheckupEngineAndBaselineTests
 
         var report1Res = await engine.RunAsync(includeExternalScoopCheckup: true, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(report1Res.TryGetSuccess(out var report1));
-        Assert.Equal(8, report1.Items.Count);
+        Assert.Equal(10, report1.Items.Count);
         Assert.DoesNotContain(report1.Items, i => i.RuleId.Contains("defender", StringComparison.OrdinalIgnoreCase));
         Assert.Single(report1.ExternalCheckupNotices);
 
         var extractItem = Assert.Single(report1.Items, i => i.RuleId == BaselineExtractToolsRule.CanonicalRuleId);
         Assert.Contains("7z.exe on PATH", extractItem.RemediationHint ?? string.Empty, StringComparison.Ordinal);
 
-        // Real NTFS disk probe + PowerShell version probe passed cleanly.
+        // Real NTFS disk probe passes; Windows PowerShell 5.1 fallback warns non-blockingly and guides to Microsoft Store / WinGet.
         var diskItem = Assert.Single(report1.Items, i => i.RuleId == DiskHealthRule.CanonicalRuleId);
         Assert.Equal(CheckupSeverity.Pass, diskItem.Severity);
         var psItem = Assert.Single(report1.Items, i => i.RuleId == PowerShellVersionRule.CanonicalRuleId);
-        Assert.Equal(CheckupSeverity.Pass, psItem.Severity);
+        Assert.Equal(CheckupSeverity.Warning, psItem.Severity);
+        Assert.DoesNotContain("scoop install main/pwsh", psItem.RemediationHint ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Microsoft.PowerShell", psItem.RemediationHint ?? string.Empty, StringComparison.Ordinal);
+        var wtItem = Assert.Single(report1.Items, i => i.RuleId == WindowsTerminalRule.CanonicalRuleId);
+        Assert.Equal(CheckupSeverity.Pass, wtItem.Severity);
 
         var placement = new WindowPlacementRecord(120, 80, 1280, 720, false);
         Assert.True((await settingsStore.SaveWindowPlacementAsync(placement, TestContext.Current.CancellationToken)).IsSuccess);
@@ -624,9 +652,10 @@ public sealed class CheckupEngineAndBaselineTests
         var badDismiss = await engine.SetRuleDismissedAsync(DiskHealthRule.CanonicalRuleId, true, TestContext.Current.CancellationToken);
         Assert.True(badDismiss.IsFailure);
 
-        // Apply baseline fixes (Aria2, ExtractTools, ExtrasBucket, LongPaths, DeveloperMode).
+        // Apply baseline fixes (Aria2, ExtractTools, ScoopPolish, ExtrasBucket, LongPaths, DeveloperMode).
         Assert.True((await engine.ApplyFixAsync(BaselineAria2Rule.CanonicalRuleId, TestContext.Current.CancellationToken)).IsSuccess);
         Assert.True((await engine.ApplyFixAsync(BaselineExtractToolsRule.CanonicalRuleId, TestContext.Current.CancellationToken)).IsSuccess);
+        Assert.True((await engine.ApplyFixAsync(BaselineScoopPolishRule.CanonicalRuleId, TestContext.Current.CancellationToken)).IsSuccess);
         Assert.True((await engine.ApplyFixAsync(BaselineExtrasBucketRule.CanonicalRuleId, TestContext.Current.CancellationToken)).IsSuccess);
         Assert.True((await engine.ApplyFixAsync(BaselineLongPathsRule.CanonicalRuleId, TestContext.Current.CancellationToken)).IsSuccess);
         Assert.True((await engine.ApplyFixAsync(BaselineDeveloperModeRule.CanonicalRuleId, TestContext.Current.CancellationToken)).IsSuccess);
@@ -652,9 +681,9 @@ public sealed class CheckupEngineAndBaselineTests
 
         var finalReportRes = await engine.RunAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(finalReportRes.TryGetSuccess(out var finalReport));
-        Assert.Equal(8, finalReport.PassCount);
+        Assert.Equal(9, finalReport.PassCount);
         Assert.Equal(0, finalReport.ErrorCount);
-        Assert.Equal(0, finalReport.WarningCount);
+        Assert.Equal(1, finalReport.WarningCount);
 
         // GPO lock behavior on BaselineDeveloperModeRule.
         devPolicyValue = 0;
@@ -699,7 +728,174 @@ public sealed class CheckupEngineAndBaselineTests
         Assert.NotNull(provider.GetRequiredService<IScoopCommandExecutor>());
         Assert.NotNull(provider.GetRequiredService<ScoopConfigStore>());
         Assert.NotNull(provider.GetRequiredService<ICheckupEngine>());
-        Assert.Equal(8, provider.GetServices<ICheckupRule>().Count());
+        Assert.Equal(10, provider.GetServices<ICheckupRule>().Count());
+    }
+
+    [Fact]
+    public async Task ScoopPwshSelfLockRoutingAndNewCheckupRulesWorkEndToEnd()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var ct = TestContext.Current.CancellationToken;
+        var paths = sandbox.CreatePathProvider(allowCustomHome: true);
+        paths.EnsureDirectoriesExist();
+
+        var scoopUser = Path.Combine(sandbox.RootDirectory, "scoop-p0");
+        var scoopGlobal = Path.Combine(sandbox.RootDirectory, "scoop-global-p0");
+        var scoopBin = Path.Combine(scoopUser, "apps", "scoop", "current", "bin");
+        var scoopShims = Path.Combine(scoopUser, "shims");
+        var externalPwshDir = Path.Combine(sandbox.RootDirectory, "msix-pwsh");
+        Directory.CreateDirectory(scoopBin);
+        Directory.CreateDirectory(scoopShims);
+        Directory.CreateDirectory(externalPwshDir);
+
+        var scoopPwshShim = Path.Combine(scoopShims, "pwsh.exe");
+        var externalPwshExe = Path.Combine(externalPwshDir, "pwsh.exe");
+        await File.WriteAllTextAsync(scoopPwshShim, string.Empty, ct);
+        await File.WriteAllTextAsync(externalPwshExe, string.Empty, ct);
+
+        var roots = new ScoopRootResolution(scoopUser, ScoopRootSource.EnvironmentVariable, true, scoopGlobal, false);
+        Assert.True(ScoopCommandBuilder.IsScoopManagedPwshTarget(["update", "main/pwsh"], roots, scoopPwshShim));
+        Assert.True(ScoopCommandBuilder.IsScoopManagedPwshTarget(["update", "*"], roots, scoopPwshShim));
+        Assert.True(ScoopCommandBuilder.IsScoopManagedPwshTarget(["update", "--all"], roots, scoopPwshShim));
+        Assert.True(ScoopCommandBuilder.IsScoopManagedPwshTarget(["update", "-a"], roots, scoopPwshShim));
+        Assert.True(ScoopCommandBuilder.IsScoopManagedPwshTarget(["uninstall", "pwsh"], roots, scoopPwshShim));
+        Assert.True(ScoopCommandBuilder.IsScoopManagedPwshTarget(["reset", "pwsh-beta"], roots, scoopPwshShim));
+        Assert.True(ScoopCommandBuilder.IsScoopManagedPwshTarget(["cleanup"], roots, scoopPwshShim));
+        Assert.False(ScoopCommandBuilder.IsScoopManagedPwshTarget(["update", "ripgrep"], roots, scoopPwshShim));
+        Assert.False(ScoopCommandBuilder.IsScoopManagedPwshTarget(["install", "main/pwsh"], roots, scoopPwshShim));
+        Assert.False(ScoopCommandBuilder.IsScoopManagedPwshTarget(["update", "main/pwsh"], roots, externalPwshExe));
+        Assert.False(ScoopCommandBuilder.IsScoopManagedPwshTarget(["update", "main/pwsh"], roots, ScoopCommandBuilder.ResolveWindowsPowerShellExecutable()));
+        Assert.Null(ScoopCommandBuilder.ResolveWindowsPowerShellExecutable(@"\\unc\invalid"));
+
+        // Real P0 execution test: PATH points to non-executable sentinel pwsh.exe inside Scoop shims;
+        // running `update main/pwsh` must bypass it and execute real System32 Windows PowerShell (`Desktop`).
+        var editionCapture = Path.Combine(sandbox.RootDirectory, "p0-edition.txt");
+        await File.WriteAllTextAsync(
+            Path.Combine(scoopBin, "scoop.ps1"),
+            """
+            param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Rest)
+            [System.IO.File]::WriteAllText($env:WINRACK_P0_CAPTURE, ($PSVersionTable.PSEdition + "|" + ($Rest -join ' ')))
+            exit 0
+            """,
+            ct);
+
+        var env = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SCOOP"] = scoopUser,
+            ["PATH"] = scoopShims,
+        };
+        var pathResolver = new ScoopPathResolver(k => env.TryGetValue(k, out var v) ? v : null, sandbox.UserProfileDirectory, sandbox.RootDirectory);
+        var lockManager = new FileCrossProcessLockManager(paths, ProcessRole.Gui, sandbox.TimeProvider);
+        var processRunner = new CliWrapProcessRunner(new Win32FreshEnvironmentProvider(), sandbox.TimeProvider);
+        var adapter = new ScoopPowerShellAdapter(
+            pathResolver,
+            processRunner,
+            lockManager,
+            timeProvider: sandbox.TimeProvider,
+            environmentReader: k => env.TryGetValue(k, out var v) ? v : null);
+
+        var p0Result = await adapter.UpdateAsync(
+            "main/pwsh",
+            options: new ScoopCommandExecutionOptions
+            {
+                AdditionalEnvironmentVariables = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["WINRACK_P0_CAPTURE"] = editionCapture,
+                },
+            },
+            cancellationToken: ct);
+        Assert.True(p0Result.IsSuccess);
+        Assert.Equal("Desktop|update main/pwsh", (await File.ReadAllTextAsync(editionCapture, ct)).Trim());
+
+        // BaselineAria2Rule accepts 5, 8, and 16 split tiers cleanly.
+        var configStore = new ScoopConfigStore(pathResolver, lockManager, AtomicFileWriter.Default);
+        var aria2Rule = new BaselineAria2Rule(adapter, configStore);
+        var aria2Apps = new[]
+        {
+            new ScoopInstalledApp(
+                Name: "aria2",
+                Scope: ScoopScope.User,
+                Version: "1.37.0",
+                AppDirectory: Path.Combine(scoopUser, "apps", "aria2"),
+                CurrentDirectory: Path.Combine(scoopUser, "apps", "aria2", "current"),
+                PersistDirectory: Path.Combine(scoopUser, "persist", "aria2"),
+                Bucket: "main",
+                Architecture: "64bit",
+                Description: "aria2 downloader",
+                Homepage: null,
+                License: null,
+                Notes: [],
+                PrimaryExecutable: new ScoopPrimaryExecutableResolution(null, [], false),
+                IsBroken: false,
+                BrokenReason: null),
+        };
+        foreach (var tier in new[] { 5, 8, 16 })
+        {
+            var tierRes = await configStore.ApplyAria2BaselineAsync(tier, ct);
+            Assert.True(tierRes.TryGetSuccess(out var tierSnap));
+            var evalCtx = new CheckupContext(roots, WinRackSettings.CreateDefault(), tierSnap, aria2Apps, [], paths.DataRoot);
+            var evalRes = await aria2Rule.EvaluateAsync(evalCtx, ct);
+            Assert.Equal(CheckupSeverity.Pass, evalRes.Severity);
+        }
+
+        // BaselineScoopPolishRule edge branches: missing roots, corrupt config, partial config, fix & pass.
+        var polishRule = new BaselineScoopPolishRule(configStore);
+        var missingRootCtx = new CheckupContext(null, WinRackSettings.CreateDefault(), null, [], [], paths.DataRoot);
+        Assert.Equal(CheckupSeverity.Warning, (await polishRule.EvaluateAsync(missingRootCtx, ct)).Severity);
+        Assert.True((await polishRule.ApplyFixAsync(missingRootCtx, ct)).IsFailure);
+
+        var corruptCtx = missingRootCtx with
+        {
+            Roots = roots,
+            ScoopConfigLoadFailure = new WinRackFailure(WinRackErrorCode.ConfigCorrupted, "broken"),
+        };
+        Assert.Equal(CheckupSeverity.Error, (await polishRule.EvaluateAsync(corruptCtx, ct)).Severity);
+        Assert.True((await polishRule.ApplyFixAsync(corruptCtx, ct)).IsFailure);
+
+        var partialCtx = missingRootCtx with
+        {
+            Roots = roots,
+            ScoopConfig = new ScoopConfigSnapshot(pathResolver.GetScoopConfigFilePath(), true, true, false, 8, 8, "1M", true, false, null, null, UseIsolatedPath: true, UseSqliteCache: false, ShowUpdateLog: true, AutostashOnConflict: false),
+        };
+        var partialEval = await polishRule.EvaluateAsync(partialCtx, ct);
+        Assert.Equal(CheckupSeverity.Warning, partialEval.Severity);
+        Assert.True(partialEval.CanAutoFix);
+        Assert.True((await polishRule.ApplyFixAsync(partialCtx, ct)).IsSuccess);
+        Assert.True(configStore.ReadConfig().TryGetSuccess(out var polishedSnap));
+        Assert.Equal(CheckupSeverity.Pass, (await polishRule.EvaluateAsync(partialCtx with { ScoopConfig = polishedSnap }, ct)).Severity);
+
+        // WindowsTerminalRule branches: absent, PATH present + non-default (Info), WindowsApps + default (Pass), GUID validation, ApplyFixAsync rejected.
+        var missingWtAppData = Path.Combine(sandbox.RootDirectory, "empty-localappdata");
+        Directory.CreateDirectory(missingWtAppData);
+        var absentWtRule = new WindowsTerminalRule(_ => null, missingWtAppData, () => false);
+        var absentWtEval = await absentWtRule.EvaluateAsync(missingRootCtx, ct);
+        Assert.Equal(CheckupSeverity.Warning, absentWtEval.Severity);
+        Assert.Contains("Microsoft.WindowsTerminal", absentWtEval.RemediationHint ?? string.Empty, StringComparison.Ordinal);
+        Assert.True((await absentWtRule.ApplyFixAsync(missingRootCtx, ct)).IsFailure);
+
+        var pathWtDir = Path.Combine(sandbox.RootDirectory, "wt-path");
+        Directory.CreateDirectory(pathWtDir);
+        await File.WriteAllTextAsync(Path.Combine(pathWtDir, "wt.exe"), string.Empty, ct);
+        var nonDefaultWtRule = new WindowsTerminalRule(k => string.Equals(k, "PATH", StringComparison.OrdinalIgnoreCase) ? pathWtDir : null, missingWtAppData, () => false);
+        Assert.Equal(CheckupSeverity.Info, (await nonDefaultWtRule.EvaluateAsync(missingRootCtx, ct)).Severity);
+        var defaultWtRule = new WindowsTerminalRule(k => string.Equals(k, "PATH", StringComparison.OrdinalIgnoreCase) ? pathWtDir : null, missingWtAppData, () => true);
+        Assert.Equal(CheckupSeverity.Pass, (await defaultWtRule.EvaluateAsync(missingRootCtx, ct)).Severity);
+
+        Assert.True(WindowsTerminalRule.IsModernDefaultTerminalGuid("{2EACA947-7F5F-4CFA-BA87-8F7FBEEFBE69}"));
+        Assert.False(WindowsTerminalRule.IsModernDefaultTerminalGuid("{00000000-0000-0000-0000-000000000000}"));
+        Assert.False(WindowsTerminalRule.IsModernDefaultTerminalGuid("{B23D10C0-E52E-411E-9D5B-C09FDF709C7D}"));
+        Assert.False(WindowsTerminalRule.IsModernDefaultTerminalGuid("not-a-guid"));
+
+        // PowerShellVersionRule: pwsh 7.5 passes; Windows PowerShell 5.1 warns non-blockingly; 4.0 errors.
+        var pwshPassRule = new PowerShellVersionRule(
+            new StubProcessRunner(_ => WinRackResult.Ok(new ProcessExecutionResult(0, "PowerShell 7.5.1", string.Empty, TimeSpan.FromMilliseconds(1)))),
+            k => string.Equals(k, "PATH", StringComparison.OrdinalIgnoreCase) ? externalPwshDir : null);
+        Assert.Equal(CheckupSeverity.Pass, (await pwshPassRule.EvaluateAsync(missingRootCtx, ct)).Severity);
+
+        var winPsOldRule = new PowerShellVersionRule(
+            new StubProcessRunner(_ => WinRackResult.Ok(new ProcessExecutionResult(0, "4.0", string.Empty, TimeSpan.FromMilliseconds(1)))),
+            _ => null);
+        Assert.Equal(CheckupSeverity.Error, (await winPsOldRule.EvaluateAsync(missingRootCtx, ct)).Severity);
     }
 
     private sealed class ShortTimeoutLockManager(

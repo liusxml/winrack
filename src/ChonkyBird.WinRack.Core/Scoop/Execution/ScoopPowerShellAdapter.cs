@@ -193,6 +193,12 @@ public sealed class ScoopPowerShellAdapter : IScoopCommandExecutor
         }
 
         var powerShellExe = ScoopCommandBuilder.ResolvePowerShellExecutable(_environmentReader);
+        if (isWriteOperation &&
+            ScoopCommandBuilder.IsScoopManagedPwshTarget(argsSnapshot, roots, powerShellExe))
+        {
+            powerShellExe = ScoopCommandBuilder.ResolveWindowsPowerShellExecutable() ?? powerShellExe;
+        }
+
         if (powerShellExe is null)
         {
             return WinRackResult.Fail<ScoopCommandExecutionResult>(

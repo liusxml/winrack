@@ -46,6 +46,13 @@ internal sealed partial class VfoxYamlRoot
     public VfoxYamlRegistry? Registry { get; set; }
 
     public VfoxYamlDiagnostics? Diagnostics { get; set; }
+
+    public VfoxYamlCache? Cache { get; set; }
+
+    [YamlMember("gitignore")]
+    public VfoxYamlGitIgnore? GitIgnore { get; set; }
+
+    public VfoxYamlGithub? Github { get; set; }
 }
 
 [YamlObject(NamingConvention.LowerCamelCase)]
@@ -89,4 +96,27 @@ internal sealed partial class VfoxYamlRegistry
 internal sealed partial class VfoxYamlDiagnostics
 {
     public List<string>? Ignore { get; set; }
+
+    [YamlMember("onUse")]
+    public bool? OnUse { get; set; }
+}
+
+[YamlObject(NamingConvention.LowerCamelCase)]
+internal sealed partial class VfoxYamlCache
+{
+    [YamlMember("availableHookDuration")]
+    public string? AvailableHookDuration { get; set; }
+}
+
+[YamlObject(NamingConvention.LowerCamelCase)]
+internal sealed partial class VfoxYamlGitIgnore
+{
+    public bool? Enable { get; set; }
+}
+
+[YamlObject(NamingConvention.LowerCamelCase)]
+internal sealed partial class VfoxYamlGithub
+{
+    [YamlMember("baseUrl")]
+    public string? BaseUrl { get; set; }
 }

@@ -162,6 +162,9 @@ public static class CoreServiceCollectionExtensions
             new BaselineExtractToolsRule(
                 sp.GetRequiredService<IScoopCommandExecutor>(),
                 sp.GetRequiredService<ScoopConfigStore>())));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICheckupRule, BaselineScoopPolishRule>(sp =>
+            new BaselineScoopPolishRule(
+                sp.GetRequiredService<ScoopConfigStore>())));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICheckupRule, BaselineExtrasBucketRule>(sp =>
             new BaselineExtrasBucketRule(
                 sp.GetRequiredService<IScoopCommandExecutor>())));
@@ -177,6 +180,7 @@ public static class CoreServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICheckupRule, DiskHealthRule>(_ => new DiskHealthRule()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICheckupRule, PowerShellVersionRule>(sp =>
             new PowerShellVersionRule(sp.GetRequiredService<IProcessRunner>())));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICheckupRule, WindowsTerminalRule>(_ => new WindowsTerminalRule()));
 
         services.TryAddSingleton<ICheckupEngine>(sp => new CheckupEngine(
             sp.GetServices<ICheckupRule>(),
@@ -268,7 +272,8 @@ public static class CoreServiceCollectionExtensions
         services.TryAddSingleton<IVfoxService>(sp => new VfoxService(
             sp.GetRequiredService<IVfoxPathResolver>(),
             sp.GetRequiredService<VfoxCommandRunner>(),
-            sp.GetService<WinRackSettingsStore>()));
+            sp.GetService<WinRackSettingsStore>(),
+            changeJournal: sp.GetService<IChangeJournal>()));
 
         services.TryAddSingleton(sp => new VfoxConfigStore(
             sp.GetRequiredService<IVfoxPathResolver>(),

@@ -50,6 +50,7 @@ public sealed partial class VfoxService : IVfoxService
     private readonly VfoxCommandRunner _commandRunner;
     private readonly WinRackSettingsStore? _settingsStore;
     private readonly Func<bool> _broadcastEnvironmentChange;
+    private readonly IChangeJournal? _changeJournal;
 
     /// <summary>
     /// Initializes a new instance of <see cref="VfoxService"/>.
@@ -61,11 +62,13 @@ public sealed partial class VfoxService : IVfoxService
     /// Optional post-lock <c>WM_SETTINGCHANGE</c> broadcaster override; defaults to
     /// <see cref="Win32EnvironmentInterop.BroadcastEnvironmentChange(uint)"/>.
     /// </param>
+    /// <param name="changeJournal">Optional rollback snapshot journal used prior to <c>vfox migrate</c>.</param>
     public VfoxService(
         IVfoxPathResolver pathResolver,
         VfoxCommandRunner commandRunner,
         WinRackSettingsStore? settingsStore = null,
-        Func<bool>? broadcastEnvironmentChange = null)
+        Func<bool>? broadcastEnvironmentChange = null,
+        IChangeJournal? changeJournal = null)
     {
         ArgumentNullException.ThrowIfNull(pathResolver);
         ArgumentNullException.ThrowIfNull(commandRunner);
@@ -74,6 +77,7 @@ public sealed partial class VfoxService : IVfoxService
         _commandRunner = commandRunner;
         _settingsStore = settingsStore;
         _broadcastEnvironmentChange = broadcastEnvironmentChange ?? (() => Win32EnvironmentInterop.BroadcastEnvironmentChange());
+        _changeJournal = changeJournal;
     }
 
     /// <inheritdoc />
@@ -284,6 +288,24 @@ public sealed partial class VfoxService : IVfoxService
         bool reinstall = false,
         Action<ProcessOutputLine>? onOutputLine = null,
         CancellationToken cancellationToken = default)
+        => InstallVersionAsync(
+            sdkName,
+            version,
+            reinstall,
+            useAfterInstall: false,
+            aliasName: null,
+            onOutputLine,
+            cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<WinRackResult<VfoxCommandResult>> InstallVersionAsync(
+        string sdkName,
+        string version,
+        bool reinstall,
+        bool useAfterInstall,
+        string? aliasName,
+        Action<ProcessOutputLine>? onOutputLine = null,
+        CancellationToken cancellationToken = default)
     {
         var targetResult = BuildSdkVersionSpecifier(sdkName, version);
         if (!targetResult.TryGetSuccess(out var specifier))
@@ -291,9 +313,42 @@ public sealed partial class VfoxService : IVfoxService
             return ValueTask.FromResult(PropagateFailure<VfoxCommandResult>(targetResult));
         }
 
-        IReadOnlyList<string> args = reinstall
-            ? ["install", "--reinstall", specifier]
-            : ["install", specifier];
+        string? normalizedAlias = null;
+        if (!string.IsNullOrWhiteSpace(aliasName))
+        {
+            if (reinstall)
+            {
+                return ValueTask.FromResult(WinRackResult.Fail<VfoxCommandResult>(
+                    WinRackErrorCode.ValidationFailed,
+                    "Cannot combine '--reinstall' with '--as' alias assignment."));
+            }
+
+            if (!VfoxCommandRunner.TryValidateIdentifier(aliasName, out normalizedAlias))
+            {
+                return ValueTask.FromResult(WinRackResult.Fail<VfoxCommandResult>(
+                    WinRackErrorCode.ValidationFailed,
+                    "Invalid alias identifier for vfox install --as."));
+            }
+        }
+
+        var args = new List<string>(6) { "install" };
+        if (reinstall)
+        {
+            args.Add("--reinstall");
+        }
+
+        if (useAfterInstall)
+        {
+            args.Add("--use");
+        }
+
+        if (normalizedAlias is not null)
+        {
+            args.Add("--as");
+            args.Add(normalizedAlias);
+        }
+
+        args.Add(specifier);
 
         return _commandRunner.RunWriteAsync(
             reinstall ? "vfox.sdk.reinstall" : "vfox.sdk.install",
@@ -301,7 +356,89 @@ public sealed partial class VfoxService : IVfoxService
             timeout: null,
             hasExplicitTimeout: true,
             onOutputLine: onOutputLine,
+            postLockAction: useAfterInstall ? _broadcastEnvironmentChange : null,
             cancellationToken: cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<WinRackResult<VfoxCommandResult>> MigrateStorageAsync(
+        string targetSdkPath,
+        Action<ProcessOutputLine>? onOutputLine = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!LocalPathGuard.TryNormalizeLocalPath(targetSdkPath, out var normalizedTarget))
+        {
+            return WinRackResult.Fail<VfoxCommandResult>(
+                WinRackErrorCode.ValidationFailed,
+                "Target vfox storage directory must be a safe local drive-rooted path.");
+        }
+
+        string? recordedSnapshotId = null;
+        var summary = $"Migrate vfox SDK storage to '{normalizedTarget}'";
+
+        return await _commandRunner.RunWriteAsync(
+            "vfox.storage.migrate",
+            ["migrate", normalizedTarget],
+            timeout: null,
+            hasExplicitTimeout: true,
+            onOutputLine: onOutputLine,
+            beforeWriteUnderLock: async (env, ct) =>
+            {
+                if (_changeJournal is null || string.IsNullOrWhiteSpace(env.ConfigFilePath))
+                {
+                    return WinRackResult.Ok();
+                }
+
+                var snapResult = await TryRecordConfigSnapshotAsync(env.ConfigFilePath, summary, ct).ConfigureAwait(false);
+                if (!snapResult.TryGetSuccess(out var snapId))
+                {
+                    snapResult.TryGetFailure(out var snapFailure);
+                    return WinRackResult.Fail(snapFailure.Code, snapFailure.Detail, snapFailure.Parameters);
+                }
+
+                recordedSnapshotId = snapId;
+                return WinRackResult.Ok();
+            },
+            afterWriteSuccessUnderLock: async (_, ct) =>
+            {
+                if (recordedSnapshotId is null || _changeJournal is null)
+                {
+                    return WinRackResult.Ok();
+                }
+
+                return await FinalizeConfigSnapshotAsync(recordedSnapshotId, ct).ConfigureAwait(false);
+            },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<WinRackResult<string>> GetVersionHomePathAsync(
+        string sdkName,
+        string version,
+        CancellationToken cancellationToken = default)
+    {
+        var targetResult = BuildSdkVersionSpecifier(sdkName, version);
+        if (!targetResult.TryGetSuccess(out var specifier))
+        {
+            return PropagateFailure<string>(targetResult);
+        }
+
+        var result = await _commandRunner.RunReadAsync(
+            ["info", "--json", specifier],
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (!result.TryGetSuccess(out var cmd))
+        {
+            return PropagateFailure<string>(result);
+        }
+
+        if (!TryParseVersionHomePath(cmd.StandardOutput, out var safeHomePath))
+        {
+            return WinRackResult.Fail<string>(
+                WinRackErrorCode.ValidationFailed,
+                $"Unable to resolve a safe local installation home path for '{specifier}' from vfox info output.");
+        }
+
+        return WinRackResult.Ok(safeHomePath);
     }
 
     /// <inheritdoc />
@@ -1974,6 +2111,130 @@ public sealed partial class VfoxService : IVfoxService
         {
             entries.Add(new VfoxAliasEntry(sdk, alias, version));
         }
+    }
+
+    private async ValueTask<WinRackResult<string>> TryRecordConfigSnapshotAsync(
+        string configPath,
+        string sourceSummary,
+        CancellationToken cancellationToken)
+    {
+        byte[]? existingBytes = null;
+        if (File.Exists(configPath))
+        {
+            var (readOk, bytes) = await AtomicFileWriter.TryReadBoundedBytesSharedAsync(
+                configPath,
+                MaxManifestBytes,
+                cancellationToken).ConfigureAwait(false);
+            if (!readOk)
+            {
+                return WinRackResult.Fail<string>(
+                    WinRackErrorCode.ValidationFailed,
+                    $"vfox config.yaml exceeds the {MaxManifestBytes} byte safety limit.");
+            }
+
+            existingBytes = bytes;
+        }
+
+        var existedBefore = existingBytes is not null;
+        var entry = new ChangeSnapshotEntry(
+            SnapshotTargetKind.YamlFile,
+            Path.GetFullPath(configPath),
+            RegistryKey: null,
+            ValueName: null,
+            ValueKind: null,
+            ExistedBefore: existedBefore,
+            PreviousContent: existedBefore ? System.Text.Encoding.UTF8.GetString(existingBytes!) : null,
+            PreviousHash: existedBefore ? FileChangeJournal.ComputeSha256Hex(existingBytes!) : null,
+            PostChangeHash: null);
+
+        var snapResult = await _changeJournal!.RecordSnapshotAsync(
+            ChangeTrigger.VfoxConfig,
+            sourceSummary,
+            [entry],
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (!snapResult.TryGetSuccess(out var snapshot))
+        {
+            snapResult.TryGetFailure(out var failure);
+            return WinRackResult.Fail<string>(failure.Code, failure.Detail, failure.Parameters);
+        }
+
+        return WinRackResult.Ok(snapshot.SnapshotId);
+    }
+
+    private async ValueTask<WinRackResult> FinalizeConfigSnapshotAsync(
+        string snapshotId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var finResult = await _changeJournal!.FinalizePostChangeStateAsync(snapshotId, cancellationToken).ConfigureAwait(false);
+            if (!finResult.TryGetSuccess(out _))
+            {
+                finResult.TryGetFailure(out var finFailure);
+                var parameters = new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["snapshotId"] = snapshotId,
+                };
+                return WinRackResult.Fail(finFailure.Code, finFailure.Detail, parameters);
+            }
+
+            return WinRackResult.Ok();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or OperationCanceledException)
+        {
+            var parameters = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["snapshotId"] = snapshotId,
+            };
+            var failureCode = ex is OperationCanceledException
+                ? WinRackErrorCode.Cancelled
+                : WinRackErrorCode.GeneralError;
+            return WinRackResult.Fail(failureCode, ex.Message, parameters);
+        }
+    }
+
+    internal static bool TryParseVersionHomePath(string? rawOutput, out string safeHomePath)
+    {
+        safeHomePath = string.Empty;
+        if (string.IsNullOrWhiteSpace(rawOutput))
+        {
+            return false;
+        }
+
+        var trimmed = rawOutput.Trim();
+        if (trimmed.StartsWith('{') && trimmed.EndsWith('}'))
+        {
+            try
+            {
+                var doc = JsonSerializer.Deserialize(trimmed, VfoxJsonContext.Default.VfoxInfoJsonDocument);
+                var candidate = FirstNonEmpty(doc?.Home, doc?.Path, doc?.InstallPath);
+                if (!string.IsNullOrWhiteSpace(candidate) &&
+                    LocalPathGuard.TryNormalizeLocalPath(candidate, out safeHomePath))
+                {
+                    return true;
+                }
+            }
+            catch (JsonException)
+            {
+                // Fall through to text-line extraction if output is not valid JSON.
+            }
+        }
+
+        var candidateLines = trimmed
+            .Split(LineSplitChars, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(static line =>
+                line.StartsWith("Home", StringComparison.OrdinalIgnoreCase) ||
+                line.StartsWith("Path", StringComparison.OrdinalIgnoreCase));
+        foreach (var rawLine in candidateLines)
+        {
+            var match = WindowsPathRegex().Match(rawLine);
+            if (match.Success && LocalPathGuard.TryNormalizeLocalPath(match.Value.Trim(), out safeHomePath))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string? FirstNonEmpty(params string?[] candidates)

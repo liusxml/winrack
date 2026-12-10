@@ -138,6 +138,12 @@
   <data name="Vfox_ShellHook_GitBash_Notes" xml:space="preserve">
     <value>Add to ~/.bashrc for automatic project-level .vfox.toml directory switching.</value>
   </data>
+  <data name="Vfox_ShellHook_Nushell_Notes" xml:space="preserve">
+    <value>Save the activation hook and source ~/.cache/vfox.nu from your Nushell config.nu (vfox v1.1.1+).</value>
+  </data>
+  <data name="Vfox_ShellHook_CmdClink_Notes" xml:space="preserve">
+    <value>Place in %LOCALAPPDATA%\clink\clink_vfox.lua to activate vfox inside CMD with Clink (vfox v1.1.1+).</value>
+  </data>
   <data name="Vfox_ShellHook_Cmd_Notes" xml:space="preserve">
     <value>cmd.exe has no native shell hook; rely on global mode (vfox use -g) and open a new CMD session after WM_SETTINGCHANGE.</value>
   </data>

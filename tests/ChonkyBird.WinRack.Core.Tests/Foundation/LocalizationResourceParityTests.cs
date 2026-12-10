@@ -19,6 +19,8 @@ public sealed partial class LocalizationResourceParityTests
         "CheckupRule_ExtrasBucket_Title",
         "CheckupRule_LongPaths_Title",
         "CheckupRule_PowerShellVersion_Title",
+        "CheckupRule_ScoopPolish_Title",
+        "CheckupRule_WindowsTerminal_Title",
     ];
 
     private static readonly string[] ExpectedPlaceholderDomains = ["AiCli", "Run", "Sdks"];

@@ -84,12 +84,14 @@ public sealed class ErrorCodeLocalizer
         [
             KeyValuePair.Create("baseline.aria2", "CheckupRule_Aria2_Title"),
             KeyValuePair.Create("baseline.extract-tools", "CheckupRule_ExtractTools_Title"),
+            KeyValuePair.Create("baseline.scoop-polish", "CheckupRule_ScoopPolish_Title"),
             KeyValuePair.Create("baseline.extras-bucket", "CheckupRule_ExtrasBucket_Title"),
             KeyValuePair.Create("baseline.long-paths", "CheckupRule_LongPaths_Title"),
             KeyValuePair.Create("baseline.developer-mode", "CheckupRule_DeveloperMode_Title"),
             KeyValuePair.Create("health.core-tools", "CheckupRule_CoreTools_Title"),
             KeyValuePair.Create("health.disk-health", "CheckupRule_DiskHealth_Title"),
             KeyValuePair.Create("health.powershell-version", "CheckupRule_PowerShellVersion_Title"),
+            KeyValuePair.Create("health.windows-terminal", "CheckupRule_WindowsTerminal_Title"),
         ],
         StringComparer.OrdinalIgnoreCase);
 }

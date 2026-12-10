@@ -18,6 +18,8 @@ public sealed partial class PowerShellVersionRule : ICheckupRule
 
     private static readonly Version MinPwshVersion = new(7, 2);
     private static readonly Version MinWinPowerShellVersion = new(5, 1);
+    private const string OfficialPowerShellRemediationHint =
+        "Install PowerShell 7+ via Microsoft Store (9MZ1SNWT0N5D) or 'winget install --id Microsoft.PowerShell --source winget'.";
 
     private readonly IProcessRunner _processRunner;
     private readonly Func<string, string?> _environmentReader;
@@ -65,7 +67,7 @@ public sealed partial class PowerShellVersionRule : ICheckupRule
                 CheckupSeverity.Error,
                 RequiresElevation,
                 CanAutoFix: false,
-                RemediationHint: "Install PowerShell 7+ (scoop install main/pwsh) or repair Windows PowerShell 5.1.");
+                RemediationHint: OfficialPowerShellRemediationHint);
         }
 
         var isPwshCore = string.Equals(Path.GetFileName(exePath), "pwsh.exe", StringComparison.OrdinalIgnoreCase);
@@ -111,30 +113,53 @@ public sealed partial class PowerShellVersionRule : ICheckupRule
                 CanAutoFix: false);
         }
 
-        var minimum = isPwshCore ? MinPwshVersion : MinWinPowerShellVersion;
-        var hostLabel = isPwshCore ? "PowerShell (pwsh)" : "Windows PowerShell";
+        if (isPwshCore)
+        {
+            if (parsedVersion >= MinPwshVersion)
+            {
+                return new CheckupItemResult(
+                    RuleId,
+                    Category,
+                    "PowerShell Runtime Version",
+                    $"PowerShell (pwsh) {parsedVersion} meets minimum {MinPwshVersion}.",
+                    CheckupSeverity.Pass,
+                    RequiresElevation,
+                    CanAutoFix: false);
+            }
 
-        if (parsedVersion >= minimum)
+            return new CheckupItemResult(
+                RuleId,
+                Category,
+                "PowerShell Runtime Version",
+                $"PowerShell (pwsh) {parsedVersion} is below recommended minimum {MinPwshVersion}.",
+                CheckupSeverity.Warning,
+                RequiresElevation,
+                CanAutoFix: false,
+                RemediationHint: OfficialPowerShellRemediationHint);
+        }
+
+        if (parsedVersion >= MinWinPowerShellVersion)
         {
             return new CheckupItemResult(
                 RuleId,
                 Category,
                 "PowerShell Runtime Version",
-                $"{hostLabel} {parsedVersion} meets minimum {minimum}.",
-                CheckupSeverity.Pass,
+                $"Windows PowerShell {parsedVersion} is available as fallback; installing PowerShell 7+ is recommended.",
+                CheckupSeverity.Warning,
                 RequiresElevation,
-                CanAutoFix: false);
+                CanAutoFix: false,
+                RemediationHint: OfficialPowerShellRemediationHint);
         }
 
         return new CheckupItemResult(
             RuleId,
             Category,
             "PowerShell Runtime Version",
-            $"{hostLabel} {parsedVersion} is below recommended minimum {minimum}.",
-            CheckupSeverity.Warning,
+            $"Windows PowerShell {parsedVersion} is below minimum {MinWinPowerShellVersion}.",
+            CheckupSeverity.Error,
             RequiresElevation,
             CanAutoFix: false,
-            RemediationHint: "Install PowerShell 7.2+ (scoop install main/pwsh).");
+            RemediationHint: OfficialPowerShellRemediationHint);
     }
 
     /// <inheritdoc />

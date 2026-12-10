@@ -510,6 +510,10 @@ public enum VfoxLegacyVersionStrategy
 /// <param name="LegacyVersionFileStrategy">Configured <c>legacyVersionFile.strategy</c>.</param>
 /// <param name="RegistryAddress">Configured plugin registry mirror address (<c>registry.address</c>).</param>
 /// <param name="DiagnosticsIgnore">Ignored diagnostic codes listed under <c>diagnostics.ignore</c>.</param>
+/// <param name="CacheAvailableHookDuration">Configured <c>cache.availableHookDuration</c> value (for example <c>24h</c>, <c>0</c>, or <c>-1</c>).</param>
+/// <param name="GitignoreEnable">Whether <c>gitignore.enable</c> is active.</param>
+/// <param name="DiagnosticsOnUse">Whether <c>diagnostics.onUse</c> lightweight shadowing checks are active.</param>
+/// <param name="GithubBaseUrl">Optional custom <c>github.baseUrl</c> HTTPS mirror prefix.</param>
 public sealed record VfoxConfigDocument(
     string? ConfigFilePath,
     bool ConfigFileExists,
@@ -521,7 +525,11 @@ public sealed record VfoxConfigDocument(
     bool LegacyVersionFileEnable,
     VfoxLegacyVersionStrategy LegacyVersionFileStrategy,
     string? RegistryAddress,
-    IReadOnlyList<string> DiagnosticsIgnore)
+    IReadOnlyList<string> DiagnosticsIgnore,
+    string? CacheAvailableHookDuration = null,
+    bool GitignoreEnable = false,
+    bool DiagnosticsOnUse = false,
+    string? GithubBaseUrl = null)
 {
     /// <summary>
     /// Gets the proxy URL sanitized with <see cref="SensitiveDataRedactor.Redact(string?)"/> for safe display/logging.
@@ -530,7 +538,7 @@ public sealed record VfoxConfigDocument(
         => string.IsNullOrWhiteSpace(ProxyUrl) ? ProxyUrl : SensitiveDataRedactor.Redact(ProxyUrl);
 
     /// <summary>
-    /// Returns a default <see cref="VfoxConfigDocument"/> matching <c>vfox v1.1.0</c> out-of-box defaults.
+    /// Returns a default <see cref="VfoxConfigDocument"/> matching <c>vfox v1.1.1</c> out-of-box defaults.
     /// </summary>
     /// <param name="configFilePath">Expected path to <c>config.yaml</c>.</param>
     /// <param name="configFileExists">Whether <c>config.yaml</c> is present on disk.</param>
@@ -547,7 +555,11 @@ public sealed record VfoxConfigDocument(
             LegacyVersionFileEnable: true,
             LegacyVersionFileStrategy: VfoxLegacyVersionStrategy.LatestInstalled,
             RegistryAddress: null,
-            DiagnosticsIgnore: []);
+            DiagnosticsIgnore: [],
+            CacheAvailableHookDuration: null,
+            GitignoreEnable: false,
+            DiagnosticsOnUse: false,
+            GithubBaseUrl: null);
 }
 
 /// <summary>
@@ -641,6 +653,16 @@ public enum ShellHookKind
     /// Windows Command Prompt (<c>cmd.exe</c>), which lacks native hook activation.
     /// </summary>
     Cmd = 2,
+
+    /// <summary>
+    /// Nushell (<c>config.nu</c> using <c>vfox activate nu</c>).
+    /// </summary>
+    Nushell = 3,
+
+    /// <summary>
+    /// Windows Command Prompt with Clink (<c>%LOCALAPPDATA%\clink\clink_vfox.lua</c>).
+    /// </summary>
+    CmdClink = 4,
 }
 
 /// <summary>
@@ -708,7 +730,17 @@ internal sealed class VfoxDoctorJsonItem
     public bool? Ignored { get; set; }
 }
 
+internal sealed class VfoxInfoJsonDocument
+{
+    public string? Home { get; set; }
+
+    public string? Path { get; set; }
+
+    public string? InstallPath { get; set; }
+}
+
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(VfoxDoctorJsonDocument))]
 [JsonSerializable(typeof(List<VfoxDoctorJsonItem?>))]
+[JsonSerializable(typeof(VfoxInfoJsonDocument))]
 internal sealed partial class VfoxJsonContext : JsonSerializerContext;
