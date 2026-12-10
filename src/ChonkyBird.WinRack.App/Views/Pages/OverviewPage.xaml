@@ -55,6 +55,51 @@
         Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
         Severity="Error" />
 
+      <!-- Conditional WinRack Detached Self-Update Strip -->
+      <Border
+        Padding="14,12"
+        Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
+        BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="{ThemeResource OverlayCornerRadius}"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasSelfUpdateAvailable), Mode=OneWay}">
+        <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+
+          <FontIcon
+            Grid.Column="0"
+            VerticalAlignment="Center"
+            FontFamily="{ThemeResource SymbolThemeFontFamily}"
+            FontSize="16"
+            Foreground="{ThemeResource WinRackAccentTextBrush}"
+            Glyph="&#xE777;" />
+
+          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+            <TextBlock
+              x:Uid="OverviewSelfUpdateHeading"
+              Style="{ThemeResource BodyStrongTextBlockStyle}"
+              Text="WinRack Update Available" />
+            <TextBlock
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+              Style="{ThemeResource CaptionTextBlockStyle}"
+              Text="{x:Bind ViewModel.SelfUpdateSummary, Mode=OneWay}"
+              TextWrapping="WrapWholeWords" />
+          </StackPanel>
+
+          <Button
+            x:Uid="OverviewSelfUpdateButton"
+            Grid.Column="2"
+            VerticalAlignment="Center"
+            AutomationProperties.AutomationId="OverviewSelfUpdateButton"
+            Command="{x:Bind ViewModel.OpenSelfUpdateDialogCommand}"
+            Style="{ThemeResource AccentButtonStyle}" />
+        </Grid>
+      </Border>
+
       <!-- 4-Column KPI Strip -->
       <Grid ColumnSpacing="12">
         <Grid.ColumnDefinitions>

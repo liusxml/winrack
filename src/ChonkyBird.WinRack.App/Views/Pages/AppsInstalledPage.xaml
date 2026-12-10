@@ -324,7 +324,17 @@
                 CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
                 Content="{x:Bind views:ViewBindHelpers.FormatUpdateToVersion(ViewModel.SelectedApp.LatestVersion), Mode=OneWay, FallbackValue=''}"
                 Style="{ThemeResource AccentButtonStyle}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.SelectedApp.HasUpdate), Mode=OneWay, FallbackValue=Collapsed}" />
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenRegularAppUpdate(ViewModel.SelectedApp.HasUpdate, ViewModel.IsSelectedAppSelfUpdateEligible), Mode=OneWay, FallbackValue=Collapsed}" />
+
+              <Button
+                x:Uid="AppsInstalledDetailSelfUpdateButton"
+                Grid.Column="0"
+                HorizontalAlignment="Stretch"
+                AutomationProperties.AutomationId="AppsInstalledDetailSelfUpdateButton"
+                Command="{x:Bind ViewModel.TriggerSelfUpdateCommand}"
+                CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
+                Style="{ThemeResource AccentButtonStyle}"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsSelectedAppSelfUpdateEligible), Mode=OneWay, FallbackValue=Collapsed}" />
 
               <Button
                 x:Uid="AppsInstalledDetailOpenFolderButton"

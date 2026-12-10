@@ -10,6 +10,7 @@ using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Vfox.Models;
 using ChonkyBird.WinRack.Presentation.Localization;
+using ChonkyBird.WinRack.Presentation.ViewModels.Apps;
 using ChonkyBird.WinRack.Presentation.ViewModels.Overview;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using Microsoft.Extensions.DependencyInjection;
@@ -813,5 +814,47 @@ public static class ViewBindHelpers
         return allSelected
             ? loc?.GetStringOrFallback("Onboarding_Step4_KitClearAll", "Deselect all") ?? "Deselect all"
             : loc?.GetStringOrFallback("Onboarding_Step4_KitSelectAll", "Select all 5") ?? "Select all 5";
+    }
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when an installed app has an update available and is not routed
+    /// through the dedicated WinRack detached self-update action button.
+    /// </summary>
+    /// <param name="hasUpdate">Whether a newer catalog version is available.</param>
+    /// <param name="isSelfUpdateEligible">Whether the dedicated P2 WinRack self-update button is shown instead.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenRegularAppUpdate(bool hasUpdate, bool isSelfUpdateEligible)
+        => hasUpdate && !isSelfUpdateEligible ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when the post-update relaunch checkbox should be displayed for an
+    /// occupied application row inside <c>RunningAppsUpdateDialog</c>.
+    /// </summary>
+    /// <param name="canAutoClose">Whether WinRack is permitted to close the process.</param>
+    /// <param name="stage">Current coordination lifecycle stage.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenOccupiedCanConfigureRelaunch(bool canAutoClose, OccupiedAppUpdateStage stage)
+        => canAutoClose && stage is OccupiedAppUpdateStage.Pending or OccupiedAppUpdateStage.AwaitingForceKillConfirmation or OccupiedAppUpdateStage.Failed
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+    /// <summary>
+    /// Formats a localized status badge label for an <see cref="OccupiedAppUpdateStage"/> row state.
+    /// </summary>
+    /// <param name="stage">Current occupied-app update stage.</param>
+    /// <returns>Localized badge text.</returns>
+    public static string FormatOccupiedUpdateStage(OccupiedAppUpdateStage stage)
+    {
+        var loc = TryGetLocalizationService();
+        return stage switch
+        {
+            OccupiedAppUpdateStage.Pending => loc?.GetStringOrFallback("Dialog_RunningUpdate_StagePending", "Running") ?? "Running",
+            OccupiedAppUpdateStage.Working => loc?.GetStringOrFallback("Dialog_RunningUpdate_StageWorking", "Updating") ?? "Updating",
+            OccupiedAppUpdateStage.AwaitingForceKillConfirmation => loc?.GetStringOrFallback("Dialog_RunningUpdate_StageAwaitingConfirm", "Needs confirmation") ?? "Needs confirmation",
+            OccupiedAppUpdateStage.Succeeded => loc?.GetStringOrFallback("Dialog_RunningUpdate_StageSucceeded", "Updated") ?? "Updated",
+            OccupiedAppUpdateStage.Skipped => loc?.GetStringOrFallback("Dialog_RunningUpdate_StageSkipped", "Skipped") ?? "Skipped",
+            OccupiedAppUpdateStage.Failed => loc?.GetStringOrFallback("Dialog_RunningUpdate_StageFailed", "Failed") ?? "Failed",
+            _ => stage.ToString(),
+        };
     }
 }

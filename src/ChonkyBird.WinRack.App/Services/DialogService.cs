@@ -3,7 +3,9 @@ using System.Runtime.InteropServices;
 using ChonkyBird.WinRack.App.Views.Dialogs;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
+using ChonkyBird.WinRack.Presentation.ViewModels.Apps;
 using ChonkyBird.WinRack.Presentation.ViewModels.Sdks;
+using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
 using ChonkyBird.WinRack.Presentation.ViewModels.Terminal;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -130,6 +132,22 @@ public sealed class DialogService : IDialogService, IDisposable
                         };
                         return decision is TResult typed ? typed : default;
                     },
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            if (dialogViewModel is RunningAppsUpdateDialogViewModel runningUpdateVm)
+            {
+                return await ShowOnUiThreadAsync(
+                    () => new RunningAppsUpdateDialog(runningUpdateVm, _localizationService),
+                    _ => runningUpdateVm.AnyAppUpdated is TResult typed ? typed : default,
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            if (dialogViewModel is SelfUpdateDialogViewModel selfUpdateVm)
+            {
+                return await ShowOnUiThreadAsync(
+                    () => new SelfUpdateDialog(selfUpdateVm, _localizationService),
+                    static result => (result == ContentDialogResult.Primary) is TResult typed ? typed : default,
                     cancellationToken).ConfigureAwait(false);
             }
 

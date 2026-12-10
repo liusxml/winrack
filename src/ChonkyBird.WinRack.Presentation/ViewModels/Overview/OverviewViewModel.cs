@@ -7,6 +7,7 @@ using ChonkyBird.WinRack.Core.Launcher.Services;
 using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
 using ChonkyBird.WinRack.Core.Orchestration.Proxy;
 using ChonkyBird.WinRack.Core.Orchestration.Terminal;
+using ChonkyBird.WinRack.Core.Orchestration.Updates;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Scoop.Scanner;
@@ -15,6 +16,8 @@ using ChonkyBird.WinRack.Core.Vfox.Models;
 using ChonkyBird.WinRack.Core.Vfox.Paths;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
+using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
+using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -87,9 +90,16 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     private readonly ErrorCodeLocalizer _errorCodeLocalizer;
     private readonly IUiDispatcher _uiDispatcher;
     private readonly ITerminalInfraInspector? _terminalInfraInspector;
+    private readonly IDetachedSelfUpdateLauncher? _selfUpdateLauncher;
+    private readonly IDialogService? _dialogService;
+    private readonly TaskDrawerViewModel? _taskDrawer;
+    private readonly IAppLifetimeService? _appLifetimeService;
     private readonly Lock _loadSync = new();
     private readonly bool _isInitializing;
 
+    private DetachedSelfUpdateEligibility? _selfUpdateEligibility;
+    private string? _selfUpdateCurrentVersion;
+    private string? _selfUpdateLatestVersion;
     private CancellationTokenSource? _loadCts;
     private long _loadGeneration;
     private bool _disposed;
@@ -109,7 +119,11 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         INavigationService navigationService,
         ErrorCodeLocalizer errorCodeLocalizer,
         IUiDispatcher uiDispatcher,
-        ITerminalInfraInspector? terminalInfraInspector = null)
+        ITerminalInfraInspector? terminalInfraInspector = null,
+        IDetachedSelfUpdateLauncher? selfUpdateLauncher = null,
+        IDialogService? dialogService = null,
+        TaskDrawerViewModel? taskDrawer = null,
+        IAppLifetimeService? appLifetimeService = null)
     {
         ArgumentNullException.ThrowIfNull(scoopWorkspaceStore);
         ArgumentNullException.ThrowIfNull(vfoxPathResolver);
@@ -135,6 +149,10 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         _errorCodeLocalizer = errorCodeLocalizer;
         _uiDispatcher = uiDispatcher;
         _terminalInfraInspector = terminalInfraInspector;
+        _selfUpdateLauncher = selfUpdateLauncher;
+        _dialogService = dialogService;
+        _taskDrawer = taskDrawer;
+        _appLifetimeService = appLifetimeService;
 
         _isInitializing = true;
         IsLoading = false;
@@ -165,6 +183,8 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         HasTerminalStatus = false;
         IsTerminalReady = true;
         TerminalStatusSummary = string.Empty;
+        HasSelfUpdateAvailable = false;
+        SelfUpdateSummary = string.Empty;
         HasAttentionItems = false;
         HasActiveRuntimes = false;
         _isInitializing = false;
@@ -344,6 +364,18 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     public partial string TerminalStatusSummary { get; set; }
 
     /// <summary>
+    /// Gets a value indicating whether Scoop detected an update for WinRack itself and detached self-update is eligible.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasSelfUpdateAvailable { get; set; }
+
+    /// <summary>
+    /// Gets a localized summary describing the available WinRack detached self-update transition.
+    /// </summary>
+    [ObservableProperty]
+    public partial string SelfUpdateSummary { get; set; }
+
+    /// <summary>
     /// Gets a value indicating whether <see cref="AttentionItems"/> contains at least one item.
     /// </summary>
     [ObservableProperty]
@@ -450,6 +482,29 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void OpenTerminalTools()
         => _navigationService.NavigateTo(AppPageKey.Terminal, new TerminalNavigationRequest());
+
+    [RelayCommand]
+    private async Task OpenSelfUpdateDialogAsync(CancellationToken cancellationToken = default)
+    {
+        if (_selfUpdateLauncher is null || _dialogService is null)
+        {
+            return;
+        }
+
+        _ = await SelfUpdateDialogRunner.TryPromptAndLaunchAsync(
+            _selfUpdateLauncher,
+            _dialogService,
+            _taskDrawer,
+            _appLifetimeService,
+            _errorCodeLocalizer,
+            _uiDispatcher,
+            error => ErrorBanner = error,
+            currentVersion: _selfUpdateCurrentVersion,
+            latestVersion: _selfUpdateLatestVersion,
+            cachedEligibility: _selfUpdateEligibility,
+            currentExecutablePath: null,
+            cancellationToken).ConfigureAwait(false);
+    }
 
     [RelayCommand]
     private void OpenRuntimeChip(OverviewRuntimeChip? chip)
@@ -559,6 +614,20 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
                 }
             }
 
+            var winRackUpdatableApp = scoopSnapshot?.InstalledApps.FirstOrDefault(
+                static a => a.HasUpdate && string.Equals(a.Name, "winrack", StringComparison.OrdinalIgnoreCase));
+            DetachedSelfUpdateEligibility? selfUpdateEligibility = null;
+            if (winRackUpdatableApp is not null && _selfUpdateLauncher is not null)
+            {
+                var eligResult = await _selfUpdateLauncher
+                    .CheckEligibilityAsync(cancellationToken: token)
+                    .ConfigureAwait(false);
+                if (eligResult.TryGetSuccess(out var elig) && elig.IsEligible)
+                {
+                    selfUpdateEligibility = elig;
+                }
+            }
+
             var projection = BuildProjection(
                 scoopSnapshot,
                 vfoxEnv,
@@ -567,7 +636,9 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
                 checkupReport,
                 pathReport,
                 proxySnapshot,
-                terminalSnapshot);
+                terminalSnapshot,
+                winRackUpdatableApp,
+                selfUpdateEligibility);
 
             await _uiDispatcher.EnqueueAsync(() =>
             {
@@ -613,7 +684,9 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         CheckupReport? checkupReport,
         PathConflictAnalysisReport? pathReport,
         UnifiedProxySnapshot? proxySnapshot,
-        TerminalInfraSnapshot? terminalSnapshot)
+        TerminalInfraSnapshot? terminalSnapshot,
+        ScoopInstalledApp? winRackUpdatableApp,
+        DetachedSelfUpdateEligibility? selfUpdateEligibility)
     {
         var loc = _errorCodeLocalizer.Localization;
         var scoopDetected = scoopSnapshot?.Roots?.UserRootExists == true || scoopSnapshot?.Roots?.GlobalRootExists == true;
@@ -665,6 +738,17 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
                               (terminalSnapshot.WindowsTerminalInstalled && terminalSnapshot.PowerShell7Installed);
         var terminalSummary = FormatTerminalSummary(terminalSnapshot, loc);
 
+        var hasSelfUpdate = winRackUpdatableApp is not null && selfUpdateEligibility?.IsEligible == true;
+        var selfUpdateCurrent = winRackUpdatableApp?.Version;
+        var selfUpdateLatest = winRackUpdatableApp?.LatestVersion;
+        var selfUpdateSummary = hasSelfUpdate
+            ? loc.FormatOrFallback(
+                "Overview_SelfUpdate_Summary",
+                $"WinRack v{selfUpdateCurrent} → v{selfUpdateLatest} is available via Scoop detached self-update.",
+                selfUpdateCurrent ?? string.Empty,
+                selfUpdateLatest ?? string.Empty)
+            : string.Empty;
+
         var attentionItems = BuildAttentionItems(
             updatableCount,
             brokenShortcuts,
@@ -702,6 +786,11 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             hasTerminalStatus,
             isTerminalReady,
             terminalSummary,
+            hasSelfUpdate,
+            selfUpdateSummary,
+            selfUpdateCurrent,
+            selfUpdateLatest,
+            selfUpdateEligibility,
             runtimeChips,
             attentionItems);
     }
@@ -734,6 +823,11 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         HasTerminalStatus = p.HasTerminalStatus;
         IsTerminalReady = p.IsTerminalReady;
         TerminalStatusSummary = p.TerminalStatusSummary;
+        HasSelfUpdateAvailable = p.HasSelfUpdateAvailable;
+        SelfUpdateSummary = p.SelfUpdateSummary;
+        _selfUpdateCurrentVersion = p.SelfUpdateCurrentVersion;
+        _selfUpdateLatestVersion = p.SelfUpdateLatestVersion;
+        _selfUpdateEligibility = p.SelfUpdateEligibility;
 
         ActiveRuntimes.Clear();
         foreach (var chip in p.RuntimeChips)
@@ -988,6 +1082,11 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         bool HasTerminalStatus,
         bool IsTerminalReady,
         string TerminalStatusSummary,
+        bool HasSelfUpdateAvailable,
+        string SelfUpdateSummary,
+        string? SelfUpdateCurrentVersion,
+        string? SelfUpdateLatestVersion,
+        DetachedSelfUpdateEligibility? SelfUpdateEligibility,
         List<OverviewRuntimeChip> RuntimeChips,
         List<OverviewAttentionItem> AttentionItems);
 }

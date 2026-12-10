@@ -4,12 +4,14 @@ using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Launcher.Models;
 using ChonkyBird.WinRack.Core.Launcher.Services;
+using ChonkyBird.WinRack.Core.Orchestration.Updates;
 using ChonkyBird.WinRack.Core.Scoop.Execution;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Scoop.Paths;
 using ChonkyBird.WinRack.Core.Scoop.Scanner;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
+using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -81,11 +83,15 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     private readonly Func<bool> _isProcessElevated;
     private readonly IShortcutCatalogService? _shortcutCatalogService;
     private readonly INavigationService? _navigationService;
+    private readonly IAppUpdateCoordinator? _updateCoordinator;
+    private readonly IDetachedSelfUpdateLauncher? _selfUpdateLauncher;
+    private readonly IAppLifetimeService? _appLifetimeService;
     private readonly bool _isInitializing;
 
     private IReadOnlyList<ScoopInstalledApp> _allInstalled = [];
     private IReadOnlyList<ShortcutEntry> _shortcutEntries = [];
     private ScoopRootResolution? _snapshotRoots;
+    private DetachedSelfUpdateEligibility? _selfUpdateEligibility;
     private string? _pendingPackageSelection;
     private bool _disposed;
 
@@ -104,6 +110,9 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     /// <param name="isProcessElevated">Optional privilege probe returning whether the current session is elevated.</param>
     /// <param name="shortcutCatalogService">Optional Win+R shortcut catalog service for displaying bound aliases.</param>
     /// <param name="navigationService">Optional navigation service for jumping to the Run shortcut page.</param>
+    /// <param name="updateCoordinator">Optional GUI-only P1 running-app update coordinator.</param>
+    /// <param name="selfUpdateLauncher">Optional GUI-only P2 detached Scoop self-update launcher.</param>
+    /// <param name="appLifetimeService">Optional host lifetime bridge for graceful exit after detached self-update launch.</param>
     public AppsInstalledViewModel(
         ScoopWorkspaceStore workspaceStore,
         IScoopCommandExecutor commandExecutor,
@@ -116,7 +125,10 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         IUiDispatcher uiDispatcher,
         Func<bool>? isProcessElevated = null,
         IShortcutCatalogService? shortcutCatalogService = null,
-        INavigationService? navigationService = null)
+        INavigationService? navigationService = null,
+        IAppUpdateCoordinator? updateCoordinator = null,
+        IDetachedSelfUpdateLauncher? selfUpdateLauncher = null,
+        IAppLifetimeService? appLifetimeService = null)
     {
         ArgumentNullException.ThrowIfNull(workspaceStore);
         ArgumentNullException.ThrowIfNull(commandExecutor);
@@ -140,6 +152,9 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         _isProcessElevated = isProcessElevated ?? (static () => Environment.IsPrivilegedProcess);
         _shortcutCatalogService = shortcutCatalogService;
         _navigationService = navigationService;
+        _updateCoordinator = updateCoordinator;
+        _selfUpdateLauncher = selfUpdateLauncher;
+        _appLifetimeService = appLifetimeService;
 
         _isInitializing = true;
         SearchQuery = string.Empty;
@@ -156,6 +171,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         SelectedAppShortcutAlias = null;
         SelectedAppShortcutAliasId = null;
         HasSelectedAppShortcut = false;
+        IsSelectedAppSelfUpdateEligible = false;
         _isInitializing = false;
 
         _workspaceStore.WorkspaceUpdated += OnWorkspaceUpdated;
@@ -260,6 +276,13 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     public partial bool HasSelectedAppShortcut { get; set; }
 
     /// <summary>
+    /// Gets a value indicating whether <see cref="SelectedApp"/> is a Scoop-managed <c>winrack</c> installation
+    /// with an available update eligible for P2 detached self-update.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsSelectedAppSelfUpdateEligible { get; set; }
+
+    /// <summary>
     /// Applies a typed deep-link navigation payload (update filter, search query, or pre-selected package).
     /// </summary>
     /// <param name="request">Deep-link payload forwarded from Overview or Ctrl+K search.</param>
@@ -330,6 +353,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         {
             UpdateSelectedAppNotes(value);
             UpdateSelectedAppShortcutBinding(value);
+            UpdateSelectedAppSelfUpdateState(value);
         }
     }
 
@@ -337,6 +361,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     private async Task RefreshAsync(CancellationToken cancellationToken = default)
     {
         await RefreshShortcutsBestEffortAsync(cancellationToken).ConfigureAwait(false);
+        await RefreshSelfUpdateEligibilityBestEffortAsync(cancellationToken).ConfigureAwait(false);
         await ScoopCommandTaskRunner.RefreshAsync(
             _workspaceStore,
             _settingsStore,
@@ -374,26 +399,106 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     }
 
     [RelayCommand]
-    private Task UpdateAppAsync(ScoopInstalledApp? app, CancellationToken cancellationToken = default)
+    private async Task TriggerSelfUpdateAsync(ScoopInstalledApp? app, CancellationToken cancellationToken = default)
+    {
+        if (_selfUpdateLauncher is null)
+        {
+            return;
+        }
+
+        var target = app ?? SelectedApp;
+        _ = await SelfUpdateDialogRunner.TryPromptAndLaunchAsync(
+            _selfUpdateLauncher,
+            _dialogService,
+            _taskDrawer,
+            _appLifetimeService,
+            _errorCodeLocalizer,
+            _uiDispatcher,
+            error => ErrorBanner = error,
+            currentVersion: target?.Version,
+            latestVersion: target?.LatestVersion,
+            cachedEligibility: _selfUpdateEligibility,
+            currentExecutablePath: null,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    [RelayCommand]
+    private async Task UpdateAppAsync(ScoopInstalledApp? app, CancellationToken cancellationToken = default)
     {
         if (app is null)
         {
-            return Task.CompletedTask;
+            return;
+        }
+
+        if (string.Equals(app.Name, "winrack", StringComparison.OrdinalIgnoreCase) && _selfUpdateLauncher is not null)
+        {
+            var eligibility = await ResolveSelfUpdateEligibilityAsync(cancellationToken).ConfigureAwait(false);
+            if (eligibility?.IsEligible == true)
+            {
+                _ = await SelfUpdateDialogRunner.TryPromptAndLaunchAsync(
+                    _selfUpdateLauncher,
+                    _dialogService,
+                    _taskDrawer,
+                    _appLifetimeService,
+                    _errorCodeLocalizer,
+                    _uiDispatcher,
+                    error => ErrorBanner = error,
+                    currentVersion: app.Version,
+                    latestVersion: app.LatestVersion,
+                    cachedEligibility: eligibility,
+                    currentExecutablePath: null,
+                    cancellationToken).ConfigureAwait(false);
+                return;
+            }
+        }
+
+        if (_updateCoordinator is not null)
+        {
+            var analyzeResult = await _updateCoordinator.AnalyzeUpdateBatchAsync([app.Name], cancellationToken)
+                .ConfigureAwait(false);
+            if (!analyzeResult.TryGetSuccess(out var plan))
+            {
+                analyzeResult.TryGetFailure(out var failure);
+                await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(failure))
+                    .ConfigureAwait(false);
+                return;
+            }
+
+            if (plan.OccupiedApps.Count > 0)
+            {
+                var updated = await PresentOccupiedAppsDialogAsync(
+                    safeUpdatedApps: [],
+                    plan.OccupiedApps,
+                    containsWinRackSelf: false,
+                    cancellationToken).ConfigureAwait(false);
+                if (updated)
+                {
+                    await RefreshWorkspaceBestEffortAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                return;
+            }
         }
 
         var argsResult = ScoopCommandBuilder.BuildUpdateArgs(app.Name, global: app.Scope == ScoopScope.Global);
         var title = _errorCodeLocalizer.Localization.FormatOrFallback("Task_UpdateAppTitle", $"Updating {app.Name}", app.Name);
-        return ExecuteValidatedScoopCommandAsync(
+        await ExecuteValidatedScoopCommandAsync(
             title,
             argsResult,
             refreshAfterSuccess: true,
             BuildRootExpectation(app.Scope),
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
     }
 
     [RelayCommand]
     private async Task UpdateAllAppsAsync(CancellationToken cancellationToken = default)
     {
+        if (_updateCoordinator is not null &&
+            await TryExecuteCoordinatedBulkUpdateAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
         var bulkPlan = await TryBuildBulkUpdatePlanAsync(cancellationToken).ConfigureAwait(false);
         if (!bulkPlan.ShouldExecute)
         {
@@ -417,6 +522,362 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
             ApplySnapshot,
             cancellationToken,
             bulkPlan.RootExpectation).ConfigureAwait(false);
+    }
+
+    private async Task<bool> TryExecuteCoordinatedBulkUpdateAsync(CancellationToken cancellationToken)
+    {
+        var updatableUser = _allInstalled
+            .Where(static app => app.Scope == ScoopScope.User && !app.IsBroken && !app.IsHeld && app.HasUpdate)
+            .ToArray();
+        var updatableGlobal = _allInstalled
+            .Where(static app => app.Scope == ScoopScope.Global && !app.IsBroken && !app.IsHeld && app.HasUpdate)
+            .ToArray();
+
+        if (updatableUser.Length == 0 && updatableGlobal.Length == 0)
+        {
+            return false;
+        }
+
+        var selectedCandidates = await SelectCoordinatedBulkCandidatesAsync(updatableUser, updatableGlobal, cancellationToken)
+            .ConfigureAwait(false);
+        if (selectedCandidates is null)
+        {
+            return true;
+        }
+
+        if (selectedCandidates.Count == 0)
+        {
+            return false;
+        }
+
+        var candidateNames = selectedCandidates.Select(static app => app.Name).ToArray();
+        var analyzeResult = await _updateCoordinator!
+            .AnalyzeUpdateBatchAsync(candidateNames, cancellationToken)
+            .ConfigureAwait(false);
+        if (!analyzeResult.TryGetSuccess(out var plan))
+        {
+            analyzeResult.TryGetFailure(out var failure);
+            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(failure))
+                .ConfigureAwait(false);
+            return true;
+        }
+
+        var safeUpdatedApps = await ExecuteIdleBatchUpdatesAsync(plan.ReadyToUpdateApps, selectedCandidates, cancellationToken)
+            .ConfigureAwait(false);
+
+        var occupiedUpdated = false;
+        if (plan.OccupiedApps.Count > 0)
+        {
+            occupiedUpdated = await PresentOccupiedAppsDialogAsync(
+                safeUpdatedApps,
+                plan.OccupiedApps,
+                plan.ContainsWinRackSelf,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        if (safeUpdatedApps.Count > 0 || occupiedUpdated)
+        {
+            await RefreshWorkspaceBestEffortAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (plan.ContainsWinRackSelf && _selfUpdateLauncher is not null)
+        {
+            var winRackApp = selectedCandidates.FirstOrDefault(
+                static app => string.Equals(app.Name, "winrack", StringComparison.OrdinalIgnoreCase));
+            var eligibility = await ResolveSelfUpdateEligibilityAsync(cancellationToken).ConfigureAwait(false);
+            if (eligibility?.IsEligible == true)
+            {
+                _ = await SelfUpdateDialogRunner.TryPromptAndLaunchAsync(
+                    _selfUpdateLauncher,
+                    _dialogService,
+                    _taskDrawer,
+                    _appLifetimeService,
+                    _errorCodeLocalizer,
+                    _uiDispatcher,
+                    error => ErrorBanner = error,
+                    currentVersion: winRackApp?.Version,
+                    latestVersion: winRackApp?.LatestVersion,
+                    cachedEligibility: eligibility,
+                    currentExecutablePath: null,
+                    cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        return true;
+    }
+
+    private async Task<List<ScoopInstalledApp>?> SelectCoordinatedBulkCandidatesAsync(
+        ScoopInstalledApp[] updatableUser,
+        ScoopInstalledApp[] updatableGlobal,
+        CancellationToken cancellationToken)
+    {
+        if (ScopeFilter == ScoopScopeFilter.User)
+        {
+            return [.. updatableUser];
+        }
+
+        if (ScopeFilter == ScoopScopeFilter.Global)
+        {
+            if (updatableGlobal.Length == 0)
+            {
+                return [];
+            }
+
+            if (!_isProcessElevated())
+            {
+                var deniedMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                    "Apps_GlobalUpdateRequiresElevation",
+                    "Updating global Scoop packages requires running WinRack or an external terminal as Administrator.");
+                await _uiDispatcher.EnqueueAsync(() => ErrorBanner = deniedMessage).ConfigureAwait(false);
+                return null;
+            }
+
+            return [.. updatableGlobal];
+        }
+
+        var candidates = new List<ScoopInstalledApp>(updatableUser);
+        if (updatableGlobal.Length == 0)
+        {
+            return candidates;
+        }
+
+        if (_isProcessElevated())
+        {
+            candidates.AddRange(updatableGlobal);
+            return candidates;
+        }
+
+        var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Dialog_UpdateAllUserOnly_Title",
+            "Global Scoop updates require Administrator");
+        var confirmMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Dialog_UpdateAllUserOnly_Message",
+            "Global Scoop packages cannot be updated without Administrator privileges. Update user-scoped Scoop apps only?");
+        var updateUserOnly = await _dialogService
+            .ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+            .ConfigureAwait(false);
+        return updateUserOnly ? candidates : null;
+    }
+
+    private async Task<List<string>> ExecuteIdleBatchUpdatesAsync(
+        IReadOnlyList<string> readyToUpdateApps,
+        IReadOnlyList<ScoopInstalledApp> candidates,
+        CancellationToken cancellationToken)
+    {
+        var safeUpdatedApps = new List<string>();
+        if (readyToUpdateApps.Count == 0 || _updateCoordinator is null)
+        {
+            return safeUpdatedApps;
+        }
+
+        var candidateLookup = candidates
+            .GroupBy(static app => app.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(static g => g.Key, static g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+        var userIdleApps = readyToUpdateApps
+            .Where(name => !candidateLookup.TryGetValue(name, out var app) || app.Scope == ScoopScope.User)
+            .ToArray();
+        var globalIdleApps = readyToUpdateApps
+            .Where(name => candidateLookup.TryGetValue(name, out var app) && app.Scope == ScoopScope.Global)
+            .ToArray();
+
+        var taskTitle = _errorCodeLocalizer.Localization.FormatOrFallback(
+            "Task_UpdateIdleBatchTitle",
+            $"Updating {readyToUpdateApps.Count} idle Scoop app(s)",
+            readyToUpdateApps.Count);
+        var commandSummary = string.Join(" && ", readyToUpdateApps.Select(static name => $"scoop update {name}"));
+
+        List<string> failedAppNames = [];
+        var taskOutcome = await _taskDrawer.RunTaskAsync(
+            taskTitle,
+            commandSummary,
+            async (onLine, ct) =>
+            {
+                if (userIdleApps.Length > 0)
+                {
+                    var idleResult = await _updateCoordinator
+                        .ExecuteIdleUpdatesAsync(userIdleApps, onLine, ct)
+                        .ConfigureAwait(false);
+                    if (!idleResult.TryGetSuccess(out var batch))
+                    {
+                        idleResult.TryGetFailure(out var failure);
+                        return WinRackResult.Fail(failure.Code, failure.Detail, failure.Parameters);
+                    }
+
+                    safeUpdatedApps.AddRange(batch.SucceededApps);
+                    failedAppNames.AddRange(batch.FailedApps.Keys);
+                }
+
+                if (globalIdleApps.Length > 0)
+                {
+                    var settingsResult = await ScoopCommandTaskRunner
+                        .LoadActiveSettingsAsync(_settingsStore, ct)
+                        .ConfigureAwait(false);
+                    if (!settingsResult.TryGetSuccess(out var settings))
+                    {
+                        settingsResult.TryGetFailure(out var settingsFailure);
+                        return WinRackResult.Fail(settingsFailure.Code, settingsFailure.Detail, settingsFailure.Parameters);
+                    }
+
+                    foreach (var globalName in globalIdleApps)
+                    {
+                        var argsRes = ScoopCommandBuilder.BuildUpdateArgs(globalName, global: true);
+                        if (!argsRes.TryGetSuccess(out var args))
+                        {
+                            failedAppNames.Add(globalName);
+                            continue;
+                        }
+
+                        var execRes = await _commandExecutor.ExecuteAsync(
+                            args,
+                            new ScoopCommandExecutionOptions
+                            {
+                                IsWriteOperation = true,
+                                Settings = settings,
+                                OnOutputLine = onLine,
+                            },
+                            ct).ConfigureAwait(false);
+                        if (execRes.TryGetSuccess(out var completed) && completed.ExitCode == 0)
+                        {
+                            safeUpdatedApps.Add(globalName);
+                        }
+                        else
+                        {
+                            failedAppNames.Add(globalName);
+                        }
+                    }
+                }
+
+                return WinRackResult.Ok();
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        if (taskOutcome.TryGetFailure(out var taskFailure))
+        {
+            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(taskFailure))
+                .ConfigureAwait(false);
+        }
+        else if (failedAppNames.Count > 0)
+        {
+            var failedList = string.Join(", ", failedAppNames);
+            var partialMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Apps_IdleBatchPartialFailure",
+                $"Some idle apps failed to update: {failedList}.",
+                failedList);
+            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = partialMessage).ConfigureAwait(false);
+        }
+
+        return safeUpdatedApps;
+    }
+
+    private async Task<bool> PresentOccupiedAppsDialogAsync(
+        IReadOnlyList<string> safeUpdatedApps,
+        IReadOnlyList<RunningAppOccupancy> occupiedApps,
+        bool containsWinRackSelf,
+        CancellationToken cancellationToken)
+    {
+        if (_updateCoordinator is null || occupiedApps.Count == 0)
+        {
+            return false;
+        }
+
+        var items = occupiedApps
+            .Select(occ =>
+            {
+                var matchedApp = _allInstalled.FirstOrDefault(a =>
+                    string.Equals(a.Name, occ.AppName, StringComparison.OrdinalIgnoreCase) &&
+                    (a.Scope == ScoopScope.Global) == occ.IsGlobalScope)
+                    ?? _allInstalled.FirstOrDefault(a =>
+                        string.Equals(a.Name, occ.AppName, StringComparison.OrdinalIgnoreCase));
+
+                return new OccupiedAppUpdateItemViewModel(
+                    occ,
+                    matchedApp?.Version,
+                    matchedApp?.LatestVersion,
+                    _errorCodeLocalizer.Localization);
+            })
+            .ToArray();
+
+        var dialogVm = new RunningAppsUpdateDialogViewModel(
+            _updateCoordinator,
+            safeUpdatedApps,
+            items,
+            containsWinRackSelf,
+            _errorCodeLocalizer,
+            _uiDispatcher);
+
+        _ = await _dialogService
+            .ShowCustomDialogAsync<bool>(dialogVm, cancellationToken)
+            .ConfigureAwait(false);
+
+        return dialogVm.AnyAppUpdated;
+    }
+
+    private async Task RefreshWorkspaceBestEffortAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ScoopCommandTaskRunner.RefreshAsync(
+                _workspaceStore,
+                _settingsStore,
+                _uiDispatcher,
+                _errorCodeLocalizer,
+                forceRefreshCatalog: false,
+                loading => IsLoading = loading,
+                error => ErrorBanner = error,
+                ApplySnapshot,
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation triggered on page unload.
+        }
+    }
+
+    private async Task RefreshSelfUpdateEligibilityBestEffortAsync(CancellationToken cancellationToken)
+    {
+        if (_selfUpdateLauncher is null)
+        {
+            return;
+        }
+
+        var eligibility = await ResolveSelfUpdateEligibilityAsync(cancellationToken).ConfigureAwait(false);
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            if (!_disposed)
+            {
+                _selfUpdateEligibility = eligibility;
+                UpdateSelectedAppSelfUpdateState(SelectedApp);
+            }
+        }).ConfigureAwait(false);
+    }
+
+    private async Task<DetachedSelfUpdateEligibility?> ResolveSelfUpdateEligibilityAsync(CancellationToken cancellationToken)
+    {
+        if (_selfUpdateLauncher is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var result = await _selfUpdateLauncher
+                .CheckEligibilityAsync(cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            return result.TryGetSuccess(out var eligibility) ? eligibility : null;
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    private void UpdateSelectedAppSelfUpdateState(ScoopInstalledApp? app)
+    {
+        IsSelectedAppSelfUpdateEligible = app is not null &&
+            string.Equals(app.Name, "winrack", StringComparison.OrdinalIgnoreCase) &&
+            app.HasUpdate &&
+            _selfUpdateEligibility?.IsEligible == true;
     }
 
     private async Task<(bool ShouldExecute, List<IReadOnlyList<string>> Commands, ScoopRootExpectation? RootExpectation)> TryBuildBulkUpdatePlanAsync(
@@ -793,6 +1254,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
 
         UpdateSelectedAppNotes(SelectedApp);
         UpdateSelectedAppShortcutBinding(SelectedApp);
+        UpdateSelectedAppSelfUpdateState(SelectedApp);
     }
 
     private void UpdateSelectedAppShortcutBinding(ScoopInstalledApp? app)
