@@ -45,6 +45,7 @@ Use `winrack.exe` synchronously with `--json`. Never start background daemons or
 ### `L3` Interactive Desktop Only (Always Blocked Headlessly with Exit `3`)
 - Third-party or tampered Scoop buckets, `winrack.exe app bucket ...`, and privileged/unsafe flags (`-g`, `--global`, `-p`, `--purge`, `-s`, `--skip-hash-check`).
 - Arbitrary non-Scoop `run add` paths/URLs, removing `UserCustom` shortcuts, `sdk link` external adoption, `journal rollback`, and UAC elevation tasks.
+- PowerShell `$PROFILE` managed-block writes or removal, unified WinRack proxy synchronization (`Settings -> Scoop -> Vfox`), allowlisted WinGet terminal bootstrap (`Microsoft.WindowsTerminal` / `Microsoft.PowerShell`), and detached GUI self-update (`SELF_UPDATE_REQUIRES_EXTERNAL_SHELL`).
 
 ## Exit Codes & Error Handling
 
