@@ -32,6 +32,18 @@ public sealed class ShellHookSnippetProvider
             SnippetCommand: "eval \"$(vfox activate bash)\"",
             NotesResourceKey: "Vfox_ShellHook_GitBash_Notes"),
         new(
+            ShellHookKind.Nushell,
+            "Nushell (nu)",
+            SupportsNativeHook: true,
+            SnippetCommand: "vfox activate nu | save -f ~/.cache/vfox.nu\nsource ~/.cache/vfox.nu",
+            NotesResourceKey: "Vfox_ShellHook_Nushell_Notes"),
+        new(
+            ShellHookKind.CmdClink,
+            "CMD + Clink",
+            SupportsNativeHook: true,
+            SnippetCommand: "load(io.popen(\"vfox activate clink\"):read(\"*a\"))()",
+            NotesResourceKey: "Vfox_ShellHook_CmdClink_Notes"),
+        new(
             ShellHookKind.Cmd,
             "Command Prompt (cmd.exe)",
             SupportsNativeHook: false,

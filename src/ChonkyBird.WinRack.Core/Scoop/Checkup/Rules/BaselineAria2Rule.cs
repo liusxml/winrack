@@ -6,7 +6,7 @@ namespace ChonkyBird.WinRack.Core.Scoop.Checkup.Rules;
 
 /// <summary>
 /// Baseline checkup rule ensuring <c>main/aria2</c> is installed and Scoop's multi-connection
-/// download baseline (<c>aria2-split=5</c>, <c>aria2-min-split-size="1M"</c>) is enabled.
+/// download baseline (<c>aria2-split</c> in <c>{5, 8, 16}</c>, default <c>8</c>, <c>aria2-min-split-size="1M"</c>) is enabled.
 /// </summary>
 public sealed class BaselineAria2Rule : ICheckupRule
 {
@@ -81,8 +81,8 @@ public sealed class BaselineAria2Rule : ICheckupRule
         {
             Aria2Enabled: true,
             Aria2WarningEnabled: false,
-            Aria2Split: 5,
-            Aria2MaxConnectionPerServer: 5,
+            Aria2Split: 5 or 8 or 16,
+            Aria2MaxConnectionPerServer: 5 or 8 or 16,
         } && string.Equals(cfg.Aria2MinSplitSize, "1M", StringComparison.OrdinalIgnoreCase);
 
         if (aria2Installed && configOptimal)
@@ -91,7 +91,7 @@ public sealed class BaselineAria2Rule : ICheckupRule
                 RuleId,
                 Category,
                 "Aria2 Multi-Connection Downloader",
-                "aria2 is installed and configured with 5-connection 1M splits.",
+                $"aria2 is installed and configured with {cfg!.Aria2Split}-connection 1M splits.",
                 CheckupSeverity.Pass,
                 RequiresElevation,
                 CanAutoFix: false));
@@ -99,7 +99,7 @@ public sealed class BaselineAria2Rule : ICheckupRule
 
         var reason = !aria2Installed
             ? "aria2 is not installed; downloads run single-threaded."
-            : "aria2 download parameters differ from WinRack's recommended 5-connection 1M split baseline.";
+            : "aria2 download parameters differ from WinRack's recommended 8-connection (5/8/16 supported) 1M split baseline.";
 
         return ValueTask.FromResult(new CheckupItemResult(
             RuleId,
@@ -109,7 +109,7 @@ public sealed class BaselineAria2Rule : ICheckupRule
             CheckupSeverity.Warning,
             RequiresElevation,
             CanAutoFix: true,
-            RemediationHint: "Install main/aria2 and enable aria2-enabled=true, aria2-split=5, aria2-min-split-size=\"1M\"."));
+            RemediationHint: "Install main/aria2 and enable aria2-enabled=true, aria2-split=8, aria2-min-split-size=\"1M\"."));
     }
 
     /// <inheritdoc />

@@ -121,6 +121,12 @@ public sealed record ScoopConfigValue
 /// <param name="UseExternal7Zip">Value of <c>use_external_7zip</c>.</param>
 /// <param name="Proxy">Configured upstream Scoop <c>proxy</c> string, if any.</param>
 /// <param name="RootPath">Configured upstream Scoop <c>root_path</c> string, if any.</param>
+/// <param name="UseIsolatedPath">Value of <c>use_isolated_path</c> (boolean or non-empty custom variable name).</param>
+/// <param name="UseSqliteCache">Value of <c>use_sqlite_cache</c>.</param>
+/// <param name="ShowUpdateLog">Value of <c>show_update_log</c>.</param>
+/// <param name="AutostashOnConflict">Value of <c>autostash_on_conflict</c>.</param>
+/// <param name="CatStyle">Value of <c>cat_style</c>, if configured.</param>
+/// <param name="GlobalPath">Configured upstream Scoop <c>global_path</c> string (read-only), if any.</param>
 public sealed record ScoopConfigSnapshot(
     string ConfigFilePath,
     bool FileExists,
@@ -132,11 +138,18 @@ public sealed record ScoopConfigSnapshot(
     bool? UseLessMsi,
     bool? UseExternal7Zip,
     string? Proxy,
-    string? RootPath);
+    string? RootPath,
+    bool? UseIsolatedPath = null,
+    bool? UseSqliteCache = null,
+    bool? ShowUpdateLog = null,
+    bool? AutostashOnConflict = null,
+    string? CatStyle = null,
+    string? GlobalPath = null);
 
 /// <summary>
 /// Manages reflection-free reads and locked, snapshot-journaled updates to Scoop's <c>config.json</c>
-/// (<c>aria2-*</c>, <c>use_lessmsi</c>, <c>use_external_7zip</c>) while preserving all unknown keys.
+/// (<c>aria2-*</c>, <c>use_lessmsi</c>, <c>use_external_7zip</c>, <c>use_isolated_path</c>, <c>use_sqlite_cache</c>,
+/// <c>show_update_log</c>, <c>autostash_on_conflict</c>, <c>cat_style</c>) while preserving all unknown keys.
 /// </summary>
 public sealed class ScoopConfigStore
 {
@@ -249,11 +262,12 @@ public sealed class ScoopConfigStore
                     "Scoop config key cannot be empty.");
             }
 
-            if (string.Equals(pair.Key.Trim(), "root_path", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(pair.Key.Trim(), "root_path", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(pair.Key.Trim(), "global_path", StringComparison.OrdinalIgnoreCase))
             {
                 return WinRackResult.Fail<ScoopConfigSnapshot>(
                     WinRackErrorCode.ValidationFailed,
-                    "Modifying upstream Scoop 'root_path' is prohibited by WinRack upstream preservation policy.");
+                    $"Modifying upstream Scoop '{pair.Key.Trim()}' is prohibited by WinRack upstream preservation policy.");
             }
 
             if (pair.Value is null)
@@ -375,23 +389,66 @@ public sealed class ScoopConfigStore
     }
 
     /// <summary>
-    /// Applies WinRack's recommended <c>aria2</c> acceleration baseline settings to <c>config.json</c>.
+    /// Default connection/split tier applied by <see cref="ApplyAria2BaselineAsync(CancellationToken)"/>.
+    /// </summary>
+    public const int DefaultAria2Split = 8;
+
+    /// <summary>
+    /// Applies WinRack's recommended <c>aria2</c> acceleration baseline settings (<c>aria2-split=8</c>) to <c>config.json</c>.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Updated <see cref="ScoopConfigSnapshot"/> or structured failure.</returns>
     public ValueTask<WinRackResult<ScoopConfigSnapshot>> ApplyAria2BaselineAsync(
         CancellationToken cancellationToken = default)
+        => ApplyAria2BaselineAsync(DefaultAria2Split, cancellationToken);
+
+    /// <summary>
+    /// Applies WinRack's recommended <c>aria2</c> acceleration settings with an explicit supported split tier (<c>5</c>, <c>8</c>, or <c>16</c>).
+    /// </summary>
+    /// <param name="splitCount">Supported connection split tier (<c>5</c>, <c>8</c>, or <c>16</c>).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Updated <see cref="ScoopConfigSnapshot"/> or structured failure.</returns>
+    public ValueTask<WinRackResult<ScoopConfigSnapshot>> ApplyAria2BaselineAsync(
+        int splitCount,
+        CancellationToken cancellationToken = default)
     {
+        if (splitCount is not (5 or 8 or 16))
+        {
+            return ValueTask.FromResult(WinRackResult.Fail<ScoopConfigSnapshot>(
+                WinRackErrorCode.ValidationFailed,
+                $"Unsupported Scoop aria2 split tier '{splitCount}'. Supported values are 5, 8, and 16."));
+        }
+
         var updates = new Dictionary<string, ScoopConfigValue>(StringComparer.OrdinalIgnoreCase)
         {
             ["aria2-enabled"] = ScoopConfigValue.FromBoolean(true),
             ["aria2-warning-enabled"] = ScoopConfigValue.FromBoolean(false),
-            ["aria2-split"] = ScoopConfigValue.FromInt32(5),
-            ["aria2-max-connection-per-server"] = ScoopConfigValue.FromInt32(5),
+            ["aria2-split"] = ScoopConfigValue.FromInt32(splitCount),
+            ["aria2-max-connection-per-server"] = ScoopConfigValue.FromInt32(splitCount),
             ["aria2-min-split-size"] = ScoopConfigValue.FromString("1M"),
         };
 
-        return UpdateValuesAsync(updates, "Enable Scoop aria2 multi-connection baseline", cancellationToken);
+        return UpdateValuesAsync(updates, $"Enable Scoop aria2 multi-connection baseline (split={splitCount})", cancellationToken);
+    }
+
+    /// <summary>
+    /// Applies Scoop's recommended usability polish settings (<c>use_isolated_path</c>, <c>use_sqlite_cache</c>,
+    /// <c>show_update_log</c>, and <c>autostash_on_conflict</c>) to <c>config.json</c>.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Updated <see cref="ScoopConfigSnapshot"/> or structured failure.</returns>
+    public ValueTask<WinRackResult<ScoopConfigSnapshot>> ApplyScoopPolishBaselineAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var updates = new Dictionary<string, ScoopConfigValue>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["use_isolated_path"] = ScoopConfigValue.FromBoolean(true),
+            ["use_sqlite_cache"] = ScoopConfigValue.FromBoolean(true),
+            ["show_update_log"] = ScoopConfigValue.FromBoolean(false),
+            ["autostash_on_conflict"] = ScoopConfigValue.FromBoolean(true),
+        };
+
+        return UpdateValuesAsync(updates, "Apply Scoop recommended usability polish settings", cancellationToken);
     }
 
     /// <summary>
@@ -526,7 +583,38 @@ public sealed class ScoopConfigStore
             UseLessMsi: TryReadBoolean(obj, "use_lessmsi"),
             UseExternal7Zip: TryReadBoolean(obj, "use_external_7zip"),
             Proxy: TryReadString(obj, "proxy"),
-            RootPath: TryReadString(obj, "root_path"));
+            RootPath: TryReadString(obj, "root_path"),
+            UseIsolatedPath: TryReadIsolatedPath(obj),
+            UseSqliteCache: TryReadBoolean(obj, "use_sqlite_cache"),
+            ShowUpdateLog: TryReadBoolean(obj, "show_update_log"),
+            AutostashOnConflict: TryReadBoolean(obj, "autostash_on_conflict"),
+            CatStyle: TryReadString(obj, "cat_style"),
+            GlobalPath: TryReadString(obj, "global_path"));
+
+    private static bool? TryReadIsolatedPath(JsonObject obj)
+    {
+        if (!TryGetPropertyIgnoreCase(obj, "use_isolated_path", out var node) || node is not JsonValue val)
+        {
+            return null;
+        }
+
+        if (val.TryGetValue<bool>(out var b))
+        {
+            return b;
+        }
+
+        if (val.TryGetValue<string>(out var s))
+        {
+            if (bool.TryParse(s, out var parsed))
+            {
+                return parsed;
+            }
+
+            return !string.IsNullOrWhiteSpace(s);
+        }
+
+        return null;
+    }
 
     private static bool TryGetPropertyIgnoreCase(JsonObject obj, string name, out JsonNode? node)
     {

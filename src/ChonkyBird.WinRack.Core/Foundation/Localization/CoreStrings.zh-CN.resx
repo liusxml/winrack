@@ -138,6 +138,12 @@
   <data name="Vfox_ShellHook_GitBash_Notes" xml:space="preserve">
     <value>将其添加到 ~/.bashrc，以支持目录进入时自动切换项目级 .vfox.toml。</value>
   </data>
+  <data name="Vfox_ShellHook_Nushell_Notes" xml:space="preserve">
+    <value>生成并从 Nushell 的 config.nu 引入 ~/.cache/vfox.nu，支持自动切换项目级版本（需 vfox v1.1.1+）。</value>
+  </data>
+  <data name="Vfox_ShellHook_CmdClink_Notes" xml:space="preserve">
+    <value>保存至 %LOCALAPPDATA%\clink\clink_vfox.lua，即可在安装 Clink 的 CMD 中启用 vfox 自动切换（需 vfox v1.1.1+）。</value>
+  </data>
   <data name="Vfox_ShellHook_Cmd_Notes" xml:space="preserve">
     <value>cmd.exe 没有原生 Shell Hook；请使用全局模式 (vfox use -g)，并在 WM_SETTINGCHANGE 广播后重开 CMD 会话。</value>
   </data>

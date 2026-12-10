@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Text;
+using System.Text.RegularExpressions;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
@@ -20,7 +21,7 @@ namespace ChonkyBird.WinRack.Core.Vfox.Config;
 /// comments, while credential-bearing proxy writes bypass CLI arguments and perform comment-preserving atomic writes
 /// under <see cref="LockDomain.Vfox"/>.
 /// </summary>
-public sealed class VfoxConfigStore
+public sealed partial class VfoxConfigStore
 {
     private const int MaxConfigBytes = 1024 * 1024;
 
@@ -38,6 +39,10 @@ public sealed class VfoxConfigStore
                 new KeyValuePair<string, string>("legacyVersionFile.strategy", "legacyVersionFile.strategy"),
                 new KeyValuePair<string, string>("registry.address", "registry.address"),
                 new KeyValuePair<string, string>("diagnostics.ignore", "diagnostics.ignore"),
+                new KeyValuePair<string, string>("cache.availableHookDuration", "cache.availableHookDuration"),
+                new KeyValuePair<string, string>("gitignore.enable", "gitignore.enable"),
+                new KeyValuePair<string, string>("diagnostics.onUse", "diagnostics.onUse"),
+                new KeyValuePair<string, string>("github.baseUrl", "github.baseUrl"),
             ],
             StringComparer.OrdinalIgnoreCase);
 
@@ -161,6 +166,12 @@ public sealed class VfoxConfigStore
             string.IsNullOrWhiteSpace(value))
         {
             return await ResetRegistryAddressAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (canonicalKey.Equals("github.baseUrl", StringComparison.Ordinal) &&
+            string.IsNullOrWhiteSpace(value))
+        {
+            return await ResetGithubBaseUrlAsync(cancellationToken).ConfigureAwait(false);
         }
 
         var valueValidation = ValidateAndNormalizeConfigValue(canonicalKey, value);
@@ -375,12 +386,40 @@ public sealed class VfoxConfigStore
     /// <returns>Mutation outcome containing commit status and refreshed document or reload failure.</returns>
     public ValueTask<WinRackResult<VfoxConfigMutationResult>> ResetRegistryAddressAsync(
         CancellationToken cancellationToken = default)
-        => RewriteUserConfigYamlAsync(
+        => ResetNestedKeyAsync(
             "vfox.config.resetRegistry",
-            static (_, existingText, _) =>
+            "registry",
+            "address",
+            "Reset vfox registry.address override",
+            cancellationToken);
+
+    /// <summary>
+    /// Removes any user override for <c>github.baseUrl</c> in <c>config.yaml</c> under <see cref="LockDomain.Vfox"/>,
+    /// restoring official GitHub download URLs while preserving comments and sibling keys.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Mutation outcome containing commit status and refreshed document or reload failure.</returns>
+    public ValueTask<WinRackResult<VfoxConfigMutationResult>> ResetGithubBaseUrlAsync(
+        CancellationToken cancellationToken = default)
+        => ResetNestedKeyAsync(
+            "vfox.config.resetGithubBaseUrl",
+            "github",
+            "baseUrl",
+            "Reset vfox github.baseUrl override",
+            cancellationToken);
+
+    private ValueTask<WinRackResult<VfoxConfigMutationResult>> ResetNestedKeyAsync(
+        string operationName,
+        string sectionName,
+        string childKey,
+        string summary,
+        CancellationToken cancellationToken)
+        => RewriteUserConfigYamlAsync(
+            operationName,
+            (_, existingText, _) =>
             {
-                var updatedYaml = RemoveNestedKeyPreservingComments(existingText, "registry", "address");
-                return ValueTask.FromResult((updatedYaml, "Reset vfox registry.address override"));
+                var updatedYaml = RemoveNestedKeyPreservingComments(existingText, sectionName, childKey);
+                return ValueTask.FromResult((updatedYaml, summary));
             },
             cancellationToken);
 
@@ -1440,7 +1479,9 @@ public sealed class VfoxConfigStore
         }
 
         if (canonicalKey.Equals("proxy.enable", StringComparison.Ordinal) ||
-            canonicalKey.Equals("legacyVersionFile.enable", StringComparison.Ordinal))
+            canonicalKey.Equals("legacyVersionFile.enable", StringComparison.Ordinal) ||
+            canonicalKey.Equals("gitignore.enable", StringComparison.Ordinal) ||
+            canonicalKey.Equals("diagnostics.onUse", StringComparison.Ordinal))
         {
             if (token.Equals("true", StringComparison.OrdinalIgnoreCase))
             {
@@ -1455,6 +1496,30 @@ public sealed class VfoxConfigStore
             return WinRackResult.Fail<string>(
                 WinRackErrorCode.ValidationFailed,
                 $"Configuration key '{canonicalKey}' requires 'true' or 'false'.");
+        }
+
+        if (canonicalKey.Equals("cache.availableHookDuration", StringComparison.Ordinal))
+        {
+            if (!DurationTokenRegex().IsMatch(token))
+            {
+                return WinRackResult.Fail<string>(
+                    WinRackErrorCode.ValidationFailed,
+                    "vfox cache.availableHookDuration must be '-1', '0', or a positive Go duration such as '24h' or '30m'.");
+            }
+
+            return WinRackResult.Ok(token);
+        }
+
+        if (canonicalKey.Equals("github.baseUrl", StringComparison.Ordinal))
+        {
+            if (!TryValidateHttpsBaseUrl(token, out var normalizedHttpsUrl))
+            {
+                return WinRackResult.Fail<string>(
+                    WinRackErrorCode.ValidationFailed,
+                    "vfox github.baseUrl must be a credential-free HTTPS URL without query parameters or fragments.");
+            }
+
+            return WinRackResult.Ok(normalizedHttpsUrl);
         }
 
         if (canonicalKey.Equals("path.mode", StringComparison.Ordinal))
@@ -1528,6 +1593,28 @@ public sealed class VfoxConfigStore
         return (scheme is "http" or "https" or "socks5" or "socks5h" or "socks4" or "socks4a") &&
                !string.IsNullOrWhiteSpace(uri.Host);
     }
+
+    private static bool TryValidateHttpsBaseUrl(string candidate, out string normalizedUrl)
+    {
+        normalizedUrl = string.Empty;
+        if (candidate.StartsWith('-') ||
+            candidate.Any(static ch => char.IsWhiteSpace(ch) || char.IsControl(ch)) ||
+            !Uri.TryCreate(candidate, UriKind.Absolute, out var uri) ||
+            !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+            string.IsNullOrWhiteSpace(uri.Host) ||
+            !string.IsNullOrEmpty(uri.UserInfo) ||
+            !string.IsNullOrEmpty(uri.Query) ||
+            !string.IsNullOrEmpty(uri.Fragment))
+        {
+            return false;
+        }
+
+        normalizedUrl = uri.AbsoluteUri.TrimEnd('/');
+        return true;
+    }
+
+    [GeneratedRegex(@"^(?:-1|0|(?:[1-9]\d*[hms])+)$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 500)]
+    private static partial Regex DurationTokenRegex();
 
     private static async ValueTask<WinRackResult<VfoxConfigDocument>> LoadFromEnvironmentAsync(
         VfoxEnvironmentInfo env,
@@ -1656,6 +1743,19 @@ public sealed class VfoxConfigStore
             Diagnostics = new VfoxYamlDiagnostics
             {
                 Ignore = user.Diagnostics?.Ignore ?? shared.Diagnostics?.Ignore,
+                OnUse = user.Diagnostics?.OnUse ?? shared.Diagnostics?.OnUse,
+            },
+            Cache = new VfoxYamlCache
+            {
+                AvailableHookDuration = NullIfWhiteSpace(user.Cache?.AvailableHookDuration) ?? NullIfWhiteSpace(shared.Cache?.AvailableHookDuration),
+            },
+            GitIgnore = new VfoxYamlGitIgnore
+            {
+                Enable = user.GitIgnore?.Enable ?? shared.GitIgnore?.Enable,
+            },
+            Github = new VfoxYamlGithub
+            {
+                BaseUrl = NullIfWhiteSpace(user.Github?.BaseUrl) ?? NullIfWhiteSpace(shared.Github?.BaseUrl),
             },
         };
     }
@@ -1712,7 +1812,11 @@ public sealed class VfoxConfigStore
             LegacyVersionFileEnable: root.LegacyVersionFile?.Enable ?? true,
             LegacyVersionFileStrategy: strategy,
             RegistryAddress: NullIfWhiteSpace(root.Registry?.Address),
-            DiagnosticsIgnore: ignore);
+            DiagnosticsIgnore: ignore,
+            CacheAvailableHookDuration: NullIfWhiteSpace(root.Cache?.AvailableHookDuration),
+            GitignoreEnable: root.GitIgnore?.Enable ?? false,
+            DiagnosticsOnUse: root.Diagnostics?.OnUse ?? false,
+            GithubBaseUrl: NullIfWhiteSpace(root.Github?.BaseUrl));
     }
 
     private static VfoxPathMode ParsePathMode(string? raw)

@@ -119,6 +119,60 @@ public interface IVfoxService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Installs or reinstalls a concrete version for an SDK plugin under <c>LockDomain.Vfox</c>,
+    /// optionally activating it immediately (<c>--use</c>) or assigning a short alias (<c>--as</c>).
+    /// </summary>
+    /// <param name="sdkName">Target SDK identifier.</param>
+    /// <param name="version">Target semantic version or specifier.</param>
+    /// <param name="reinstall">When <see langword="true"/>, passes <c>--reinstall</c> to repair drifted installations.</param>
+    /// <param name="useAfterInstall">When <see langword="true"/>, passes <c>--use</c> and broadcasts environment changes after release.</param>
+    /// <param name="aliasName">Optional alias passed via <c>--as</c> (disallowed when <paramref name="reinstall"/> is <see langword="true"/>).</param>
+    /// <param name="onOutputLine">Optional streaming output handler.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>CLI command outcome.</returns>
+    ValueTask<WinRackResult<VfoxCommandResult>> InstallVersionAsync(
+        string sdkName,
+        string version,
+        bool reinstall,
+        bool useAfterInstall,
+        string? aliasName,
+        Action<ProcessOutputLine>? onOutputLine = null,
+        CancellationToken cancellationToken = default)
+        => InstallVersionAsync(sdkName, version, reinstall, onOutputLine, cancellationToken);
+
+    /// <summary>
+    /// Migrates existing <c>vfox</c> managed SDK installations to <paramref name="targetSdkPath"/> via
+    /// <c>vfox migrate</c> under <c>LockDomain.Vfox</c> after validating local path safety and capturing a config snapshot.
+    /// </summary>
+    /// <param name="targetSdkPath">Validated local drive-rooted target SDK directory path.</param>
+    /// <param name="onOutputLine">Optional streaming output handler.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>CLI command outcome.</returns>
+    ValueTask<WinRackResult<VfoxCommandResult>> MigrateStorageAsync(
+        string targetSdkPath,
+        Action<ProcessOutputLine>? onOutputLine = null,
+        CancellationToken cancellationToken = default)
+        => ValueTask.FromResult(WinRackResult.Fail<VfoxCommandResult>(
+            WinRackErrorCode.ValidationFailed,
+            "Storage migration is not supported by this IVfoxService implementation."));
+
+    /// <summary>
+    /// Resolves the exact installation home directory (<c>.Home</c>) of an installed SDK version via read-only
+    /// <c>vfox info --json &lt;sdk&gt;@&lt;version&gt;</c>.
+    /// </summary>
+    /// <param name="sdkName">Target SDK identifier.</param>
+    /// <param name="version">Installed semantic version or linked label.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Validated local home directory path or structured failure.</returns>
+    ValueTask<WinRackResult<string>> GetVersionHomePathAsync(
+        string sdkName,
+        string version,
+        CancellationToken cancellationToken = default)
+        => ValueTask.FromResult(WinRackResult.Fail<string>(
+            WinRackErrorCode.ValidationFailed,
+            "Version home path inspection is not supported by this IVfoxService implementation."));
+
+    /// <summary>
     /// Uninstalls a specific version of an SDK under <c>LockDomain.Vfox</c>.
     /// </summary>
     /// <param name="sdkName">Target SDK identifier.</param>

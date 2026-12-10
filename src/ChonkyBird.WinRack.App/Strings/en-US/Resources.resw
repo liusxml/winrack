@@ -189,6 +189,12 @@
   <data name="CheckupRule_PowerShellVersion_Title" xml:space="preserve">
     <value>PowerShell runtime version</value>
   </data>
+  <data name="CheckupRule_ScoopPolish_Title" xml:space="preserve">
+    <value>Scoop usability optimizations</value>
+  </data>
+  <data name="CheckupRule_WindowsTerminal_Title" xml:space="preserve">
+    <value>Windows Terminal host</value>
+  </data>
   <data name="Common_Cancel" xml:space="preserve">
     <value>Cancel</value>
   </data>

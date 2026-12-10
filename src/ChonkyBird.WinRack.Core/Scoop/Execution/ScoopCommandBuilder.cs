@@ -15,6 +15,9 @@ public static partial class ScoopCommandBuilder
     private static readonly FrozenSet<string> ValidArchitectures =
         new[] { "64bit", "32bit", "arm64" }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
+    private static readonly FrozenSet<string> PwshSelfLockVerbs =
+        FrozenSet.ToFrozenSet(["update", "uninstall", "reset", "cleanup"], StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// Validates a Scoop package specifier (<c>&lt;app&gt;</c> or <c>&lt;bucket&gt;/&lt;app&gt;</c>)
     /// and optionally allows <c>*</c> for bulk operations.
@@ -350,11 +353,109 @@ public static partial class ScoopCommandBuilder
             }
         }
 
-        var systemDirectory = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        return ResolveWindowsPowerShellExecutable();
+    }
+
+    /// <summary>
+    /// Resolves the built-in Windows PowerShell executable (<c>System32\WindowsPowerShell\v1.0\powershell.exe</c>)
+    /// after validating it against local drive boundaries.
+    /// </summary>
+    /// <param name="systemDirectoryOverride">Optional system directory override for testing.</param>
+    /// <returns>Validated local path to <c>powershell.exe</c>, or <see langword="null"/> if unavailable.</returns>
+    public static string? ResolveWindowsPowerShellExecutable(string? systemDirectoryOverride = null)
+    {
+        var systemDirectory = string.IsNullOrWhiteSpace(systemDirectoryOverride)
+            ? Environment.GetFolderPath(Environment.SpecialFolder.System)
+            : systemDirectoryOverride;
+        if (string.IsNullOrWhiteSpace(systemDirectory))
+        {
+            return null;
+        }
+
         var winPs = Path.Combine(systemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
         return LocalPathGuard.TryNormalizeLocalPath(winPs, out var safeWinPs) && File.Exists(safeWinPs)
             ? safeWinPs
             : null;
+    }
+
+    /// <summary>
+    /// Determines whether executing <paramref name="scoopArguments"/> with <paramref name="resolvedPowerShellExecutable"/>
+    /// risks self-locking a Scoop-managed <c>pwsh.exe</c> installation (for example <c>scoop update pwsh</c> or
+    /// <c>scoop update *</c> while running under Scoop's own <c>pwsh.exe</c>).
+    /// </summary>
+    /// <param name="scoopArguments">Discrete Scoop CLI arguments.</param>
+    /// <param name="roots">Resolved Scoop installation roots.</param>
+    /// <param name="resolvedPowerShellExecutable">Candidate PowerShell host path resolved from <c>PATH</c>.</param>
+    /// <returns><see langword="true"/> when execution should fall back to built-in Windows PowerShell.</returns>
+    public static bool IsScoopManagedPwshTarget(
+        IReadOnlyList<string> scoopArguments,
+        ScoopRootResolution roots,
+        string? resolvedPowerShellExecutable)
+    {
+        ArgumentNullException.ThrowIfNull(scoopArguments);
+        ArgumentNullException.ThrowIfNull(roots);
+
+        if (scoopArguments.Count == 0 ||
+            !PwshSelfLockVerbs.Contains(scoopArguments[0]) ||
+            !LocalPathGuard.TryNormalizeLocalPath(resolvedPowerShellExecutable, out var safeExe) ||
+            !string.Equals(Path.GetFileName(safeExe), "pwsh.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (!IsPathInsideRoot(safeExe, roots.UserRoot) &&
+            !IsPathInsideRoot(safeExe, roots.GlobalRoot))
+        {
+            return false;
+        }
+
+        var isCleanupVerb = string.Equals(scoopArguments[0], "cleanup", StringComparison.OrdinalIgnoreCase);
+        var sawNonFlagTarget = false;
+
+        for (var i = 1; i < scoopArguments.Count; i++)
+        {
+            var token = scoopArguments[i];
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                continue;
+            }
+
+            if (string.Equals(token, "*", StringComparison.Ordinal) ||
+                string.Equals(token, "--all", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(token, "-a", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (token.StartsWith('-'))
+            {
+                continue;
+            }
+
+            sawNonFlagTarget = true;
+            var slashIndex = token.LastIndexOf('/');
+            var appName = slashIndex >= 0 ? token[(slashIndex + 1)..] : token;
+            if (string.Equals(appName, "pwsh", StringComparison.OrdinalIgnoreCase) ||
+                appName.StartsWith("pwsh-", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return isCleanupVerb && !sawNonFlagTarget;
+    }
+
+    private static bool IsPathInsideRoot(string safePath, string? rootDirectory)
+    {
+        if (!LocalPathGuard.TryNormalizeLocalPath(rootDirectory, out var safeRoot))
+        {
+            return false;
+        }
+
+        var prefix = safeRoot.EndsWith(Path.DirectorySeparatorChar)
+            ? safeRoot
+            : safeRoot + Path.DirectorySeparatorChar;
+        return safePath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

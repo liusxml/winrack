@@ -731,7 +731,7 @@ public sealed class SdksViewModelTests
         Assert.True(vm.HasLoadedConfig);
         Assert.True(vm.SavePathSettingsCommand.CanExecute(null));
         Assert.Equal(userConfigPath, vm.ConfigFilePathDisplay);
-        Assert.Equal(3, vm.ShellHooks.Count);
+        Assert.Equal(5, vm.ShellHooks.Count);
 
         // Copy snippet honors SupportsNativeHook and skips CMD.
         vm.CopyShellSnippetCommand.Execute(Assert.Single(vm.ShellHooks, static h => h.Kind == ShellHookKind.PowerShell));
