@@ -295,7 +295,7 @@ public sealed partial class RunningAppsUpdateDialogViewModel : ObservableObject
 
         SafeUpdatedApps = [.. safeUpdatedApps];
         ContainsWinRackSelf = containsWinRackSelf;
-        Items = new ObservableCollection<OccupiedAppUpdateItemViewModel>(occupiedItems);
+        Items = [.. occupiedItems];
         SafeUpdatedSummary = SafeUpdatedApps.Count > 0
             ? _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Dialog_RunningUpdate_SafeUpdatedSummary",

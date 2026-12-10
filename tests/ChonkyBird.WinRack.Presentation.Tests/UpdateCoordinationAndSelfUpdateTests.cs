@@ -332,8 +332,8 @@ public sealed class UpdateCoordinationAndSelfUpdateTests
         };
 
         await vm.UpdateAllAppsCommand.ExecuteAsync(null);
-        Assert.Single(coordinator.IdleUpdateBatches);
-        Assert.Equal(["ripgrep"], coordinator.IdleUpdateBatches[0]);
+        var idleBatch = Assert.Single(coordinator.IdleUpdateBatches);
+        Assert.Equal(["ripgrep"], idleBatch);
         Assert.Contains(dialog.CustomDialogsShown, static d => d is RunningAppsUpdateDialogViewModel);
         Assert.Contains(dialog.CustomDialogsShown, static d => d is SelfUpdateDialogViewModel);
         Assert.Equal(2, selfUpdateLauncher.LaunchCalls.Count);
