@@ -160,8 +160,17 @@
               BorderBrush="{ThemeResource WinRackCardBorderBrush}"
               BorderThickness="1"
               CornerRadius="6">
-              <StackPanel Spacing="2">
-                <TextBlock x:Uid="SettingsProxyScoopStatusLabel" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+              <StackPanel Spacing="4">
+                <Grid ColumnSpacing="6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock x:Uid="SettingsProxyScoopStatusLabel" Grid.Column="0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+                  <Border Grid.Column="1" Padding="6,1" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
+                    <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind views:ViewBindHelpers.FormatProxySyncBadge(ViewModel.ScoopProxySyncedWithWinRack), Mode=OneWay}" />
+                  </Border>
+                </Grid>
                 <TextBlock
                   FontFamily="Cascadia Mono, Consolas"
                   Style="{ThemeResource BodyStrongTextBlockStyle}"
@@ -177,8 +186,17 @@
               BorderBrush="{ThemeResource WinRackCardBorderBrush}"
               BorderThickness="1"
               CornerRadius="6">
-              <StackPanel Spacing="2">
-                <TextBlock x:Uid="SettingsProxyVfoxStatusLabel" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+              <StackPanel Spacing="4">
+                <Grid ColumnSpacing="6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock x:Uid="SettingsProxyVfoxStatusLabel" Grid.Column="0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+                  <Border Grid.Column="1" Padding="6,1" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
+                    <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind views:ViewBindHelpers.FormatProxySyncBadge(ViewModel.VfoxProxySyncedWithWinRack), Mode=OneWay}" />
+                  </Border>
+                </Grid>
                 <TextBlock
                   FontFamily="Cascadia Mono, Consolas"
                   Style="{ThemeResource BodyStrongTextBlockStyle}"
@@ -188,24 +206,60 @@
             </Border>
           </Grid>
 
-          <!-- Unified Controls -->
-          <ToggleSwitch
-            x:Uid="SettingsProxyEnableToggle"
+          <!-- 3-Mode Selector (System / None / Custom) -->
+          <SelectorBar
+            x:Name="ProxyModeSelectorBar"
+            AutomationProperties.AutomationId="SettingsProxyModeSelectorBar"
             IsEnabled="{x:Bind ViewModel.CanManageUnifiedProxy, Mode=OneWay}"
-            IsOn="{x:Bind ViewModel.IsUnifiedProxyEnabled, Mode=TwoWay}" />
+            SelectionChanged="OnProxyModeSelectionChanged">
+            <SelectorBarItem x:Uid="SettingsProxyModeSystem" Tag="System" Text="Follow System Proxy" />
+            <SelectorBarItem x:Uid="SettingsProxyModeNone" Tag="None" Text="Direct (No Proxy)" />
+            <SelectorBarItem x:Uid="SettingsProxyModeCustom" Tag="Custom" Text="Custom Proxy" />
+          </SelectorBar>
 
-          <StackPanel Spacing="4">
+          <StackPanel
+            Spacing="6"
+            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsCustomProxyMode), Mode=OneWay}">
             <TextBox
               x:Name="UnifiedProxyUrlBox"
               x:Uid="SettingsProxyUrlInputBox"
               IsEnabled="{x:Bind ViewModel.CanManageUnifiedProxy, Mode=OneWay}"
               Text="{x:Bind ViewModel.UnifiedProxyUrlInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <InfoBar
+              x:Uid="SettingsProxySocksWarning"
+              IsClosable="False"
+              IsOpen="{x:Bind ViewModel.HasScoopSocksWarning, Mode=OneWay}"
+              Severity="Warning" />
             <TextBlock
               x:Uid="SettingsProxySecretHint"
               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
               Style="{ThemeResource CaptionTextBlockStyle}"
               TextWrapping="WrapWholeWords" />
           </StackPanel>
+
+          <!-- Live Target Format Preview -->
+          <Border
+            Padding="10,8"
+            Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+            BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="6">
+            <StackPanel Spacing="3">
+              <TextBlock
+                x:Uid="SettingsProxyPreviewHeading"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="Target format preview" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" Text="Scoop →" />
+                <TextBlock FontFamily="Cascadia Mono, Consolas" Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.ScoopProxyPreviewDisplay, Mode=OneWay}" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" Text="vfox →" />
+                <TextBlock FontFamily="Cascadia Mono, Consolas" Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.VfoxProxyPreviewDisplay, Mode=OneWay}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
 
           <StackPanel Orientation="Horizontal" Spacing="16">
             <CheckBox
@@ -220,9 +274,16 @@
 
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button
-              x:Uid="SettingsProxyApplyButton"
-              Command="{x:Bind ViewModel.ApplyUnifiedProxyCommand}"
+              x:Uid="SettingsProxySaveSyncButton"
+              AutomationProperties.AutomationId="SettingsProxySaveSyncButton"
+              Command="{x:Bind ViewModel.SaveAndSyncUnifiedProxyCommand}"
+              Content="Save &amp; Sync to Scoop &amp; vfox"
               Style="{ThemeResource AccentButtonStyle}" />
+            <Button
+              x:Uid="SettingsProxySyncAllButton"
+              AutomationProperties.AutomationId="SettingsProxySyncAllButton"
+              Command="{x:Bind ViewModel.SyncAllProxyFromWinRackCommand}"
+              Content="Sync Engines" />
             <Button
               x:Uid="SettingsProxyClearButton"
               Command="{x:Bind ViewModel.ClearUnifiedProxyCommand}" />

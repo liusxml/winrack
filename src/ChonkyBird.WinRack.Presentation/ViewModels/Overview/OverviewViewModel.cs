@@ -6,6 +6,7 @@ using ChonkyBird.WinRack.Core.Launcher.Models;
 using ChonkyBird.WinRack.Core.Launcher.Services;
 using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
 using ChonkyBird.WinRack.Core.Orchestration.Proxy;
+using ChonkyBird.WinRack.Core.Orchestration.Terminal;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Scoop.Scanner;
@@ -85,6 +86,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     private readonly INavigationService _navigationService;
     private readonly ErrorCodeLocalizer _errorCodeLocalizer;
     private readonly IUiDispatcher _uiDispatcher;
+    private readonly ITerminalInfraInspector? _terminalInfraInspector;
     private readonly Lock _loadSync = new();
     private readonly bool _isInitializing;
 
@@ -106,7 +108,8 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         WinRackSettingsStore settingsStore,
         INavigationService navigationService,
         ErrorCodeLocalizer errorCodeLocalizer,
-        IUiDispatcher uiDispatcher)
+        IUiDispatcher uiDispatcher,
+        ITerminalInfraInspector? terminalInfraInspector = null)
     {
         ArgumentNullException.ThrowIfNull(scoopWorkspaceStore);
         ArgumentNullException.ThrowIfNull(vfoxPathResolver);
@@ -131,6 +134,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         _navigationService = navigationService;
         _errorCodeLocalizer = errorCodeLocalizer;
         _uiDispatcher = uiDispatcher;
+        _terminalInfraInspector = terminalInfraInspector;
 
         _isInitializing = true;
         IsLoading = false;
@@ -158,6 +162,9 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         IsProxyAligned = true;
         ProxyStatusSummary = string.Empty;
         ProxyEndpointDisplay = null;
+        HasTerminalStatus = false;
+        IsTerminalReady = true;
+        TerminalStatusSummary = string.Empty;
         HasAttentionItems = false;
         HasActiveRuntimes = false;
         _isInitializing = false;
@@ -319,6 +326,24 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     public partial string? ProxyEndpointDisplay { get; set; }
 
     /// <summary>
+    /// Gets a value indicating whether terminal infrastructure inspection data is available.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasTerminalStatus { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether both Windows Terminal and PowerShell 7 are detected locally.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsTerminalReady { get; set; }
+
+    /// <summary>
+    /// Gets a localized summary of Windows Terminal, PowerShell 7, and terminal kit readiness.
+    /// </summary>
+    [ObservableProperty]
+    public partial string TerminalStatusSummary { get; set; }
+
+    /// <summary>
     /// Gets a value indicating whether <see cref="AttentionItems"/> contains at least one item.
     /// </summary>
     [ObservableProperty]
@@ -423,6 +448,10 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         => _navigationService.NavigateTo(AppPageKey.Settings, new SettingsNavigationRequest("proxy"));
 
     [RelayCommand]
+    private void OpenTerminalTools()
+        => _navigationService.NavigateTo(AppPageKey.Terminal, new TerminalNavigationRequest());
+
+    [RelayCommand]
     private void OpenRuntimeChip(OverviewRuntimeChip? chip)
     {
         if (chip is null)
@@ -520,6 +549,16 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             var proxyResult = await _unifiedProxyService.ReadStateAsync(token).ConfigureAwait(false);
             var proxySnapshot = proxyResult.TryGetSuccess(out var proxyState) ? proxyState : null;
 
+            TerminalInfraSnapshot? terminalSnapshot = null;
+            if (_terminalInfraInspector is not null)
+            {
+                var terminalResult = await _terminalInfraInspector.InspectAsync(token).ConfigureAwait(false);
+                if (terminalResult.TryGetSuccess(out var loadedTerminal))
+                {
+                    terminalSnapshot = loadedTerminal;
+                }
+            }
+
             var projection = BuildProjection(
                 scoopSnapshot,
                 vfoxEnv,
@@ -527,7 +566,8 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
                 shortcutItems,
                 checkupReport,
                 pathReport,
-                proxySnapshot);
+                proxySnapshot,
+                terminalSnapshot);
 
             await _uiDispatcher.EnqueueAsync(() =>
             {
@@ -572,7 +612,8 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         IReadOnlyList<ShortcutDiagnosticItem> shortcutItems,
         CheckupReport? checkupReport,
         PathConflictAnalysisReport? pathReport,
-        UnifiedProxySnapshot? proxySnapshot)
+        UnifiedProxySnapshot? proxySnapshot,
+        TerminalInfraSnapshot? terminalSnapshot)
     {
         var loc = _errorCodeLocalizer.Localization;
         var scoopDetected = scoopSnapshot?.Roots?.UserRootExists == true || scoopSnapshot?.Roots?.GlobalRootExists == true;
@@ -619,6 +660,11 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         var proxyAligned = proxySnapshot?.IsAligned ?? true;
         var proxySummary = FormatProxySummary(proxySnapshot, proxyEnabled, proxyAligned, loc);
 
+        var hasTerminalStatus = terminalSnapshot is not null;
+        var isTerminalReady = terminalSnapshot is null ||
+                              (terminalSnapshot.WindowsTerminalInstalled && terminalSnapshot.PowerShell7Installed);
+        var terminalSummary = FormatTerminalSummary(terminalSnapshot, loc);
+
         var attentionItems = BuildAttentionItems(
             updatableCount,
             brokenShortcuts,
@@ -627,6 +673,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             checkupErrors,
             proxyAligned,
             scoopSnapshot?.StorageMetrics,
+            terminalSnapshot,
             loc);
 
         return new OverviewProjection(
@@ -652,6 +699,9 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             proxyAligned,
             proxySummary,
             proxySnapshot?.EffectiveEndpointDisplay,
+            hasTerminalStatus,
+            isTerminalReady,
+            terminalSummary,
             runtimeChips,
             attentionItems);
     }
@@ -681,6 +731,9 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         IsProxyAligned = p.IsProxyAligned;
         ProxyStatusSummary = p.ProxyStatusSummary;
         ProxyEndpointDisplay = p.ProxyEndpointDisplay;
+        HasTerminalStatus = p.HasTerminalStatus;
+        IsTerminalReady = p.IsTerminalReady;
+        TerminalStatusSummary = p.TerminalStatusSummary;
 
         ActiveRuntimes.Clear();
         foreach (var chip in p.RuntimeChips)
@@ -751,6 +804,41 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         return loc.GetStringOrFallback("Overview_Proxy_Aligned", "Unified proxy active & aligned");
     }
 
+    private static string FormatTerminalSummary(TerminalInfraSnapshot? snapshot, ILocalizationService loc)
+    {
+        if (snapshot is null)
+        {
+            return string.Empty;
+        }
+
+        var installedKitCount = snapshot.KitComponents.Count(static c => c.IsInstalled);
+        var totalKitCount = snapshot.KitComponents.Count;
+        var wtLabel = snapshot.WindowsTerminalInstalled
+            ? loc.GetStringOrFallback("Overview_Terminal_WtReady", "Windows Terminal ready")
+            : loc.GetStringOrFallback("Overview_Terminal_WtMissing", "Windows Terminal missing");
+        string pwshLabel;
+        if (!snapshot.PowerShell7Installed)
+        {
+            pwshLabel = loc.GetStringOrFallback("Overview_Terminal_PwshMissing", "PowerShell 7 missing");
+        }
+        else if (string.IsNullOrWhiteSpace(snapshot.PowerShell7Version))
+        {
+            pwshLabel = loc.GetStringOrFallback("Overview_Terminal_PwshReady", "PowerShell 7 ready");
+        }
+        else
+        {
+            pwshLabel = $"PowerShell v{snapshot.PowerShell7Version}";
+        }
+
+        return loc.FormatOrFallback(
+            "Overview_Terminal_SummaryFormat",
+            $"{wtLabel} · {pwshLabel} · {installedKitCount}/{totalKitCount} kit tools",
+            wtLabel,
+            pwshLabel,
+            installedKitCount,
+            totalKitCount);
+    }
+
     private static List<OverviewAttentionItem> BuildAttentionItems(
         int updatableCount,
         int brokenShortcuts,
@@ -759,9 +847,21 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         int checkupErrors,
         bool proxyAligned,
         ScoopStorageMetrics? storageMetrics,
+        TerminalInfraSnapshot? terminalSnapshot,
         ILocalizationService loc)
     {
         var items = new List<OverviewAttentionItem>();
+
+        if (terminalSnapshot is not null && (!terminalSnapshot.WindowsTerminalInstalled || !terminalSnapshot.PowerShell7Installed))
+        {
+            items.Add(new OverviewAttentionItem(
+                loc.GetStringOrFallback("Overview_Alert_TerminalInfra_Title", "Terminal baseline tools incomplete"),
+                loc.GetStringOrFallback("Overview_Alert_TerminalInfra_Subtitle", "Install Windows Terminal or PowerShell 7 via official Microsoft Store / WinGet in Terminal Tools."),
+                OverviewAttentionSeverity.Info,
+                AppPageKey.Terminal,
+                new TerminalNavigationRequest("infra"),
+                loc.GetStringOrFallback("Overview_Alert_Action_Configure", "Configure")));
+        }
 
         if (!proxyAligned)
         {
@@ -885,6 +985,9 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         bool IsProxyAligned,
         string ProxyStatusSummary,
         string? ProxyEndpointDisplay,
+        bool HasTerminalStatus,
+        bool IsTerminalReady,
+        string TerminalStatusSummary,
         List<OverviewRuntimeChip> RuntimeChips,
         List<OverviewAttentionItem> AttentionItems);
 }

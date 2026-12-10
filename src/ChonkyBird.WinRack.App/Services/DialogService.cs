@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using ChonkyBird.WinRack.App.Views.Dialogs;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
+using ChonkyBird.WinRack.Presentation.ViewModels.Sdks;
+using ChonkyBird.WinRack.Presentation.ViewModels.Terminal;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -98,6 +100,39 @@ public sealed class DialogService : IDialogService, IDisposable
         await _dialogGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (dialogViewModel is ProfileWriteConfirmDialogViewModel profileConfirmVm)
+            {
+                return await ShowOnUiThreadAsync(
+                    () => new ProfileWriteConfirmDialog(profileConfirmVm, _localizationService),
+                    static result => (result == ContentDialogResult.Primary) is TResult typed ? typed : default,
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            if (dialogViewModel is WtSettingsSnippetDialogViewModel wtSnippetVm)
+            {
+                return await ShowOnUiThreadAsync(
+                    () => new WtSettingsSnippetDialog(wtSnippetVm, _localizationService),
+                    static result => (result == ContentDialogResult.Primary) is TResult typed ? typed : default,
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            if (dialogViewModel is VfoxMigrateDialogViewModel vfoxMigrateVm)
+            {
+                return await ShowOnUiThreadAsync(
+                    () => new VfoxMigrateDialog(vfoxMigrateVm, _localizationService),
+                    static result =>
+                    {
+                        var decision = result switch
+                        {
+                            ContentDialogResult.Primary => VfoxStorageChangeDecision.MigrateWithVfox,
+                            ContentDialogResult.Secondary => VfoxStorageChangeDecision.UpdateConfigOnly,
+                            _ => VfoxStorageChangeDecision.Cancel,
+                        };
+                        return decision is TResult typed ? typed : default;
+                    },
+                    cancellationToken).ConfigureAwait(false);
+            }
+
             if (dialogViewModel is not ContentDialog customDialog)
             {
                 return default;

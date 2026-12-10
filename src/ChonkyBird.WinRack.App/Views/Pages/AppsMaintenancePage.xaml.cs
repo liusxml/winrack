@@ -82,4 +82,12 @@ public sealed partial class AppsMaintenancePage : Page, IRefreshablePage
             _ = ViewModel.ToggleDismissRuleCommand.ExecuteAsync(item);
         }
     }
+
+    private void OnAria2SplitSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ComboBox { SelectedItem: int splitCount } && ViewModel.Aria2SplitCount != splitCount)
+        {
+            ViewModel.Aria2SplitCount = splitCount;
+        }
+    }
 }

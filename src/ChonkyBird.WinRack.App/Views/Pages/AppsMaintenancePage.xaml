@@ -95,11 +95,29 @@
                 x:Uid="AppsMaintenanceConfigHeading"
                 Style="{ThemeResource BodyStrongTextBlockStyle}"
                 Text="Scoop Core Settings" />
-              <ToggleSwitch
-                x:Uid="AppsMaintenanceAria2Toggle"
-                AutomationProperties.AutomationId="AppsMaintenanceAria2Toggle"
-                Header="aria2 multi-connection"
-                IsOn="{x:Bind ViewModel.Aria2Enabled, Mode=TwoWay}" />
+              <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ToggleSwitch
+                  x:Uid="AppsMaintenanceAria2Toggle"
+                  Grid.Column="0"
+                  AutomationProperties.AutomationId="AppsMaintenanceAria2Toggle"
+                  Header="aria2 multi-connection"
+                  IsOn="{x:Bind ViewModel.Aria2Enabled, Mode=TwoWay}" />
+                <ComboBox
+                  x:Uid="AppsMaintenanceAria2SplitCombo"
+                  Grid.Column="1"
+                  MinWidth="88"
+                  VerticalAlignment="Bottom"
+                  AutomationProperties.AutomationId="AppsMaintenanceAria2SplitCombo"
+                  Header="aria2-split"
+                  IsEnabled="{x:Bind ViewModel.Aria2Enabled, Mode=OneWay}"
+                  ItemsSource="{x:Bind ViewModel.AvailableAria2SplitCounts}"
+                  SelectedItem="{x:Bind ViewModel.Aria2SplitCount, Mode=OneWay}"
+                  SelectionChanged="OnAria2SplitSelectionChanged" />
+              </Grid>
               <ToggleSwitch
                 x:Uid="AppsMaintenanceLessMsiToggle"
                 AutomationProperties.AutomationId="AppsMaintenanceLessMsiToggle"
@@ -110,6 +128,38 @@
                 AutomationProperties.AutomationId="AppsMaintenance7ZipToggle"
                 Header="use_external_7zip"
                 IsOn="{x:Bind ViewModel.UseExternal7Zip, Mode=TwoWay}" />
+              <ToggleSwitch
+                x:Uid="AppsMaintenanceIsolatedPathToggle"
+                AutomationProperties.AutomationId="AppsMaintenanceIsolatedPathToggle"
+                Header="use_isolated_path"
+                IsOn="{x:Bind ViewModel.UseIsolatedPath, Mode=TwoWay}" />
+              <ToggleSwitch
+                x:Uid="AppsMaintenanceSqliteCacheToggle"
+                AutomationProperties.AutomationId="AppsMaintenanceSqliteCacheToggle"
+                Header="use_sqlite_cache"
+                IsOn="{x:Bind ViewModel.UseSqliteCache, Mode=TwoWay}" />
+              <ToggleSwitch
+                x:Uid="AppsMaintenanceShowUpdateLogToggle"
+                AutomationProperties.AutomationId="AppsMaintenanceShowUpdateLogToggle"
+                Header="show_update_log"
+                IsOn="{x:Bind ViewModel.ShowUpdateLog, Mode=TwoWay}" />
+              <ToggleSwitch
+                x:Uid="AppsMaintenanceAutostashToggle"
+                AutomationProperties.AutomationId="AppsMaintenanceAutostashToggle"
+                Header="autostash_on_conflict"
+                IsOn="{x:Bind ViewModel.AutostashOnConflict, Mode=TwoWay}" />
+              <ToggleSwitch
+                x:Uid="AppsMaintenanceCatStyleToggle"
+                AutomationProperties.AutomationId="AppsMaintenanceCatStyleToggle"
+                Header="cat_style = full"
+                IsOn="{x:Bind ViewModel.CatStyleFull, Mode=TwoWay}" />
+              <TextBlock
+                FontFamily="Cascadia Mono, Consolas"
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.GlobalPathDisplay, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.GlobalPathDisplay), Mode=OneWay}" />
               <Button
                 x:Uid="AppsMaintenanceSaveConfigButton"
                 AutomationProperties.AutomationId="AppsMaintenanceSaveConfigButton"
@@ -119,7 +169,7 @@
             </StackPanel>
           </Border>
 
-          <!-- Card 3: Unified Proxy Link (Read-Only) -->
+          <!-- Card 3: Unified Proxy Link + Sync From WinRack -->
           <Border
             Grid.Column="2"
             Padding="16"
@@ -128,10 +178,26 @@
             BorderThickness="1"
             CornerRadius="{ThemeResource OverlayCornerRadius}">
             <StackPanel Spacing="10">
-              <TextBlock
-                x:Uid="AppsMaintenanceProxyHeading"
-                Style="{ThemeResource BodyStrongTextBlockStyle}"
-                Text="Unified Network Proxy" />
+              <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                  x:Uid="AppsMaintenanceProxyHeading"
+                  Grid.Column="0"
+                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Text="Unified Network Proxy" />
+                <Border
+                  Grid.Column="1"
+                  Padding="7,2"
+                  Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                  CornerRadius="4">
+                  <TextBlock
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind views:ViewBindHelpers.FormatProxySyncBadge(ViewModel.IsScoopProxySyncedWithWinRack), Mode=OneWay}" />
+                </Border>
+              </Grid>
               <TextBlock
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Style="{ThemeResource BodyTextBlockStyle}"
@@ -155,11 +221,19 @@
                 Style="{ThemeResource CaptionTextBlockStyle}"
                 Text="Scoop and vfox proxy settings are managed together in Settings."
                 TextWrapping="WrapWholeWords" />
-              <Button
-                x:Uid="AppsMaintenanceOpenProxySettingsButton"
-                AutomationProperties.AutomationId="AppsMaintenanceOpenProxySettingsButton"
-                Command="{x:Bind ViewModel.OpenProxySettingsCommand}"
-                Content="Manage in Settings" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button
+                  x:Uid="AppsMaintenanceSyncProxyButton"
+                  AutomationProperties.AutomationId="AppsMaintenanceSyncProxyButton"
+                  Command="{x:Bind ViewModel.SyncProxyFromWinRackCommand}"
+                  Content="Sync from WinRack"
+                  Style="{ThemeResource AccentButtonStyle}" />
+                <Button
+                  x:Uid="AppsMaintenanceOpenProxySettingsButton"
+                  AutomationProperties.AutomationId="AppsMaintenanceOpenProxySettingsButton"
+                  Command="{x:Bind ViewModel.OpenProxySettingsCommand}"
+                  Content="Manage in Settings" />
+              </StackPanel>
             </StackPanel>
           </Border>
         </Grid>

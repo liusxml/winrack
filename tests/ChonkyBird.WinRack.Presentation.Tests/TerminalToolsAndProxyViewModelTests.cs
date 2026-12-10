@@ -1,0 +1,893 @@
+using System.Text;
+using ChonkyBird.WinRack.Core.DependencyInjection;
+using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
+using ChonkyBird.WinRack.Core.Foundation.Elevation;
+using ChonkyBird.WinRack.Core.Foundation.Errors;
+using ChonkyBird.WinRack.Core.Foundation.Execution;
+using ChonkyBird.WinRack.Core.Foundation.Persistence;
+using ChonkyBird.WinRack.Core.Foundation.Updates;
+using ChonkyBird.WinRack.Core.Launcher.Models;
+using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
+using ChonkyBird.WinRack.Core.Orchestration.Proxy;
+using ChonkyBird.WinRack.Core.Orchestration.Terminal;
+using ChonkyBird.WinRack.Core.Scoop.Config;
+using ChonkyBird.WinRack.Core.Vfox.Abstractions;
+using ChonkyBird.WinRack.Core.Vfox.Config;
+using ChonkyBird.WinRack.Core.Vfox.Models;
+using ChonkyBird.WinRack.Core.Vfox.Paths;
+using ChonkyBird.WinRack.Core.Vfox.Runner;
+using ChonkyBird.WinRack.Core.Vfox.ShellHooks;
+using ChonkyBird.WinRack.Presentation.DependencyInjection;
+using ChonkyBird.WinRack.Presentation.Localization;
+using ChonkyBird.WinRack.Presentation.Services;
+using ChonkyBird.WinRack.Presentation.Tests.Infrastructure;
+using ChonkyBird.WinRack.Presentation.ViewModels.Apps;
+using ChonkyBird.WinRack.Presentation.ViewModels.Overview;
+using ChonkyBird.WinRack.Presentation.ViewModels.Sdks;
+using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
+using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
+using ChonkyBird.WinRack.Presentation.ViewModels.Terminal;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace ChonkyBird.WinRack.Presentation.Tests;
+
+public sealed class TerminalToolsAndProxyViewModelTests
+{
+    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    [Fact]
+    public async Task TerminalToolsViewModelCoversInfraBootstrapKitStarshipPresetAndManagedProfileFlow()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        var profilePath = Path.Combine(sandbox.RootDirectory, "Documents", "PowerShell", "Microsoft.PowerShell_profile.ps1");
+        Directory.CreateDirectory(Path.GetDirectoryName(profilePath)!);
+        await File.WriteAllTextAsync(profilePath, "# custom user line\n", Utf8NoBom, ct);
+
+        var localization = new FakeLocalizationService();
+        var localizer = new ErrorCodeLocalizer(localization);
+        var dispatcher = new InlineUiDispatcher();
+        var clipboard = new FakeClipboardService();
+        var shellLauncher = new FakeShellLauncher();
+        var dialog = new FakeDialogService { NextConfirmationResult = true, NextCustomResult = true };
+        using var drawer = new TaskDrawerViewModel(dispatcher, clipboard, localizer, sandbox.TimeProvider);
+
+        var infra = new StubTerminalInfraInspector(new TerminalInfraSnapshot(
+            WindowsTerminalInstalled: false,
+            WindowsTerminalPath: null,
+            IsDefaultTerminalConfigured: false,
+            PowerShell7Installed: false,
+            PowerShell7Path: null,
+            PowerShell7Version: null,
+            IsPowerShell7ScoopManaged: false,
+            WinGetAvailable: true,
+            WinGetPath: @"C:\Windows\System32\winget.exe",
+            KitComponents:
+            [
+                new TerminalKitComponentStatus("starship", "main", "Starship", IsInstalled: true, "1.24.0"),
+                new TerminalKitComponentStatus("zoxide", "main", "zoxide", IsInstalled: false),
+                new TerminalKitComponentStatus("fzf", "main", "fzf", IsInstalled: false),
+                new TerminalKitComponentStatus("bat", "main", "bat", IsInstalled: true, "0.25.0"),
+                new TerminalKitComponentStatus("JetBrainsMono-NF", "nerd-fonts", "JetBrainsMono Nerd Font", IsInstalled: false),
+            ],
+            EnvironmentSettings: new PowerShellEnvironmentSettings(TelemetryOptOutEnabled: false, UpdateCheckLtsEnabled: false)));
+
+        var profileWriter = new StubManagedProfileWriter(profilePath);
+        var starshipApplier = new StubStarshipPresetApplier(Path.Combine(sandbox.RootDirectory, ".config", "starship.toml"));
+
+        using var vm = new TerminalToolsViewModel(
+            infra,
+            profileWriter,
+            starshipApplier,
+            new ShellHookSnippetProvider(),
+            drawer,
+            dialog,
+            clipboard,
+            shellLauncher,
+            localizer,
+            dispatcher);
+
+        await vm.LoadCommand.ExecuteAsync(null);
+        Assert.False(vm.WindowsTerminalInstalled);
+        Assert.False(vm.PowerShell7Installed);
+        Assert.True(vm.WinGetAvailable);
+        Assert.Equal(3, vm.MissingKitCount);
+        Assert.True(vm.HasMissingKit);
+        Assert.True(vm.StarshipInstalled);
+        Assert.True(vm.IncludePsReadLine);
+        Assert.True(vm.IncludeStarship);
+        Assert.False(vm.IncludeZoxide);
+        Assert.Contains(CompositeProfileSnippetGenerator.ManagedBlockStartMarker, vm.ActiveSnippetPreview, StringComparison.Ordinal);
+
+        // WinGet allowlisted bootstrap, Store links, and command copy.
+        await vm.BootstrapWindowsTerminalCommand.ExecuteAsync(null);
+        await vm.BootstrapPowerShell7Command.ExecuteAsync(null);
+        Assert.Equal([TerminalWinGetBootstrapTarget.WindowsTerminal, TerminalWinGetBootstrapTarget.PowerShell7], infra.BootstrappedTargets);
+
+        vm.OpenWindowsTerminalStoreCommand.Execute(null);
+        vm.OpenPowerShell7StoreCommand.Execute(null);
+        Assert.Contains(TerminalToolsViewModel.WindowsTerminalStoreUrl, shellLauncher.OpenedUrls);
+        Assert.Contains(TerminalToolsViewModel.PowerShell7StoreUrl, shellLauncher.OpenedUrls);
+
+        vm.CopyWinGetWindowsTerminalCommand.Execute(null);
+        Assert.Equal(TerminalToolsViewModel.WinGetWindowsTerminalCommand, clipboard.LastCopiedText);
+        vm.CopyWinGetPowerShellCommand.Execute(null);
+        Assert.Equal(TerminalToolsViewModel.WinGetPowerShellCommand, clipboard.LastCopiedText);
+
+        // Read-only WT settings.json snippet modal.
+        await vm.OpenWtSnippetDialogCommand.ExecuteAsync(null);
+        var wtDialogVm = Assert.IsType<WtSettingsSnippetDialogViewModel>(Assert.Single(dialog.CustomDialogsShown));
+        wtDialogVm.CopySnippetCommand.Execute(null);
+        Assert.Equal(WtSettingsSnippetDialogViewModel.DefaultRecommendedJson, clipboard.LastCopiedText);
+        Assert.True(wtDialogVm.HasCopiedFeedback);
+
+        // Save PowerShell env vars.
+        vm.TelemetryOptOutEnabled = true;
+        vm.UpdateCheckLtsEnabled = true;
+        await vm.SavePowerShellEnvSettingsCommand.ExecuteAsync(null);
+        Assert.Equal(new PowerShellEnvironmentSettings(true, true), infra.LastSavedEnv);
+
+        // Install single kit item + batch install missing items.
+        var missingZoxide = vm.KitItems.First(static item => item.PackageName == "zoxide");
+        await vm.InstallKitItemCommand.ExecuteAsync(missingZoxide);
+        await vm.InstallMissingKitCommand.ExecuteAsync(null);
+        Assert.Contains(infra.InstalledKitBatches, static batch => batch.SequenceEqual(["zoxide"]));
+        Assert.True(infra.InstalledKitBatches.Count >= 2);
+
+        // Apply official Starship preset.
+        vm.SelectedStarshipPreset = "tokyo-night";
+        await vm.ApplyStarshipPresetCommand.ExecuteAsync(null);
+        Assert.Equal("tokyo-night", starshipApplier.LastAppliedPreset);
+        Assert.NotNull(vm.StatusMessage);
+
+        // Write managed PowerShell $PROFILE block after confirm modal, then remove.
+        vm.IncludeZoxide = true;
+        await vm.WriteManagedProfileCommand.ExecuteAsync(null);
+        Assert.Contains(dialog.CustomDialogsShown, static d => d is ProfileWriteConfirmDialogViewModel);
+        Assert.True(profileWriter.HasManagedBlock);
+        Assert.True(vm.HasManagedBlock);
+        Assert.NotNull(vm.StatusMessage);
+
+        vm.RevealProfileFileCommand.Execute(null);
+        Assert.Contains(profilePath, shellLauncher.RevealedPaths);
+
+        await vm.RemoveManagedProfileCommand.ExecuteAsync(null);
+        Assert.False(profileWriter.HasManagedBlock);
+        Assert.False(vm.HasManagedBlock);
+
+        // Switch multi-shell tabs and copy read-only snippet.
+        vm.SelectShellTabCommand.Execute(ShellHookKind.Nushell);
+        Assert.False(vm.IsPowerShellTabSelected);
+        Assert.Contains("vfox activate nu", vm.ActiveSnippetPreview, StringComparison.Ordinal);
+        vm.CopyActiveSnippetCommand.Execute(null);
+        Assert.Equal(vm.ActiveSnippetPreview, clipboard.LastCopiedText);
+    }
+
+    [Fact]
+    public async Task WorkbenchViewModelsAlignOverviewMaintenanceSdksMigrateCopyPathAndThreeModeProxy()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        await sandbox.SeedScoopWorkspaceAsync(ct);
+
+        var vfoxHome = Path.Combine(sandbox.UserProfileDirectory, ".vfox");
+        Directory.CreateDirectory(vfoxHome);
+        var vfoxConfigPath = Path.Combine(vfoxHome, "config.yaml");
+        await File.WriteAllTextAsync(vfoxConfigPath, "proxy:\n  enable: false\n", Utf8NoBom, ct);
+        var vfoxBinDir = Path.Combine(sandbox.RootDirectory, "vfox-bin");
+        Directory.CreateDirectory(vfoxBinDir);
+        var vfoxCmdPath = Path.Combine(vfoxBinDir, "vfox.cmd");
+        var vfoxArgsLogPath = Path.Combine(sandbox.RootDirectory, "vfox-config-args.log");
+        var vfoxCmdScript =
+            "@echo off\n" +
+            $"echo %*>> \"{vfoxArgsLogPath}\"\n" +
+            "if \"%~1\"==\"--version\" (\n" +
+            "  echo vfox version 1.1.1\n" +
+            "  exit /b 0\n" +
+            ")\n" +
+            "exit /b 0\n";
+        await File.WriteAllTextAsync(vfoxCmdPath, vfoxCmdScript, Utf8NoBom, ct);
+
+        var localization = new FakeLocalizationService();
+        var localizer = new ErrorCodeLocalizer(localization);
+        var dispatcher = new InlineUiDispatcher();
+        var clipboard = new FakeClipboardService();
+        var navigation = new FakeNavigationService();
+        var dialog = new FakeDialogService { NextConfirmationResult = true };
+        var picker = new FakeFilePickerService();
+        var shellLauncher = new FakeShellLauncher();
+        using var drawer = new TaskDrawerViewModel(dispatcher, clipboard, localizer, sandbox.TimeProvider);
+
+        var scoopConfigStore = new ScoopConfigStore(
+            sandbox.ScoopPathResolver,
+            sandbox.LockManager,
+            AtomicFileWriter.Default,
+            sandbox.ChangeJournal);
+        var vfoxResolver = new StubTerminalVfoxPathResolver(new VfoxEnvironmentInfo(
+            VfoxHome: vfoxHome,
+            HomeSource: VfoxHomeSource.DefaultDotVfox,
+            HasBothDotVfoxAndLegacyHome: false,
+            ExecutablePath: vfoxCmdPath,
+            ExecutableSource: VfoxExecutableSource.Path,
+            Version: new VfoxSemVer(1, 1, 1),
+            IsVersionSupported: true,
+            IsScoopManaged: true,
+            ConfigFilePath: vfoxConfigPath));
+        var vfoxRunner = new VfoxCommandRunner(
+            vfoxResolver,
+            sandbox.ProcessRunner,
+            sandbox.LockManager,
+            sandbox.SettingsStore,
+            timeProvider: sandbox.TimeProvider,
+            useFreshEnvironment: false);
+        var vfoxConfigStore = new VfoxConfigStore(
+            vfoxResolver,
+            vfoxRunner,
+            sandbox.LockManager,
+            AtomicFileWriter.Default,
+            sandbox.SettingsStore,
+            sandbox.ChangeJournal,
+            timeProvider: sandbox.TimeProvider);
+        var unifiedProxyService = new UnifiedProxyService(
+            sandbox.ScoopPathResolver,
+            scoopConfigStore,
+            vfoxResolver,
+            vfoxConfigStore,
+            sandbox.SettingsStore,
+            auditLogWriter: null,
+            timeProvider: sandbox.TimeProvider);
+
+        // 1. SettingsViewModel 3-mode unified proxy + live preview + SOCKS warning + SaveAndSync + SyncAll.
+        var updateChecker = new StubManualUpdateChecker((_, _) => Task.FromResult(
+            WinRackResult.Fail<UpdateCheckResult>(WinRackErrorCode.NetworkError)));
+        var settingsVm = new SettingsViewModel(
+            sandbox.SettingsStore,
+            sandbox.ChangeJournal,
+            updateChecker,
+            sandbox.PathProvider,
+            sandbox.ScoopPathResolver,
+            dialog,
+            shellLauncher,
+            localizer,
+            dispatcher,
+            appVersion: "1.0.0",
+            taskDrawer: drawer,
+            unifiedProxyService: unifiedProxyService);
+
+        await settingsVm.LoadCommand.ExecuteAsync(null);
+        Assert.Equal(WinRackProxyMode.System, settingsVm.SelectedProxyMode);
+        Assert.Equal("default", settingsVm.ScoopProxyPreviewDisplay);
+
+        settingsVm.SelectedProxyMode = WinRackProxyMode.Custom;
+        Assert.True(settingsVm.IsCustomProxyMode);
+        settingsVm.UnifiedProxyUrlInput = "socks5://127.0.0.1:1080";
+        Assert.True(settingsVm.HasScoopSocksWarning);
+
+        settingsVm.UnifiedProxyUrlInput = "http://user:pw@127.0.0.1:7890";
+        Assert.False(settingsVm.HasScoopSocksWarning);
+        Assert.Equal("***@127.0.0.1:7890", settingsVm.ScoopProxyPreviewDisplay);
+        Assert.Contains("http://***@127.0.0.1:7890", settingsVm.VfoxProxyPreviewDisplay, StringComparison.Ordinal);
+
+        await settingsVm.SaveAndSyncUnifiedProxyCommand.ExecuteAsync(null);
+        Assert.Null(settingsVm.ErrorBanner);
+        Assert.True(settingsVm.ScoopProxySyncedWithWinRack);
+        Assert.True(settingsVm.VfoxProxySyncedWithWinRack);
+        await settingsVm.SyncAllProxyFromWinRackCommand.ExecuteAsync(null);
+        Assert.Null(settingsVm.ErrorBanner);
+
+        // 2. AppsMaintenanceViewModel: 5 new Scoop config toggles + aria2-split + SyncProxyFromWinRack.
+        var elevationHelper = new StubElevationHelper((_, _) => ValueTask.FromResult(
+            WinRackResult.Ok(new ElevatedActionResponse(Success: true, WinRackErrorCode.None, Detail: null))));
+        var maintenanceVm = new AppsMaintenanceViewModel(
+            new StubCheckupEngine(),
+            sandbox.ScoopCommandExecutor,
+            sandbox.SettingsStore,
+            sandbox.ScoopPathResolver,
+            elevationHelper,
+            drawer,
+            dialog,
+            localizer,
+            dispatcher,
+            sandbox.WorkspaceStore,
+            scoopConfigStore,
+            unifiedProxyService,
+            navigation);
+
+        await maintenanceVm.RunCheckupCommand.ExecuteAsync(null);
+        maintenanceVm.Aria2Enabled = true;
+        maintenanceVm.Aria2SplitCount = 16;
+        maintenanceVm.UseIsolatedPath = true;
+        maintenanceVm.UseSqliteCache = true;
+        maintenanceVm.ShowUpdateLog = false;
+        maintenanceVm.AutostashOnConflict = true;
+        maintenanceVm.CatStyleFull = true;
+        await maintenanceVm.SaveScoopConfigCommand.ExecuteAsync(null);
+        Assert.Null(maintenanceVm.ErrorBanner);
+
+        var savedScoopCfg = scoopConfigStore.ReadConfig();
+        Assert.True(savedScoopCfg.TryGetSuccess(out var scoopCfg));
+        Assert.Equal(16, scoopCfg.Aria2Split);
+        Assert.True(scoopCfg.UseIsolatedPath);
+        Assert.True(scoopCfg.UseSqliteCache);
+        Assert.False(scoopCfg.ShowUpdateLog);
+        Assert.True(scoopCfg.AutostashOnConflict);
+        Assert.Equal("full", scoopCfg.CatStyle);
+
+        await maintenanceVm.SyncProxyFromWinRackCommand.ExecuteAsync(null);
+        Assert.Null(maintenanceVm.ErrorBanner);
+        Assert.True(maintenanceVm.IsScoopProxySyncedWithWinRack);
+
+        // 3. SdkPluginsAndVersionsViewModel: single-version CopyVersionPath + install with --use and --as.
+        var vfoxStub = new StubSlice5VfoxService(
+            Path.Combine(sandbox.RootDirectory, "vfox-sdks", "nodejs", "22.14.0"));
+        using var pluginsVm = new SdkPluginsAndVersionsViewModel(
+            vfoxStub,
+            drawer,
+            dialog,
+            picker,
+            localizer,
+            dispatcher,
+            clipboard);
+
+        await pluginsVm.LoadCommand.ExecuteAsync(null);
+        var sdk = Assert.Single(pluginsVm.InstalledSdks);
+        var ver = Assert.Single(sdk.Versions);
+
+        await pluginsVm.CopyVersionPathCommand.ExecuteAsync(ver);
+        Assert.Equal(vfoxStub.VersionHomePath, clipboard.LastCopiedText);
+
+        pluginsVm.ManualVersionInput = "22.14.0";
+        pluginsVm.InstallAndUseGlobal = true;
+        pluginsVm.InstallAliasName = "lts";
+        await pluginsVm.InstallVersionCommand.ExecuteAsync(null);
+        Assert.True(vfoxStub.LastInstallUseAfter);
+        Assert.Equal("lts", vfoxStub.LastInstallAlias);
+        Assert.Equal(string.Empty, pluginsVm.InstallAliasName);
+
+        // 4. VfoxSettingsViewModel: vfox migrate modal, 4 new v1.1.1 config keys, SyncProxyFromWinRack, OpenTerminalTools.
+        using var vfoxSettingsVm = new VfoxSettingsViewModel(
+            vfoxConfigStore,
+            vfoxResolver,
+            new ShellHookSnippetProvider(),
+            sandbox.SettingsStore,
+            scoopConfigStore,
+            drawer,
+            picker,
+            clipboard,
+            localizer,
+            dispatcher,
+            unifiedProxyService,
+            navigation,
+            vfoxStub,
+            dialog);
+
+        await vfoxSettingsVm.LoadCommand.ExecuteAsync(null);
+        var newStorageDir = Path.Combine(sandbox.RootDirectory, "moved-vfox-sdks");
+        vfoxSettingsVm.StorageSdkPath = newStorageDir;
+        dialog.NextCustomResult = VfoxStorageChangeDecision.Cancel;
+        await vfoxSettingsVm.SaveStorageSdkPathCommand.ExecuteAsync(null);
+        Assert.Null(vfoxStub.LastMigratedTarget);
+
+        dialog.NextCustomResult = VfoxStorageChangeDecision.MigrateWithVfox;
+        await vfoxSettingsVm.SaveStorageSdkPathCommand.ExecuteAsync(null);
+        Assert.Equal(newStorageDir, vfoxStub.LastMigratedTarget);
+
+        var configOnlyDir = Path.Combine(sandbox.RootDirectory, "config-only-sdks");
+        vfoxSettingsVm.StorageSdkPath = configOnlyDir;
+        dialog.NextCustomResult = VfoxStorageChangeDecision.UpdateConfigOnly;
+        await vfoxSettingsVm.SaveStorageSdkPathCommand.ExecuteAsync(null);
+        Assert.Null(vfoxSettingsVm.ErrorBanner);
+
+        vfoxSettingsVm.StorageSdkPath = @"\\server\share\invalid";
+        await vfoxSettingsVm.SaveStorageSdkPathCommand.ExecuteAsync(null);
+        Assert.NotNull(vfoxSettingsVm.ErrorBanner);
+
+        vfoxSettingsVm.CacheAvailableHookDuration = "24h";
+        vfoxSettingsVm.GitignoreEnable = true;
+        vfoxSettingsVm.DiagnosticsOnUse = true;
+        vfoxSettingsVm.GithubBaseUrl = "https://mirror.example.org";
+        await vfoxSettingsVm.SaveRegistryAndDiagnosticsCommand.ExecuteAsync(null);
+        Assert.Null(vfoxSettingsVm.ErrorBanner);
+
+        var recordedVfoxArgs = await File.ReadAllTextAsync(vfoxArgsLogPath, ct);
+        Assert.Contains("cache.availableHookDuration 24h", recordedVfoxArgs, StringComparison.Ordinal);
+        Assert.Contains("gitignore.enable true", recordedVfoxArgs, StringComparison.Ordinal);
+        Assert.Contains("diagnostics.onUse true", recordedVfoxArgs, StringComparison.Ordinal);
+        Assert.Contains("github.baseUrl https://mirror.example.org", recordedVfoxArgs, StringComparison.Ordinal);
+
+        await vfoxSettingsVm.SyncProxyFromWinRackCommand.ExecuteAsync(null);
+        Assert.Null(vfoxSettingsVm.ErrorBanner);
+        Assert.True(vfoxSettingsVm.IsVfoxProxySyncedWithWinRack);
+
+        vfoxSettingsVm.OpenTerminalToolsCommand.Execute(null);
+        Assert.Equal(AppPageKey.Terminal, navigation.CurrentPage);
+
+        // Also cover Direct (None) mode preview and save in SettingsViewModel.
+        settingsVm.SelectedProxyMode = WinRackProxyMode.None;
+        Assert.Equal("none", settingsVm.ScoopProxyPreviewDisplay);
+        await settingsVm.SaveAndSyncUnifiedProxyCommand.ExecuteAsync(null);
+        Assert.Null(settingsVm.ErrorBanner);
+
+        // 5. OverviewViewModel terminal readiness strip + GlobalSearchViewModel Terminal jump.
+        var infraStub = new StubTerminalInfraInspector(new TerminalInfraSnapshot(
+            WindowsTerminalInstalled: true,
+            WindowsTerminalPath: @"C:\Windows\System32\wt.exe",
+            IsDefaultTerminalConfigured: true,
+            PowerShell7Installed: false,
+            PowerShell7Path: null,
+            PowerShell7Version: null,
+            IsPowerShell7ScoopManaged: false,
+            WinGetAvailable: true,
+            WinGetPath: @"C:\Windows\System32\winget.exe",
+            KitComponents: [new TerminalKitComponentStatus("starship", "main", "Starship", IsInstalled: true)],
+            EnvironmentSettings: new PowerShellEnvironmentSettings(false, false)));
+
+        using var overviewVm = new OverviewViewModel(
+            sandbox.WorkspaceStore,
+            vfoxResolver,
+            vfoxStub,
+            sandbox.ShortcutCatalogService,
+            new StubCheckupEngine(),
+            new StubPathConflictAnalyzer(sandbox.TimeProvider.GetUtcNow()),
+            unifiedProxyService,
+            sandbox.SettingsStore,
+            navigation,
+            localizer,
+            dispatcher,
+            infraStub);
+
+        await overviewVm.LoadCommand.ExecuteAsync(null);
+        Assert.True(overviewVm.HasTerminalStatus);
+        Assert.False(overviewVm.IsTerminalReady);
+        Assert.Contains(overviewVm.AttentionItems, static item => item.TargetPage == AppPageKey.Terminal);
+        overviewVm.OpenTerminalToolsCommand.Execute(null);
+        Assert.Equal(AppPageKey.Terminal, navigation.CurrentPage);
+
+        var searchVm = new GlobalSearchViewModel(
+            sandbox.WorkspaceStore,
+            vfoxResolver,
+            vfoxStub,
+            sandbox.ShortcutCatalogService,
+            sandbox.SettingsStore,
+            navigation,
+            drawer,
+            localizer,
+            dispatcher);
+        await searchVm.PrepareAsync(ct);
+        searchVm.Query = "Terminal";
+        var terminalHit = Assert.Single(searchVm.Results, static item => item.TargetPage == AppPageKey.Terminal);
+        searchVm.ExecuteResultCommand.Execute(terminalHit);
+        Assert.Equal(AppPageKey.Terminal, navigation.CurrentPage);
+    }
+
+    [Fact]
+    public void PresentationDiContainerResolvesTerminalToolsViewModelForGuiProcessRole()
+    {
+        var services = new ServiceCollection();
+        services.AddWinRackCoreFoundation(ProcessRole.Gui);
+        services.AddWinRackCoreScoop();
+        services.AddWinRackCoreLauncher();
+        services.AddWinRackCoreVfox();
+        services.AddWinRackCoreOrchestration();
+        services.AddSingleton<ILocalizationService, FakeLocalizationService>();
+        services.AddSingleton<INavigationService, FakeNavigationService>();
+        services.AddSingleton<IDialogService, FakeDialogService>();
+        services.AddSingleton<IUiDispatcher, InlineUiDispatcher>();
+        services.AddSingleton<IClipboardService, FakeClipboardService>();
+        services.AddSingleton<IFilePickerService, FakeFilePickerService>();
+        services.AddSingleton<IShellLauncher, FakeShellLauncher>();
+        services.AddWinRackPresentation();
+
+        using var provider = services.BuildServiceProvider();
+        using var terminalVm = provider.GetRequiredService<TerminalToolsViewModel>();
+        using var overviewVm = provider.GetRequiredService<OverviewViewModel>();
+        Assert.NotNull(terminalVm);
+        Assert.NotNull(overviewVm);
+    }
+
+    [Fact]
+    public async Task TerminalToolsAndDialogViewModelsCoverErrorPathsInstalledStatesAndAllBranches()
+    {
+        using var sandbox = new PresentationSandbox();
+        var missingProfilePath = Path.Combine(sandbox.RootDirectory, "Documents", "PowerShell", "Microsoft.PowerShell_profile.ps1");
+        Directory.CreateDirectory(Path.GetDirectoryName(missingProfilePath)!);
+
+        var localization = new FakeLocalizationService();
+        var localizer = new ErrorCodeLocalizer(localization);
+        var dispatcher = new InlineUiDispatcher();
+        var clipboard = new FakeClipboardService();
+        var shellLauncher = new FakeShellLauncher();
+        var dialog = new FakeDialogService { NextConfirmationResult = false, NextCustomResult = false };
+        using var drawer = new TaskDrawerViewModel(dispatcher, clipboard, localizer, sandbox.TimeProvider);
+
+        var infra = new StubTerminalInfraInspector(new TerminalInfraSnapshot(
+            WindowsTerminalInstalled: true,
+            WindowsTerminalPath: @"C:\Windows\System32\wt.exe",
+            IsDefaultTerminalConfigured: true,
+            PowerShell7Installed: true,
+            PowerShell7Path: @"C:\scoop\apps\pwsh\current\pwsh.exe",
+            PowerShell7Version: "7.5.1",
+            IsPowerShell7ScoopManaged: true,
+            WinGetAvailable: false,
+            WinGetPath: null,
+            KitComponents:
+            [
+                new TerminalKitComponentStatus("starship", "main", "Starship", IsInstalled: true, "1.24.0"),
+                new TerminalKitComponentStatus("zoxide", "main", "zoxide", IsInstalled: true),
+                new TerminalKitComponentStatus("fzf", "main", "fzf", IsInstalled: true, "0.60.0"),
+                new TerminalKitComponentStatus("bat", "main", "bat", IsInstalled: true, "0.25.0"),
+                new TerminalKitComponentStatus("JetBrainsMono-NF", "nerd-fonts", "JetBrainsMono Nerd Font", IsInstalled: true, "3.3.0"),
+                new TerminalKitComponentStatus("custom-tool", "main", "Custom", IsInstalled: false),
+            ],
+            EnvironmentSettings: new PowerShellEnvironmentSettings(TelemetryOptOutEnabled: true, UpdateCheckLtsEnabled: true)));
+
+        var profileWriter = new StubManagedProfileWriter(missingProfilePath)
+        {
+            NextPolicyStatus = PowerShellExecutionPolicyStatus.LockedByGroupPolicy,
+            NextSkippedDuplicates = ["vfox"],
+            NextWarningMessage = "Group Policy restricted.",
+        };
+        var starshipApplier = new StubStarshipPresetApplier(Path.Combine(sandbox.RootDirectory, ".config", "starship.toml"));
+
+        using var vm = new TerminalToolsViewModel(
+            infra,
+            profileWriter,
+            starshipApplier,
+            new ShellHookSnippetProvider(),
+            drawer,
+            dialog,
+            clipboard,
+            shellLauncher,
+            localizer,
+            dispatcher);
+
+        await vm.LoadCommand.ExecuteAsync(null);
+        Assert.True(vm.WindowsTerminalInstalled);
+        Assert.True(vm.IsDefaultTerminalConfigured);
+        Assert.True(vm.PowerShell7Installed);
+        Assert.True(vm.IsPowerShell7ScoopManaged);
+        Assert.Contains("Scoop", vm.PowerShell7StatusBadge, StringComparison.Ordinal);
+
+        // Reveal parent directory when $PROFILE does not exist yet.
+        vm.RevealProfileFileCommand.Execute(null);
+        Assert.Contains(Path.GetDirectoryName(missingProfilePath)!, shellLauncher.RevealedPaths);
+
+        // Cancel dialogs -> no writes executed.
+        vm.IncludeVfox = true;
+        await vm.ApplyStarshipPresetCommand.ExecuteAsync(null);
+        Assert.Null(starshipApplier.LastAppliedPreset);
+        await vm.WriteManagedProfileCommand.ExecuteAsync(null);
+        Assert.False(profileWriter.HasManagedBlock);
+
+        // Inspect ProfileWriteConfirmDialogViewModel branches directly.
+        var confirmVm = Assert.IsType<ProfileWriteConfirmDialogViewModel>(Assert.Single(dialog.CustomDialogsShown));
+        Assert.True(confirmVm.IsExecutionPolicyGroupPolicyLocked);
+        Assert.False(confirmVm.WillUpdateExecutionPolicy);
+        Assert.False(confirmVm.HasDetectedExternalComponents);
+        Assert.False(confirmVm.IsExistingManagedBlock);
+        Assert.NotNull(confirmVm.Selection);
+
+        var confirmWithExternal = new ProfileWriteConfirmDialogViewModel(
+            missingProfilePath,
+            new ProfileSnippetSelection(true, true, true, true),
+            "# >>> WinRack managed block >>>\n# <<< WinRack managed block <<<",
+            "PSReadLine → Starship → vfox → zoxide",
+            ["vfox"],
+            PowerShellExecutionPolicyStatus.Unknown,
+            isExistingManagedBlock: true);
+        Assert.True(confirmWithExternal.HasDetectedExternalComponents);
+        Assert.Equal("vfox", confirmWithExternal.DetectedExternalSummary);
+        Assert.True(confirmWithExternal.WillUpdateExecutionPolicy);
+        Assert.True(confirmWithExternal.IsExistingManagedBlock);
+
+        // Exercise failure paths across infra, env, kit, starship, and profile writer.
+        dialog.NextConfirmationResult = true;
+        dialog.NextCustomResult = true;
+        infra.ShouldFail = true;
+        starshipApplier.ShouldFail = true;
+        profileWriter.ShouldFail = true;
+
+        await vm.SavePowerShellEnvSettingsCommand.ExecuteAsync(null);
+        Assert.NotNull(vm.ErrorBanner);
+        await vm.InstallMissingKitCommand.ExecuteAsync(null);
+        Assert.NotNull(vm.ErrorBanner);
+        await vm.ApplyStarshipPresetCommand.ExecuteAsync(null);
+        Assert.NotNull(vm.ErrorBanner);
+        await vm.WriteManagedProfileCommand.ExecuteAsync(null);
+        Assert.NotNull(vm.ErrorBanner);
+        await vm.RefreshCommand.ExecuteAsync(null);
+        Assert.NotNull(vm.ErrorBanner);
+
+        // Succeed profile write with skipped duplicates + warning, then update existing block, then remove failure + BlockRemoved=false.
+        infra.ShouldFail = false;
+        profileWriter.ShouldFail = false;
+        await vm.RefreshCommand.ExecuteAsync(null);
+        await vm.WriteManagedProfileCommand.ExecuteAsync(null);
+        Assert.Contains("vfox", vm.StatusMessage!, StringComparison.Ordinal);
+        Assert.Contains("Group Policy restricted.", vm.StatusMessage!, StringComparison.Ordinal);
+        await vm.WriteManagedProfileCommand.ExecuteAsync(null);
+        Assert.True(vm.HasManagedBlock);
+
+        profileWriter.ShouldFail = true;
+        await vm.RemoveManagedProfileCommand.ExecuteAsync(null);
+        Assert.NotNull(vm.ErrorBanner);
+
+        profileWriter.ShouldFail = false;
+        profileWriter.ForceBlockNotFoundOnRemove = true;
+        await vm.RemoveManagedProfileCommand.ExecuteAsync(null);
+        Assert.NotNull(vm.StatusMessage);
+
+        // Uncheck all components -> empty preview -> CopyActiveSnippet no-op.
+        vm.IncludePsReadLine = false;
+        vm.IncludeStarship = false;
+        vm.IncludeVfox = false;
+        vm.IncludeZoxide = false;
+        Assert.False(vm.HasAnyProfileComponentSelected);
+        Assert.Equal(string.Empty, vm.ActiveSnippetPreview);
+        vm.CopyActiveSnippetCommand.Execute(null);
+    }
+
+    private sealed class StubTerminalInfraInspector(TerminalInfraSnapshot initialSnapshot) : ITerminalInfraInspector
+    {
+        private TerminalInfraSnapshot _snapshot = initialSnapshot;
+
+        public List<TerminalWinGetBootstrapTarget> BootstrappedTargets { get; } = [];
+
+        public List<IReadOnlyList<string>> InstalledKitBatches { get; } = [];
+
+        public PowerShellEnvironmentSettings? LastSavedEnv { get; private set; }
+
+        public bool ShouldFail { get; set; }
+
+        public ValueTask<WinRackResult<TerminalInfraSnapshot>> InspectAsync(CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(ShouldFail
+                ? WinRackResult.Fail<TerminalInfraSnapshot>(WinRackErrorCode.GeneralError, "inspect failed")
+                : WinRackResult.Ok(_snapshot));
+
+        public ValueTask<WinRackResult<PowerShellEnvironmentSettings>> SetPowerShellEnvironmentSettingsAsync(
+            PowerShellEnvironmentSettings settings,
+            CancellationToken cancellationToken = default)
+        {
+            if (ShouldFail)
+            {
+                return ValueTask.FromResult(WinRackResult.Fail<PowerShellEnvironmentSettings>(WinRackErrorCode.GeneralError, "env failed"));
+            }
+
+            LastSavedEnv = settings;
+            _snapshot = _snapshot with { EnvironmentSettings = settings };
+            return ValueTask.FromResult(WinRackResult.Ok(settings));
+        }
+
+        public ValueTask<WinRackResult<ProcessExecutionResult>> BootstrapWithWinGetAsync(
+            TerminalWinGetBootstrapTarget target,
+            Action<ProcessOutputLine>? onOutputLine = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (ShouldFail)
+            {
+                return ValueTask.FromResult(WinRackResult.Fail<ProcessExecutionResult>(WinRackErrorCode.GeneralError, "winget failed"));
+            }
+
+            BootstrappedTargets.Add(target);
+            onOutputLine?.Invoke(new ProcessOutputLine($"installed {target}", IsStandardError: false));
+            return ValueTask.FromResult(WinRackResult.Ok(new ProcessExecutionResult(0, "ok", string.Empty, TimeSpan.FromMilliseconds(5))));
+        }
+
+        public ValueTask<WinRackResult> InstallKitPackagesAsync(
+            IReadOnlyList<string> packageNames,
+            Action<ProcessOutputLine>? onOutputLine = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (ShouldFail)
+            {
+                return ValueTask.FromResult(WinRackResult.Fail(WinRackErrorCode.GeneralError, "kit failed"));
+            }
+
+            InstalledKitBatches.Add(packageNames);
+            onOutputLine?.Invoke(new ProcessOutputLine("kit installed", IsStandardError: false));
+            return ValueTask.FromResult(WinRackResult.Ok());
+        }
+    }
+
+    private sealed class StubManagedProfileWriter(string profilePath) : IManagedProfileWriter
+    {
+        public bool HasManagedBlock { get; private set; }
+
+        public bool ShouldFail { get; set; }
+
+        public bool ForceBlockNotFoundOnRemove { get; set; }
+
+        public PowerShellExecutionPolicyStatus NextPolicyStatus { get; set; } = PowerShellExecutionPolicyStatus.AlreadyReady;
+
+        public IReadOnlyList<string> NextSkippedDuplicates { get; set; } = [];
+
+        public string? NextWarningMessage { get; set; }
+
+        public ValueTask<WinRackResult<ManagedProfileStatus>> InspectAsync(CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(ShouldFail
+                ? WinRackResult.Fail<ManagedProfileStatus>(WinRackErrorCode.GeneralError, "profile inspect failed")
+                : WinRackResult.Ok(new ManagedProfileStatus(
+                    ProfilePathResolved: true,
+                    ProfilePath: profilePath,
+                    FileExists: File.Exists(profilePath),
+                    HasManagedBlock: HasManagedBlock,
+                    DetectedExternalComponents: [],
+                    ExecutionPolicyStatus: NextPolicyStatus)));
+
+        public ValueTask<WinRackResult<ManagedProfileWriteResult>> WriteManagedBlockAsync(
+            ProfileSnippetSelection selection,
+            bool ensureExecutionPolicy = true,
+            CancellationToken cancellationToken = default)
+        {
+            if (ShouldFail)
+            {
+                return ValueTask.FromResult(WinRackResult.Fail<ManagedProfileWriteResult>(WinRackErrorCode.GeneralError, "profile write failed"));
+            }
+
+            var wasUpdate = HasManagedBlock;
+            HasManagedBlock = true;
+            return ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileWriteResult(
+                profilePath,
+                FileCreated: false,
+                BlockInserted: !wasUpdate,
+                BlockUpdated: wasUpdate,
+                SkippedDuplicateComponents: NextSkippedDuplicates,
+                ExecutionPolicyStatus: PowerShellExecutionPolicyStatus.UpdatedCurrentUser,
+                SnapshotId: "snap-1",
+                WarningMessage: NextWarningMessage)));
+        }
+
+        public ValueTask<WinRackResult<ManagedProfileRemoveResult>> RemoveManagedBlockAsync(CancellationToken cancellationToken = default)
+        {
+            if (ShouldFail)
+            {
+                return ValueTask.FromResult(WinRackResult.Fail<ManagedProfileRemoveResult>(WinRackErrorCode.GeneralError, "profile remove failed"));
+            }
+
+            var removed = !ForceBlockNotFoundOnRemove && HasManagedBlock;
+            HasManagedBlock = false;
+            return ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileRemoveResult(profilePath, removed, "snap-2")));
+        }
+    }
+
+    private sealed class StubStarshipPresetApplier(string configPath) : IStarshipPresetApplier
+    {
+        public string? LastAppliedPreset { get; private set; }
+
+        public bool ShouldFail { get; set; }
+
+        public ValueTask<WinRackResult<StarshipPresetApplyResult>> ApplyPresetAsync(
+            string presetName,
+            CancellationToken cancellationToken = default)
+        {
+            if (ShouldFail)
+            {
+                return ValueTask.FromResult(WinRackResult.Fail<StarshipPresetApplyResult>(WinRackErrorCode.GeneralError, "starship failed"));
+            }
+
+            LastAppliedPreset = presetName;
+            return ValueTask.FromResult(WinRackResult.Ok(new StarshipPresetApplyResult(presetName, configPath, "snap-starship")));
+        }
+    }
+
+    private sealed class StubTerminalVfoxPathResolver(VfoxEnvironmentInfo info) : IVfoxPathResolver
+    {
+        public WinRackResult<VfoxEnvironmentInfo> ResolvePaths(WinRackSettings? settings = null)
+            => WinRackResult.Ok(info);
+
+        public ValueTask<WinRackResult<VfoxEnvironmentInfo>> ProbeAsync(
+            WinRackSettings? settings = null,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(info));
+
+        public ValueTask<WinRackResult<VfoxEnvironmentInfo>> ResolveVerifiedAsync(
+            WinRackSettings? settings = null,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(info));
+    }
+
+    private sealed class StubPathConflictAnalyzer(DateTimeOffset analyzedAtUtc) : IPathConflictAnalyzer
+    {
+        public ValueTask<WinRackResult<PathConflictAnalysisReport>> AnalyzeAsync(
+            IReadOnlyCollection<string>? additionalCommands = null,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(new PathConflictAnalysisReport(analyzedAtUtc, [], [], null, [], null)));
+
+        public ValueTask<WinRackResult<PathConflictAnalysisReport>> AnalyzeWithSettingsAsync(
+            WinRackSettings? settings,
+            IReadOnlyCollection<string>? additionalCommands = null,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(new PathConflictAnalysisReport(analyzedAtUtc, [], [], null, [], null)));
+    }
+
+    private sealed class StubSlice5VfoxService(string versionHomePath) : IVfoxService
+    {
+        public string VersionHomePath { get; } = versionHomePath;
+
+        public bool LastInstallUseAfter { get; private set; }
+
+        public string? LastInstallAlias { get; private set; }
+
+        public string? LastMigratedTarget { get; private set; }
+
+        public ValueTask<WinRackResult<VfoxEnvironmentInfo>> ProbeEnvironmentAsync(CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(new VfoxEnvironmentInfo(null, VfoxHomeSource.None, false, @"C:\tools\vfox.exe", VfoxExecutableSource.Path, new VfoxSemVer(1, 1, 1), true, true, null)));
+
+        public ValueTask<WinRackResult<IReadOnlyList<VfoxInstalledSdk>>> ListInstalledSdksAsync(CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok<IReadOnlyList<VfoxInstalledSdk>>(
+            [
+                new VfoxInstalledSdk("nodejs", "22.14.0", [new VfoxSdkVersionInfo("nodejs", "22.14.0", IsCurrentGlobal: true)]),
+            ]));
+
+        public ValueTask<WinRackResult<IReadOnlyList<VfoxPluginInfo>>> ListAvailablePluginsAsync(CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok<IReadOnlyList<VfoxPluginInfo>>([]));
+
+        public ValueTask<WinRackResult<IReadOnlyList<string>>> SearchVersionsAsync(string sdkName, CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok<IReadOnlyList<string>>(["22.14.0"]));
+
+        public ValueTask<WinRackResult<VfoxCommandResult>> AddPluginAsync(string pluginName, string? sourceUrl = null, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
+            => OkCmd();
+
+        public ValueTask<WinRackResult<VfoxCommandResult>> RemovePluginAsync(string pluginName, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
+            => OkCmd();
+
+        public ValueTask<WinRackResult<VfoxCommandResult>> UpdatePluginAsync(string pluginName, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
+            => OkCmd();
+
+        public ValueTask<WinRackResult<VfoxCommandResult>> UpdateAllPluginsAsync(Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
+            => OkCmd();
+
+        public ValueTask<WinRackResult<VfoxCommandResult>> InstallVersionAsync(string sdkName, string version, bool reinstall = false, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
+            => OkCmd();
+
+        public ValueTask<WinRackResult<VfoxCommandResult>> InstallVersionAsync(string sdkName, string version, bool reinstall, bool useAfterInstall, string? aliasName, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
+        {
+            LastInstallUseAfter = useAfterInstall;
+            LastInstallAlias = aliasName;
+            return OkCmd();
+        }
+
+        public ValueTask<WinRackResult<VfoxCommandResult>> MigrateStorageAsync(string targetSdkPath, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
+        {
+            LastMigratedTarget = targetSdkPath;
+            return OkCmd();
+        }
+
+        public ValueTask<WinRackResult<string>> GetVersionHomePathAsync(string sdkName, string version, CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(VersionHomePath));
+
+        public ValueTask<WinRackResult<VfoxCommandResult>> UninstallVersionAsync(string sdkName, string version, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
+            => OkCmd();
+
+        public ValueTask<WinRackResult<VfoxCommandResult>> UseGlobalVersionAsync(string sdkName, string version, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
+            => OkCmd();
+
+        public ValueTask<WinRackResult<VfoxCommandResult>> UnuseGlobalVersionAsync(string sdkName, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
+            => OkCmd();
+
+        public ValueTask<WinRackResult<IReadOnlyList<VfoxAliasEntry>>> ListAliasesAsync(string? sdkName = null, CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok<IReadOnlyList<VfoxAliasEntry>>([]));
+
+        public ValueTask<WinRackResult<VfoxCommandResult>> SetAliasAsync(string sdkName, string aliasName, string version, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
+            => OkCmd();
+
+        public ValueTask<WinRackResult<VfoxCommandResult>> UnsetAliasAsync(string sdkName, string aliasName, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
+            => OkCmd();
+
+        public ValueTask<WinRackResult<IReadOnlyList<VfoxLinkCandidate>>> DetectExternalSdksAsync(string sdkName, CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok<IReadOnlyList<VfoxLinkCandidate>>([]));
+
+        public ValueTask<WinRackResult<VfoxCommandResult>> LinkExternalSdkAsync(string sdkName, string versionLabel, string directoryPath, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
+            => OkCmd();
+
+        public ValueTask<WinRackResult<VfoxDoctorReport>> RunDoctorAsync(CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(new VfoxDoctorReport(true, [], string.Empty, false)));
+
+        public ValueTask<WinRackResult<VfoxCommandResult>> AdoptDoctorReceiptsAsync(Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
+            => OkCmd();
+
+        private static ValueTask<WinRackResult<VfoxCommandResult>> OkCmd()
+            => ValueTask.FromResult(WinRackResult.Ok(new VfoxCommandResult(0, "ok", string.Empty)));
+    }
+}

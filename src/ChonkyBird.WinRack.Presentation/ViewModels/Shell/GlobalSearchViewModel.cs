@@ -434,6 +434,14 @@ public sealed partial class GlobalSearchViewModel : ObservableObject
             new GlobalSearchResultItem(
                 GlobalSearchCategory.Command,
                 cmdLabel,
+                loc.GetStringOrFallback("GlobalSearch_Cmd_Terminal", "Terminal Tools & PowerShell $PROFILE"),
+                loc.GetStringOrFallback("GlobalSearch_Cmd_Terminal_Desc", "Windows Terminal, PowerShell 7, modern kit, and managed $PROFILE block"),
+                "Terminal",
+                AppPageKey.Terminal,
+                new TerminalNavigationRequest()),
+            new GlobalSearchResultItem(
+                GlobalSearchCategory.Command,
+                cmdLabel,
                 loc.GetStringOrFallback("GlobalSearch_Cmd_AppsInstalled", "Installed Scoop Apps"),
                 loc.GetStringOrFallback("GlobalSearch_Cmd_AppsInstalled_Desc", "Manage, update, hold, or uninstall Scoop packages"),
                 "Apps",

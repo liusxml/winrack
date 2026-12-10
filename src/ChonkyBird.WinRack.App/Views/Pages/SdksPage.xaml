@@ -416,6 +416,11 @@
                               Tag="{x:Bind}"
                               Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(IsCurrentGlobal)}" />
                             <Button
+                              x:Uid="SdksCopyVersionPathButton"
+                              Click="OnVersionRowCopyPathClick"
+                              Content="Copy Path"
+                              Tag="{x:Bind}" />
+                            <Button
                               x:Uid="SdksQuickAliasButton"
                               Click="OnVersionRowQuickAliasClick"
                               Tag="{x:Bind}" />
@@ -442,6 +447,7 @@
               <!-- Sub-tab 2: Install New Versions -->
               <Grid x:Name="CockpitInstallPanel" Grid.Row="2" RowSpacing="10" Visibility="Collapsed">
                 <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
                   <RowDefinition Height="Auto" />
                   <RowDefinition Height="Auto" />
                   <RowDefinition Height="Auto" />
@@ -484,7 +490,27 @@
                     Command="{x:Bind PluginsViewModel.InstallVersionCommand}" />
                 </Grid>
 
-                <Grid Grid.Row="3">
+                <Grid Grid.Row="3" ColumnSpacing="12">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <CheckBox
+                    x:Uid="SdksInstallUseGlobalCheck"
+                    Grid.Column="0"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="SdksInstallUseGlobalCheck"
+                    Content="Activate immediately after install (--use)"
+                    IsChecked="{x:Bind PluginsViewModel.InstallAndUseGlobal, Mode=TwoWay}" />
+                  <TextBox
+                    x:Uid="SdksInstallAliasBox"
+                    Grid.Column="1"
+                    AutomationProperties.AutomationId="SdksInstallAliasBox"
+                    PlaceholderText="Optional alias (--as, e.g. lts)"
+                    Text="{x:Bind PluginsViewModel.InstallAliasName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+
+                <Grid Grid.Row="4">
                   <ListView
                     ItemsSource="{x:Bind PluginsViewModel.FilteredAvailableVersions, Mode=OneWay}"
                     SelectionMode="None">
@@ -997,7 +1023,7 @@
           Message="{x:Bind SettingsViewModel.StatusMessage, Mode=OneWay}"
           Severity="Success" />
 
-        <!-- Read-Only Unified Proxy Card (managed centrally in Settings) -->
+        <!-- Unified Proxy Card (Sync from WinRack + Settings Jump) -->
         <Border
           Padding="14"
           Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
@@ -1011,7 +1037,17 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0" Spacing="4">
-              <TextBlock x:Uid="SdksSettingsUnifiedProxyHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock x:Uid="SdksSettingsUnifiedProxyHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <Border
+                  Padding="7,1"
+                  Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                  CornerRadius="4">
+                  <TextBlock
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind views:ViewBindHelpers.FormatProxySyncBadge(SettingsViewModel.IsVfoxProxySyncedWithWinRack), Mode=OneWay}" />
+                </Border>
+              </StackPanel>
               <TextBlock
                 Style="{ThemeResource CaptionTextBlockStyle}"
                 Text="{x:Bind SettingsViewModel.UnifiedProxyStatusSummary, Mode=OneWay}" />
@@ -1028,12 +1064,17 @@
                 TextWrapping="WrapWholeWords" />
             </StackPanel>
 
-            <Button
-              x:Uid="SdksSettingsConfigureProxyButton"
-              Grid.Column="1"
-              VerticalAlignment="Center"
-              Command="{x:Bind SettingsViewModel.OpenUnifiedProxySettingsCommand}"
-              Style="{ThemeResource AccentButtonStyle}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button
+                x:Uid="SdksSettingsSyncProxyButton"
+                AutomationProperties.AutomationId="SdksSettingsSyncProxyButton"
+                Command="{x:Bind SettingsViewModel.SyncProxyFromWinRackCommand}"
+                Content="Sync from WinRack"
+                Style="{ThemeResource AccentButtonStyle}" />
+              <Button
+                x:Uid="SdksSettingsConfigureProxyButton"
+                Command="{x:Bind SettingsViewModel.OpenUnifiedProxySettingsCommand}" />
+            </StackPanel>
           </Grid>
         </Border>
 
@@ -1151,7 +1192,6 @@
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
               </Grid.ColumnDefinitions>
               <TextBox
                 x:Uid="SdksSettingsRegistryBox"
@@ -1161,72 +1201,81 @@
                 x:Uid="SdksSettingsDiagnosticsIgnoreBox"
                 Grid.Column="1"
                 Text="{x:Bind SettingsViewModel.DiagnosticsIgnoreText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-                <Button x:Uid="SdksSettingsSaveButton" Command="{x:Bind SettingsViewModel.SaveRegistryAndDiagnosticsCommand}" />
-                <Button x:Uid="SdksResetRegistryButton" Command="{x:Bind SettingsViewModel.ResetRegistryAddressCommand}" />
-              </StackPanel>
             </Grid>
+
+            <Grid ColumnSpacing="8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="220" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <TextBox
+                x:Uid="SdksSettingsCacheDurationBox"
+                Grid.Column="0"
+                AutomationProperties.AutomationId="SdksSettingsCacheDurationBox"
+                Header="cache.availableHookDuration"
+                PlaceholderText="24h / 0 / -1"
+                Text="{x:Bind SettingsViewModel.CacheAvailableHookDuration, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+              <TextBox
+                x:Uid="SdksSettingsGithubBaseUrlBox"
+                Grid.Column="1"
+                AutomationProperties.AutomationId="SdksSettingsGithubBaseUrlBox"
+                Header="github.baseUrl (HTTPS)"
+                PlaceholderText="Optional HTTPS mirror prefix (leave empty for default)"
+                Text="{x:Bind SettingsViewModel.GithubBaseUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            </Grid>
+
+            <StackPanel Orientation="Horizontal" Spacing="20">
+              <ToggleSwitch
+                x:Uid="SdksSettingsGitignoreToggle"
+                AutomationProperties.AutomationId="SdksSettingsGitignoreToggle"
+                Header="gitignore.enable"
+                IsOn="{x:Bind SettingsViewModel.GitignoreEnable, Mode=TwoWay}" />
+              <ToggleSwitch
+                x:Uid="SdksSettingsDiagnosticsOnUseToggle"
+                AutomationProperties.AutomationId="SdksSettingsDiagnosticsOnUseToggle"
+                Header="diagnostics.onUse"
+                IsOn="{x:Bind SettingsViewModel.DiagnosticsOnUse, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Uid="SdksSettingsSaveButton" Command="{x:Bind SettingsViewModel.SaveRegistryAndDiagnosticsCommand}" Style="{ThemeResource AccentButtonStyle}" />
+              <Button x:Uid="SdksResetRegistryButton" Command="{x:Bind SettingsViewModel.ResetRegistryAddressCommand}" />
+            </StackPanel>
           </StackPanel>
         </Border>
 
-        <!-- Read-only Shell Hook Snippets -->
+        <!-- Shell Activation Navigation Card (Centralized in Terminal Tools) -->
         <Border
           Padding="14"
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
           CornerRadius="8">
-          <StackPanel Spacing="8">
-            <TextBlock x:Uid="SdksSettingsShellHooksHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-            <TextBlock
-              x:Uid="SdksSettingsShellHooksSubtext"
-              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-              Style="{ThemeResource CaptionTextBlockStyle}"
-              TextWrapping="WrapWholeWords" />
-            <ItemsRepeater ItemsSource="{x:Bind SettingsViewModel.ShellHooks, Mode=OneWay}">
-              <ItemsRepeater.Layout>
-                <StackLayout Spacing="8" />
-              </ItemsRepeater.Layout>
-              <ItemsRepeater.ItemTemplate>
-                <DataTemplate x:DataType="vfoxModels:ShellHookSnippet">
-                  <Border
-                    Padding="12"
-                    Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
-                    BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-                    BorderThickness="1"
-                    CornerRadius="6">
-                    <Grid ColumnSpacing="10">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                      </Grid.ColumnDefinitions>
-                      <StackPanel Grid.Column="0" Spacing="4">
-                        <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind ShellDisplayName}" />
-                        <TextBlock
-                          FontFamily="Cascadia Mono, Consolas"
-                          IsTextSelectionEnabled="True"
-                          Text="{x:Bind SnippetCommand}"
-                          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(SnippetCommand)}" />
-                        <TextBlock
-                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                          Style="{ThemeResource CaptionTextBlockStyle}"
-                          Text="{x:Bind Notes}"
-                          TextWrapping="WrapWholeWords"
-                          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Notes)}" />
-                      </StackPanel>
-                      <Button
-                        x:Uid="SdksSettingsCopySnippetButton"
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        Click="OnCopyShellSnippetClick"
-                        Tag="{x:Bind}"
-                        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(SupportsNativeHook)}" />
-                    </Grid>
-                  </Border>
-                </DataTemplate>
-              </ItemsRepeater.ItemTemplate>
-            </ItemsRepeater>
-          </StackPanel>
+          <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Spacing="4">
+              <TextBlock x:Uid="SdksSettingsShellHooksHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <TextBlock
+                x:Uid="SdksSettingsTerminalJumpHint"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="Shell startup hooks ($PROFILE managed block and Git Bash / Nushell / CMD + Clink snippets) are centrally managed in Terminal Tools."
+                TextWrapping="WrapWholeWords" />
+            </StackPanel>
+
+            <Button
+              x:Uid="SdksSettingsOpenTerminalButton"
+              Grid.Column="1"
+              VerticalAlignment="Center"
+              AutomationProperties.AutomationId="SdksSettingsOpenTerminalButton"
+              Command="{x:Bind SettingsViewModel.OpenTerminalToolsCommand}"
+              Content="Open Terminal Tools"
+              Style="{ThemeResource AccentButtonStyle}" />
+          </Grid>
         </Border>
       </StackPanel>
     </ScrollViewer>

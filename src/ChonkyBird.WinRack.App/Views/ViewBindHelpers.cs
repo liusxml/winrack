@@ -214,6 +214,9 @@ public static class ViewBindHelpers
             ChangeTrigger.Settings => localization?.GetStringOrFallback("Settings_Trigger_Settings", "Settings") ?? "Settings",
             ChangeTrigger.VfoxConfig => localization?.GetStringOrFallback("Settings_Trigger_VfoxConfig", "vfox Config") ?? "vfox Config",
             ChangeTrigger.LauncherRegistry => localization?.GetStringOrFallback("Settings_Trigger_LauncherRegistry", "Launcher Registry") ?? "Launcher Registry",
+            ChangeTrigger.PowerShellProfile => localization?.GetStringOrFallback("Settings_Trigger_PowerShellProfile", "PowerShell $PROFILE") ?? "PowerShell $PROFILE",
+            ChangeTrigger.TerminalConfig => localization?.GetStringOrFallback("Settings_Trigger_TerminalConfig", "Terminal Config") ?? "Terminal Config",
+            ChangeTrigger.UnifiedProxySync => localization?.GetStringOrFallback("Settings_Trigger_UnifiedProxySync", "Unified Proxy Sync") ?? "Unified Proxy Sync",
             _ => trigger.ToString(),
         };
     }
@@ -493,6 +496,15 @@ public static class ViewBindHelpers
         => first && second ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when either <paramref name="first"/> or <paramref name="second"/> is <see langword="true"/>.
+    /// </summary>
+    /// <param name="first">First boolean condition.</param>
+    /// <param name="second">Second boolean condition.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenAnyTrue(bool first, bool second)
+        => first || second ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
     /// Returns <see cref="Visibility.Visible"/> when <paramref name="isExpanded"/> is <see langword="true"/>,
     /// <paramref name="isRunning"/> is <see langword="false"/>, and <paramref name="lineCount"/> is zero.
     /// </summary>
@@ -651,6 +663,7 @@ public static class ViewBindHelpers
         SnapshotTargetKind.JsonFile => "JSON",
         SnapshotTargetKind.YamlFile => "YAML",
         SnapshotTargetKind.RegistryValue => "HKCU/HKLM",
+        SnapshotTargetKind.TextFile => "Text",
         _ => kind.ToString(),
     };
 
@@ -721,4 +734,26 @@ public static class ViewBindHelpers
     public static string FormatUpdateAllLabel(int count)
         => TryGetLocalizationService()?.FormatOrFallback("AppsInstalled_UpdateAllFormat", $"Update All ({count})", count)
            ?? $"Update All ({count})";
+
+    /// <summary>
+    /// Formats a localized batch-install label for missing optional terminal kit components.
+    /// </summary>
+    /// <param name="missingCount">Number of missing kit components.</param>
+    /// <returns>Localized CTA label such as <c>Install Missing (3)</c>.</returns>
+    public static string FormatMissingKitLabel(int missingCount)
+        => TryGetLocalizationService()?.FormatOrFallback("Terminal_Kit_InstallMissingFormat", $"Install Missing ({missingCount})", missingCount)
+           ?? $"Install Missing ({missingCount})";
+
+    /// <summary>
+    /// Formats a localized synchronization badge label for a proxy engine target.
+    /// </summary>
+    /// <param name="isSynced">Whether the engine matches WinRack's unified proxy preference.</param>
+    /// <returns>Localized <c>Synced</c> or <c>Pending sync</c> badge text.</returns>
+    public static string FormatProxySyncBadge(bool isSynced)
+    {
+        var loc = TryGetLocalizationService();
+        return isSynced
+            ? loc?.GetStringOrFallback("Settings_Proxy_SyncedBadge", "Synced with WinRack") ?? "Synced with WinRack"
+            : loc?.GetStringOrFallback("Settings_Proxy_PendingSyncBadge", "Out of sync with WinRack") ?? "Out of sync with WinRack";
+    }
 }

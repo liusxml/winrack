@@ -20,6 +20,7 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
         FrozenDictionary.ToFrozenDictionary(
         [
             KeyValuePair.Create("Overview", AppPageKey.Overview),
+            KeyValuePair.Create("Terminal", AppPageKey.Terminal),
             KeyValuePair.Create("Run", AppPageKey.Run),
             KeyValuePair.Create("Sdks", AppPageKey.Sdks),
             KeyValuePair.Create("AiCli", AppPageKey.AiCli),

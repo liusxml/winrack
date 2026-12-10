@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+  x:Class="ChonkyBird.WinRack.App.Views.Dialogs.VfoxMigrateDialog"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  x:Uid="VfoxMigrateDialog"
+  DefaultButton="Primary">
+  <StackPanel MinWidth="500" MaxWidth="620" Spacing="12">
+    <TextBlock
+      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+      Style="{ThemeResource BodyTextBlockStyle}"
+      Text="{x:Bind IntroText}"
+      TextWrapping="WrapWholeWords" />
+
+    <Border
+      Padding="12"
+      Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+      BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+      BorderThickness="1"
+      CornerRadius="6">
+      <StackPanel Spacing="4">
+        <TextBlock
+          FontFamily="Cascadia Mono, Consolas"
+          Style="{ThemeResource CaptionTextBlockStyle}"
+          Text="{x:Bind CurrentPathLine}"
+          TextWrapping="WrapWholeWords" />
+        <TextBlock
+          FontFamily="Cascadia Mono, Consolas"
+          Style="{ThemeResource CaptionTextBlockStyle}"
+          Text="{x:Bind TargetPathLine}"
+          TextWrapping="WrapWholeWords" />
+      </StackPanel>
+    </Border>
+
+    <Grid ColumnSpacing="10">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <Border
+        Grid.Column="0"
+        Padding="12"
+        Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
+        BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="6">
+        <StackPanel Spacing="6">
+          <TextBlock
+            x:Uid="VfoxMigrateOptionMoveTitle"
+            Style="{ThemeResource BodyStrongTextBlockStyle}"
+            Text="Migrate existing SDKs (Recommended)" />
+          <TextBlock
+            x:Uid="VfoxMigrateOptionMoveDesc"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Style="{ThemeResource CaptionTextBlockStyle}"
+            Text="Runs vfox migrate to move installed SDKs, update symlinks, and synchronize config.yaml."
+            TextWrapping="WrapWholeWords" />
+          <TextBlock
+            FontFamily="Cascadia Mono, Consolas"
+            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+            Style="{ThemeResource CaptionTextBlockStyle}"
+            Text="{x:Bind ViewModel.MigrateCommandPreview}"
+            TextWrapping="WrapWholeWords" />
+        </StackPanel>
+      </Border>
+
+      <Border
+        Grid.Column="1"
+        Padding="12"
+        Background="{ThemeResource WinRackCardBackgroundBrush}"
+        BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="6">
+        <StackPanel Spacing="6">
+          <TextBlock
+            x:Uid="VfoxMigrateOptionConfigTitle"
+            Style="{ThemeResource BodyStrongTextBlockStyle}"
+            Text="Update config.yaml only" />
+          <TextBlock
+            x:Uid="VfoxMigrateOptionConfigDesc"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Style="{ThemeResource CaptionTextBlockStyle}"
+            Text="Updates storage.sdkPath without moving existing files. Use if you already moved the directory manually."
+            TextWrapping="WrapWholeWords" />
+          <TextBlock
+            FontFamily="Cascadia Mono, Consolas"
+            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+            Style="{ThemeResource CaptionTextBlockStyle}"
+            Text="{x:Bind ViewModel.ConfigOnlyCommandPreview}"
+            TextWrapping="WrapWholeWords" />
+        </StackPanel>
+      </Border>
+    </Grid>
+  </StackPanel>
+</ContentDialog>

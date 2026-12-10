@@ -80,6 +80,8 @@ public sealed class FakeDialogService : IDialogService
 
     public List<(string Title, string Message)> ConfirmationsShown { get; } = [];
 
+    public List<object> CustomDialogsShown { get; } = [];
+
     public Task<bool> ShowConfirmationAsync(
         string title,
         string message,
@@ -101,6 +103,7 @@ public sealed class FakeDialogService : IDialogService
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        CustomDialogsShown.Add(dialogViewModel);
         return Task.FromResult((TResult?)NextCustomResult);
     }
 }

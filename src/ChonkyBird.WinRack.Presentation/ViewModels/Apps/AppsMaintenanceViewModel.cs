@@ -106,14 +106,27 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
         OldVersionDirectoryCount = 0;
         AppsWithOldVersionsCount = 0;
         Aria2Enabled = false;
+        Aria2SplitCount = 8;
         UseLessMsi = false;
         UseExternal7Zip = false;
+        UseIsolatedPath = false;
+        UseSqliteCache = false;
+        ShowUpdateLog = true;
+        AutostashOnConflict = false;
+        CatStyleFull = false;
+        GlobalPathDisplay = null;
         IsSavingScoopConfig = false;
+        IsScoopProxySyncedWithWinRack = true;
         ProxyStatusSummary = _errorCodeLocalizer.Localization.GetStringOrFallback("Overview_Proxy_Disabled", "Direct connection (proxy off)");
         ProxyEndpointDisplay = null;
         StatusMessage = null;
         ErrorBanner = null;
     }
+
+    /// <summary>
+    /// Gets the supported <c>aria2-split</c> concurrency presets exposed in the Scoop configuration card.
+    /// </summary>
+    public IReadOnlyList<int> AvailableAria2SplitCounts { get; } = [5, 8, 16];
 
     /// <summary>
     /// Gets the evaluated baseline recommendation rules.
@@ -134,6 +147,8 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
     /// Gets a value indicating whether CheckupEngine evaluation is executing.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSyncProxyFromWinRack))]
+    [NotifyCanExecuteChangedFor(nameof(SyncProxyFromWinRackCommand))]
     public partial bool IsRunningCheckup { get; set; }
 
     /// <summary>
@@ -197,6 +212,12 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
     public partial bool Aria2Enabled { get; set; }
 
     /// <summary>
+    /// Gets or sets Scoop's <c>aria2-split</c> download concurrency value (<c>5</c>, <c>8</c>, or <c>16</c>).
+    /// </summary>
+    [ObservableProperty]
+    public partial int Aria2SplitCount { get; set; }
+
+    /// <summary>
     /// Gets or sets Scoop's <c>use_lessmsi</c> configuration toggle.
     /// </summary>
     [ObservableProperty]
@@ -209,10 +230,59 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
     public partial bool UseExternal7Zip { get; set; }
 
     /// <summary>
+    /// Gets or sets Scoop's <c>use_isolated_path</c> configuration toggle.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool UseIsolatedPath { get; set; }
+
+    /// <summary>
+    /// Gets or sets Scoop's <c>use_sqlite_cache</c> configuration toggle.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool UseSqliteCache { get; set; }
+
+    /// <summary>
+    /// Gets or sets Scoop's <c>show_update_log</c> configuration toggle.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool ShowUpdateLog { get; set; }
+
+    /// <summary>
+    /// Gets or sets Scoop's <c>autostash_on_conflict</c> configuration toggle.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool AutostashOnConflict { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether Scoop's <c>cat_style</c> is configured to <c>full</c> for syntax-highlighted manifest viewing.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool CatStyleFull { get; set; }
+
+    /// <summary>
+    /// Gets the read-only configured Scoop <c>global_path</c> value, if present.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? GlobalPathDisplay { get; set; }
+
+    /// <summary>
     /// Gets a value indicating whether Scoop <c>config.json</c> toggles are currently saving.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSyncProxyFromWinRack))]
+    [NotifyCanExecuteChangedFor(nameof(SyncProxyFromWinRackCommand))]
     public partial bool IsSavingScoopConfig { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether Scoop's current proxy matches WinRack's saved unified proxy preference.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsScoopProxySyncedWithWinRack { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether Scoop proxy synchronization from WinRack is currently actionable.
+    /// </summary>
+    public bool CanSyncProxyFromWinRack => _unifiedProxyService is not null && !IsSavingScoopConfig && !IsRunningCheckup;
 
     /// <summary>
     /// Gets the read-only localized summary of the unified Scoop + <c>vfox</c> proxy state.
@@ -278,8 +348,15 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
                 if (scoopConfig is { } cfgResult && cfgResult.TryGetSuccess(out var cfg))
                 {
                     Aria2Enabled = cfg.Aria2Enabled == true;
+                    Aria2SplitCount = NormalizeAria2Split(cfg.Aria2Split);
                     UseLessMsi = cfg.UseLessMsi == true;
                     UseExternal7Zip = cfg.UseExternal7Zip == true;
+                    UseIsolatedPath = cfg.UseIsolatedPath == true;
+                    UseSqliteCache = cfg.UseSqliteCache == true;
+                    ShowUpdateLog = cfg.ShowUpdateLog != false;
+                    AutostashOnConflict = cfg.AutostashOnConflict == true;
+                    CatStyleFull = string.Equals(cfg.CatStyle?.Trim(), "full", StringComparison.OrdinalIgnoreCase);
+                    GlobalPathDisplay = string.IsNullOrWhiteSpace(cfg.GlobalPath) ? null : cfg.GlobalPath;
                 }
 
                 if (proxyState is { } prxResult && prxResult.TryGetSuccess(out var prx))
@@ -315,11 +392,19 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
 
         try
         {
+            var split = NormalizeAria2Split(Aria2SplitCount);
             var updates = new Dictionary<string, ScoopConfigValue>(StringComparer.Ordinal)
             {
                 ["aria2-enabled"] = ScoopConfigValue.FromBoolean(Aria2Enabled),
+                ["aria2-split"] = ScoopConfigValue.FromInt32(split),
+                ["aria2-max-connection-per-server"] = ScoopConfigValue.FromInt32(split),
                 ["use_lessmsi"] = ScoopConfigValue.FromBoolean(UseLessMsi),
                 ["use_external_7zip"] = ScoopConfigValue.FromBoolean(UseExternal7Zip),
+                ["use_isolated_path"] = ScoopConfigValue.FromBoolean(UseIsolatedPath),
+                ["use_sqlite_cache"] = ScoopConfigValue.FromBoolean(UseSqliteCache),
+                ["show_update_log"] = ScoopConfigValue.FromBoolean(ShowUpdateLog),
+                ["autostash_on_conflict"] = ScoopConfigValue.FromBoolean(AutostashOnConflict),
+                ["cat_style"] = CatStyleFull ? ScoopConfigValue.FromString("full") : ScoopConfigValue.Remove,
             };
 
             var result = await _scoopConfigStore
@@ -348,6 +433,64 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
     [RelayCommand]
     private void OpenProxySettings()
         => _navigationService?.NavigateTo(AppPageKey.Settings, new SettingsNavigationRequest("proxy"));
+
+    [RelayCommand(CanExecute = nameof(CanSyncProxyFromWinRack))]
+    private async Task SyncProxyFromWinRackAsync(CancellationToken cancellationToken = default)
+    {
+        if (_unifiedProxyService is null)
+        {
+            return;
+        }
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            IsSavingScoopConfig = true;
+            ErrorBanner = null;
+            StatusMessage = null;
+        }).ConfigureAwait(false);
+
+        try
+        {
+            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var writeScope = _taskDrawer.TrackWriteOperation(writeCts);
+
+            var syncResult = await _unifiedProxyService
+                .SyncScoopFromWinRackAsync(writeCts.Token)
+                .ConfigureAwait(false);
+
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                if (!syncResult.TryGetSuccess(out var outcome))
+                {
+                    syncResult.TryGetFailure(out var failure);
+                    ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+                    return;
+                }
+
+                ApplyProxySummary(outcome.Snapshot);
+                if (outcome.ScoopFailure is { } scoopFailure)
+                {
+                    ErrorBanner = _errorCodeLocalizer.FormatFailure(scoopFailure);
+                    return;
+                }
+
+                StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                    "Maintenance_ProxySyncedFromWinRack",
+                    "Synced WinRack unified proxy settings into Scoop config.json.");
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation triggered cleanly on window shutdown.
+        }
+        finally
+        {
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsSavingScoopConfig = false).ConfigureAwait(false);
+        }
+    }
+
+    private static int NormalizeAria2Split(int? value)
+        => value is 5 or 8 or 16 ? value.Value : 8;
 
     [RelayCommand]
     private async Task ApplyRuleFixAsync(CheckupItemResult? item, CancellationToken cancellationToken = default)
@@ -569,6 +712,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
     {
         var loc = _errorCodeLocalizer.Localization;
         var enabled = proxy.ScoopProxyEnabled || proxy.VfoxProxyEnabled;
+        IsScoopProxySyncedWithWinRack = proxy.ScoopSyncedWithWinRack;
         if (!enabled)
         {
             ProxyStatusSummary = loc.GetStringOrFallback("Overview_Proxy_Disabled", "Direct connection (proxy off)");

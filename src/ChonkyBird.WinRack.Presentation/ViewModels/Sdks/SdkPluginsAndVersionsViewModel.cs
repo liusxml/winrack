@@ -22,6 +22,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     private readonly IFilePickerService _filePickerService;
     private readonly ErrorCodeLocalizer _errorCodeLocalizer;
     private readonly IUiDispatcher _uiDispatcher;
+    private readonly IClipboardService? _clipboardService;
     private readonly Lock _syncLock = new();
     private readonly bool _isInitializing;
 
@@ -53,13 +54,15 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     /// <param name="filePickerService">Native folder picker service for external SDK linking.</param>
     /// <param name="errorCodeLocalizer">Error and UI string localizer.</param>
     /// <param name="uiDispatcher">UI thread dispatcher.</param>
+    /// <param name="clipboardService">Optional clipboard service for copying single-version installation paths.</param>
     public SdkPluginsAndVersionsViewModel(
         IVfoxService vfoxService,
         TaskDrawerViewModel taskDrawer,
         IDialogService dialogService,
         IFilePickerService filePickerService,
         ErrorCodeLocalizer errorCodeLocalizer,
-        IUiDispatcher uiDispatcher)
+        IUiDispatcher uiDispatcher,
+        IClipboardService? clipboardService = null)
     {
         ArgumentNullException.ThrowIfNull(vfoxService);
         ArgumentNullException.ThrowIfNull(taskDrawer);
@@ -74,6 +77,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         _filePickerService = filePickerService;
         _errorCodeLocalizer = errorCodeLocalizer;
         _uiDispatcher = uiDispatcher;
+        _clipboardService = clipboardService;
 
         _isInitializing = true;
         IsLoading = false;
@@ -90,6 +94,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         SelectedInstalledSdk = null;
         SelectedAvailableVersion = null;
         ManualVersionInput = string.Empty;
+        InstallAndUseGlobal = false;
+        InstallAliasName = string.Empty;
         NewAliasName = string.Empty;
         NewAliasTargetVersion = string.Empty;
         ManualLinkVersionLabel = string.Empty;
@@ -200,6 +206,18 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(InstallVersionCommand))]
     public partial string ManualVersionInput { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether newly installed versions should be activated immediately via <c>--use</c>.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool InstallAndUseGlobal { get; set; }
+
+    /// <summary>
+    /// Gets or sets an optional short alias name passed via <c>--as</c> during <c>vfox install</c>.
+    /// </summary>
+    [ObservableProperty]
+    public partial string InstallAliasName { get; set; }
 
     /// <summary>
     /// Gets or sets the alias name for <c>vfox alias set</c>.
@@ -775,22 +793,28 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     {
         await ClearBannersAsync().ConfigureAwait(false);
 
+        var useAfterInstall = InstallAndUseGlobal;
+        var aliasName = string.IsNullOrWhiteSpace(InstallAliasName) ? null : InstallAliasName.Trim();
+
         var title = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Sdks_Task_InstallVersion",
             $"Install {sdk.SdkName}@{targetVersion}",
             sdk.SdkName,
             targetVersion);
 
+        var commandPreview = BuildInstallCommandPreview(sdk.SdkName, targetVersion, useAfterInstall, aliasName);
         var runOutcome = await VfoxTaskExecutionHelper.RunDrawerCommandAsync(
             _taskDrawer,
             title,
-            (onLine, ct) => _vfoxService.InstallVersionAsync(sdk.SdkName, targetVersion, reinstall: false, onLine, ct),
+            (onLine, ct) => useAfterInstall || aliasName is not null
+                ? _vfoxService.InstallVersionAsync(sdk.SdkName, targetVersion, reinstall: false, useAfterInstall, aliasName, onLine, ct)
+                : _vfoxService.InstallVersionAsync(sdk.SdkName, targetVersion, reinstall: false, onLine, ct),
             () => _disposed,
             msg => ErrorBanner = msg,
             _uiDispatcher,
             _errorCodeLocalizer,
             cancellationToken,
-            $"vfox install {sdk.SdkName}@{targetVersion}").ConfigureAwait(false);
+            commandPreview).ConfigureAwait(false);
 
         if (!runOutcome.Succeeded || _disposed)
         {
@@ -807,6 +831,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                     ManualVersionInput = string.Empty;
                 }
 
+                InstallAliasName = string.Empty;
                 StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
                     "Sdks_Status_VersionInstalled",
                     $"Installed {sdk.SdkName}@{targetVersion}.",
@@ -814,6 +839,66 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                     targetVersion);
                 InventoryChanged?.Invoke(this, EventArgs.Empty);
             }
+        }).ConfigureAwait(false);
+    }
+
+    private static string BuildInstallCommandPreview(
+        string sdkName,
+        string targetVersion,
+        bool useAfterInstall,
+        string? aliasName)
+    {
+        var command = $"vfox install {sdkName}@{targetVersion}";
+        if (useAfterInstall)
+        {
+            command += " --use";
+        }
+
+        if (!string.IsNullOrWhiteSpace(aliasName))
+        {
+            command += $" --as {aliasName}";
+        }
+
+        return command;
+    }
+
+    [RelayCommand]
+    private async Task CopyVersionPathAsync(
+        VfoxSdkVersionInfo? versionInfo,
+        CancellationToken cancellationToken = default)
+    {
+        if (versionInfo is null || _disposed)
+        {
+            return;
+        }
+
+        await ClearBannersAsync().ConfigureAwait(false);
+
+        var pathResult = await _vfoxService
+            .GetVersionHomePathAsync(versionInfo.SdkName, versionInfo.Version, cancellationToken)
+            .ConfigureAwait(false);
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (!pathResult.TryGetSuccess(out var homePath))
+            {
+                pathResult.TryGetFailure(out var failure);
+                ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+                return;
+            }
+
+            _clipboardService?.SetText(homePath);
+            StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Sdks_Status_VersionPathCopied",
+                $"Copied installation path for {versionInfo.SdkName}@{versionInfo.Version}: {homePath}",
+                versionInfo.SdkName,
+                versionInfo.Version,
+                homePath);
         }).ConfigureAwait(false);
     }
 

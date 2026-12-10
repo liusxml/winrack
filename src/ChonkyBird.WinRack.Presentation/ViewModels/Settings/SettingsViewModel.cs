@@ -44,6 +44,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly bool _isInitializing;
 
     private WinRackLanguage? _startupLanguage;
+    private string? _persistedWinRackProxyDisplay;
 
     /// <summary>
     /// Initializes a new <see cref="SettingsViewModel"/>.
@@ -139,21 +140,29 @@ public sealed partial class SettingsViewModel : ObservableObject
         LastExportedBundlePath = null;
         HasLoaded = false;
         IsBusy = false;
+        SelectedProxyMode = WinRackProxyMode.System;
         IsUnifiedProxyEnabled = false;
         UnifiedProxyUrlInput = string.Empty;
         ApplyProxyToScoop = true;
         ApplyProxyToVfox = true;
         IsUnifiedProxyAligned = true;
+        ScoopProxySyncedWithWinRack = true;
+        VfoxProxySyncedWithWinRack = true;
+        HasScoopSocksWarning = false;
         ScoopProxyDetected = false;
         ScoopProxyEnabled = false;
         ScoopProxyDisplay = notConfigured;
         VfoxProxyDetected = false;
         VfoxProxyEnabled = false;
         VfoxProxyDisplay = notConfigured;
+        WinRackSavedProxyDisplay = notConfigured;
+        ScoopProxyPreviewDisplay = "default";
+        VfoxProxyPreviewDisplay = "enable: false";
         UnifiedProxyAlignmentSummary = _errorCodeLocalizer.Localization.GetStringOrFallback(
             "Overview_Proxy_Disabled",
             "Direct connection (proxy off)");
         _isInitializing = false;
+        RefreshProxyPreviews();
     }
 
     /// <summary>
@@ -182,6 +191,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// </summary>
     public IReadOnlyList<WinRackLanguage> AvailableLanguages { get; } =
         [WinRackLanguage.System, WinRackLanguage.ZhCn, WinRackLanguage.EnUs, WinRackLanguage.ZhTw];
+
+    /// <summary>
+    /// Gets the supported unified network proxy modes for UI bindings.
+    /// </summary>
+    public IReadOnlyList<WinRackProxyMode> AvailableProxyModes { get; } =
+        [WinRackProxyMode.System, WinRackProxyMode.None, WinRackProxyMode.Custom];
 
     /// <summary>
     /// Gets the available rollback snapshots ordered newest-first.
@@ -285,6 +300,18 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial string? LastExportedBundlePath { get; set; }
 
     /// <summary>
+    /// Gets or sets the selected WinRack unified proxy mode (<see cref="WinRackProxyMode.System"/>,
+    /// <see cref="WinRackProxyMode.None"/>, or <see cref="WinRackProxyMode.Custom"/>).
+    /// </summary>
+    [ObservableProperty]
+    public partial WinRackProxyMode SelectedProxyMode { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="SelectedProxyMode"/> is <see cref="WinRackProxyMode.Custom"/>.
+    /// </summary>
+    public bool IsCustomProxyMode => SelectedProxyMode == WinRackProxyMode.Custom;
+
+    /// <summary>
     /// Gets or sets whether the unified Scoop + <c>vfox</c> proxy toggle is enabled.
     /// </summary>
     [ObservableProperty]
@@ -355,6 +382,42 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     public partial string UnifiedProxyAlignmentSummary { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether Scoop currently matches WinRack's unified proxy preference.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool ScoopProxySyncedWithWinRack { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether <c>vfox</c> currently matches WinRack's unified proxy preference.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool VfoxProxySyncedWithWinRack { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the active or drafted custom proxy uses a SOCKS scheme with limited Scoop compatibility.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasScoopSocksWarning { get; set; }
+
+    /// <summary>
+    /// Gets the secret-redacted proxy URL stored in WinRack <c>settings.json</c>.
+    /// </summary>
+    [ObservableProperty]
+    public partial string WinRackSavedProxyDisplay { get; set; }
+
+    /// <summary>
+    /// Gets the live preview of the formatted <c>proxy</c> value that will be written to Scoop <c>config.json</c>.
+    /// </summary>
+    [ObservableProperty]
+    public partial string ScoopProxyPreviewDisplay { get; set; }
+
+    /// <summary>
+    /// Gets the live preview of the formatted proxy configuration that will be written to <c>vfox</c> <c>config.yaml</c>.
+    /// </summary>
+    [ObservableProperty]
+    public partial string VfoxProxyPreviewDisplay { get; set; }
 
     /// <summary>
     /// Gets a value indicating whether unified proxy management commands can currently run.
@@ -466,6 +529,30 @@ public sealed partial class SettingsViewModel : ObservableObject
         CleanupHostEnvironmentCommand.NotifyCanExecuteChanged();
         ApplyUnifiedProxyCommand.NotifyCanExecuteChanged();
         ClearUnifiedProxyCommand.NotifyCanExecuteChanged();
+        SaveAndSyncUnifiedProxyCommand.NotifyCanExecuteChanged();
+        SyncAllProxyFromWinRackCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnSelectedProxyModeChanged(WinRackProxyMode value)
+    {
+        _ = value;
+        if (_isInitializing)
+        {
+            return;
+        }
+
+        OnPropertyChanged(nameof(IsCustomProxyMode));
+        IsUnifiedProxyEnabled = SelectedProxyMode == WinRackProxyMode.Custom;
+        RefreshProxyPreviews();
+    }
+
+    partial void OnUnifiedProxyUrlInputChanged(string value)
+    {
+        _ = value;
+        if (!_isInitializing)
+        {
+            RefreshProxyPreviews();
+        }
     }
 
     partial void OnSelectedLanguageChanged(WinRackLanguage value)
@@ -945,6 +1032,100 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanManageUnifiedProxy))]
+    private async Task SaveAndSyncUnifiedProxyAsync(CancellationToken cancellationToken = default)
+    {
+        if (_unifiedProxyService is null)
+        {
+            return;
+        }
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            IsBusy = true;
+            ErrorBanner = null;
+            StatusMessage = null;
+        }).ConfigureAwait(false);
+
+        try
+        {
+            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var writeScope = _taskDrawer?.TrackWriteOperation(writeCts);
+
+            var customUrl = SelectedProxyMode == WinRackProxyMode.Custom && !string.IsNullOrWhiteSpace(UnifiedProxyUrlInput)
+                ? UnifiedProxyUrlInput.Trim()
+                : null;
+            var request = new UnifiedProxySaveRequest(
+                Mode: SelectedProxyMode,
+                CustomProxyUrl: customUrl,
+                SyncToScoop: ApplyProxyToScoop,
+                SyncToVfox: ApplyProxyToVfox,
+                ClearSavedUrlWhenDisabled: false);
+
+            var saveResult = await _unifiedProxyService.SaveAndSyncAsync(request, writeCts.Token).ConfigureAwait(false);
+            var snapshotsResult = await _changeJournal.ListSnapshotsAsync(writeCts.Token).ConfigureAwait(false);
+
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                ApplySnapshotsResult(snapshotsResult);
+                ApplyUnifiedProxyOutcome(
+                    saveResult,
+                    "Settings_Proxy_SavedAndSynced",
+                    "Saved WinRack unified proxy settings and synchronized selected engines.");
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation triggered cleanly on window shutdown.
+        }
+        finally
+        {
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsBusy = false).ConfigureAwait(false);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanManageUnifiedProxy))]
+    private async Task SyncAllProxyFromWinRackAsync(CancellationToken cancellationToken = default)
+    {
+        if (_unifiedProxyService is null)
+        {
+            return;
+        }
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            IsBusy = true;
+            ErrorBanner = null;
+            StatusMessage = null;
+        }).ConfigureAwait(false);
+
+        try
+        {
+            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var writeScope = _taskDrawer?.TrackWriteOperation(writeCts);
+
+            var syncResult = await _unifiedProxyService.SyncAllFromWinRackAsync(writeCts.Token).ConfigureAwait(false);
+            var snapshotsResult = await _changeJournal.ListSnapshotsAsync(writeCts.Token).ConfigureAwait(false);
+
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                ApplySnapshotsResult(snapshotsResult);
+                ApplyUnifiedProxyOutcome(
+                    syncResult,
+                    "Settings_Proxy_SyncedAll",
+                    "Synchronized Scoop and vfox proxy configurations from WinRack.");
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation triggered cleanly on window shutdown.
+        }
+        finally
+        {
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsBusy = false).ConfigureAwait(false);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanManageUnifiedProxy))]
     private Task ApplyUnifiedProxyAsync(CancellationToken cancellationToken = default)
         => ExecuteUnifiedProxyUpdateAsync(
             enable: IsUnifiedProxyEnabled,
@@ -1052,6 +1233,45 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    private void ApplyUnifiedProxyOutcome(
+        WinRackResult<UnifiedProxyApplyResult> result,
+        string successKey,
+        string successFallback)
+    {
+        if (!result.TryGetSuccess(out var outcome))
+        {
+            result.TryGetFailure(out var failure);
+            ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+            return;
+        }
+
+        ApplyUnifiedProxySnapshot(outcome.Snapshot);
+        if (outcome.IsFullySucceeded)
+        {
+            UnifiedProxyUrlInput = string.Empty;
+            StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(successKey, successFallback);
+            return;
+        }
+
+        List<string> errors = [];
+        if (outcome.SettingsFailure is { } settingsFail)
+        {
+            errors.Add($"WinRack: {_errorCodeLocalizer.FormatFailure(settingsFail)}");
+        }
+
+        if (outcome.ScoopFailure is { } scoopFail)
+        {
+            errors.Add($"Scoop: {_errorCodeLocalizer.FormatFailure(scoopFail)}");
+        }
+
+        if (outcome.VfoxFailure is { } vfoxFail)
+        {
+            errors.Add($"vfox: {_errorCodeLocalizer.FormatFailure(vfoxFail)}");
+        }
+
+        ErrorBanner = string.Join(" | ", errors);
+    }
+
     private void ApplyUnifiedProxySnapshot(UnifiedProxySnapshot snapshot)
     {
         var loc = _errorCodeLocalizer.Localization;
@@ -1076,22 +1296,91 @@ public sealed partial class SettingsViewModel : ObservableObject
             offLabel,
             notDetectedLabel);
 
+        SelectedProxyMode = snapshot.WinRackMode;
+        ScoopProxySyncedWithWinRack = snapshot.ScoopSyncedWithWinRack;
+        VfoxProxySyncedWithWinRack = snapshot.VfoxSyncedWithWinRack;
+        _persistedWinRackProxyDisplay = string.IsNullOrWhiteSpace(snapshot.WinRackProxyDisplay)
+            ? null
+            : snapshot.WinRackProxyDisplay;
+        WinRackSavedProxyDisplay = _persistedWinRackProxyDisplay ?? offLabel;
+
         var anyEnabled = snapshot.ScoopProxyEnabled || snapshot.VfoxProxyEnabled;
         IsUnifiedProxyEnabled = anyEnabled;
         IsUnifiedProxyAligned = snapshot.IsAligned;
 
-        if (!anyEnabled)
+        if (!anyEnabled && snapshot.WinRackMode == WinRackProxyMode.None)
         {
             UnifiedProxyAlignmentSummary = loc.GetStringOrFallback("Overview_Proxy_Disabled", "Direct connection (proxy off)");
         }
-        else if (!snapshot.IsAligned)
+        else if (!snapshot.IsAligned || !snapshot.ScoopSyncedWithWinRack || !snapshot.VfoxSyncedWithWinRack)
         {
             UnifiedProxyAlignmentSummary = loc.GetStringOrFallback("Overview_Proxy_OutOfSync", "Scoop & vfox proxy out of sync");
+        }
+        else if (snapshot.WinRackMode == WinRackProxyMode.System)
+        {
+            UnifiedProxyAlignmentSummary = loc.GetStringOrFallback("Settings_Proxy_ModeSystemSummary", "Follow system proxy (synced)");
         }
         else
         {
             UnifiedProxyAlignmentSummary = loc.GetStringOrFallback("Overview_Proxy_Aligned", "Unified proxy active & aligned");
         }
+
+        RefreshProxyPreviews(snapshot.WinRackProxyDisplay, snapshot.HasScoopSocksCompatibilityWarning);
+    }
+
+    private void RefreshProxyPreviews(string? persistedCustomDisplay = null, bool snapshotHasSocksWarning = false)
+    {
+        if (SelectedProxyMode == WinRackProxyMode.System)
+        {
+            ScoopProxyPreviewDisplay = "default";
+            VfoxProxyPreviewDisplay = "enable: false (system env)";
+            HasScoopSocksWarning = false;
+            return;
+        }
+
+        if (SelectedProxyMode == WinRackProxyMode.None)
+        {
+            ScoopProxyPreviewDisplay = "none";
+            VfoxProxyPreviewDisplay = "enable: false";
+            HasScoopSocksWarning = false;
+            return;
+        }
+
+        var draft = UnifiedProxyUrlInput?.Trim();
+        var effectivePreview = !string.IsNullOrWhiteSpace(draft)
+            ? draft
+            : persistedCustomDisplay ?? _persistedWinRackProxyDisplay;
+
+        if (string.IsNullOrWhiteSpace(effectivePreview))
+        {
+            ScoopProxyPreviewDisplay = "(enter proxy URL)";
+            VfoxProxyPreviewDisplay = "(enter proxy URL)";
+            HasScoopSocksWarning = snapshotHasSocksWarning;
+            return;
+        }
+
+        var candidate = effectivePreview.Contains("://", StringComparison.Ordinal)
+            ? effectivePreview
+            : $"{Uri.UriSchemeHttp}://{effectivePreview}";
+        if (Uri.TryCreate(candidate, UriKind.Absolute, out var uri) && !string.IsNullOrWhiteSpace(uri.Host))
+        {
+            var host = uri.HostNameType == UriHostNameType.IPv6 ? $"[{uri.IdnHost}]" : uri.IdnHost;
+            var auth = string.IsNullOrEmpty(uri.UserInfo) ? string.Empty : "***@";
+            var port = !uri.IsDefaultPort && uri.Port > 0 ? $":{uri.Port}" : string.Empty;
+            var isSocks = uri.Scheme.StartsWith("socks", StringComparison.OrdinalIgnoreCase);
+
+            HasScoopSocksWarning = isSocks;
+            ScoopProxyPreviewDisplay = isSocks
+                ? $"{uri.Scheme}://{auth}{host}{port}"
+                : $"{auth}{host}{port}";
+            VfoxProxyPreviewDisplay = $"enable: true · {uri.Scheme}://{auth}{host}{port}";
+            return;
+        }
+
+        HasScoopSocksWarning = snapshotHasSocksWarning ||
+                               effectivePreview.StartsWith("socks", StringComparison.OrdinalIgnoreCase);
+        ScoopProxyPreviewDisplay = effectivePreview;
+        VfoxProxyPreviewDisplay = $"enable: true · {effectivePreview}";
     }
 
     private static string ResolveEngineProxyDisplay(
