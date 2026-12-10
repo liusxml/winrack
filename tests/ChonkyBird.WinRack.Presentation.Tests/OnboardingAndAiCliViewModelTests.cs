@@ -10,9 +10,13 @@ using ChonkyBird.WinRack.Core.Foundation.Updates;
 using ChonkyBird.WinRack.Core.Orchestration.Bootstrap;
 using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
 using ChonkyBird.WinRack.Core.Orchestration.Security;
+using ChonkyBird.WinRack.Core.Orchestration.Terminal;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Checkup.Rules;
 using ChonkyBird.WinRack.Core.Scoop.Config;
+using ChonkyBird.WinRack.Core.Scoop.Models;
+using ChonkyBird.WinRack.Core.Scoop.Paths;
+using ChonkyBird.WinRack.Core.Vfox.Models;
 using ChonkyBird.WinRack.Core.Vfox.Paths;
 using ChonkyBird.WinRack.Presentation.DependencyInjection;
 using ChonkyBird.WinRack.Presentation.Localization;
@@ -36,6 +40,7 @@ public sealed class OnboardingAndAiCliViewModelTests
         BaselineAria2Rule.CanonicalRuleId,
         BaselineExtractToolsRule.CanonicalRuleId,
         BaselineExtrasBucketRule.CanonicalRuleId,
+        BaselineScoopPolishRule.CanonicalRuleId,
     ];
     private static readonly string[] ExpectedEnvCheckArgs = ["env-check", "--json"];
 
@@ -177,11 +182,318 @@ public sealed class OnboardingAndAiCliViewModelTests
         vm.ApplyAria2Baseline = false;
         vm.ApplyExtractToolsBaseline = false;
         vm.ApplyExtrasBucketBaseline = false;
+        vm.ApplyScoopPolishBaseline = false;
 
         await vm.StartBootstrapCommand.ExecuteAsync(ct);
 
         Assert.NotNull(orchestrator.LastOptions?.SelectedBaselineRuleIds);
         Assert.Empty(orchestrator.LastOptions.SelectedBaselineRuleIds);
+    }
+
+    [Fact]
+    public async Task OnboardingViewModelManagesFourStepStateMachineNtfsPrefillValidationAndProfilePreview()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        var localizer = new ErrorCodeLocalizer(new FakeLocalizationService());
+        var dispatcher = new InlineUiDispatcher();
+        var nav = new FakeNavigationService();
+        var picker = new FakeFilePickerService();
+        var clipboard = new FakeClipboardService();
+        var shell = new FakeShellLauncher();
+        var dialog = new FakeDialogService { NextCustomResult = true };
+
+        var terminalInspector = new StubOnboardingTerminalInspector(
+            new TerminalInfraSnapshot(
+                WindowsTerminalInstalled: false,
+                WindowsTerminalPath: null,
+                IsDefaultTerminalConfigured: false,
+                PowerShell7Installed: false,
+                PowerShell7Path: null,
+                PowerShell7Version: null,
+                IsPowerShell7ScoopManaged: false,
+                WinGetAvailable: true,
+                WinGetPath: @"C:\Windows\System32\winget.exe",
+                KitComponents: [],
+                EnvironmentSettings: new PowerShellEnvironmentSettings(false, false)));
+
+        var profilePath = Path.Combine(sandbox.RootDirectory, "Microsoft.PowerShell_profile.ps1");
+        var profileWriter = new StubOnboardingProfileWriter(profilePath);
+        var missingScoopResolver = new StubOnboardingScoopResolver(exists: false);
+        var missingVfoxResolver = new StubOnboardingVfoxResolver(installed: false);
+
+        var orchestrator = new StubBootstrapOrchestrator((opts, _) =>
+        {
+            Assert.Equal(@"D:\CustomScoop", opts.CustomScoopDir);
+            Assert.Equal(@"D:\CustomGlobal", opts.CustomScoopGlobalDir);
+            Assert.Equal(@"D:\CustomVfoxSdks", opts.CustomVfoxSdkPath);
+            Assert.Equal(["starship", "zoxide", "fzf", "bat", "JetBrainsMono-NF"], opts.OptionalTerminalKitPackages);
+            Assert.True(opts.RegisterRunPath);
+            Assert.True(opts.RegisterClassicContextMenu);
+            Assert.False(opts.AutoWriteManagedProfile);
+
+            return ValueTask.FromResult(WinRackResult.Ok(new BootstrapReport(
+                Succeeded: true,
+                CompletedWithDegradations: false,
+                ScoopReady: true,
+                VfoxReady: true,
+                VfoxDegraded: false,
+                UacDenied: false,
+                Steps: [],
+                Warnings: [],
+                ManagedProfileWritten: false,
+                UnifiedProxySynced: false)));
+        });
+
+        using var vm = new OnboardingViewModel(
+            orchestrator,
+            sandbox.SettingsStore,
+            localizer,
+            dispatcher,
+            navigationService: nav,
+            scoopPathResolver: missingScoopResolver,
+            vfoxPathResolver: missingVfoxResolver,
+            terminalInfraInspector: terminalInspector,
+            managedProfileWriter: profileWriter,
+            filePickerService: picker,
+            clipboardService: clipboard,
+            shellLauncher: shell,
+            dialogService: dialog,
+            driveInspector: root => (true, "NTFS"));
+
+        await vm.LoadInitialStateAsync(ct);
+
+        // Auto-prefills D:\Applications\* when NTFS D:\ exists and Scoop/vfox are not yet installed.
+        Assert.Equal(OnboardingViewModel.RecommendedDriveDScoopDir, vm.CustomScoopDir);
+        Assert.Equal(OnboardingViewModel.RecommendedDriveDScoopGlobalDir, vm.CustomScoopGlobalDir);
+        Assert.Equal(OnboardingViewModel.RecommendedDriveDVfoxSdkPath, vm.CustomVfoxSdkPath);
+        Assert.Equal(profilePath, vm.ProfilePath);
+        Assert.True(vm.WinGetAvailable);
+
+        // Step 1 actions: Store URLs, WinGet copy, WinGet bootstrap, WT snippet modal, SOCKS warning.
+        vm.OpenWindowsTerminalStoreCommand.Execute(null);
+        vm.OpenPowerShell7StoreCommand.Execute(null);
+        Assert.Equal(2, shell.OpenedUrls.Count);
+        vm.CopyWindowsTerminalWinGetCommand.Execute(null);
+        Assert.Equal(OnboardingViewModel.WindowsTerminalWinGetCommandText, clipboard.LastCopiedText);
+        vm.CopyPowerShell7WinGetCommand.Execute(null);
+        Assert.Equal(OnboardingViewModel.PowerShell7WinGetCommandText, clipboard.LastCopiedText);
+        await vm.ShowWtSettingsSnippetCommand.ExecuteAsync(ct);
+        Assert.Single(dialog.CustomDialogsShown);
+        await vm.BootstrapWindowsTerminalWithWinGetCommand.ExecuteAsync(ct);
+        await vm.BootstrapPowerShell7WithWinGetCommand.ExecuteAsync(ct);
+        Assert.Equal(2, terminalInspector.WinGetTargets.Count);
+
+        vm.TransientProxyUrl = "socks5://127.0.0.1:1080";
+        Assert.True(vm.HasTransientProxy);
+        Assert.True(vm.IsSocksProxyWarningVisible);
+        vm.TransientProxyUrl = null;
+        Assert.False(vm.IsSocksProxyWarningVisible);
+
+        // Step 1 -> Step 2 -> validation blocking -> folder picker + clear.
+        vm.NextStepCommand.Execute(null);
+        Assert.True(vm.IsStep2);
+        Assert.True(vm.IsStep1Done);
+
+        vm.CustomScoopGlobalDir = @"D:\Applications\Scoop\nested";
+        Assert.True(vm.HasStep2ValidationError);
+        Assert.False(vm.CanGoNextStep);
+        vm.ClearScoopGlobalDirCommand.Execute(null);
+        Assert.Null(vm.CustomScoopGlobalDir);
+        Assert.False(vm.HasStep2ValidationError);
+
+        picker.NextFolder = @"D:\CustomScoop";
+        await vm.BrowseScoopDirCommand.ExecuteAsync(ct);
+        picker.NextFolder = @"D:\CustomGlobal";
+        await vm.BrowseScoopGlobalDirCommand.ExecuteAsync(ct);
+        vm.ApplyScoopDownloadBaselines = false;
+        Assert.False(vm.ApplyAria2Baseline);
+        vm.ApplyScoopDownloadBaselines = true;
+        Assert.True(vm.ApplyExtrasBucketBaseline);
+
+        // Step 2 -> Step 3 -> vfox toggle, nesting validation, picker, clear.
+        vm.NextStepCommand.Execute(null);
+        Assert.True(vm.IsStep3);
+        Assert.True(vm.IsStep2Done);
+
+        vm.CustomVfoxSdkPath = @"D:\CustomScoop\inside";
+        Assert.True(vm.HasStep3ValidationError);
+        Assert.False(vm.CanGoNextStep);
+        vm.ClearVfoxSdkPathCommand.Execute(null);
+        picker.NextFolder = @"D:\CustomVfoxSdks";
+        await vm.BrowseVfoxSdkPathCommand.ExecuteAsync(ct);
+        Assert.False(vm.HasStep3ValidationError);
+
+        // Step 3 -> Step 4 -> kit toggle all, conditional $PROFILE card & preview.
+        vm.NextStepCommand.Execute(null);
+        Assert.True(vm.IsStep4);
+        Assert.True(vm.IsStep3Done);
+        Assert.True(vm.IsStep4SetupView);
+
+        vm.EnableVfox = false;
+        Assert.False(vm.ShowManagedProfileCard);
+        Assert.Equal(string.Empty, vm.ManagedProfilePreviewSnippet);
+        vm.EnableVfox = true;
+        Assert.True(vm.ShowManagedProfileCard);
+
+        vm.ToggleAllKitItemsCommand.Execute(null);
+        Assert.Equal(5, vm.SelectedKitCount);
+        Assert.True(vm.AreAllKitItemsSelected);
+        Assert.Contains("Starship", vm.ManagedProfileComponentsSummary, StringComparison.Ordinal);
+        Assert.Contains("zoxide", vm.ManagedProfilePreviewSnippet, StringComparison.Ordinal);
+
+        vm.AutoWriteManagedProfile = false;
+        await vm.StartBootstrapCommand.ExecuteAsync(ct);
+        Assert.True(vm.IsStep4ExecutionView);
+        Assert.True(vm.ShowPostCompletionProfileManualCard);
+        Assert.False(vm.ShowPostCompletionProfileAutoCard);
+
+        vm.CopyProfileSnippetCommand.Execute(null);
+        Assert.Contains("vfox activate pwsh", clipboard.LastCopiedText, StringComparison.Ordinal);
+        vm.OpenProfileFileCommand.Execute(null);
+        Assert.Contains(profilePath, shell.RevealedPaths);
+
+        await vm.WriteManagedProfileNowCommand.ExecuteAsync(ct);
+        Assert.True(vm.ManagedProfileWritten);
+        Assert.True(vm.ShowPostCompletionProfileAutoCard);
+
+        vm.BackToAdjustOptionsCommand.Execute(null);
+        Assert.True(vm.IsStep4SetupView);
+        vm.PreviousStepCommand.Execute(null);
+        Assert.True(vm.IsStep3);
+        vm.GoToStepCommand.Execute(1);
+        Assert.True(vm.IsStep1);
+
+        // Settings re-run mode exits directly to Overview without overwriting settings.
+        vm.ApplyNavigationRequest(new OnboardingNavigationRequest(IsFullScreenColdStart: false));
+        Assert.True(vm.IsRerunMode);
+        await vm.SkipOnboardingCommand.ExecuteAsync(ct);
+        Assert.Equal(AppPageKey.Overview, nav.CurrentPage);
+
+        // C-only machine does NOT prefill D:\ paths.
+        using var cOnlyVm = new OnboardingViewModel(
+            orchestrator,
+            sandbox.SettingsStore,
+            localizer,
+            dispatcher,
+            scoopPathResolver: missingScoopResolver,
+            vfoxPathResolver: missingVfoxResolver,
+            driveInspector: _ => (false, null));
+        await cOnlyVm.LoadInitialStateAsync(ct);
+        Assert.Null(cOnlyVm.CustomScoopDir);
+        Assert.Null(cOnlyVm.CustomScoopGlobalDir);
+        Assert.Null(cOnlyVm.CustomVfoxSdkPath);
+    }
+
+    [Fact]
+    public void MainShellViewModelTogglesFullScreenOnboardingChromeForColdStartVersusRerun()
+    {
+        using var sandbox = new PresentationSandbox();
+        var nav = new FakeNavigationService();
+        var localization = new FakeLocalizationService();
+        var localizer = new ErrorCodeLocalizer(localization);
+        var dispatcher = new InlineUiDispatcher();
+        using var drawer = new TaskDrawerViewModel(dispatcher, new FakeClipboardService(), localizer, sandbox.TimeProvider);
+        using var shell = new MainShellViewModel(nav, localization, drawer, sandbox.SettingsStore, dispatcher);
+
+        Assert.False(shell.IsOnboardingFullScreen);
+        Assert.True(shell.ShowWorkbenchChrome);
+
+        shell.NavigateTo(AppPageKey.Onboarding, new OnboardingNavigationRequest(IsFullScreenColdStart: true));
+        Assert.True(shell.IsOnboardingFullScreen);
+        Assert.False(shell.ShowWorkbenchChrome);
+
+        shell.NavigateTo(AppPageKey.Onboarding, new OnboardingNavigationRequest(IsFullScreenColdStart: false));
+        Assert.False(shell.IsOnboardingFullScreen);
+        Assert.True(shell.ShowWorkbenchChrome);
+
+        shell.NavigateTo(AppPageKey.Overview, null);
+        Assert.False(shell.IsOnboardingFullScreen);
+        Assert.True(shell.ShowWorkbenchChrome);
+    }
+
+    private sealed class StubOnboardingTerminalInspector(TerminalInfraSnapshot snapshot) : ITerminalInfraInspector
+    {
+        public List<TerminalWinGetBootstrapTarget> WinGetTargets { get; } = [];
+
+        public ValueTask<WinRackResult<TerminalInfraSnapshot>> InspectAsync(CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(snapshot));
+
+        public ValueTask<WinRackResult<PowerShellEnvironmentSettings>> SetPowerShellEnvironmentSettingsAsync(
+            PowerShellEnvironmentSettings settings,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(settings));
+
+        public ValueTask<WinRackResult<ProcessExecutionResult>> BootstrapWithWinGetAsync(
+            TerminalWinGetBootstrapTarget target,
+            Action<ProcessOutputLine>? onOutputLine = null,
+            CancellationToken cancellationToken = default)
+        {
+            WinGetTargets.Add(target);
+            return ValueTask.FromResult(WinRackResult.Ok(new ProcessExecutionResult(0, "ok", string.Empty, TimeSpan.FromMilliseconds(5))));
+        }
+
+        public ValueTask<WinRackResult> InstallKitPackagesAsync(
+            IReadOnlyList<string> packageNames,
+            Action<ProcessOutputLine>? onOutputLine = null,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok());
+    }
+
+    private sealed class StubOnboardingProfileWriter(string profilePath) : IManagedProfileWriter
+    {
+        public ValueTask<WinRackResult<ManagedProfileStatus>> InspectAsync(CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileStatus(
+                true, profilePath, false, false, [], PowerShellExecutionPolicyStatus.AlreadyReady)));
+
+        public ValueTask<WinRackResult<ManagedProfileWriteResult>> WriteManagedBlockAsync(
+            ProfileSnippetSelection selection,
+            bool ensureExecutionPolicy = true,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileWriteResult(
+                profilePath, true, true, false, [], PowerShellExecutionPolicyStatus.AlreadyReady, "snap-1")));
+
+        public ValueTask<WinRackResult<ManagedProfileRemoveResult>> RemoveManagedBlockAsync(CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileRemoveResult(profilePath, true, "snap-2")));
+    }
+
+    private sealed class StubOnboardingScoopResolver(bool exists) : IScoopPathResolver
+    {
+        public string GetScoopConfigFilePath() => @"C:\Users\test\.config\scoop\config.json";
+
+        public WinRackResult<ScoopRootResolution> Resolve(WinRackSettings? settings = null)
+            => WinRackResult.Ok(new ScoopRootResolution(@"C:\Users\test\scoop", ScoopRootSource.DefaultUserProfile, exists, null, false));
+    }
+
+    private sealed class StubOnboardingVfoxResolver(bool installed) : IVfoxPathResolver
+    {
+        public WinRackResult<VfoxEnvironmentInfo> ResolvePaths(WinRackSettings? settings = null)
+            => WinRackResult.Ok(BuildInfo());
+
+        public ValueTask<WinRackResult<VfoxEnvironmentInfo>> ProbeAsync(
+            WinRackSettings? settings = null,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(BuildInfo()));
+
+        public ValueTask<WinRackResult<VfoxEnvironmentInfo>> ResolveVerifiedAsync(
+            WinRackSettings? settings = null,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(installed
+                ? WinRackResult.Ok(BuildInfo())
+                : WinRackResult.Fail<VfoxEnvironmentInfo>(WinRackErrorCode.VfoxNotFound, "Not installed."));
+
+        private VfoxEnvironmentInfo BuildInfo()
+            => new(
+                VfoxHome: @"C:\Users\test\.vfox",
+                HomeSource: VfoxHomeSource.DefaultDotVfox,
+                HasBothDotVfoxAndLegacyHome: false,
+                ExecutablePath: installed ? @"C:\tools\vfox.exe" : null,
+                ExecutableSource: installed ? VfoxExecutableSource.Path : VfoxExecutableSource.None,
+                Version: installed ? new VfoxSemVer(1, 1, 1) : null,
+                IsVersionSupported: installed,
+                IsScoopManaged: false,
+                ConfigFilePath: @"C:\Users\test\.vfox\config.yaml",
+                SharedConfigFilePath: null);
     }
 
     [Fact]

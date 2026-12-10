@@ -342,7 +342,14 @@ public static class CoreServiceCollectionExtensions
             sp.GetRequiredService<IProcessRunner>(),
             sp.GetRequiredService<WinRackSettingsStore>(),
             sp.GetRequiredService<TimeProvider>(),
-            lockManager: sp.GetRequiredService<ICrossProcessLockManager>()));
+            lockManager: sp.GetRequiredService<ICrossProcessLockManager>(),
+            dependencies: new BootstrapOrchestratorDependencies(
+                VfoxConfigStore: sp.GetService<VfoxConfigStore>(),
+                UnifiedProxyService: sp.GetService<IUnifiedProxyService>(),
+                UserPathRegistrar: sp.GetService<IUserPathRegistrar>(),
+                ContextMenuRegistrar: sp.GetService<IContextMenuRegistrar>(),
+                TerminalInfraInspector: sp.GetService<ITerminalInfraInspector>(),
+                ManagedProfileWriter: sp.GetService<IManagedProfileWriter>())));
 
         services.TryAddSingleton<IFreshEnvironmentLauncher>(sp => new FreshEnvironmentLauncher(
             sp.GetRequiredService<IShortcutCatalogService>(),

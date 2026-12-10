@@ -1,0 +1,1272 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+  x:Class="ChonkyBird.WinRack.App.Views.Pages.OnboardingPage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:bootstrap="using:ChonkyBird.WinRack.Core.Orchestration.Bootstrap"
+  xmlns:views="using:ChonkyBird.WinRack.App.Views"
+  Background="Transparent">
+  <ScrollViewer
+    Padding="28,20,28,28"
+    Background="Transparent"
+    VerticalScrollBarVisibility="Auto">
+    <StackPanel
+      MaxWidth="940"
+      HorizontalAlignment="Stretch"
+      Spacing="16">
+
+      <!-- Header -->
+      <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0" Spacing="4">
+          <TextBlock
+            x:Uid="OnboardingHeading"
+            Style="{ThemeResource TitleTextBlockStyle}"
+            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsFullScreenColdStart), Mode=OneWay}" />
+          <TextBlock
+            x:Uid="OnboardingRerunHeading"
+            Style="{ThemeResource TitleTextBlockStyle}"
+            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsRerunMode), Mode=OneWay}" />
+          <TextBlock
+            x:Uid="OnboardingSubtitle"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            TextWrapping="WrapWholeWords" />
+        </StackPanel>
+        <Button
+          x:Uid="OnboardingReturnToWorkbenchButton"
+          Grid.Column="1"
+          VerticalAlignment="Center"
+          Command="{x:Bind ViewModel.SkipOnboardingCommand}"
+          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsRerunMode), Mode=OneWay}" />
+      </Grid>
+
+      <!-- 4-Step Per-Software Stepper -->
+      <Grid ColumnSpacing="10">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Button
+          Grid.Column="0"
+          Padding="12,10"
+          HorizontalAlignment="Stretch"
+          HorizontalContentAlignment="Left"
+          AutomationProperties.AutomationId="OnboardingStep1Pill"
+          Click="OnStepPillClick"
+          IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}"
+          Tag="1">
+          <Grid ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border
+              Grid.Column="0"
+              Width="26"
+              Height="26"
+              Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+              CornerRadius="13">
+              <Grid>
+                <TextBlock
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Text="1"
+                  Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.IsStep1Done), Mode=OneWay}" />
+                <FontIcon
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                  FontSize="12"
+                  Glyph="&#xE73E;"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsStep1Done), Mode=OneWay}" />
+              </Grid>
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="1">
+              <TextBlock x:Uid="OnboardingStep1PillTitle" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <TextBlock
+                x:Uid="OnboardingStep1PillSub"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Grid>
+        </Button>
+
+        <Button
+          Grid.Column="1"
+          Padding="12,10"
+          HorizontalAlignment="Stretch"
+          HorizontalContentAlignment="Left"
+          AutomationProperties.AutomationId="OnboardingStep2Pill"
+          Click="OnStepPillClick"
+          IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}"
+          Tag="2">
+          <Grid ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border
+              Grid.Column="0"
+              Width="26"
+              Height="26"
+              Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+              CornerRadius="13">
+              <Grid>
+                <TextBlock
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Text="2"
+                  Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.IsStep2Done), Mode=OneWay}" />
+                <FontIcon
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                  FontSize="12"
+                  Glyph="&#xE73E;"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsStep2Done), Mode=OneWay}" />
+              </Grid>
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="1">
+              <TextBlock x:Uid="OnboardingStep2PillTitle" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <TextBlock
+                x:Uid="OnboardingStep2PillSub"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Grid>
+        </Button>
+
+        <Button
+          Grid.Column="2"
+          Padding="12,10"
+          HorizontalAlignment="Stretch"
+          HorizontalContentAlignment="Left"
+          AutomationProperties.AutomationId="OnboardingStep3Pill"
+          Click="OnStepPillClick"
+          IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}"
+          Tag="3">
+          <Grid ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border
+              Grid.Column="0"
+              Width="26"
+              Height="26"
+              Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+              CornerRadius="13">
+              <Grid>
+                <TextBlock
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Text="3"
+                  Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.IsStep3Done), Mode=OneWay}" />
+                <FontIcon
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                  FontSize="12"
+                  Glyph="&#xE73E;"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsStep3Done), Mode=OneWay}" />
+              </Grid>
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="1">
+              <TextBlock x:Uid="OnboardingStep3PillTitle" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <TextBlock
+                x:Uid="OnboardingStep3PillSub"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Grid>
+        </Button>
+
+        <Button
+          Grid.Column="3"
+          Padding="12,10"
+          HorizontalAlignment="Stretch"
+          HorizontalContentAlignment="Left"
+          AutomationProperties.AutomationId="OnboardingStep4Pill"
+          Click="OnStepPillClick"
+          IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}"
+          Tag="4">
+          <Grid ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border
+              Grid.Column="0"
+              Width="26"
+              Height="26"
+              Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+              CornerRadius="13">
+              <Grid>
+                <TextBlock
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Text="4"
+                  Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.Succeeded), Mode=OneWay}" />
+                <FontIcon
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                  FontSize="12"
+                  Glyph="&#xE73E;"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.Succeeded), Mode=OneWay}" />
+              </Grid>
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="1">
+              <TextBlock x:Uid="OnboardingStep4PillTitle" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <TextBlock
+                x:Uid="OnboardingStep4PillSub"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Grid>
+        </Button>
+      </Grid>
+
+      <InfoBar
+        IsClosable="False"
+        IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
+        Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
+        Severity="Error" />
+
+      <InfoBar
+        IsClosable="False"
+        IsOpen="{x:Bind ViewModel.IsCleanSuccess, Mode=OneWay}"
+        Message="{x:Bind ViewModel.StatusBanner, Mode=OneWay}"
+        Severity="Success" />
+
+      <InfoBar
+        IsClosable="False"
+        IsOpen="{x:Bind ViewModel.IsDegradedSuccess, Mode=OneWay}"
+        Message="{x:Bind ViewModel.StatusBanner, Mode=OneWay}"
+        Severity="Warning" />
+
+      <!-- STEP 1: Terminal Infrastructure & Download Proxy -->
+      <StackPanel
+        Spacing="14"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsStep1), Mode=OneWay}">
+
+        <Border
+          Padding="16"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="8">
+          <StackPanel Spacing="12">
+            <Grid ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="0" Spacing="2">
+                <TextBlock x:Uid="OnboardingStep1InfraHeading" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                <TextBlock
+                  x:Uid="OnboardingStep1InfraDesc"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  TextWrapping="WrapWholeWords" />
+              </StackPanel>
+              <Button
+                x:Uid="OnboardingStep1RefreshButton"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Command="{x:Bind ViewModel.RefreshTerminalInfraCommand}" />
+            </Grid>
+
+            <Grid ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+
+              <!-- Windows Terminal Card -->
+              <Border
+                Grid.Column="0"
+                Padding="14"
+                Background="{ThemeResource LayerFillColorAltBrush}"
+                BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+                <StackPanel Spacing="8">
+                  <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                      Grid.Column="0"
+                      Style="{ThemeResource BodyStrongTextBlockStyle}"
+                      Text="Windows Terminal" />
+                    <Border
+                      Grid.Column="1"
+                      Padding="8,2"
+                      Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                      CornerRadius="4">
+                      <TextBlock
+                        Style="{ThemeResource CaptionTextBlockStyle}"
+                        Text="{x:Bind views:ViewBindHelpers.FormatOnboardingWtBadge(ViewModel.WindowsTerminalInstalled), Mode=OneWay}" />
+                    </Border>
+                  </Grid>
+                  <TextBlock
+                    x:Uid="OnboardingStep1WtCaption"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    TextWrapping="WrapWholeWords" />
+                  <StackPanel
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.WindowsTerminalInstalled), Mode=OneWay}">
+                    <Button
+                      x:Uid="OnboardingStep1WtSnippetButton"
+                      Command="{x:Bind ViewModel.ShowWtSettingsSnippetCommand}" />
+                  </StackPanel>
+                  <StackPanel
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.WindowsTerminalInstalled), Mode=OneWay}">
+                    <Button
+                      x:Uid="OnboardingStep1WinGetInstallButton"
+                      Command="{x:Bind ViewModel.BootstrapWindowsTerminalWithWinGetCommand}"
+                      Style="{ThemeResource AccentButtonStyle}" />
+                    <Button
+                      x:Uid="OnboardingStep1StoreButton"
+                      Command="{x:Bind ViewModel.OpenWindowsTerminalStoreCommand}" />
+                    <Button
+                      x:Uid="OnboardingStep1CopyCommandButton"
+                      Command="{x:Bind ViewModel.CopyWindowsTerminalWinGetCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- PowerShell 7 Card -->
+              <Border
+                Grid.Column="1"
+                Padding="14"
+                Background="{ThemeResource LayerFillColorAltBrush}"
+                BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+                <StackPanel Spacing="8">
+                  <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                      Grid.Column="0"
+                      Style="{ThemeResource BodyStrongTextBlockStyle}"
+                      Text="PowerShell 7" />
+                    <Border
+                      Grid.Column="1"
+                      Padding="8,2"
+                      Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                      CornerRadius="4">
+                      <TextBlock
+                        Style="{ThemeResource CaptionTextBlockStyle}"
+                        Text="{x:Bind views:ViewBindHelpers.FormatOnboardingPwshBadge(ViewModel.PowerShell7Installed, ViewModel.PowerShell7Version), Mode=OneWay}" />
+                    </Border>
+                  </Grid>
+                  <TextBlock
+                    x:Uid="OnboardingStep1PwshCaption"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    TextWrapping="WrapWholeWords" />
+                  <StackPanel
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.PowerShell7Installed), Mode=OneWay}">
+                    <Button
+                      x:Uid="OnboardingStep1WinGetInstallButton"
+                      Command="{x:Bind ViewModel.BootstrapPowerShell7WithWinGetCommand}"
+                      Style="{ThemeResource AccentButtonStyle}" />
+                    <Button
+                      x:Uid="OnboardingStep1StoreButton"
+                      Command="{x:Bind ViewModel.OpenPowerShell7StoreCommand}" />
+                    <Button
+                      x:Uid="OnboardingStep1CopyCommandButton"
+                      Command="{x:Bind ViewModel.CopyPowerShell7WinGetCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- Proxy Card -->
+        <Border
+          Padding="16"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="8">
+          <StackPanel Spacing="8">
+            <TextBlock x:Uid="OnboardingProxySectionTitle" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+            <TextBlock
+              x:Uid="OnboardingProxyPrivacyCaption"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+              Style="{ThemeResource CaptionTextBlockStyle}"
+              TextWrapping="WrapWholeWords" />
+            <TextBox
+              x:Uid="OnboardingProxyTextBox"
+              FontFamily="Cascadia Mono, Consolas, monospace"
+              IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}"
+              Text="{x:Bind ViewModel.TransientProxyUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <InfoBar
+              x:Uid="OnboardingSocksProxyWarning"
+              IsClosable="False"
+              IsOpen="{x:Bind ViewModel.IsSocksProxyWarningVisible, Mode=OneWay}"
+              Severity="Warning" />
+            <Border
+              Padding="12"
+              Background="{ThemeResource LayerFillColorAltBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="6"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasTransientProxy), Mode=OneWay}">
+              <StackPanel Spacing="4">
+                <CheckBox
+                  x:Uid="OnboardingSaveUnifiedProxyCheckBox"
+                  IsChecked="{x:Bind ViewModel.SaveProxyAsUnified, Mode=TwoWay}"
+                  IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+                <TextBlock
+                  x:Uid="OnboardingSaveUnifiedProxyCaption"
+                  Margin="28,0,0,0"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  TextWrapping="WrapWholeWords" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Border>
+
+        <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Button
+            x:Uid="OnboardingSkipButton"
+            Grid.Column="0"
+            Command="{x:Bind ViewModel.SkipOnboardingCommand}" />
+          <Button
+            x:Uid="OnboardingNextToScoopButton"
+            Grid.Column="2"
+            Command="{x:Bind ViewModel.NextStepCommand}"
+            Style="{ThemeResource AccentButtonStyle}" />
+        </Grid>
+      </StackPanel>
+
+      <!-- STEP 2: Scoop Directories & Baselines -->
+      <StackPanel
+        Spacing="14"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsStep2), Mode=OneWay}">
+
+        <Border
+          Padding="16"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="8">
+          <StackPanel Spacing="12">
+            <StackPanel Spacing="2">
+              <TextBlock x:Uid="OnboardingStep2DirHeading" Style="{ThemeResource SubtitleTextBlockStyle}" />
+              <TextBlock
+                x:Uid="OnboardingStep2DirDesc"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                TextWrapping="WrapWholeWords" />
+            </StackPanel>
+
+            <Grid ColumnSpacing="14">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+
+              <StackPanel Grid.Column="0" Spacing="6">
+                <TextBlock x:Uid="OnboardingStep2ScoopDirLabel" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <Grid ColumnSpacing="6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBox
+                    x:Uid="OnboardingStep2ScoopDirBox"
+                    Grid.Column="0"
+                    FontFamily="Cascadia Mono, Consolas, monospace"
+                    IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}"
+                    Text="{x:Bind ViewModel.CustomScoopDir, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                  <Button
+                    x:Uid="OnboardingBrowseFolderButton"
+                    Grid.Column="1"
+                    Command="{x:Bind ViewModel.BrowseScoopDirCommand}" />
+                  <Button
+                    x:Uid="OnboardingClearFolderButton"
+                    Grid.Column="2"
+                    Command="{x:Bind ViewModel.ClearScoopDirCommand}" />
+                </Grid>
+                <TextBlock
+                  Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="{x:Bind ViewModel.ScoopDirError, Mode=OneWay}"
+                  TextWrapping="WrapWholeWords"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.ScoopDirError), Mode=OneWay}" />
+                <TextBlock
+                  x:Uid="OnboardingStep2ScoopDirDefaultHint"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  TextWrapping="WrapWholeWords"
+                  Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenNonEmpty(ViewModel.ScoopDirError), Mode=OneWay}" />
+              </StackPanel>
+
+              <StackPanel Grid.Column="1" Spacing="6">
+                <TextBlock x:Uid="OnboardingStep2ScoopGlobalDirLabel" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <Grid ColumnSpacing="6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBox
+                    x:Uid="OnboardingStep2ScoopGlobalDirBox"
+                    Grid.Column="0"
+                    FontFamily="Cascadia Mono, Consolas, monospace"
+                    IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}"
+                    Text="{x:Bind ViewModel.CustomScoopGlobalDir, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                  <Button
+                    x:Uid="OnboardingBrowseFolderButton"
+                    Grid.Column="1"
+                    Command="{x:Bind ViewModel.BrowseScoopGlobalDirCommand}" />
+                  <Button
+                    x:Uid="OnboardingClearFolderButton"
+                    Grid.Column="2"
+                    Command="{x:Bind ViewModel.ClearScoopGlobalDirCommand}" />
+                </Grid>
+                <TextBlock
+                  Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="{x:Bind ViewModel.ScoopGlobalDirError, Mode=OneWay}"
+                  TextWrapping="WrapWholeWords"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.ScoopGlobalDirError), Mode=OneWay}" />
+                <TextBlock
+                  x:Uid="OnboardingStep2ScoopGlobalDirDefaultHint"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  TextWrapping="WrapWholeWords"
+                  Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenNonEmpty(ViewModel.ScoopGlobalDirError), Mode=OneWay}" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border
+          Padding="16"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="8">
+          <StackPanel Spacing="12">
+            <TextBlock x:Uid="OnboardingStep2OptionsHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+            <Grid ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+
+              <Border
+                Grid.Column="0"
+                Padding="14"
+                Background="{ThemeResource LayerFillColorAltBrush}"
+                BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+                <StackPanel Spacing="6">
+                  <TextBlock x:Uid="OnboardingCoreToolsSectionTitle" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                  <CheckBox
+                    x:Uid="OnboardingInstallScoopCheckBox"
+                    IsChecked="{x:Bind ViewModel.InstallScoopIfMissing, Mode=TwoWay}"
+                    IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+                  <CheckBox
+                    x:Uid="OnboardingInstallGitCheckBox"
+                    IsChecked="{x:Bind ViewModel.InstallGitIfMissing, Mode=TwoWay}"
+                    IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+                  <CheckBox
+                    x:Uid="OnboardingEnableLongPathsCheckBox"
+                    IsChecked="{x:Bind ViewModel.EnableLongPaths, Mode=TwoWay}"
+                    IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+                  <CheckBox
+                    x:Uid="OnboardingEnableDeveloperModeCheckBox"
+                    IsChecked="{x:Bind ViewModel.EnableDeveloperMode, Mode=TwoWay}"
+                    IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+                </StackPanel>
+              </Border>
+
+              <Border
+                Grid.Column="1"
+                Padding="14"
+                Background="{ThemeResource LayerFillColorAltBrush}"
+                BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+                <StackPanel Spacing="6">
+                  <TextBlock x:Uid="OnboardingBaselinesSectionTitle" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                  <CheckBox
+                    x:Uid="OnboardingScoopDownloadBaselinesCheckBox"
+                    IsChecked="{x:Bind ViewModel.ApplyScoopDownloadBaselines, Mode=TwoWay}"
+                    IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+                  <CheckBox
+                    x:Uid="OnboardingScoopPolishBaselineCheckBox"
+                    IsChecked="{x:Bind ViewModel.ApplyScoopPolishBaseline, Mode=TwoWay}"
+                    IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+                  <TextBlock
+                    x:Uid="OnboardingStep2BaselinesNote"
+                    Margin="0,6,0,0"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    TextWrapping="WrapWholeWords" />
+                </StackPanel>
+              </Border>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Button
+            x:Uid="OnboardingBackToTerminalButton"
+            Grid.Column="0"
+            Command="{x:Bind ViewModel.PreviousStepCommand}" />
+          <Button
+            x:Uid="OnboardingNextToVfoxButton"
+            Grid.Column="2"
+            Command="{x:Bind ViewModel.NextStepCommand}"
+            Style="{ThemeResource AccentButtonStyle}" />
+        </Grid>
+      </StackPanel>
+
+      <!-- STEP 3: vfox SDK Runtime -->
+      <StackPanel
+        Spacing="14"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsStep3), Mode=OneWay}">
+
+        <Border
+          Padding="16"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="8">
+          <StackPanel Spacing="12">
+            <Grid ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="0" Spacing="2">
+                <TextBlock x:Uid="OnboardingStep3VfoxHeading" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                <TextBlock
+                  x:Uid="OnboardingStep3VfoxDesc"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  TextWrapping="WrapWholeWords" />
+              </StackPanel>
+              <ToggleSwitch
+                x:Uid="OnboardingStep3EnableVfoxToggle"
+                Grid.Column="1"
+                IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}"
+                IsOn="{x:Bind ViewModel.EnableVfox, Mode=TwoWay}" />
+            </Grid>
+
+            <StackPanel
+              Spacing="12"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.EnableVfox), Mode=OneWay}">
+              <StackPanel Spacing="6">
+                <TextBlock x:Uid="OnboardingStep3VfoxSdkPathLabel" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <Grid ColumnSpacing="6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBox
+                    x:Uid="OnboardingStep3VfoxSdkPathBox"
+                    Grid.Column="0"
+                    FontFamily="Cascadia Mono, Consolas, monospace"
+                    IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}"
+                    Text="{x:Bind ViewModel.CustomVfoxSdkPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                  <Button
+                    x:Uid="OnboardingBrowseFolderButton"
+                    Grid.Column="1"
+                    Command="{x:Bind ViewModel.BrowseVfoxSdkPathCommand}" />
+                  <Button
+                    x:Uid="OnboardingClearFolderButton"
+                    Grid.Column="2"
+                    Command="{x:Bind ViewModel.ClearVfoxSdkPathCommand}" />
+                </Grid>
+                <TextBlock
+                  Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="{x:Bind ViewModel.VfoxSdkPathError, Mode=OneWay}"
+                  TextWrapping="WrapWholeWords"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.VfoxSdkPathError), Mode=OneWay}" />
+                <TextBlock
+                  x:Uid="OnboardingStep3VfoxSdkPathDefaultHint"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  TextWrapping="WrapWholeWords"
+                  Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenNonEmpty(ViewModel.VfoxSdkPathError), Mode=OneWay}" />
+              </StackPanel>
+
+              <InfoBar
+                x:Uid="OnboardingStep3VfoxDefaultsInfo"
+                IsClosable="False"
+                IsOpen="True"
+                Severity="Informational" />
+
+              <Expander
+                x:Uid="OnboardingStep3VfoxAdvancedExpander"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                IsExpanded="False">
+                <StackPanel Spacing="6">
+                  <CheckBox
+                    x:Uid="OnboardingStep3DisableLegacyCheckBox"
+                    IsChecked="{x:Bind ViewModel.DisableVfoxLegacyVersionFile, Mode=TwoWay}"
+                    IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+                  <CheckBox
+                    x:Uid="OnboardingStep3DiagOnUseCheckBox"
+                    IsChecked="{x:Bind ViewModel.EnableVfoxDiagnosticsOnUse, Mode=TwoWay}"
+                    IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+                  <CheckBox
+                    x:Uid="OnboardingUpgradeVfoxCheckBox"
+                    IsChecked="{x:Bind ViewModel.UpgradeOutdatedVfox, Mode=TwoWay}"
+                    IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+                </StackPanel>
+              </Expander>
+            </StackPanel>
+
+            <Border
+              Padding="12"
+              Background="{ThemeResource LayerFillColorAltBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="6"
+              Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.EnableVfox), Mode=OneWay}">
+              <TextBlock
+                x:Uid="OnboardingStep3VfoxSkippedHint"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                TextWrapping="WrapWholeWords" />
+            </Border>
+          </StackPanel>
+        </Border>
+
+        <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Button
+            x:Uid="OnboardingBackToScoopButton"
+            Grid.Column="0"
+            Command="{x:Bind ViewModel.PreviousStepCommand}" />
+          <Button
+            x:Uid="OnboardingNextToRunButton"
+            Grid.Column="2"
+            Command="{x:Bind ViewModel.NextStepCommand}"
+            Style="{ThemeResource AccentButtonStyle}" />
+        </Grid>
+      </StackPanel>
+
+      <!-- STEP 4A: Win+R Quick Launch, Optional 5-Item Kit & Conditional $PROFILE -->
+      <StackPanel
+        Spacing="14"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsStep4SetupView), Mode=OneWay}">
+
+        <Border
+          Padding="16"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="8">
+          <StackPanel Spacing="10">
+            <StackPanel Spacing="2">
+              <TextBlock x:Uid="OnboardingStep4RunHeading" Style="{ThemeResource SubtitleTextBlockStyle}" />
+              <TextBlock
+                x:Uid="OnboardingStep4RunDesc"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                TextWrapping="WrapWholeWords" />
+            </StackPanel>
+
+            <Border
+              Padding="12"
+              Background="{ThemeResource LayerFillColorAltBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="6">
+              <StackPanel Spacing="2">
+                <CheckBox
+                  x:Uid="OnboardingStep4RunPathCheckBox"
+                  IsChecked="{x:Bind ViewModel.RegisterRunPath, Mode=TwoWay}"
+                  IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+                <TextBlock
+                  x:Uid="OnboardingStep4RunPathCaption"
+                  Margin="28,0,0,0"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  TextWrapping="WrapWholeWords" />
+              </StackPanel>
+            </Border>
+
+            <Border
+              Padding="12"
+              Background="{ThemeResource LayerFillColorAltBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="6">
+              <StackPanel Spacing="2">
+                <CheckBox
+                  x:Uid="OnboardingStep4ContextMenuCheckBox"
+                  IsChecked="{x:Bind ViewModel.RegisterClassicContextMenu, Mode=TwoWay}"
+                  IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+                <TextBlock
+                  x:Uid="OnboardingStep4ContextMenuCaption"
+                  Margin="28,0,0,0"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  TextWrapping="WrapWholeWords" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Border>
+
+        <!-- Collapsed Optional 5-Item Terminal Productivity Kit -->
+        <Expander
+          HorizontalAlignment="Stretch"
+          HorizontalContentAlignment="Stretch"
+          IsExpanded="False">
+          <Expander.Header>
+            <Grid ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="0" Spacing="2">
+                <TextBlock x:Uid="OnboardingStep4KitHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <TextBlock
+                  x:Uid="OnboardingStep4KitDesc"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  TextWrapping="WrapWholeWords" />
+              </StackPanel>
+              <Border
+                Grid.Column="1"
+                Padding="8,2"
+                VerticalAlignment="Center"
+                Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                CornerRadius="4">
+                <TextBlock
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="{x:Bind views:ViewBindHelpers.FormatOnboardingKitSelectedCount(ViewModel.SelectedKitCount), Mode=OneWay}" />
+              </Border>
+            </Grid>
+          </Expander.Header>
+
+          <StackPanel Spacing="10">
+            <Grid ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBlock
+                x:Uid="OnboardingStep4KitSourceCaption"
+                Grid.Column="0"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}" />
+              <Button
+                Grid.Column="1"
+                Command="{x:Bind ViewModel.ToggleAllKitItemsCommand}"
+                Content="{x:Bind views:ViewBindHelpers.FormatOnboardingToggleAllKitLabel(ViewModel.AreAllKitItemsSelected), Mode=OneWay}" />
+            </Grid>
+
+            <Grid ColumnSpacing="10" RowSpacing="10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+
+              <CheckBox
+                x:Uid="OnboardingStep4KitStarshipCheckBox"
+                Grid.Row="0"
+                Grid.Column="0"
+                IsChecked="{x:Bind ViewModel.InstallKitStarship, Mode=TwoWay}"
+                IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+              <CheckBox
+                x:Uid="OnboardingStep4KitZoxideCheckBox"
+                Grid.Row="0"
+                Grid.Column="1"
+                IsChecked="{x:Bind ViewModel.InstallKitZoxide, Mode=TwoWay}"
+                IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+              <CheckBox
+                x:Uid="OnboardingStep4KitFzfCheckBox"
+                Grid.Row="1"
+                Grid.Column="0"
+                IsChecked="{x:Bind ViewModel.InstallKitFzf, Mode=TwoWay}"
+                IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+              <CheckBox
+                x:Uid="OnboardingStep4KitBatCheckBox"
+                Grid.Row="1"
+                Grid.Column="1"
+                IsChecked="{x:Bind ViewModel.InstallKitBat, Mode=TwoWay}"
+                IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+              <CheckBox
+                x:Uid="OnboardingStep4KitNerdFontCheckBox"
+                Grid.Row="2"
+                Grid.Column="0"
+                Grid.ColumnSpan="2"
+                IsChecked="{x:Bind ViewModel.InstallKitNerdFont, Mode=TwoWay}"
+                IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+            </Grid>
+          </StackPanel>
+        </Expander>
+
+        <!-- Conditional PowerShell $PROFILE Managed Block Card -->
+        <Border
+          Padding="16"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="8"
+          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowManagedProfileCard), Mode=OneWay}">
+          <StackPanel Spacing="10">
+            <StackPanel Spacing="2">
+              <TextBlock x:Uid="OnboardingStep4ProfileHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.ManagedProfileComponentsSummary, Mode=OneWay}" />
+            </StackPanel>
+
+            <Border
+              Padding="12"
+              Background="{ThemeResource LayerFillColorAltBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="6">
+              <StackPanel Spacing="4">
+                <CheckBox
+                  x:Uid="OnboardingStep4AutoWriteProfileCheckBox"
+                  IsChecked="{x:Bind ViewModel.AutoWriteManagedProfile, Mode=TwoWay}"
+                  IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+                <TextBlock
+                  x:Uid="OnboardingStep4AutoWriteProfileCaption"
+                  Margin="28,0,0,0"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  TextWrapping="WrapWholeWords" />
+              </StackPanel>
+            </Border>
+
+            <Expander
+              x:Uid="OnboardingStep4ProfilePreviewExpander"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch"
+              IsExpanded="False">
+              <StackPanel Spacing="6">
+                <TextBlock
+                  FontFamily="Cascadia Mono, Consolas, monospace"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="{x:Bind ViewModel.ProfilePath, Mode=OneWay}"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.ProfilePath), Mode=OneWay}" />
+                <Border
+                  Padding="10"
+                  Background="{ThemeResource LayerFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="4">
+                  <TextBlock
+                    FontFamily="Cascadia Mono, Consolas, monospace"
+                    FontSize="12"
+                    IsTextSelectionEnabled="True"
+                    Text="{x:Bind ViewModel.ManagedProfilePreviewSnippet, Mode=OneWay}"
+                    TextWrapping="WrapWholeWords" />
+                </Border>
+              </StackPanel>
+            </Expander>
+          </StackPanel>
+        </Border>
+
+        <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Button
+            x:Uid="OnboardingBackToVfoxButton"
+            Grid.Column="0"
+            Command="{x:Bind ViewModel.PreviousStepCommand}" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+            <Button
+              x:Uid="OnboardingSkipButton"
+              Command="{x:Bind ViewModel.SkipOnboardingCommand}" />
+            <Button
+              x:Uid="OnboardingRunSetupButton"
+              Command="{x:Bind ViewModel.StartBootstrapCommand}"
+              Style="{ThemeResource AccentButtonStyle}" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+
+      <!-- STEP 4B: Execution Progress & Completion Summary -->
+      <StackPanel
+        Spacing="14"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsStep4ExecutionView), Mode=OneWay}">
+
+        <Border
+          Padding="16"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="8">
+          <StackPanel Spacing="12">
+            <ProgressBar
+              IsIndeterminate="True"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
+
+            <TextBlock
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+              Style="{ThemeResource CaptionTextBlockStyle}"
+              Text="{x:Bind ViewModel.CurrentStepMessage, Mode=OneWay}"
+              TextWrapping="WrapWholeWords"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.CurrentStepMessage), Mode=OneWay}" />
+
+            <StackPanel
+              Spacing="8"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.StepResults.Count), Mode=OneWay}">
+              <TextBlock x:Uid="OnboardingStepResultsHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <ItemsRepeater ItemsSource="{x:Bind ViewModel.StepResults, Mode=OneWay}">
+                <ItemsRepeater.Layout>
+                  <StackLayout Spacing="6" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                  <DataTemplate x:DataType="bootstrap:BootstrapStepResult">
+                    <Border
+                      Padding="10,8"
+                      Background="{ThemeResource LayerFillColorAltBrush}"
+                      BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                      BorderThickness="1"
+                      CornerRadius="6">
+                      <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon
+                          Grid.Column="0"
+                          VerticalAlignment="Center"
+                          FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                          FontSize="16"
+                          Glyph="{x:Bind views:ViewBindHelpers.BootstrapStepStatusGlyph(Status)}" />
+                        <StackPanel Grid.Column="1" Spacing="2">
+                          <TextBlock
+                            Style="{ThemeResource BodyStrongTextBlockStyle}"
+                            Text="{x:Bind views:ViewBindHelpers.BootstrapStepLabel(Step)}" />
+                          <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{ThemeResource CaptionTextBlockStyle}"
+                            Text="{x:Bind Summary}"
+                            TextWrapping="WrapWholeWords" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+              </ItemsRepeater>
+            </StackPanel>
+
+            <!-- Warnings -->
+            <StackPanel
+              Spacing="8"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasWarnings), Mode=OneWay}">
+              <TextBlock x:Uid="OnboardingWarningsHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <ItemsRepeater ItemsSource="{x:Bind ViewModel.Warnings, Mode=OneWay}">
+                <ItemsRepeater.Layout>
+                  <StackLayout Spacing="6" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                  <DataTemplate x:DataType="bootstrap:BootstrapWarning">
+                    <Border
+                      Padding="10,8"
+                      Background="{ThemeResource LayerFillColorAltBrush}"
+                      BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                      BorderThickness="1"
+                      CornerRadius="6">
+                      <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon
+                          Grid.Column="0"
+                          VerticalAlignment="Top"
+                          FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                          FontSize="16"
+                          Foreground="{ThemeResource WinRackWarningTextBrush}"
+                          Glyph="&#xE7BA;" />
+                        <StackPanel Grid.Column="1" Spacing="2">
+                          <TextBlock Text="{x:Bind Message}" TextWrapping="WrapWholeWords" />
+                          <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{ThemeResource CaptionTextBlockStyle}"
+                            Text="{x:Bind RemediationHint}"
+                            TextWrapping="WrapWholeWords"
+                            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(RemediationHint)}" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+              </ItemsRepeater>
+            </StackPanel>
+
+            <!-- Post-completion $PROFILE Auto-Configured Card -->
+            <Border
+              Padding="12"
+              Background="{ThemeResource LayerFillColorAltBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="6"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowPostCompletionProfileAutoCard), Mode=OneWay}">
+              <StackPanel Spacing="8">
+                <TextBlock x:Uid="OnboardingDoneProfileAutoHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <TextBlock
+                  x:Uid="OnboardingDoneProfileAutoDesc"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  TextWrapping="WrapWholeWords" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button x:Uid="OnboardingDoneCopyProfileButton" Command="{x:Bind ViewModel.CopyProfileSnippetCommand}" />
+                  <Button x:Uid="OnboardingDoneOpenProfileButton" Command="{x:Bind ViewModel.OpenProfileFileCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Post-completion $PROFILE Manual Fallback Card -->
+            <Border
+              Padding="12"
+              Background="{ThemeResource LayerFillColorAltBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="6"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowPostCompletionProfileManualCard), Mode=OneWay}">
+              <StackPanel Spacing="8">
+                <TextBlock x:Uid="OnboardingDoneProfileManualHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <TextBlock
+                  x:Uid="OnboardingDoneProfileManualDesc"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  TextWrapping="WrapWholeWords" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button
+                    x:Uid="OnboardingDoneWriteProfileButton"
+                    Command="{x:Bind ViewModel.WriteManagedProfileNowCommand}"
+                    Style="{ThemeResource AccentButtonStyle}" />
+                  <Button x:Uid="OnboardingDoneCopyProfileButton" Command="{x:Bind ViewModel.CopyProfileSnippetCommand}" />
+                  <Button x:Uid="OnboardingDoneOpenProfileButton" Command="{x:Bind ViewModel.OpenProfileFileCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Streaming Output Expander -->
+            <Expander
+              x:Uid="OnboardingOutputExpander"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasOutputLines), Mode=OneWay}">
+              <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto">
+                <ItemsRepeater ItemsSource="{x:Bind ViewModel.OutputLines, Mode=OneWay}">
+                  <ItemsRepeater.Layout>
+                    <StackLayout Spacing="2" />
+                  </ItemsRepeater.Layout>
+                  <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock
+                        FontFamily="Cascadia Mono, Consolas, monospace"
+                        FontSize="12"
+                        IsTextSelectionEnabled="True"
+                        Text="{x:Bind}"
+                        TextWrapping="WrapWholeWords" />
+                    </DataTemplate>
+                  </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+              </ScrollViewer>
+            </Expander>
+          </StackPanel>
+        </Border>
+
+        <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Button
+            x:Uid="OnboardingBackToAdjustButton"
+            Grid.Column="0"
+            Command="{x:Bind ViewModel.BackToAdjustOptionsCommand}"
+            Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+            <Button
+              x:Uid="OnboardingCancelButton"
+              Command="{x:Bind ViewModel.CancelBootstrapCommand}"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
+            <Button
+              x:Uid="OnboardingRunSetupButton"
+              Command="{x:Bind ViewModel.StartBootstrapCommand}"
+              Style="{ThemeResource AccentButtonStyle}"
+              Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.Succeeded), Mode=OneWay}" />
+            <Button
+              x:Uid="OnboardingEnterAppButton"
+              Command="{x:Bind ViewModel.FinishAndEnterAppCommand}"
+              Style="{ThemeResource AccentButtonStyle}"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.Succeeded), Mode=OneWay}" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+
+    </StackPanel>
+  </ScrollViewer>
+</Page>

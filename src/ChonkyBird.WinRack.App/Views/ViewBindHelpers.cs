@@ -756,4 +756,62 @@ public static class ViewBindHelpers
             ? loc?.GetStringOrFallback("Settings_Proxy_SyncedBadge", "Synced with WinRack") ?? "Synced with WinRack"
             : loc?.GetStringOrFallback("Settings_Proxy_PendingSyncBadge", "Out of sync with WinRack") ?? "Out of sync with WinRack";
     }
+
+    /// <summary>
+    /// Formats a localized status badge for Windows Terminal detection in onboarding.
+    /// </summary>
+    /// <param name="installed">Whether Windows Terminal was detected.</param>
+    /// <returns>Localized installed or missing badge label.</returns>
+    public static string FormatOnboardingWtBadge(bool installed)
+    {
+        var loc = TryGetLocalizationService();
+        return installed
+            ? loc?.GetStringOrFallback("Onboarding_Step1_WtInstalledBadge", "Installed") ?? "Installed"
+            : loc?.GetStringOrFallback("Onboarding_Step1_WtMissingBadge", "Not installed") ?? "Not installed";
+    }
+
+    /// <summary>
+    /// Formats a localized status badge for PowerShell 7 detection in onboarding.
+    /// </summary>
+    /// <param name="installed">Whether PowerShell 7 was detected.</param>
+    /// <param name="version">Detected PowerShell 7 version text, if available.</param>
+    /// <returns>Localized installed-version or legacy-5.1 badge label.</returns>
+    public static string FormatOnboardingPwshBadge(bool installed, string? version)
+    {
+        var loc = TryGetLocalizationService();
+        if (!installed)
+        {
+            return loc?.GetStringOrFallback("Onboarding_Step1_PwshMissingBadge", "Windows PowerShell 5.1 only")
+                   ?? "Windows PowerShell 5.1 only";
+        }
+
+        return string.IsNullOrWhiteSpace(version)
+            ? loc?.GetStringOrFallback("Onboarding_Step1_PwshInstalledBadge", "Installed") ?? "Installed"
+            : loc?.FormatOrFallback("Onboarding_Step1_PwshVersionFormat", $"Installed v{version}", version)
+              ?? $"Installed v{version}";
+    }
+
+    /// <summary>
+    /// Formats a localized badge count showing selected optional terminal kit components (<c>X / 5</c>).
+    /// </summary>
+    /// <param name="selectedCount">Number of selected kit items.</param>
+    /// <returns>Localized count summary.</returns>
+    public static string FormatOnboardingKitSelectedCount(int selectedCount)
+        => TryGetLocalizationService()?.FormatOrFallback(
+            "Onboarding_Step4_KitSelectedCountFormat",
+            $"{selectedCount} / 5 selected",
+            selectedCount) ?? $"{selectedCount} / 5 selected";
+
+    /// <summary>
+    /// Formats the toggle-all button label for the 5-item optional terminal kit in onboarding.
+    /// </summary>
+    /// <param name="allSelected">Whether all 5 kit items are currently selected.</param>
+    /// <returns>Localized select-all or deselect-all label.</returns>
+    public static string FormatOnboardingToggleAllKitLabel(bool allSelected)
+    {
+        var loc = TryGetLocalizationService();
+        return allSelected
+            ? loc?.GetStringOrFallback("Onboarding_Step4_KitClearAll", "Deselect all") ?? "Deselect all"
+            : loc?.GetStringOrFallback("Onboarding_Step4_KitSelectAll", "Select all 5") ?? "Select all 5";
+    }
 }

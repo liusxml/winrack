@@ -119,6 +119,7 @@ public sealed partial class NavigationService : INavigationService
         {
             AppPageKey.Overview => (typeof(OverviewPage), parameter),
             AppPageKey.Terminal => (typeof(TerminalToolsPage), parameter),
+            AppPageKey.Onboarding => (typeof(OnboardingPage), parameter),
             AppPageKey.Apps => (typeof(AppsPage), parameter),
             AppPageKey.Settings => (typeof(SettingsPage), parameter),
             AppPageKey.Run => (typeof(RunPage), parameter),

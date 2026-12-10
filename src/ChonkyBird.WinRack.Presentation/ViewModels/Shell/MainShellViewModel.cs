@@ -68,6 +68,7 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
 
         _isInitializing = true;
         SelectedPage = AppPageKey.Overview;
+        IsOnboardingFullScreen = false;
         HasCorruptSettingsWarning = false;
         StatusBannerMessage = null;
         IsInitialized = false;
@@ -91,6 +92,20 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty]
     public partial AppPageKey SelectedPage { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the shell is currently hosting the cold-start embedded onboarding wizard
+    /// in full-screen mode (hiding the navigation pane, global search trigger, and bottom console drawer).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowWorkbenchChrome))]
+    public partial bool IsOnboardingFullScreen { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether normal desktop workbench chrome (navigation pane, search, and console drawer)
+    /// should be visible.
+    /// </summary>
+    public bool ShowWorkbenchChrome => !IsOnboardingFullScreen;
 
     /// <summary>
     /// Gets a value indicating whether corrupt settings recovery occurred at startup.
@@ -183,9 +198,17 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
         }
 
         var navigated = _navigationService.NavigateTo(pageKey, parameter);
-        SetSelectedPageWithoutNavigation(navigated
-            ? pageKey
-            : ResolveSelectedPage(_navigationService.CurrentPage, _navigationService.CurrentParameter));
+        if (navigated)
+        {
+            UpdateOnboardingShellState(pageKey, parameter);
+            SetSelectedPageWithoutNavigation(pageKey);
+        }
+        else
+        {
+            UpdateOnboardingShellState(_navigationService.CurrentPage, _navigationService.CurrentParameter);
+            SetSelectedPageWithoutNavigation(ResolveSelectedPage(_navigationService.CurrentPage, _navigationService.CurrentParameter));
+        }
+
         return navigated;
     }
 
@@ -263,7 +286,15 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
             return;
         }
 
+        UpdateOnboardingShellState(e.PageKey, e.Parameter);
         SetSelectedPageWithoutNavigation(ResolveSelectedPage(e.PageKey, e.Parameter));
+    }
+
+    private void UpdateOnboardingShellState(AppPageKey pageKey, object? parameter)
+    {
+        IsOnboardingFullScreen =
+            pageKey == AppPageKey.Onboarding &&
+            parameter is OnboardingNavigationRequest { IsFullScreenColdStart: true };
     }
 
     private static int CountUpdatableApps(ScoopWorkspaceSnapshot? snapshot)

@@ -2829,4 +2829,268 @@
   <data name="Terminal_Profile_RemoveConfirmMessage" xml:space="preserve">
     <value>Remove only the WinRack managed block from {0}? Your own profile lines remain untouched and a ChangeJournal snapshot is recorded first.</value>
   </data>
+  <data name="OnboardingRerunHeading.Text" xml:space="preserve">
+    <value>Re-run Environment Initialization Wizard</value>
+  </data>
+  <data name="OnboardingReturnToWorkbenchButton.Content" xml:space="preserve">
+    <value>Return to Workbench</value>
+  </data>
+  <data name="OnboardingStep1PillTitle.Text" xml:space="preserve">
+    <value>Terminal Tools</value>
+  </data>
+  <data name="OnboardingStep1PillSub.Text" xml:space="preserve">
+    <value>WT · PowerShell 7</value>
+  </data>
+  <data name="OnboardingStep2PillTitle.Text" xml:space="preserve">
+    <value>Scoop Apps</value>
+  </data>
+  <data name="OnboardingStep2PillSub.Text" xml:space="preserve">
+    <value>Directories · Baselines</value>
+  </data>
+  <data name="OnboardingStep3PillTitle.Text" xml:space="preserve">
+    <value>vfox Runtimes</value>
+  </data>
+  <data name="OnboardingStep3PillSub.Text" xml:space="preserve">
+    <value>Multi-Version SDKs</value>
+  </data>
+  <data name="OnboardingStep4PillTitle.Text" xml:space="preserve">
+    <value>Quick Launch &amp; Finish</value>
+  </data>
+  <data name="OnboardingStep4PillSub.Text" xml:space="preserve">
+    <value>Win+R · Optional Kit</value>
+  </data>
+  <data name="OnboardingStep1InfraHeading.Text" xml:space="preserve">
+    <value>1. Check Terminal Tools (Optional · Non-Blocking)</value>
+  </data>
+  <data name="OnboardingStep1InfraDesc.Text" xml:space="preserve">
+    <value>Installing official Windows Terminal and PowerShell 7 is recommended for the best experience. This step is optional and can be skipped.</value>
+  </data>
+  <data name="OnboardingStep1RefreshButton.Content" xml:space="preserve">
+    <value>Re-detect</value>
+  </data>
+  <data name="OnboardingStep1WtCaption.Text" xml:space="preserve">
+    <value>Modern multi-tab terminal recommended via Microsoft Store or official WinGet for native default terminal hosting and automatic updates.</value>
+  </data>
+  <data name="OnboardingStep1WtSnippetButton.Content" xml:space="preserve">
+    <value>View Recommended settings.json</value>
+  </data>
+  <data name="OnboardingStep1WinGetInstallButton.Content" xml:space="preserve">
+    <value>Install via WinGet</value>
+  </data>
+  <data name="OnboardingStep1StoreButton.Content" xml:space="preserve">
+    <value>Microsoft Store</value>
+  </data>
+  <data name="OnboardingStep1CopyCommandButton.Content" xml:space="preserve">
+    <value>Copy Command</value>
+  </data>
+  <data name="OnboardingStep1PwshCaption.Text" xml:space="preserve">
+    <value>Cross-platform PowerShell runtime with native UTF-8 support and modern completion, recommended via Microsoft Store or official WinGet.</value>
+  </data>
+  <data name="OnboardingSocksProxyWarning.Message" xml:space="preserve">
+    <value>Scoop and aria2 primarily support HTTP/HTTPS proxies natively. Consider providing your local proxy service's HTTP endpoint (for example http://127.0.0.1:7890).</value>
+  </data>
+  <data name="OnboardingSaveUnifiedProxyCheckBox.Content" xml:space="preserve">
+    <value>Save as WinRack unified proxy and synchronize to Scoop and vfox (Recommended)</value>
+  </data>
+  <data name="OnboardingSaveUnifiedProxyCaption.Text" xml:space="preserve">
+    <value>Credentials are encrypted with Windows DPAPI and synced directly to config files without exposing them in CLI arguments or logs. Uncheck to apply transiently for this setup run only.</value>
+  </data>
+  <data name="OnboardingNextToScoopButton.Content" xml:space="preserve">
+    <value>Next: Configure Scoop →</value>
+  </data>
+  <data name="OnboardingStep2DirHeading.Text" xml:space="preserve">
+    <value>2. Scoop Installation Directories</value>
+  </data>
+  <data name="OnboardingStep2DirDesc.Text" xml:space="preserve">
+    <value>Stores Scoop-managed CLI utilities and portable desktop apps. Clear a field to use the official default path.</value>
+  </data>
+  <data name="OnboardingStep2ScoopDirLabel.Text" xml:space="preserve">
+    <value>Scoop User Directory</value>
+  </data>
+  <data name="OnboardingStep2ScoopDirBox.PlaceholderText" xml:space="preserve">
+    <value>Clear for official default (%USERPROFILE%\scoop)</value>
+  </data>
+  <data name="OnboardingStep2ScoopDirDefaultHint.Text" xml:space="preserve">
+    <value>Clear to use official default (%USERPROFILE%\scoop). Must reside on a local NTFS drive.</value>
+  </data>
+  <data name="OnboardingStep2ScoopGlobalDirLabel.Text" xml:space="preserve">
+    <value>Scoop Global Directory (Optional)</value>
+  </data>
+  <data name="OnboardingStep2ScoopGlobalDirBox.PlaceholderText" xml:space="preserve">
+    <value>Clear for official default (C:\ProgramData\scoop)</value>
+  </data>
+  <data name="OnboardingStep2ScoopGlobalDirDefaultHint.Text" xml:space="preserve">
+    <value>Clear to use official default (C:\ProgramData\scoop); used only for global installs.</value>
+  </data>
+  <data name="OnboardingBrowseFolderButton.Content" xml:space="preserve">
+    <value>Browse</value>
+  </data>
+  <data name="OnboardingClearFolderButton.Content" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="OnboardingStep2OptionsHeading.Text" xml:space="preserve">
+    <value>Recommended Initialization Options</value>
+  </data>
+  <data name="OnboardingScoopDownloadBaselinesCheckBox.Content" xml:space="preserve">
+    <value>Configure multi-thread downloads (aria2), archive extractors, and extras bucket</value>
+  </data>
+  <data name="OnboardingScoopPolishBaselineCheckBox.Content" xml:space="preserve">
+    <value>Enable isolated PATH (SCOOP_PATH), SQLite index cache, and concise update logs</value>
+  </data>
+  <data name="OnboardingStep2BaselinesNote.Text" xml:space="preserve">
+    <value>Every configuration update records a rollback snapshot automatically. Windows Defender exclusions are never enabled by default.</value>
+  </data>
+  <data name="OnboardingBackToTerminalButton.Content" xml:space="preserve">
+    <value>← Back: Terminal Tools</value>
+  </data>
+  <data name="OnboardingNextToVfoxButton.Content" xml:space="preserve">
+    <value>Next: Configure vfox →</value>
+  </data>
+  <data name="OnboardingStep3VfoxHeading.Text" xml:space="preserve">
+    <value>3. vfox Multi-Version SDK Runtime Manager (Optional)</value>
+  </data>
+  <data name="OnboardingStep3VfoxDesc.Text" xml:space="preserve">
+    <value>Install and switch Node.js, Java, Python, Go, and other SDK runtimes cleanly. Turn off to skip if not needed.</value>
+  </data>
+  <data name="OnboardingStep3EnableVfoxToggle.OnContent" xml:space="preserve">
+    <value>Enable vfox</value>
+  </data>
+  <data name="OnboardingStep3EnableVfoxToggle.OffContent" xml:space="preserve">
+    <value>Skip vfox</value>
+  </data>
+  <data name="OnboardingStep3VfoxSdkPathLabel.Text" xml:space="preserve">
+    <value>vfox SDK Storage Directory</value>
+  </data>
+  <data name="OnboardingStep3VfoxSdkPathBox.PlaceholderText" xml:space="preserve">
+    <value>Clear for official default (%USERPROFILE%\.vfox\sdks)</value>
+  </data>
+  <data name="OnboardingStep3VfoxSdkPathDefaultHint.Text" xml:space="preserve">
+    <value>Clear to use official default (%USERPROFILE%\.vfox\sdks). Keep as a sibling directory outside Scoop.</value>
+  </data>
+  <data name="OnboardingStep3VfoxDefaultsInfo.Message" xml:space="preserve">
+    <value>Recommended official defaults will be applied automatically: path.mode=baseline and 24h remote version cache (adjustable anytime under SDKs → Configuration &amp; Migration).</value>
+  </data>
+  <data name="OnboardingStep3VfoxAdvancedExpander.Header" xml:space="preserve">
+    <value>Advanced Options (Defaults recommended · expand for .nvmrc compatibility)</value>
+  </data>
+  <data name="OnboardingStep3DisableLegacyCheckBox.Content" xml:space="preserve">
+    <value>Parse .vfox.toml only (disable legacy .nvmrc / .python-version scanning for faster directory switching)</value>
+  </data>
+  <data name="OnboardingStep3DiagOnUseCheckBox.Content" xml:space="preserve">
+    <value>Enable lightweight PATH shadow diagnostics on SDK switch (diagnostics.onUse)</value>
+  </data>
+  <data name="OnboardingStep3VfoxSkippedHint.Text" xml:space="preserve">
+    <value>vfox initialization is skipped. You can re-run this wizard or configure vfox anytime from the SDKs page.</value>
+  </data>
+  <data name="OnboardingBackToScoopButton.Content" xml:space="preserve">
+    <value>← Back: Scoop</value>
+  </data>
+  <data name="OnboardingNextToRunButton.Content" xml:space="preserve">
+    <value>Next: Quick Launch →</value>
+  </data>
+  <data name="OnboardingStep4RunHeading.Text" xml:space="preserve">
+    <value>4. Win+R Quick Launch Setup (Zero Background Residency)</value>
+  </data>
+  <data name="OnboardingStep4RunDesc.Text" xml:space="preserve">
+    <value>Launch frequent apps, folders, and URLs via Windows Run (Win+R) short aliases with zero background residency after exit.</value>
+  </data>
+  <data name="OnboardingStep4RunPathCheckBox.Content" xml:space="preserve">
+    <value>Enable Win+R short alias launching (Recommended)</value>
+  </data>
+  <data name="OnboardingStep4RunPathCaption.Text" xml:space="preserve">
+    <value>Adds WinRack's managed shortcut directory to your user PATH without modifying PATHEXT.</value>
+  </data>
+  <data name="OnboardingStep4ContextMenuCheckBox.Content" xml:space="preserve">
+    <value>Register classic context menu "Add to WinRack" (No admin required)</value>
+  </data>
+  <data name="OnboardingStep4ContextMenuCaption.Text" xml:space="preserve">
+    <value>Registers single-select HKCU classic Explorer verbs for files and directories. Uncheck to keep context menus minimal.</value>
+  </data>
+  <data name="OnboardingStep4KitHeading.Text" xml:space="preserve">
+    <value>Optional: Modern Terminal Productivity Kit (Unchecked by default)</value>
+  </data>
+  <data name="OnboardingStep4KitDesc.Text" xml:space="preserve">
+    <value>Enhance terminal prompt, smart directory jumping, fuzzy search, syntax viewing, and Nerd Font glyphs.</value>
+  </data>
+  <data name="OnboardingStep4KitSourceCaption.Text" xml:space="preserve">
+    <value>All components are installed from official Scoop buckets:</value>
+  </data>
+  <data name="OnboardingStep4KitStarshipCheckBox.Content" xml:space="preserve">
+    <value>Starship — Cross-shell prompt showing Git &amp; SDK versions</value>
+  </data>
+  <data name="OnboardingStep4KitZoxideCheckBox.Content" xml:space="preserve">
+    <value>zoxide — Smart historical directory jumper</value>
+  </data>
+  <data name="OnboardingStep4KitFzfCheckBox.Content" xml:space="preserve">
+    <value>fzf — Interactive command-line fuzzy finder</value>
+  </data>
+  <data name="OnboardingStep4KitBatCheckBox.Content" xml:space="preserve">
+    <value>bat — Syntax-highlighted file viewer</value>
+  </data>
+  <data name="OnboardingStep4KitNerdFontCheckBox.Content" xml:space="preserve">
+    <value>JetBrainsMono Nerd Font — Coding font with terminal glyphs</value>
+  </data>
+  <data name="OnboardingStep4ProfileHeading.Text" xml:space="preserve">
+    <value>Automatic PowerShell Terminal Integration ($PROFILE)</value>
+  </data>
+  <data name="OnboardingStep4AutoWriteProfileCheckBox.Content" xml:space="preserve">
+    <value>Write PowerShell $PROFILE managed block and configure CurrentUser RemoteSigned (Recommended)</value>
+  </data>
+  <data name="OnboardingStep4AutoWriteProfileCaption.Text" xml:space="preserve">
+    <value>Configures non-admin CurrentUser RemoteSigned and writes only inside # &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt; with automatic ChangeJournal backup. Uncheck to copy manually after setup.</value>
+  </data>
+  <data name="OnboardingStep4ProfilePreviewExpander.Header" xml:space="preserve">
+    <value>Preview Managed Block Snippet (Selected Components Only)</value>
+  </data>
+  <data name="OnboardingBackToVfoxButton.Content" xml:space="preserve">
+    <value>← Back: vfox</value>
+  </data>
+  <data name="OnboardingDoneProfileAutoHeading.Text" xml:space="preserve">
+    <value>PowerShell terminal integration is ready (reopen PowerShell to take effect)</value>
+  </data>
+  <data name="OnboardingDoneProfileAutoDesc.Text" xml:space="preserve">
+    <value>Configured non-admin CurrentUser script policy and wrote WinRack's fenced block to $PROFILE with a ChangeJournal rollback snapshot.</value>
+  </data>
+  <data name="OnboardingDoneProfileManualHeading.Text" xml:space="preserve">
+    <value>Final optional step: enable terminal auto-activation</value>
+  </data>
+  <data name="OnboardingDoneProfileManualDesc.Text" xml:space="preserve">
+    <value>Manual setup was selected. Copy the generated snippet or let WinRack write its fenced managed block with automatic backup.</value>
+  </data>
+  <data name="OnboardingDoneWriteProfileButton.Content" xml:space="preserve">
+    <value>Write Managed Block to $PROFILE</value>
+  </data>
+  <data name="OnboardingDoneCopyProfileButton.Content" xml:space="preserve">
+    <value>Copy Snippet</value>
+  </data>
+  <data name="OnboardingDoneOpenProfileButton.Content" xml:space="preserve">
+    <value>Reveal Profile File</value>
+  </data>
+  <data name="OnboardingBackToAdjustButton.Content" xml:space="preserve">
+    <value>← Adjust Options</value>
+  </data>
+  <data name="Onboarding_Step1_WtInstalledBadge" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Onboarding_Step1_WtMissingBadge" xml:space="preserve">
+    <value>Not installed</value>
+  </data>
+  <data name="Onboarding_Step1_PwshInstalledBadge" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Onboarding_Step1_PwshMissingBadge" xml:space="preserve">
+    <value>Windows PowerShell 5.1 only</value>
+  </data>
+  <data name="Onboarding_Step1_PwshVersionFormat" xml:space="preserve">
+    <value>Installed v{0}</value>
+  </data>
+  <data name="Onboarding_Step4_KitSelectedCountFormat" xml:space="preserve">
+    <value>{0} / 5 selected</value>
+  </data>
+  <data name="Onboarding_Step4_KitSelectAll" xml:space="preserve">
+    <value>Select all 5</value>
+  </data>
+  <data name="Onboarding_Step4_KitClearAll" xml:space="preserve">
+    <value>Deselect all</value>
+  </data>
 </root>
