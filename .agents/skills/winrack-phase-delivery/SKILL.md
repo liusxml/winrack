@@ -1,7 +1,7 @@
 ---
 name: winrack-phase-delivery
 description: >-
-  Use this skill when implementing a planned WinRack Phase 0-4 feature, service,
+  Use this skill when implementing a planned WinRack Phase 0-5 feature, service,
   CLI command, WinUI page, or CI workflow update for WinRack, or when running
   the WinRack build, MTP test, coverage, PR review gate (GitHub Actions,
   SonarQube Cloud, CodeRabbit), and Squash-merge lifecycle.
