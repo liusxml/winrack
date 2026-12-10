@@ -22,3 +22,15 @@ public interface IRefreshablePage
     /// <returns>A task representing the asynchronous refresh operation.</returns>
     Task RefreshAsync();
 }
+
+/// <summary>
+/// Implemented by pages that accept typed deep-link navigation payloads even when already active.
+/// </summary>
+public interface IDeepLinkTarget
+{
+    /// <summary>
+    /// Applies a typed navigation payload to select a sub-tab, filter, or item.
+    /// </summary>
+    /// <param name="parameter">Navigation payload object.</param>
+    void ApplyNavigationParameter(object? parameter);
+}

@@ -83,6 +83,7 @@ public sealed class LocalizationAndAppsViewModelTests
 
         var runningTask = drawer.RunTaskAsync(
             "Install Test Package",
+            "scoop install pkg --proxy http://alice:secretpw@127.0.0.1:7890",
             async (onLine, taskCt) =>
             {
                 onLine(new ProcessOutputLine(
@@ -95,6 +96,8 @@ public sealed class LocalizationAndAppsViewModelTests
             ct);
 
         await startedTcs.Task.WaitAsync(ct);
+        Assert.NotNull(drawer.ActiveCommandLine);
+        Assert.DoesNotContain("secretpw", drawer.ActiveCommandLine, StringComparison.Ordinal);
 
         // Concurrent task execution returns LockBusy immediately.
         var overlapOutcome = await drawer.RunTaskAsync("Duplicate", (_, _) => Task.FromResult(WinRackResult.Ok()), ct);
@@ -107,6 +110,9 @@ public sealed class LocalizationAndAppsViewModelTests
         Assert.Equal(TaskExecutionState.Succeeded, drawer.State);
         Assert.Equal("All done", drawer.StatusMessage);
         Assert.Equal(1, drawer.LineCount);
+        Assert.Equal(1, drawer.HistoryCount);
+        var firstHistory = Assert.Single(drawer.RecentTasks);
+        Assert.Equal("Install Test Package", firstHistory.Title);
         Assert.DoesNotContain("\x1B", drawer.LogEntries[0].Text, StringComparison.Ordinal);
         Assert.DoesNotContain("secretpw", drawer.LogEntries[0].Text, StringComparison.Ordinal);
 
@@ -122,6 +128,14 @@ public sealed class LocalizationAndAppsViewModelTests
         drawer.CloseDrawerCommand.Execute(null);
         Assert.False(drawer.IsExpanded);
         Assert.False(drawer.IsVisible);
+
+        // ToggleDrawerVisibility opens and collapses the console cleanly while idle.
+        drawer.ToggleDrawerVisibilityCommand.Execute(null);
+        Assert.True(drawer.IsVisible);
+        Assert.True(drawer.IsExpanded);
+        drawer.ToggleDrawerVisibilityCommand.Execute(null);
+        Assert.False(drawer.IsVisible);
+        Assert.False(drawer.IsExpanded);
 
         // Verify ring cap of 500 entries and failed / cancelled states + shutdown wait.
         var manyResult = await drawer.RunTaskAsync(
@@ -164,6 +178,30 @@ public sealed class LocalizationAndAppsViewModelTests
         Assert.True(cancelledOutcome.TryGetFailure(out var cancelFail));
         Assert.Equal(WinRackErrorCode.Cancelled, cancelFail.Code);
         Assert.Equal(TaskExecutionState.Cancelled, drawer.State);
+
+        // History retains at most MaxHistoryEntries (5) and SelectHistoryTask replays logs and command line.
+        for (var i = 0; i < 4; i++)
+        {
+            var idx = i;
+            await drawer.RunTaskAsync(
+                $"Task-{idx}",
+                $"scoop status --step {idx}",
+                (onLine, _) =>
+                {
+                    onLine(new ProcessOutputLine($"output-{idx}", IsStandardError: false));
+                    return Task.FromResult(WinRackResult.Ok());
+                },
+                ct);
+        }
+
+        Assert.Equal(TaskDrawerViewModel.MaxHistoryEntries, drawer.HistoryCount);
+        Assert.Equal("Task-3", drawer.RecentTasks[0].Title);
+
+        var older = drawer.RecentTasks[^1];
+        drawer.SelectHistoryTaskCommand.Execute(older);
+        Assert.Equal(older.Title, drawer.TaskTitle);
+        Assert.Equal(older.CommandLine, drawer.ActiveCommandLine);
+        Assert.Equal(older.Logs.Count, drawer.LineCount);
     }
 
     [Fact]
@@ -288,13 +326,24 @@ public sealed class LocalizationAndAppsViewModelTests
             localization,
             drawer,
             sandbox.SettingsStore,
-            dispatcher);
+            dispatcher,
+            sandbox.WorkspaceStore);
 
         await shell.InitializeAsync(ct);
         Assert.True(shell.IsInitialized);
         Assert.True(shell.HasCorruptSettingsWarning);
         Assert.False(string.IsNullOrWhiteSpace(shell.StatusBannerMessage));
-        Assert.Equal(AppPageKey.Apps, navigation.CurrentPage);
+        Assert.Equal(AppPageKey.Overview, navigation.CurrentPage);
+
+        // Deep-link navigation forwards payload cleanly.
+        var proxyNav = new SettingsNavigationRequest("proxy");
+        Assert.True(shell.NavigateTo(AppPageKey.Settings, proxyNav));
+        Assert.Equal(AppPageKey.Settings, navigation.CurrentPage);
+        Assert.Same(proxyNav, navigation.CurrentParameter);
+
+        shell.ToggleTaskDrawerCommand.Execute(null);
+        Assert.True(drawer.IsVisible);
+        Assert.True(drawer.IsExpanded);
 
         shell.DismissStatusBannerCommand.Execute(null);
         Assert.False(shell.HasCorruptSettingsWarning);

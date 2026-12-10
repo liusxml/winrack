@@ -8,6 +8,7 @@ using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Vfox.Models;
 using ChonkyBird.WinRack.Presentation.Localization;
+using ChonkyBird.WinRack.Presentation.ViewModels.Overview;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -367,4 +368,136 @@ public static class ViewBindHelpers
             ? baseText
             : $"{baseText} · {errorCode}";
     }
+
+    /// <summary>
+    /// Maps an <see cref="OverviewAttentionSeverity"/> onto a Segoe Fluent Icons glyph codepoint.
+    /// </summary>
+    /// <param name="severity">Overview attention item severity.</param>
+    /// <returns>Unicode glyph character string.</returns>
+    public static string AttentionSeverityGlyph(OverviewAttentionSeverity severity) => severity switch
+    {
+        OverviewAttentionSeverity.Error => "\uEA39",
+        OverviewAttentionSeverity.Warning => "\uE7BA",
+        _ => "\uE946",
+    };
+
+    /// <summary>
+    /// Formats a ratio pair such as passing Checkup rules over total active rules.
+    /// </summary>
+    /// <param name="passed">Passing count.</param>
+    /// <param name="total">Total count.</param>
+    /// <returns>Formatted ratio string (<c>passed / total</c>).</returns>
+    public static string FormatRatio(int passed, int total)
+        => total <= 0 ? "—" : $"{passed} / {total}";
+
+    /// <summary>
+    /// Formats a localized Scoop updates badge label.
+    /// </summary>
+    /// <param name="count">Updatable package count.</param>
+    /// <returns>Localized badge text.</returns>
+    public static string FormatUpdatesBadge(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("Overview_Badge_Updates", $"{count} updates", count)
+           ?? $"{count} updates";
+
+    /// <summary>
+    /// Formats a localized Scoop buckets badge label.
+    /// </summary>
+    /// <param name="count">Bucket count.</param>
+    /// <returns>Localized badge text.</returns>
+    public static string FormatBucketsBadge(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("Overview_Badge_Buckets", $"{count} buckets", count)
+           ?? $"{count} buckets";
+
+    /// <summary>
+    /// Formats a localized SDK versions count badge label.
+    /// </summary>
+    /// <param name="count">Installed SDK version count.</param>
+    /// <returns>Localized badge text.</returns>
+    public static string FormatVersionsBadge(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("Overview_Badge_Versions", $"{count} versions", count)
+           ?? $"{count} versions";
+
+    /// <summary>
+    /// Formats a localized broken shortcuts badge label.
+    /// </summary>
+    /// <param name="count">Broken shortcut count.</param>
+    /// <returns>Localized badge text.</returns>
+    public static string FormatBrokenBadge(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("Overview_Badge_Broken", $"{count} broken", count)
+           ?? $"{count} broken";
+
+    /// <summary>
+    /// Formats a localized healthy shortcuts badge label.
+    /// </summary>
+    /// <param name="count">Healthy shortcut count.</param>
+    /// <returns>Localized badge text.</returns>
+    public static string FormatHealthyBadge(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("Overview_Badge_Healthy", $"{count} healthy", count)
+           ?? $"{count} healthy";
+
+    /// <summary>
+    /// Formats a localized environment health findings badge label.
+    /// </summary>
+    /// <param name="count">Active findings count.</param>
+    /// <returns>Localized badge text.</returns>
+    public static string FormatFindingsBadge(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("Overview_Badge_Findings", $"{count} findings", count)
+           ?? $"{count} findings";
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Collapsed"/> when <paramref name="text"/> is non-empty;
+    /// otherwise <see cref="Visibility.Visible"/>.
+    /// </summary>
+    /// <param name="text">Text to inspect.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility CollapsedWhenNonEmpty(string? text)
+        => string.IsNullOrWhiteSpace(text) ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when <paramref name="isExpanded"/> is <see langword="true"/>
+    /// and <paramref name="text"/> is non-empty.
+    /// </summary>
+    /// <param name="isExpanded">Whether the host drawer is expanded.</param>
+    /// <param name="text">Text to inspect.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenExpandedAndHasText(bool isExpanded, string? text)
+        => isExpanded && !string.IsNullOrWhiteSpace(text) ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when <paramref name="isExpanded"/> is <see langword="true"/>
+    /// and <paramref name="count"/> is greater than zero.
+    /// </summary>
+    /// <param name="isExpanded">Whether the host drawer is expanded.</param>
+    /// <param name="count">Count value.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenExpandedAndPositive(bool isExpanded, int count)
+        => isExpanded && count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Returns <see langword="true"/> when <paramref name="count"/> is greater than zero.
+    /// </summary>
+    /// <param name="count">Collection or item count.</param>
+    /// <returns><see langword="true"/> when positive; otherwise <see langword="false"/>.</returns>
+    public static bool IsPositive(int count)
+        => count > 0;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when both <paramref name="first"/> and <paramref name="second"/> are <see langword="true"/>.
+    /// </summary>
+    /// <param name="first">First boolean condition.</param>
+    /// <param name="second">Second boolean condition.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenBothTrue(bool first, bool second)
+        => first && second ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when <paramref name="isExpanded"/> is <see langword="true"/>,
+    /// <paramref name="isRunning"/> is <see langword="false"/>, and <paramref name="lineCount"/> is zero.
+    /// </summary>
+    /// <param name="isExpanded">Whether the drawer is expanded.</param>
+    /// <param name="isRunning">Whether a task is actively running.</param>
+    /// <param name="lineCount">Buffered log line count.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenDrawerIdleEmpty(bool isExpanded, bool isRunning, int lineCount)
+        => isExpanded && !isRunning && lineCount == 0 ? Visibility.Visible : Visibility.Collapsed;
 }

@@ -46,7 +46,7 @@ public sealed class FakeNavigationService : INavigationService
 {
     public bool NextNavigateResult { get; set; } = true;
 
-    public AppPageKey CurrentPage { get; private set; } = AppPageKey.Apps;
+    public AppPageKey CurrentPage { get; private set; } = AppPageKey.Overview;
 
     public object? CurrentParameter { get; private set; }
 

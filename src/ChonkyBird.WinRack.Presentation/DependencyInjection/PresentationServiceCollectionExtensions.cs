@@ -2,6 +2,7 @@ using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.ViewModels.AiCli;
 using ChonkyBird.WinRack.Presentation.ViewModels.Apps;
 using ChonkyBird.WinRack.Presentation.ViewModels.Onboarding;
+using ChonkyBird.WinRack.Presentation.ViewModels.Overview;
 using ChonkyBird.WinRack.Presentation.ViewModels.Run;
 using ChonkyBird.WinRack.Presentation.ViewModels.Sdks;
 using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
@@ -31,6 +32,8 @@ public static class PresentationServiceCollectionExtensions
         services.TryAddSingleton<ErrorCodeLocalizer>();
         services.TryAddSingleton<TaskDrawerViewModel>();
         services.TryAddSingleton<MainShellViewModel>();
+        services.TryAddTransient<GlobalSearchViewModel>();
+        services.TryAddTransient<OverviewViewModel>();
 
         services.TryAddTransient<AppsInstalledViewModel>();
         services.TryAddTransient<AppsExploreViewModel>();

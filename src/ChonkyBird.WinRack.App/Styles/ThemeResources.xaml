@@ -5,32 +5,68 @@
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
       <StaticResource x:Key="WinRackCardBackgroundBrush" ResourceKey="CardBackgroundFillColorDefaultBrush" />
+      <StaticResource x:Key="WinRackCardSecondaryBackgroundBrush" ResourceKey="CardBackgroundFillColorSecondaryBrush" />
       <StaticResource x:Key="WinRackCardBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
       <StaticResource x:Key="WinRackDrawerBackgroundBrush" ResourceKey="LayerFillColorDefaultBrush" />
       <StaticResource x:Key="WinRackSubtleBadgeBackgroundBrush" ResourceKey="SubtleFillColorSecondaryBrush" />
+      <StaticResource x:Key="WinRackAccentTextBrush" ResourceKey="AccentTextFillColorPrimaryBrush" />
       <SolidColorBrush x:Key="WinRackDangerTextBrush" Color="#FFC42B1C" />
       <SolidColorBrush x:Key="WinRackWarningTextBrush" Color="#FF9D5D00" />
       <SolidColorBrush x:Key="WinRackSuccessTextBrush" Color="#FF0F7B0F" />
+      <SolidColorBrush x:Key="WinRackAccentTintBackgroundBrush" Color="#140067C0" />
+      <SolidColorBrush x:Key="WinRackAccentTintBorderBrush" Color="#330067C0" />
+      <SolidColorBrush x:Key="WinRackSuccessTintBackgroundBrush" Color="#140F7B0F" />
+      <SolidColorBrush x:Key="WinRackSuccessTintBorderBrush" Color="#330F7B0F" />
+      <SolidColorBrush x:Key="WinRackWarningTintBackgroundBrush" Color="#1A9D5D00" />
+      <SolidColorBrush x:Key="WinRackWarningTintBorderBrush" Color="#3D9D5D00" />
+      <SolidColorBrush x:Key="WinRackDangerTintBackgroundBrush" Color="#14C42B1C" />
+      <SolidColorBrush x:Key="WinRackDangerTintBorderBrush" Color="#33C42B1C" />
+      <SolidColorBrush x:Key="WinRackKeycapBackgroundBrush" Color="#0F000000" />
+      <SolidColorBrush x:Key="WinRackKeycapBorderBrush" Color="#24000000" />
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="Dark">
       <StaticResource x:Key="WinRackCardBackgroundBrush" ResourceKey="CardBackgroundFillColorDefaultBrush" />
+      <StaticResource x:Key="WinRackCardSecondaryBackgroundBrush" ResourceKey="CardBackgroundFillColorSecondaryBrush" />
       <StaticResource x:Key="WinRackCardBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
       <StaticResource x:Key="WinRackDrawerBackgroundBrush" ResourceKey="LayerFillColorDefaultBrush" />
       <StaticResource x:Key="WinRackSubtleBadgeBackgroundBrush" ResourceKey="SubtleFillColorSecondaryBrush" />
+      <StaticResource x:Key="WinRackAccentTextBrush" ResourceKey="AccentTextFillColorPrimaryBrush" />
       <SolidColorBrush x:Key="WinRackDangerTextBrush" Color="#FFFF99A4" />
       <SolidColorBrush x:Key="WinRackWarningTextBrush" Color="#FFFCE100" />
       <SolidColorBrush x:Key="WinRackSuccessTextBrush" Color="#FF6CCB5F" />
+      <SolidColorBrush x:Key="WinRackAccentTintBackgroundBrush" Color="#2460CDFF" />
+      <SolidColorBrush x:Key="WinRackAccentTintBorderBrush" Color="#4760CDFF" />
+      <SolidColorBrush x:Key="WinRackSuccessTintBackgroundBrush" Color="#246CCB5F" />
+      <SolidColorBrush x:Key="WinRackSuccessTintBorderBrush" Color="#476CCB5F" />
+      <SolidColorBrush x:Key="WinRackWarningTintBackgroundBrush" Color="#24FCE100" />
+      <SolidColorBrush x:Key="WinRackWarningTintBorderBrush" Color="#47FCE100" />
+      <SolidColorBrush x:Key="WinRackDangerTintBackgroundBrush" Color="#24FF99A4" />
+      <SolidColorBrush x:Key="WinRackDangerTintBorderBrush" Color="#47FF99A4" />
+      <SolidColorBrush x:Key="WinRackKeycapBackgroundBrush" Color="#1AFFFFFF" />
+      <SolidColorBrush x:Key="WinRackKeycapBorderBrush" Color="#33FFFFFF" />
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="HighContrast">
       <SolidColorBrush x:Key="WinRackCardBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+      <SolidColorBrush x:Key="WinRackCardSecondaryBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
       <SolidColorBrush x:Key="WinRackCardBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
       <SolidColorBrush x:Key="WinRackDrawerBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
       <SolidColorBrush x:Key="WinRackSubtleBadgeBackgroundBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
+      <SolidColorBrush x:Key="WinRackAccentTextBrush" Color="{ThemeResource SystemColorHotlightColor}" />
       <SolidColorBrush x:Key="WinRackDangerTextBrush" Color="{ThemeResource SystemColorHotlightColor}" />
       <SolidColorBrush x:Key="WinRackWarningTextBrush" Color="{ThemeResource SystemColorHighlightColor}" />
       <SolidColorBrush x:Key="WinRackSuccessTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+      <SolidColorBrush x:Key="WinRackAccentTintBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+      <SolidColorBrush x:Key="WinRackAccentTintBorderBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+      <SolidColorBrush x:Key="WinRackSuccessTintBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+      <SolidColorBrush x:Key="WinRackSuccessTintBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+      <SolidColorBrush x:Key="WinRackWarningTintBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+      <SolidColorBrush x:Key="WinRackWarningTintBorderBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+      <SolidColorBrush x:Key="WinRackDangerTintBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+      <SolidColorBrush x:Key="WinRackDangerTintBorderBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+      <SolidColorBrush x:Key="WinRackKeycapBackgroundBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
+      <SolidColorBrush x:Key="WinRackKeycapBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>

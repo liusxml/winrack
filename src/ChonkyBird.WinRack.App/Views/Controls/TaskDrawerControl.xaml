@@ -14,8 +14,11 @@
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
 
+      <!-- Header Bar -->
       <Grid Grid.Row="0" ColumnSpacing="12">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" />
@@ -44,7 +47,13 @@
           <TextBlock
             Style="{ThemeResource BodyStrongTextBlockStyle}"
             Text="{x:Bind ViewModel.TaskTitle, Mode=OneWay}"
-            TextTrimming="CharacterEllipsis" />
+            TextTrimming="CharacterEllipsis"
+            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.TaskTitle), Mode=OneWay}" />
+          <TextBlock
+            x:Uid="TaskDrawerIdleTitle"
+            Style="{ThemeResource BodyStrongTextBlockStyle}"
+            Text="Task Output Console"
+            Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenNonEmpty(ViewModel.TaskTitle), Mode=OneWay}" />
           <TextBlock
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
             Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
@@ -67,11 +76,13 @@
           VerticalAlignment="Center">
           <Button
             x:Uid="TaskDrawerCancelButton"
+            AutomationProperties.AutomationId="TaskDrawerCancelButton"
             AutomationProperties.Name="{x:Bind CancelButtonLabel}"
             Command="{x:Bind ViewModel.CancelCurrentTaskCommand}"
             Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
 
           <Button
+            AutomationProperties.AutomationId="TaskDrawerCopyLogsButton"
             AutomationProperties.Name="{x:Bind CopyLogsButtonLabel}"
             Command="{x:Bind ViewModel.CopyLogsCommand}"
             ToolTipService.ToolTip="{x:Bind CopyLogsButtonLabel}">
@@ -79,6 +90,7 @@
           </Button>
 
           <Button
+            AutomationProperties.AutomationId="TaskDrawerClearLogsButton"
             AutomationProperties.Name="{x:Bind ClearLogsButtonLabel}"
             Command="{x:Bind ViewModel.ClearLogsCommand}"
             ToolTipService.ToolTip="{x:Bind ClearLogsButtonLabel}">
@@ -86,6 +98,7 @@
           </Button>
 
           <Button
+            AutomationProperties.AutomationId="TaskDrawerToggleButton"
             AutomationProperties.Name="{x:Bind ToggleDrawerButtonLabel}"
             Command="{x:Bind ViewModel.ToggleExpandedCommand}"
             ToolTipService.ToolTip="{x:Bind ToggleDrawerButtonLabel}">
@@ -104,6 +117,7 @@
           </Button>
 
           <Button
+            AutomationProperties.AutomationId="TaskDrawerCloseButton"
             AutomationProperties.Name="{x:Bind CloseDrawerButtonLabel}"
             Command="{x:Bind ViewModel.CloseDrawerCommand}"
             ToolTipService.ToolTip="{x:Bind CloseDrawerButtonLabel}"
@@ -113,38 +127,109 @@
         </StackPanel>
       </Grid>
 
-      <ListView
-        x:Name="LogListView"
+      <!-- Redacted Command Line Banner -->
+      <Border
         Grid.Row="1"
-        MaxHeight="220"
-        IsItemClickEnabled="False"
-        ItemsSource="{x:Bind ViewModel.LogEntries, Mode=OneWay}"
-        ScrollViewer.HorizontalScrollBarVisibility="Auto"
-        SelectionMode="None"
+        Padding="10,4"
+        Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+        CornerRadius="{ThemeResource ControlCornerRadius}"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenExpandedAndHasText(ViewModel.IsExpanded, ViewModel.ActiveCommandLine), Mode=OneWay}">
+        <TextBlock
+          FontFamily="Cascadia Mono, Consolas"
+          FontSize="12"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          IsTextSelectionEnabled="True"
+          Text="{x:Bind ViewModel.ActiveCommandLine, Mode=OneWay}"
+          TextTrimming="CharacterEllipsis" />
+      </Border>
+
+      <!-- Recent 5 Tasks History Strip -->
+      <ScrollViewer
+        Grid.Row="2"
+        HorizontalScrollBarVisibility="Auto"
+        HorizontalScrollMode="Auto"
+        VerticalScrollBarVisibility="Disabled"
+        VerticalScrollMode="Disabled"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenExpandedAndPositive(ViewModel.IsExpanded, ViewModel.HistoryCount), Mode=OneWay}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock
+            x:Uid="TaskDrawerRecentLabel"
+            VerticalAlignment="Center"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Style="{ThemeResource CaptionTextBlockStyle}"
+            Text="Recent:" />
+          <ItemsRepeater ItemsSource="{x:Bind ViewModel.RecentTasks, Mode=OneWay}">
+            <ItemsRepeater.Layout>
+              <StackLayout Orientation="Horizontal" Spacing="6" />
+            </ItemsRepeater.Layout>
+            <ItemsRepeater.ItemTemplate>
+              <DataTemplate x:DataType="shell:TaskHistoryItem">
+                <Button
+                  Padding="8,3"
+                  Click="OnHistoryItemClick"
+                  Tag="{x:Bind}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon
+                      FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                      FontSize="11"
+                      Glyph="{x:Bind views:ViewBindHelpers.TaskStateGlyph(State)}" />
+                    <TextBlock
+                      MaxWidth="160"
+                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Text="{x:Bind Title}"
+                      TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsRepeater.ItemTemplate>
+          </ItemsRepeater>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Live / Selected Output List or Empty State -->
+      <Grid
+        Grid.Row="3"
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsExpanded), Mode=OneWay}">
-        <ListView.ItemTemplate>
-          <DataTemplate x:DataType="shell:TaskLogEntry">
-            <Grid Padding="0,2">
-              <TextBlock
-                FontFamily="Cascadia Mono, Consolas"
-                FontSize="12"
-                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                IsTextSelectionEnabled="True"
-                Text="{x:Bind views:ViewBindHelpers.FormatLogTimestampAndText(TimestampUtc, Text)}"
-                TextWrapping="NoWrap"
-                Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(IsError)}" />
-              <TextBlock
-                FontFamily="Cascadia Mono, Consolas"
-                FontSize="12"
-                Foreground="{ThemeResource WinRackDangerTextBrush}"
-                IsTextSelectionEnabled="True"
-                Text="{x:Bind views:ViewBindHelpers.FormatLogTimestampAndText(TimestampUtc, Text)}"
-                TextWrapping="NoWrap"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsError)}" />
-            </Grid>
-          </DataTemplate>
-        </ListView.ItemTemplate>
-      </ListView>
+        <ListView
+          x:Name="LogListView"
+          MaxHeight="220"
+          IsItemClickEnabled="False"
+          ItemsSource="{x:Bind ViewModel.LogEntries, Mode=OneWay}"
+          ScrollViewer.HorizontalScrollBarVisibility="Auto"
+          SelectionMode="None"
+          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.LineCount), Mode=OneWay}">
+          <ListView.ItemTemplate>
+            <DataTemplate x:DataType="shell:TaskLogEntry">
+              <Grid Padding="0,2">
+                <TextBlock
+                  FontFamily="Cascadia Mono, Consolas"
+                  FontSize="12"
+                  Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                  IsTextSelectionEnabled="True"
+                  Text="{x:Bind views:ViewBindHelpers.FormatLogTimestampAndText(TimestampUtc, Text)}"
+                  TextWrapping="NoWrap"
+                  Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(IsError)}" />
+                <TextBlock
+                  FontFamily="Cascadia Mono, Consolas"
+                  FontSize="12"
+                  Foreground="{ThemeResource WinRackDangerTextBrush}"
+                  IsTextSelectionEnabled="True"
+                  Text="{x:Bind views:ViewBindHelpers.FormatLogTimestampAndText(TimestampUtc, Text)}"
+                  TextWrapping="NoWrap"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsError)}" />
+              </Grid>
+            </DataTemplate>
+          </ListView.ItemTemplate>
+        </ListView>
+
+        <TextBlock
+          x:Uid="TaskDrawerIdleEmptyText"
+          Margin="0,12"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          Style="{ThemeResource CaptionTextBlockStyle}"
+          Text="No command output yet. Live logs from Scoop and vfox tasks appear here."
+          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenDrawerIdleEmpty(ViewModel.IsExpanded, ViewModel.IsRunning, ViewModel.LineCount), Mode=OneWay}" />
+      </Grid>
     </Grid>
   </Border>
 </UserControl>

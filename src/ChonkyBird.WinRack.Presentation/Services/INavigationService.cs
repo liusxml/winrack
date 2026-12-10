@@ -31,10 +31,125 @@ public enum AppPageKey
     Settings = 4,
 
     /// <summary>
-    /// Temporary Phase 1 placeholder page for upcoming Phase 2–4 domains.
+    /// Temporary Phase 1 placeholder page for upcoming domains.
     /// </summary>
     Placeholder = 5,
+
+    /// <summary>
+    /// Offline workstation overview dashboard summarizing apps, SDKs, shortcuts, health, and proxy alignment.
+    /// </summary>
+    Overview = 6,
 }
+
+/// <summary>
+/// Identifies sub-tabs inside the Apps hub page.
+/// </summary>
+public enum AppsSubTab
+{
+    /// <summary>
+    /// Installed Scoop packages tab.
+    /// </summary>
+    Installed = 0,
+
+    /// <summary>
+    /// Local Scoop catalog exploration tab.
+    /// </summary>
+    Explore = 1,
+
+    /// <summary>
+    /// Scoop buckets management tab.
+    /// </summary>
+    Buckets = 2,
+
+    /// <summary>
+    /// Scoop configuration, cleanup, and Checkup maintenance tab.
+    /// </summary>
+    Maintenance = 3,
+}
+
+/// <summary>
+/// Identifies top-level tabs inside the SDKs workbench page.
+/// </summary>
+public enum SdksSubTab
+{
+    /// <summary>
+    /// SDK plugins, versions, aliases, and external link workbench tab.
+    /// </summary>
+    Workbench = 0,
+
+    /// <summary>
+    /// <c>vfox doctor</c> and <c>PATH</c> shadow conflict diagnostics tab.
+    /// </summary>
+    Diagnostics = 1,
+
+    /// <summary>
+    /// <c>config.yaml</c> configuration and shell activation snippets tab.
+    /// </summary>
+    Settings = 2,
+}
+
+/// <summary>
+/// Identifies top-level tabs inside the AI &amp; CLI companion page.
+/// </summary>
+public enum AiCliSubTab
+{
+    /// <summary>
+    /// CLI command reference, L0–L3 tier guide, and <c>SKILL.md</c> preview tab.
+    /// </summary>
+    Reference = 0,
+
+    /// <summary>
+    /// Cross-role operational audit log tab.
+    /// </summary>
+    AuditLog = 1,
+}
+
+/// <summary>
+/// Typed deep-link navigation payload targeting a specific tab or item within the Apps hub.
+/// </summary>
+/// <param name="Tab">Target Apps sub-tab.</param>
+/// <param name="SearchQuery">Optional initial search/filter query.</param>
+/// <param name="SelectedPackageName">Optional package name to pre-select.</param>
+/// <param name="FilterUpdatesOnly">When <see langword="true"/>, filters Installed apps to pending updates.</param>
+public sealed record AppsNavigationRequest(
+    AppsSubTab Tab = AppsSubTab.Installed,
+    string? SearchQuery = null,
+    string? SelectedPackageName = null,
+    bool FilterUpdatesOnly = false);
+
+/// <summary>
+/// Typed deep-link navigation payload targeting a specific tab or SDK inside the SDKs workbench.
+/// </summary>
+/// <param name="Tab">Target SDKs tab.</param>
+/// <param name="SelectedSdkName">Optional installed SDK name to pre-select.</param>
+public sealed record SdksNavigationRequest(
+    SdksSubTab Tab = SdksSubTab.Workbench,
+    string? SelectedSdkName = null);
+
+/// <summary>
+/// Typed deep-link navigation payload targeting the Win+R Run shortcuts workbench.
+/// </summary>
+/// <param name="SearchQuery">Optional filter query.</param>
+/// <param name="SelectedAliasId">Optional shortcut alias identifier to pre-select.</param>
+/// <param name="FilterBrokenOnly">When <see langword="true"/>, focuses broken shortcuts.</param>
+public sealed record RunNavigationRequest(
+    string? SearchQuery = null,
+    string? SelectedAliasId = null,
+    bool FilterBrokenOnly = false);
+
+/// <summary>
+/// Typed deep-link navigation payload targeting a tab inside the AI &amp; CLI companion page.
+/// </summary>
+/// <param name="Tab">Target AI &amp; CLI tab.</param>
+public sealed record AiCliNavigationRequest(
+    AiCliSubTab Tab = AiCliSubTab.Reference);
+
+/// <summary>
+/// Typed deep-link navigation payload targeting a section inside the Settings page.
+/// </summary>
+/// <param name="FocusSection">Optional section key (for example <c>proxy</c>, <c>rollback</c>, or <c>scoop-root</c>).</param>
+public sealed record SettingsNavigationRequest(
+    string? FocusSection = null);
 
 /// <summary>
 /// Describes a completed navigation transition raised by <see cref="INavigationService"/>.

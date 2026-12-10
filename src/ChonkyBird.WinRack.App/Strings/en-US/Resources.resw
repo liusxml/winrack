@@ -1605,4 +1605,319 @@
   <data name="AiCli_AuditOutcome_Failed" xml:space="preserve">
     <value>Failed</value>
   </data>
+  <data name="NavOverviewItem.Content" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="TitleBarSearchPlaceholder.Text" xml:space="preserve">
+    <value>Search apps, SDKs, shortcuts, commands...</value>
+  </data>
+  <data name="TitleBar_Search_AccessibleName" xml:space="preserve">
+    <value>Open global search (Ctrl+K)</value>
+  </data>
+  <data name="TitleBarConsoleButtonText.Text" xml:space="preserve">
+    <value>Console</value>
+  </data>
+  <data name="TitleBar_Console_Tooltip" xml:space="preserve">
+    <value>Toggle task output console (Ctrl+`)</value>
+  </data>
+  <data name="TitleBar_Shortcuts_Tooltip" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+  </data>
+  <data name="ShortcutsFlyoutHeading.Text" xml:space="preserve">
+    <value>Keyboard Shortcuts</value>
+  </data>
+  <data name="ShortcutsFlyoutGlobalSearch.Text" xml:space="preserve">
+    <value>Global search &amp; quick jump</value>
+  </data>
+  <data name="ShortcutsFlyoutPageSearch.Text" xml:space="preserve">
+    <value>Focus active page filter</value>
+  </data>
+  <data name="ShortcutsFlyoutRefresh.Text" xml:space="preserve">
+    <value>Refresh current page</value>
+  </data>
+  <data name="ShortcutsFlyoutConsole.Text" xml:space="preserve">
+    <value>Toggle task console drawer</value>
+  </data>
+  <data name="ShortcutsFlyoutEscape.Text" xml:space="preserve">
+    <value>Collapse output drawer</value>
+  </data>
+  <data name="TaskDrawerIdleTitle.Text" xml:space="preserve">
+    <value>Task Output Console</value>
+  </data>
+  <data name="TaskDrawerRecentLabel.Text" xml:space="preserve">
+    <value>Recent:</value>
+  </data>
+  <data name="TaskDrawerIdleEmptyText.Text" xml:space="preserve">
+    <value>No command output yet. Live logs from Scoop and vfox tasks appear here.</value>
+  </data>
+  <data name="GlobalSearchDialog.Title" xml:space="preserve">
+    <value>Quick Jump &amp; Search</value>
+  </data>
+  <data name="GlobalSearchDialog.CloseButtonText" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="GlobalSearchInputBox.PlaceholderText" xml:space="preserve">
+    <value>Search installed apps, SDKs, Win+R shortcuts, or commands...</value>
+  </data>
+  <data name="GlobalSearchEmptyText.Text" xml:space="preserve">
+    <value>No matching apps, SDKs, shortcuts, or commands found.</value>
+  </data>
+  <data name="GlobalSearch_Category_Command" xml:space="preserve">
+    <value>Navigate</value>
+  </data>
+  <data name="GlobalSearch_Category_InstalledApp" xml:space="preserve">
+    <value>App</value>
+  </data>
+  <data name="GlobalSearch_Category_Catalog" xml:space="preserve">
+    <value>Explore</value>
+  </data>
+  <data name="GlobalSearch_Category_Sdk" xml:space="preserve">
+    <value>SDK</value>
+  </data>
+  <data name="GlobalSearch_Category_Shortcut" xml:space="preserve">
+    <value>Win+R</value>
+  </data>
+  <data name="GlobalSearch_Sdk_VersionsCount" xml:space="preserve">
+    <value>{0} version(s) installed</value>
+  </data>
+  <data name="GlobalSearch_Sdk_ActiveVersion" xml:space="preserve">
+    <value>Active global: {0}</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Overview" xml:space="preserve">
+    <value>Overview Dashboard</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Overview_Desc" xml:space="preserve">
+    <value>Workstation health, updates, SDKs, and proxy summary</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AppsInstalled" xml:space="preserve">
+    <value>Installed Scoop Apps</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AppsInstalled_Desc" xml:space="preserve">
+    <value>Manage, update, hold, or uninstall Scoop packages</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AppsExplore" xml:space="preserve">
+    <value>Explore Scoop Catalog</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AppsExplore_Desc" xml:space="preserve">
+    <value>Search offline local bucket index and install software</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AppsBuckets" xml:space="preserve">
+    <value>Manage Scoop Buckets</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AppsBuckets_Desc" xml:space="preserve">
+    <value>Add known or custom Scoop buckets</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AppsMaintenance" xml:space="preserve">
+    <value>Scoop Maintenance &amp; Checkup</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AppsMaintenance_Desc" xml:space="preserve">
+    <value>Clean cache/old versions and run CheckupEngine</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Sdks" xml:space="preserve">
+    <value>SDK Runtime Workbench (vfox)</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Sdks_Desc" xml:space="preserve">
+    <value>Install versions, manage plugins, aliases, and external links</value>
+  </data>
+  <data name="GlobalSearch_Cmd_SdksDiagnostics" xml:space="preserve">
+    <value>SDK Doctor &amp; PATH Conflicts</value>
+  </data>
+  <data name="GlobalSearch_Cmd_SdksDiagnostics_Desc" xml:space="preserve">
+    <value>Inspect vfox doctor findings and PATH executable shadowing</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Run" xml:space="preserve">
+    <value>Win+R Launcher Shortcuts</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Run_Desc" xml:space="preserve">
+    <value>Curate run/ aliases, reconcile health, and bind Scoop apps</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AiCli" xml:space="preserve">
+    <value>AI &amp; CLI Reference / Audit Log</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AiCli_Desc" xml:space="preserve">
+    <value>Inspect CLI tiers, SKILL.md, support bundles, and audit log</value>
+  </data>
+  <data name="GlobalSearch_Cmd_UnifiedProxy" xml:space="preserve">
+    <value>Unified Network Proxy Settings</value>
+  </data>
+  <data name="GlobalSearch_Cmd_UnifiedProxy_Desc" xml:space="preserve">
+    <value>Configure Scoop and vfox proxy settings together</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Settings" xml:space="preserve">
+    <value>Settings &amp; Rollback Snapshots</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Settings_Desc" xml:space="preserve">
+    <value>Theme, language, Scoop root, and ChangeJournal rollbacks</value>
+  </data>
+  <data name="GlobalSearch_Cmd_ToggleConsole" xml:space="preserve">
+    <value>Toggle Task Output Console</value>
+  </data>
+  <data name="GlobalSearch_Cmd_ToggleConsole_Desc" xml:space="preserve">
+    <value>Show or hide live command output and recent task history</value>
+  </data>
+  <data name="OverviewTitleText.Text" xml:space="preserve">
+    <value>Workstation Overview</value>
+  </data>
+  <data name="OverviewSubtitleText.Text" xml:space="preserve">
+    <value>Offline local snapshot across Scoop apps, vfox SDKs, Win+R shortcuts, and environment health.</value>
+  </data>
+  <data name="OverviewRefreshButtonText.Text" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="OverviewKpiAppsLabel.Text" xml:space="preserve">
+    <value>Scoop Apps</value>
+  </data>
+  <data name="OverviewKpiSdksLabel.Text" xml:space="preserve">
+    <value>vfox SDKs</value>
+  </data>
+  <data name="OverviewKpiRunLabel.Text" xml:space="preserve">
+    <value>Win+R Shortcuts</value>
+  </data>
+  <data name="OverviewKpiHealthLabel.Text" xml:space="preserve">
+    <value>System Health</value>
+  </data>
+  <data name="OverviewHealthAllPassBadge.Text" xml:space="preserve">
+    <value>All checks passing</value>
+  </data>
+  <data name="OverviewQuickActionsHeading.Text" xml:space="preserve">
+    <value>Quick Actions</value>
+  </data>
+  <data name="OverviewQuickExploreButton.Content" xml:space="preserve">
+    <value>Explore Catalog</value>
+  </data>
+  <data name="OverviewQuickSdksButton.Content" xml:space="preserve">
+    <value>SDK Workbench</value>
+  </data>
+  <data name="OverviewQuickProxyButton.Content" xml:space="preserve">
+    <value>Unified Proxy</value>
+  </data>
+  <data name="OverviewQuickAiCliButton.Content" xml:space="preserve">
+    <value>AI &amp; CLI</value>
+  </data>
+  <data name="OverviewAttentionHeading.Text" xml:space="preserve">
+    <value>Attention &amp; Recommended Actions</value>
+  </data>
+  <data name="OverviewAllClearTitle.Text" xml:space="preserve">
+    <value>Workstation is in good shape</value>
+  </data>
+  <data name="OverviewAllClearSubtitle.Text" xml:space="preserve">
+    <value>No proxy mismatches, PATH conflicts, broken shortcuts, or Checkup warnings detected.</value>
+  </data>
+  <data name="OverviewProxyHeading.Text" xml:space="preserve">
+    <value>Unified Network Proxy</value>
+  </data>
+  <data name="OverviewProxyConfigureButton.Content" xml:space="preserve">
+    <value>Configure in Settings</value>
+  </data>
+  <data name="OverviewRuntimesHeading.Text" xml:space="preserve">
+    <value>Active SDK Runtimes</value>
+  </data>
+  <data name="OverviewRuntimesManageLink.Content" xml:space="preserve">
+    <value>Open SDKs</value>
+  </data>
+  <data name="OverviewRuntimesEmptyText.Text" xml:space="preserve">
+    <value>No vfox SDK plugins installed yet.</value>
+  </data>
+  <data name="OverviewStorageHeading.Text" xml:space="preserve">
+    <value>Scoop Environment &amp; Storage</value>
+  </data>
+  <data name="OverviewStorageMaintenanceLink.Content" xml:space="preserve">
+    <value>Open Maintenance &amp; Checkup</value>
+  </data>
+  <data name="Overview_NotDetected" xml:space="preserve">
+    <value>Not detected</value>
+  </data>
+  <data name="Overview_Detected" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Overview_Runtime_NoGlobal" xml:space="preserve">
+    <value>Not pinned</value>
+  </data>
+  <data name="Overview_Storage_Clean" xml:space="preserve">
+    <value>Cache and old versions clean</value>
+  </data>
+  <data name="Overview_Storage_SummaryFormat" xml:space="preserve">
+    <value>{0} cache · {1} old versions</value>
+  </data>
+  <data name="Overview_Proxy_Disabled" xml:space="preserve">
+    <value>Direct connection (proxy off)</value>
+  </data>
+  <data name="Overview_Proxy_OutOfSync" xml:space="preserve">
+    <value>Scoop &amp; vfox proxy out of sync</value>
+  </data>
+  <data name="Overview_Proxy_Aligned" xml:space="preserve">
+    <value>Unified proxy active &amp; aligned</value>
+  </data>
+  <data name="Overview_Alert_ProxyMismatch_Title" xml:space="preserve">
+    <value>Proxy configuration mismatch</value>
+  </data>
+  <data name="Overview_Alert_ProxyMismatch_Subtitle" xml:space="preserve">
+    <value>Scoop and vfox currently use different proxy settings. Align them in Settings.</value>
+  </data>
+  <data name="Overview_Alert_Checkup_Title" xml:space="preserve">
+    <value>{0} environment checkup finding(s)</value>
+  </data>
+  <data name="Overview_Alert_Checkup_Subtitle" xml:space="preserve">
+    <value>{0} error(s), {1} warning(s) reported by WinRack Checkup.</value>
+  </data>
+  <data name="Overview_Alert_PathConflicts_Title" xml:space="preserve">
+    <value>{0} PATH shadow conflict(s)</value>
+  </data>
+  <data name="Overview_Alert_PathConflicts_Subtitle" xml:space="preserve">
+    <value>Multiple executables share a command name on effective Windows PATH.</value>
+  </data>
+  <data name="Overview_Alert_BrokenShortcuts_Title" xml:space="preserve">
+    <value>{0} broken Win+R shortcut(s)</value>
+  </data>
+  <data name="Overview_Alert_BrokenShortcuts_Subtitle" xml:space="preserve">
+    <value>One or more managed shortcuts point to missing targets or need reconciliation.</value>
+  </data>
+  <data name="Overview_Alert_Updates_Title" xml:space="preserve">
+    <value>{0} Scoop package update(s) ready</value>
+  </data>
+  <data name="Overview_Alert_Updates_Subtitle" xml:space="preserve">
+    <value>Newer versions were found in your local Scoop bucket index.</value>
+  </data>
+  <data name="Overview_Alert_Storage_Title" xml:space="preserve">
+    <value>Reclaimable Scoop disk space</value>
+  </data>
+  <data name="Overview_Alert_Storage_Subtitle" xml:space="preserve">
+    <value>{0} cached downloads and {1} old version directories can be cleaned.</value>
+  </data>
+  <data name="Overview_Alert_Action_Configure" xml:space="preserve">
+    <value>Configure</value>
+  </data>
+  <data name="Overview_Alert_Action_Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="Overview_Alert_Action_Inspect" xml:space="preserve">
+    <value>Inspect</value>
+  </data>
+  <data name="Overview_Alert_Action_Repair" xml:space="preserve">
+    <value>Repair</value>
+  </data>
+  <data name="Overview_Alert_Action_ViewUpdates" xml:space="preserve">
+    <value>View updates</value>
+  </data>
+  <data name="Overview_Alert_Action_Clean" xml:space="preserve">
+    <value>Clean up</value>
+  </data>
+  <data name="Overview_Badge_Updates" xml:space="preserve">
+    <value>{0} updates</value>
+  </data>
+  <data name="Overview_Badge_Buckets" xml:space="preserve">
+    <value>{0} buckets</value>
+  </data>
+  <data name="Overview_Badge_Versions" xml:space="preserve">
+    <value>{0} versions</value>
+  </data>
+  <data name="Overview_Badge_Broken" xml:space="preserve">
+    <value>{0} broken</value>
+  </data>
+  <data name="Overview_Badge_Healthy" xml:space="preserve">
+    <value>{0} healthy</value>
+  </data>
+  <data name="Overview_Badge_Findings" xml:space="preserve">
+    <value>{0} findings</value>
+  </data>
 </root>
