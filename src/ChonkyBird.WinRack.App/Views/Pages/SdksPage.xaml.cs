@@ -3,10 +3,12 @@ using ChonkyBird.WinRack.App.Services;
 using ChonkyBird.WinRack.App.Views.Dialogs;
 using ChonkyBird.WinRack.Core.Vfox.Models;
 using ChonkyBird.WinRack.Presentation.Localization;
+using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.Sdks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace ChonkyBird.WinRack.App.Views.Pages;
 
@@ -28,11 +30,12 @@ public sealed record LegacyStrategyOption(VfoxLegacyVersionStrategy Value, strin
 /// Top-level <c>vfox</c> SDK management hub covering global overview and <c>.vfox.toml</c> export,
 /// plugin and version management with external SDK discovery, and comment-preserving configuration/shell guidance.
 /// </summary>
-public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage
+public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, IDeepLinkTarget
 {
     private readonly IServiceScope _serviceScope;
     private readonly DialogService _dialogService;
     private readonly ILocalizationService _localization;
+    private SdksNavigationRequest? _pendingRequest;
     private bool _overviewLoaded;
     private bool _overviewDirty;
     private bool _pluginsLoaded;
@@ -162,10 +165,55 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage
             : Task.CompletedTask;
     }
 
+    /// <inheritdoc />
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        if (e.Parameter is SdksNavigationRequest request)
+        {
+            _pendingRequest = request;
+            if (IsLoaded)
+            {
+                ApplyNavigationParameter(request);
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public void ApplyNavigationParameter(object? parameter)
+    {
+        if (parameter is not SdksNavigationRequest request)
+        {
+            return;
+        }
+
+        _pendingRequest = request;
+        var targetTag = request.Tab switch
+        {
+            SdksSubTab.Workbench => "Plugins",
+            SdksSubTab.Settings => "Settings",
+            _ => "Overview",
+        };
+
+        var match = SdksSelectorBar.Items
+            .FirstOrDefault(item => string.Equals(item.Tag as string, targetTag, StringComparison.Ordinal));
+        if (match is not null)
+        {
+            SdksSelectorBar.SelectedItem = match;
+        }
+    }
+
     private void OnPageLoaded(object sender, RoutedEventArgs e)
     {
         if (_disposed)
         {
+            return;
+        }
+
+        if (_pendingRequest is { } pending)
+        {
+            ApplyNavigationParameter(pending);
+            _pendingRequest = null;
             return;
         }
 

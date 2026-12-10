@@ -1,13 +1,17 @@
+using ChonkyBird.WinRack.Presentation.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace ChonkyBird.WinRack.App.Views.Pages;
 
 /// <summary>
 /// Top-level Apps hub page switching between Installed, Explore, Buckets, and Maintenance views.
 /// </summary>
-public sealed partial class AppsPage : Page, ISearchablePage, IRefreshablePage
+public sealed partial class AppsPage : Page, ISearchablePage, IRefreshablePage, IDeepLinkTarget
 {
+    private AppsNavigationRequest? _pendingRequest;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="AppsPage"/> class.
     /// </summary>
@@ -32,8 +36,58 @@ public sealed partial class AppsPage : Page, ISearchablePage, IRefreshablePage
             ? refreshable.RefreshAsync()
             : Task.CompletedTask;
 
+    /// <inheritdoc />
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        if (e.Parameter is AppsNavigationRequest request)
+        {
+            _pendingRequest = request;
+            if (IsLoaded)
+            {
+                ApplyNavigationParameter(request);
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public void ApplyNavigationParameter(object? parameter)
+    {
+        if (parameter is not AppsNavigationRequest request)
+        {
+            return;
+        }
+
+        _pendingRequest = request;
+        var targetTag = request.Tab switch
+        {
+            AppsSubTab.Explore => "Explore",
+            AppsSubTab.Buckets => "Buckets",
+            AppsSubTab.Maintenance => "Maintenance",
+            _ => "Installed",
+        };
+
+        var match = AppsSelectorBar.Items
+            .FirstOrDefault(item => string.Equals(item.Tag as string, targetTag, StringComparison.Ordinal));
+        if (match is not null)
+        {
+            AppsSelectorBar.SelectedItem = match;
+        }
+
+        if (SubPageFrame.Content is IDeepLinkTarget subTarget)
+        {
+            subTarget.ApplyNavigationParameter(request);
+        }
+    }
+
     private void OnPageLoaded(object sender, RoutedEventArgs e)
     {
+        if (_pendingRequest is { } pending)
+        {
+            ApplyNavigationParameter(pending);
+            return;
+        }
+
         if (SubPageFrame.Content is null && AppsSelectorBar.Items.Count > 0)
         {
             AppsSelectorBar.SelectedItem = AppsSelectorBar.Items[0];
@@ -51,9 +105,16 @@ public sealed partial class AppsPage : Page, ISearchablePage, IRefreshablePage
             _ => typeof(AppsInstalledPage),
         };
 
+        var request = _pendingRequest;
         if (SubPageFrame.CurrentSourcePageType != destination)
         {
-            SubPageFrame.Navigate(destination);
+            SubPageFrame.Navigate(destination, request);
         }
+        else if (SubPageFrame.Content is IDeepLinkTarget subTarget && request is not null)
+        {
+            subTarget.ApplyNavigationParameter(request);
+        }
+
+        _pendingRequest = null;
     }
 }

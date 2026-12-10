@@ -7,31 +7,255 @@
   xmlns:views="using:ChonkyBird.WinRack.App.Views">
   <Grid x:Name="RootLayout" Background="Transparent">
     <Grid.KeyboardAccelerators>
+      <KeyboardAccelerator Key="K" Modifiers="Control" Invoked="OnGlobalSearchShortcutInvoked" />
       <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnSearchShortcutInvoked" />
       <KeyboardAccelerator Key="F5" Invoked="OnRefreshShortcutInvoked" />
       <KeyboardAccelerator Key="Escape" Invoked="OnEscapeShortcutInvoked" />
     </Grid.KeyboardAccelerators>
 
     <Grid.RowDefinitions>
-      <RowDefinition Height="40" />
+      <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
 
-    <Grid
+    <TitleBar
       x:Name="AppTitleBar"
       Grid.Row="0"
-      Padding="16,0"
-      Background="Transparent">
-      <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-        <Image Width="18" Height="18" Source="ms-appx:///Assets/WinRack.ico" />
-        <TextBlock
-          Style="{ThemeResource CaptionTextBlockStyle}"
-          Text="WinRack"
-          VerticalAlignment="Center" />
-      </StackPanel>
-    </Grid>
+      IsBackButtonVisible="False"
+      IsPaneToggleButtonVisible="True"
+      PaneToggleRequested="OnTitleBarPaneToggleRequested"
+      Title="WinRack">
+      <TitleBar.IconSource>
+        <ImageIconSource ImageSource="ms-appx:///Assets/WinRack.ico" />
+      </TitleBar.IconSource>
+
+      <TitleBar.Content>
+        <Button
+          x:Name="GlobalSearchTriggerButton"
+          MinWidth="260"
+          MaxWidth="420"
+          Height="30"
+          Padding="10,0"
+          HorizontalAlignment="Center"
+          HorizontalContentAlignment="Stretch"
+          AutomationProperties.AutomationId="GlobalSearchTriggerButton"
+          AutomationProperties.Name="{x:Bind GlobalSearchButtonLabel}"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+          Click="OnGlobalSearchButtonClick"
+          CornerRadius="{ThemeResource ControlCornerRadius}">
+          <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <FontIcon
+              Grid.Column="0"
+              VerticalAlignment="Center"
+              FontFamily="{ThemeResource SymbolThemeFontFamily}"
+              FontSize="12"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+              Glyph="&#xE721;" />
+            <TextBlock
+              x:Uid="TitleBarSearchPlaceholder"
+              Grid.Column="1"
+              VerticalAlignment="Center"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+              Style="{ThemeResource CaptionTextBlockStyle}"
+              Text="Search apps, SDKs, shortcuts, commands..."
+              TextTrimming="CharacterEllipsis" />
+            <Border
+              Grid.Column="2"
+              Padding="6,1"
+              VerticalAlignment="Center"
+              Background="{ThemeResource WinRackKeycapBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="4">
+              <TextBlock
+                FontFamily="Cascadia Mono, Consolas"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="Ctrl+K" />
+            </Border>
+          </Grid>
+        </Button>
+      </TitleBar.Content>
+
+      <TitleBar.RightHeader>
+        <StackPanel
+          Margin="0,0,8,0"
+          Orientation="Horizontal"
+          Spacing="6"
+          VerticalAlignment="Center">
+          <Button
+            Height="30"
+            Padding="10,0"
+            AutomationProperties.AutomationId="TitleBarConsoleButton"
+            AutomationProperties.Name="{x:Bind ConsoleButtonLabel}"
+            Command="{x:Bind ViewModel.ToggleTaskDrawerCommand}"
+            ToolTipService.ToolTip="{x:Bind ConsoleButtonLabel}">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <ProgressRing
+                Width="14"
+                Height="14"
+                IsActive="{x:Bind ViewModel.TaskDrawer.IsRunning, Mode=OneWay}"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.TaskDrawer.IsRunning), Mode=OneWay}" />
+              <FontIcon
+                FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                FontSize="13"
+                Glyph="&#xE756;"
+                Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.TaskDrawer.IsRunning), Mode=OneWay}" />
+              <TextBlock
+                x:Uid="TitleBarConsoleButtonText"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="Console" />
+              <Border
+                Padding="5,0"
+                Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                CornerRadius="4"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.TaskDrawer.HistoryCount), Mode=OneWay}">
+                <TextBlock
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="{x:Bind ViewModel.TaskDrawer.HistoryCount, Mode=OneWay}" />
+              </Border>
+            </StackPanel>
+          </Button>
+
+          <Button
+            Height="30"
+            Padding="8,0"
+            AutomationProperties.AutomationId="TitleBarShortcutsButton"
+            AutomationProperties.Name="{x:Bind ShortcutsHelpLabel}"
+            ToolTipService.ToolTip="{x:Bind ShortcutsHelpLabel}">
+            <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="13" Glyph="&#xE897;" />
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel MinWidth="260" Spacing="10">
+                  <TextBlock
+                    x:Uid="ShortcutsFlyoutHeading"
+                    Style="{ThemeResource BodyStrongTextBlockStyle}"
+                    Text="Keyboard Shortcuts" />
+
+                  <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                      x:Uid="ShortcutsFlyoutGlobalSearch"
+                      Grid.Column="0"
+                      VerticalAlignment="Center"
+                      Style="{ThemeResource BodyTextBlockStyle}"
+                      Text="Global search &amp; quick jump" />
+                    <Border
+                      Grid.Column="1"
+                      Padding="6,2"
+                      Background="{ThemeResource WinRackKeycapBackgroundBrush}"
+                      BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
+                      BorderThickness="1"
+                      CornerRadius="4">
+                      <TextBlock FontFamily="Cascadia Mono, Consolas" Style="{ThemeResource CaptionTextBlockStyle}" Text="Ctrl+K" />
+                    </Border>
+                  </Grid>
+
+                  <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                      x:Uid="ShortcutsFlyoutPageSearch"
+                      Grid.Column="0"
+                      VerticalAlignment="Center"
+                      Style="{ThemeResource BodyTextBlockStyle}"
+                      Text="Focus active page filter" />
+                    <Border
+                      Grid.Column="1"
+                      Padding="6,2"
+                      Background="{ThemeResource WinRackKeycapBackgroundBrush}"
+                      BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
+                      BorderThickness="1"
+                      CornerRadius="4">
+                      <TextBlock FontFamily="Cascadia Mono, Consolas" Style="{ThemeResource CaptionTextBlockStyle}" Text="Ctrl+F" />
+                    </Border>
+                  </Grid>
+
+                  <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                      x:Uid="ShortcutsFlyoutRefresh"
+                      Grid.Column="0"
+                      VerticalAlignment="Center"
+                      Style="{ThemeResource BodyTextBlockStyle}"
+                      Text="Refresh current page" />
+                    <Border
+                      Grid.Column="1"
+                      Padding="6,2"
+                      Background="{ThemeResource WinRackKeycapBackgroundBrush}"
+                      BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
+                      BorderThickness="1"
+                      CornerRadius="4">
+                      <TextBlock FontFamily="Cascadia Mono, Consolas" Style="{ThemeResource CaptionTextBlockStyle}" Text="F5" />
+                    </Border>
+                  </Grid>
+
+                  <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                      x:Uid="ShortcutsFlyoutConsole"
+                      Grid.Column="0"
+                      VerticalAlignment="Center"
+                      Style="{ThemeResource BodyTextBlockStyle}"
+                      Text="Toggle task console drawer" />
+                    <Border
+                      Grid.Column="1"
+                      Padding="6,2"
+                      Background="{ThemeResource WinRackKeycapBackgroundBrush}"
+                      BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
+                      BorderThickness="1"
+                      CornerRadius="4">
+                      <TextBlock FontFamily="Cascadia Mono, Consolas" Style="{ThemeResource CaptionTextBlockStyle}" Text="Ctrl+`" />
+                    </Border>
+                  </Grid>
+
+                  <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                      x:Uid="ShortcutsFlyoutEscape"
+                      Grid.Column="0"
+                      VerticalAlignment="Center"
+                      Style="{ThemeResource BodyTextBlockStyle}"
+                      Text="Collapse output drawer" />
+                    <Border
+                      Grid.Column="1"
+                      Padding="6,2"
+                      Background="{ThemeResource WinRackKeycapBackgroundBrush}"
+                      BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
+                      BorderThickness="1"
+                      CornerRadius="4">
+                      <TextBlock FontFamily="Cascadia Mono, Consolas" Style="{ThemeResource CaptionTextBlockStyle}" Text="Esc" />
+                    </Border>
+                  </Grid>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
+      </TitleBar.RightHeader>
+    </TitleBar>
 
     <InfoBar
       Grid.Row="1"
@@ -47,28 +271,54 @@
       Grid.Row="2"
       Background="Transparent"
       IsBackButtonVisible="Collapsed"
-      IsPaneToggleButtonVisible="True"
+      IsPaneToggleButtonVisible="False"
       IsSettingsVisible="True"
       OpenPaneLength="220"
       PaneDisplayMode="Left"
       SelectionChanged="OnNavigationSelectionChanged">
       <NavigationView.MenuItems>
-        <NavigationViewItem x:Uid="NavAppsItem" Tag="Apps">
+        <NavigationViewItem
+          x:Uid="NavOverviewItem"
+          AutomationProperties.AutomationId="NavOverviewItem"
+          Content="Overview"
+          Tag="Overview">
+          <NavigationViewItem.Icon>
+            <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE80F;" />
+          </NavigationViewItem.Icon>
+        </NavigationViewItem>
+        <NavigationViewItem
+          x:Uid="NavAppsItem"
+          AutomationProperties.AutomationId="NavAppsItem"
+          Tag="Apps">
           <NavigationViewItem.Icon>
             <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE71D;" />
           </NavigationViewItem.Icon>
+          <NavigationViewItem.InfoBadge>
+            <InfoBadge
+              Value="{x:Bind ViewModel.AppsUpdateBadgeCount, Mode=OneWay}"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.AppsUpdateBadgeCount), Mode=OneWay}" />
+          </NavigationViewItem.InfoBadge>
         </NavigationViewItem>
-        <NavigationViewItem x:Uid="NavSdksItem" Tag="Sdks">
+        <NavigationViewItem
+          x:Uid="NavSdksItem"
+          AutomationProperties.AutomationId="NavSdksItem"
+          Tag="Sdks">
           <NavigationViewItem.Icon>
             <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE943;" />
           </NavigationViewItem.Icon>
         </NavigationViewItem>
-        <NavigationViewItem x:Uid="NavRunItem" Tag="Run">
+        <NavigationViewItem
+          x:Uid="NavRunItem"
+          AutomationProperties.AutomationId="NavRunItem"
+          Tag="Run">
           <NavigationViewItem.Icon>
             <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE768;" />
           </NavigationViewItem.Icon>
         </NavigationViewItem>
-        <NavigationViewItem x:Uid="NavAiCliItem" Tag="AiCli">
+        <NavigationViewItem
+          x:Uid="NavAiCliItem"
+          AutomationProperties.AutomationId="NavAiCliItem"
+          Tag="AiCli">
           <NavigationViewItem.Icon>
             <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE756;" />
           </NavigationViewItem.Icon>

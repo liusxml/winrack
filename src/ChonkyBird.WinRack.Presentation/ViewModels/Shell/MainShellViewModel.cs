@@ -1,6 +1,8 @@
 using System.Collections.Frozen;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
+using ChonkyBird.WinRack.Core.Scoop.Models;
+using ChonkyBird.WinRack.Core.Scoop.Scanner;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -9,7 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 
 /// <summary>
-/// Coordinates top-level desktop navigation, corrupt-settings recovery warnings,
+/// Coordinates top-level desktop navigation, navigation update badges, corrupt-settings recovery warnings,
 /// placeholder page mapping, and shell-level keyboard shortcuts.
 /// </summary>
 public sealed partial class MainShellViewModel : ObservableObject, IDisposable
@@ -17,6 +19,7 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
     private static readonly FrozenDictionary<string, AppPageKey> PlaceholderDomainPages =
         FrozenDictionary.ToFrozenDictionary(
         [
+            KeyValuePair.Create("Overview", AppPageKey.Overview),
             KeyValuePair.Create("Run", AppPageKey.Run),
             KeyValuePair.Create("Sdks", AppPageKey.Sdks),
             KeyValuePair.Create("AiCli", AppPageKey.AiCli),
@@ -27,6 +30,7 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
     private readonly ILocalizationService _localizationService;
     private readonly WinRackSettingsStore _settingsStore;
     private readonly IUiDispatcher _uiDispatcher;
+    private readonly ScoopWorkspaceStore? _scoopWorkspaceStore;
     private readonly bool _isInitializing;
     private bool _syncingSelection;
     private bool _disposed;
@@ -39,12 +43,14 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
     /// <param name="taskDrawer">Shared bottom task output drawer ViewModel.</param>
     /// <param name="settingsStore">Settings persistence store.</param>
     /// <param name="uiDispatcher">UI thread dispatcher.</param>
+    /// <param name="scoopWorkspaceStore">Optional Scoop workspace store used to synchronize the Apps updates badge.</param>
     public MainShellViewModel(
         INavigationService navigationService,
         ILocalizationService localizationService,
         TaskDrawerViewModel taskDrawer,
         WinRackSettingsStore settingsStore,
-        IUiDispatcher uiDispatcher)
+        IUiDispatcher uiDispatcher,
+        ScoopWorkspaceStore? scoopWorkspaceStore = null)
     {
         ArgumentNullException.ThrowIfNull(navigationService);
         ArgumentNullException.ThrowIfNull(localizationService);
@@ -57,15 +63,21 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
         TaskDrawer = taskDrawer;
         _settingsStore = settingsStore;
         _uiDispatcher = uiDispatcher;
+        _scoopWorkspaceStore = scoopWorkspaceStore;
 
         _isInitializing = true;
-        SelectedPage = AppPageKey.Apps;
+        SelectedPage = AppPageKey.Overview;
         HasCorruptSettingsWarning = false;
         StatusBannerMessage = null;
         IsInitialized = false;
+        AppsUpdateBadgeCount = CountUpdatableApps(scoopWorkspaceStore?.CurrentSnapshot);
         _isInitializing = false;
 
         _navigationService.Navigated += OnNavigated;
+        if (_scoopWorkspaceStore is not null)
+        {
+            _scoopWorkspaceStore.WorkspaceUpdated += OnWorkspaceUpdated;
+        }
     }
 
     /// <summary>
@@ -98,7 +110,13 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
     public partial bool IsInitialized { get; set; }
 
     /// <summary>
-    /// Loads startup settings status and opens the default <see cref="AppPageKey.Apps"/> landing page.
+    /// Gets the count of unheld Scoop packages with newer local catalog versions for the Apps navigation badge.
+    /// </summary>
+    [ObservableProperty]
+    public partial int AppsUpdateBadgeCount { get; set; }
+
+    /// <summary>
+    /// Loads startup settings status and opens the default <see cref="AppPageKey.Overview"/> landing page.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Asynchronous completion task.</returns>
@@ -107,7 +125,7 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Initializes startup settings status using an optional preloaded settings result and opens the default
-    /// <see cref="AppPageKey.Apps"/> landing page.
+    /// <see cref="AppPageKey.Overview"/> landing page.
     /// </summary>
     /// <param name="preloadedSettingsResult">Optional preloaded startup settings result preserving corrupt-file recovery metadata.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -140,13 +158,34 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
                 StatusBannerMessage = failure.Detail ?? failure.Code.ToString();
             }
 
-            if (_navigationService.CurrentPage == AppPageKey.Apps && _navigationService.CurrentParameter is null)
+            if (_navigationService.CurrentParameter is null &&
+                (_navigationService.CurrentPage == AppPageKey.Overview || _navigationService.CurrentPage == AppPageKey.Apps))
             {
-                NavigateTo(AppPageKey.Apps);
+                NavigateTo(AppPageKey.Overview);
             }
 
             IsInitialized = true;
         }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Navigates to <paramref name="pageKey"/> with an optional typed deep-link <paramref name="parameter"/>.
+    /// </summary>
+    /// <param name="pageKey">Destination page key.</param>
+    /// <param name="parameter">Optional typed deep-link navigation payload.</param>
+    /// <returns><see langword="true"/> if navigation succeeded; otherwise <see langword="false"/>.</returns>
+    public bool NavigateTo(AppPageKey pageKey, object? parameter)
+    {
+        if (_disposed)
+        {
+            return false;
+        }
+
+        var navigated = _navigationService.NavigateTo(pageKey, parameter);
+        SetSelectedPageWithoutNavigation(navigated
+            ? pageKey
+            : ResolveSelectedPage(_navigationService.CurrentPage, _navigationService.CurrentParameter));
+        return navigated;
     }
 
     /// <inheritdoc />
@@ -159,6 +198,10 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
 
         _disposed = true;
         _navigationService.Navigated -= OnNavigated;
+        if (_scoopWorkspaceStore is not null)
+        {
+            _scoopWorkspaceStore.WorkspaceUpdated -= OnWorkspaceUpdated;
+        }
     }
 
     partial void OnSelectedPageChanged(AppPageKey value)
@@ -173,18 +216,11 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void NavigateTo(AppPageKey pageKey)
-    {
-        if (_disposed)
-        {
-            return;
-        }
+        => NavigateTo(pageKey, parameter: null);
 
-        var navigated = _navigationService.NavigateTo(pageKey);
-
-        SetSelectedPageWithoutNavigation(navigated
-            ? pageKey
-            : ResolveSelectedPage(_navigationService.CurrentPage, _navigationService.CurrentParameter));
-    }
+    [RelayCommand]
+    private void ToggleTaskDrawer()
+        => TaskDrawer.ToggleDrawerVisibilityCommand.Execute(null);
 
     [RelayCommand]
     private void DismissStatusBanner()
@@ -202,6 +238,23 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void OnWorkspaceUpdated(object? sender, ScoopWorkspaceSnapshot snapshot)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var updateCount = CountUpdatableApps(snapshot);
+        _ = _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
+        {
+            if (!_disposed)
+            {
+                AppsUpdateBadgeCount = updateCount;
+            }
+        });
+    }
+
     private void OnNavigated(object? sender, AppNavigationEventArgs e)
     {
         if (_disposed)
@@ -211,6 +264,9 @@ public sealed partial class MainShellViewModel : ObservableObject, IDisposable
 
         SetSelectedPageWithoutNavigation(ResolveSelectedPage(e.PageKey, e.Parameter));
     }
+
+    private static int CountUpdatableApps(ScoopWorkspaceSnapshot? snapshot)
+        => snapshot is null ? 0 : snapshot.InstalledApps.Count(static app => app.HasUpdate);
 
     private static AppPageKey ResolveSelectedPage(AppPageKey pageKey, object? parameter)
     {

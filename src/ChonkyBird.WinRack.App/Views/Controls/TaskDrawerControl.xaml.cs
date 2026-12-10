@@ -105,4 +105,12 @@ public sealed partial class TaskDrawerControl : UserControl
 
         LogListView.ScrollIntoView(ViewModel.LogEntries[^1]);
     }
+
+    private void OnHistoryItemClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: TaskHistoryItem item })
+        {
+            ViewModel.SelectHistoryTaskCommand.Execute(item);
+        }
+    }
 }

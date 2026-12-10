@@ -1605,4 +1605,319 @@
   <data name="AiCli_AuditOutcome_Failed" xml:space="preserve">
     <value>失敗</value>
   </data>
+  <data name="NavOverviewItem.Content" xml:space="preserve">
+    <value>概覽</value>
+  </data>
+  <data name="TitleBarSearchPlaceholder.Text" xml:space="preserve">
+    <value>搜尋應用程式、SDK、捷徑或命令...</value>
+  </data>
+  <data name="TitleBar_Search_AccessibleName" xml:space="preserve">
+    <value>開啟全域搜尋 (Ctrl+K)</value>
+  </data>
+  <data name="TitleBarConsoleButtonText.Text" xml:space="preserve">
+    <value>主控台</value>
+  </data>
+  <data name="TitleBar_Console_Tooltip" xml:space="preserve">
+    <value>切換工作輸出主控台 (Ctrl+`)</value>
+  </data>
+  <data name="TitleBar_Shortcuts_Tooltip" xml:space="preserve">
+    <value>鍵盤快速鍵</value>
+  </data>
+  <data name="ShortcutsFlyoutHeading.Text" xml:space="preserve">
+    <value>鍵盤快速鍵</value>
+  </data>
+  <data name="ShortcutsFlyoutGlobalSearch.Text" xml:space="preserve">
+    <value>全域搜尋與快速跳轉</value>
+  </data>
+  <data name="ShortcutsFlyoutPageSearch.Text" xml:space="preserve">
+    <value>聚焦目前頁面搜尋框</value>
+  </data>
+  <data name="ShortcutsFlyoutRefresh.Text" xml:space="preserve">
+    <value>重新整理目前頁面</value>
+  </data>
+  <data name="ShortcutsFlyoutConsole.Text" xml:space="preserve">
+    <value>切換工作輸出主控台</value>
+  </data>
+  <data name="ShortcutsFlyoutEscape.Text" xml:space="preserve">
+    <value>收合工作輸出抽屜</value>
+  </data>
+  <data name="TaskDrawerIdleTitle.Text" xml:space="preserve">
+    <value>工作輸出主控台</value>
+  </data>
+  <data name="TaskDrawerRecentLabel.Text" xml:space="preserve">
+    <value>最近工作：</value>
+  </data>
+  <data name="TaskDrawerIdleEmptyText.Text" xml:space="preserve">
+    <value>尚無命令輸出。Scoop 與 vfox 工作的即時日誌將顯示於此。</value>
+  </data>
+  <data name="GlobalSearchDialog.Title" xml:space="preserve">
+    <value>全域搜尋與快速跳轉</value>
+  </data>
+  <data name="GlobalSearchDialog.CloseButtonText" xml:space="preserve">
+    <value>關閉</value>
+  </data>
+  <data name="GlobalSearchInputBox.PlaceholderText" xml:space="preserve">
+    <value>搜尋已裝應用、SDK、Win+R 捷徑或命令...</value>
+  </data>
+  <data name="GlobalSearchEmptyText.Text" xml:space="preserve">
+    <value>找不到相符的應用程式、SDK、捷徑或命令。</value>
+  </data>
+  <data name="GlobalSearch_Category_Command" xml:space="preserve">
+    <value>跳轉</value>
+  </data>
+  <data name="GlobalSearch_Category_InstalledApp" xml:space="preserve">
+    <value>應用</value>
+  </data>
+  <data name="GlobalSearch_Category_Catalog" xml:space="preserve">
+    <value>探索</value>
+  </data>
+  <data name="GlobalSearch_Category_Sdk" xml:space="preserve">
+    <value>SDK</value>
+  </data>
+  <data name="GlobalSearch_Category_Shortcut" xml:space="preserve">
+    <value>Win+R</value>
+  </data>
+  <data name="GlobalSearch_Sdk_VersionsCount" xml:space="preserve">
+    <value>已安裝 {0} 個版本</value>
+  </data>
+  <data name="GlobalSearch_Sdk_ActiveVersion" xml:space="preserve">
+    <value>目前全域版本：{0}</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Overview" xml:space="preserve">
+    <value>工作站概覽</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Overview_Desc" xml:space="preserve">
+    <value>檢視環境健康、可更新軟體、SDK 與統一代理狀態</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AppsInstalled" xml:space="preserve">
+    <value>已安裝 Scoop 應用</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AppsInstalled_Desc" xml:space="preserve">
+    <value>管理、更新、鎖定或解除安裝 Scoop 套件</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AppsExplore" xml:space="preserve">
+    <value>探索本機軟體目錄</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AppsExplore_Desc" xml:space="preserve">
+    <value>離線搜尋本機 Bucket 索引並安裝軟體</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AppsBuckets" xml:space="preserve">
+    <value>管理 Scoop 軟體來源 (Buckets)</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AppsBuckets_Desc" xml:space="preserve">
+    <value>新增官方建議或自訂 Scoop Bucket</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AppsMaintenance" xml:space="preserve">
+    <value>Scoop 維護與基線健檢</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AppsMaintenance_Desc" xml:space="preserve">
+    <value>清理快取/舊版本並執行 CheckupEngine 健檢</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Sdks" xml:space="preserve">
+    <value>SDK 執行階段工作台 (vfox)</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Sdks_Desc" xml:space="preserve">
+    <value>安裝 SDK 版本、管理外掛、別名與外部目錄納管</value>
+  </data>
+  <data name="GlobalSearch_Cmd_SdksDiagnostics" xml:space="preserve">
+    <value>SDK 健檢與 PATH 衝突</value>
+  </data>
+  <data name="GlobalSearch_Cmd_SdksDiagnostics_Desc" xml:space="preserve">
+    <value>檢查 vfox doctor 結果與 PATH 同名遮蔽衝突</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Run" xml:space="preserve">
+    <value>Win+R 快速啟動管理</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Run_Desc" xml:space="preserve">
+    <value>維護 run/ 捷徑別名、健康修復與 Scoop 應用綁定</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AiCli" xml:space="preserve">
+    <value>AI 與 CLI 參考 / 稽核日誌</value>
+  </data>
+  <data name="GlobalSearch_Cmd_AiCli_Desc" xml:space="preserve">
+    <value>檢視 CLI 安全分級、SKILL.md、支援包與跨角色稽核日誌</value>
+  </data>
+  <data name="GlobalSearch_Cmd_UnifiedProxy" xml:space="preserve">
+    <value>統一網路代理設定</value>
+  </data>
+  <data name="GlobalSearch_Cmd_UnifiedProxy_Desc" xml:space="preserve">
+    <value>統一設定並同步 Scoop 與 vfox 的代理伺服器</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Settings" xml:space="preserve">
+    <value>設定與還原快照</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Settings_Desc" xml:space="preserve">
+    <value>切換主題、語言、Scoop 路徑與 ChangeJournal 變更還原</value>
+  </data>
+  <data name="GlobalSearch_Cmd_ToggleConsole" xml:space="preserve">
+    <value>切換工作輸出主控台</value>
+  </data>
+  <data name="GlobalSearch_Cmd_ToggleConsole_Desc" xml:space="preserve">
+    <value>展開或隱藏即時命令日誌與最近工作歷史</value>
+  </data>
+  <data name="OverviewTitleText.Text" xml:space="preserve">
+    <value>工作站概覽</value>
+  </data>
+  <data name="OverviewSubtitleText.Text" xml:space="preserve">
+    <value>純本機離線快照，彙整 Scoop 應用、vfox SDK、Win+R 捷徑與環境健康狀態。</value>
+  </data>
+  <data name="OverviewRefreshButtonText.Text" xml:space="preserve">
+    <value>重新整理</value>
+  </data>
+  <data name="OverviewKpiAppsLabel.Text" xml:space="preserve">
+    <value>Scoop 應用</value>
+  </data>
+  <data name="OverviewKpiSdksLabel.Text" xml:space="preserve">
+    <value>vfox SDK</value>
+  </data>
+  <data name="OverviewKpiRunLabel.Text" xml:space="preserve">
+    <value>Win+R 捷徑</value>
+  </data>
+  <data name="OverviewKpiHealthLabel.Text" xml:space="preserve">
+    <value>環境健康</value>
+  </data>
+  <data name="OverviewHealthAllPassBadge.Text" xml:space="preserve">
+    <value>全部檢查通過</value>
+  </data>
+  <data name="OverviewQuickActionsHeading.Text" xml:space="preserve">
+    <value>快速操作</value>
+  </data>
+  <data name="OverviewQuickExploreButton.Content" xml:space="preserve">
+    <value>探索軟體目錄</value>
+  </data>
+  <data name="OverviewQuickSdksButton.Content" xml:space="preserve">
+    <value>SDK 工作台</value>
+  </data>
+  <data name="OverviewQuickProxyButton.Content" xml:space="preserve">
+    <value>統一代理設定</value>
+  </data>
+  <data name="OverviewQuickAiCliButton.Content" xml:space="preserve">
+    <value>AI 與 CLI</value>
+  </data>
+  <data name="OverviewAttentionHeading.Text" xml:space="preserve">
+    <value>待處理提醒與建議</value>
+  </data>
+  <data name="OverviewAllClearTitle.Text" xml:space="preserve">
+    <value>工作站狀態良好</value>
+  </data>
+  <data name="OverviewAllClearSubtitle.Text" xml:space="preserve">
+    <value>未發現代理不同步、PATH 衝突、失效捷徑或基線健檢警示。</value>
+  </data>
+  <data name="OverviewProxyHeading.Text" xml:space="preserve">
+    <value>統一網路代理</value>
+  </data>
+  <data name="OverviewProxyConfigureButton.Content" xml:space="preserve">
+    <value>前往設定中設定</value>
+  </data>
+  <data name="OverviewRuntimesHeading.Text" xml:space="preserve">
+    <value>已安裝 SDK 執行階段</value>
+  </data>
+  <data name="OverviewRuntimesManageLink.Content" xml:space="preserve">
+    <value>開啟 SDK 管理</value>
+  </data>
+  <data name="OverviewRuntimesEmptyText.Text" xml:space="preserve">
+    <value>尚未安裝任何 vfox SDK 外掛。</value>
+  </data>
+  <data name="OverviewStorageHeading.Text" xml:space="preserve">
+    <value>Scoop 環境與磁碟佔用</value>
+  </data>
+  <data name="OverviewStorageMaintenanceLink.Content" xml:space="preserve">
+    <value>開啟維護與健檢</value>
+  </data>
+  <data name="Overview_NotDetected" xml:space="preserve">
+    <value>未偵測到</value>
+  </data>
+  <data name="Overview_Detected" xml:space="preserve">
+    <value>已安裝</value>
+  </data>
+  <data name="Overview_Runtime_NoGlobal" xml:space="preserve">
+    <value>未指定全域</value>
+  </data>
+  <data name="Overview_Storage_Clean" xml:space="preserve">
+    <value>快取與舊版本目錄整潔</value>
+  </data>
+  <data name="Overview_Storage_SummaryFormat" xml:space="preserve">
+    <value>{0} 快取 · {1} 個舊版本目錄</value>
+  </data>
+  <data name="Overview_Proxy_Disabled" xml:space="preserve">
+    <value>直連模式（未啟用代理）</value>
+  </data>
+  <data name="Overview_Proxy_OutOfSync" xml:space="preserve">
+    <value>Scoop 與 vfox 代理設定不一致</value>
+  </data>
+  <data name="Overview_Proxy_Aligned" xml:space="preserve">
+    <value>統一代理已啟用且同步一致</value>
+  </data>
+  <data name="Overview_Alert_ProxyMismatch_Title" xml:space="preserve">
+    <value>代理設定不同步</value>
+  </data>
+  <data name="Overview_Alert_ProxyMismatch_Subtitle" xml:space="preserve">
+    <value>Scoop 與 vfox 目前使用不同的代理設定，建議於設定頁一鍵對齊。</value>
+  </data>
+  <data name="Overview_Alert_Checkup_Title" xml:space="preserve">
+    <value>{0} 項環境健檢提醒</value>
+  </data>
+  <data name="Overview_Alert_Checkup_Subtitle" xml:space="preserve">
+    <value>WinRack 基線健檢發現 {0} 項錯誤、{1} 項警告。</value>
+  </data>
+  <data name="Overview_Alert_PathConflicts_Title" xml:space="preserve">
+    <value>{0} 處 PATH 同名遮蔽衝突</value>
+  </data>
+  <data name="Overview_Alert_PathConflicts_Subtitle" xml:space="preserve">
+    <value>有效 Windows PATH 中存在多個同名可執行檔相互遮蔽。</value>
+  </data>
+  <data name="Overview_Alert_BrokenShortcuts_Title" xml:space="preserve">
+    <value>{0} 個失效的 Win+R 捷徑</value>
+  </data>
+  <data name="Overview_Alert_BrokenShortcuts_Subtitle" xml:space="preserve">
+    <value>部分受管捷徑指向的目標已缺失或需要修復同步。</value>
+  </data>
+  <data name="Overview_Alert_Updates_Title" xml:space="preserve">
+    <value>{0} 個 Scoop 軟體可更新</value>
+  </data>
+  <data name="Overview_Alert_Updates_Subtitle" xml:space="preserve">
+    <value>本機 Scoop Bucket 索引中偵測到更新的軟體版本。</value>
+  </data>
+  <data name="Overview_Alert_Storage_Title" xml:space="preserve">
+    <value>可回收 Scoop 磁碟空間</value>
+  </data>
+  <data name="Overview_Alert_Storage_Subtitle" xml:space="preserve">
+    <value>目前有 {0} 下載快取與 {1} 個舊版本目錄可供清理。</value>
+  </data>
+  <data name="Overview_Alert_Action_Configure" xml:space="preserve">
+    <value>去設定</value>
+  </data>
+  <data name="Overview_Alert_Action_Review" xml:space="preserve">
+    <value>去檢查</value>
+  </data>
+  <data name="Overview_Alert_Action_Inspect" xml:space="preserve">
+    <value>檢視衝突</value>
+  </data>
+  <data name="Overview_Alert_Action_Repair" xml:space="preserve">
+    <value>去修復</value>
+  </data>
+  <data name="Overview_Alert_Action_ViewUpdates" xml:space="preserve">
+    <value>檢視更新</value>
+  </data>
+  <data name="Overview_Alert_Action_Clean" xml:space="preserve">
+    <value>去清理</value>
+  </data>
+  <data name="Overview_Badge_Updates" xml:space="preserve">
+    <value>{0} 個可更新</value>
+  </data>
+  <data name="Overview_Badge_Buckets" xml:space="preserve">
+    <value>{0} 個來源</value>
+  </data>
+  <data name="Overview_Badge_Versions" xml:space="preserve">
+    <value>{0} 個版本</value>
+  </data>
+  <data name="Overview_Badge_Broken" xml:space="preserve">
+    <value>{0} 個異常</value>
+  </data>
+  <data name="Overview_Badge_Healthy" xml:space="preserve">
+    <value>{0} 個正常</value>
+  </data>
+  <data name="Overview_Badge_Findings" xml:space="preserve">
+    <value>{0} 項提醒</value>
+  </data>
 </root>

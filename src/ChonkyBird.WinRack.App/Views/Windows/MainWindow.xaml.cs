@@ -1,4 +1,5 @@
 using ChonkyBird.WinRack.App.Services;
+using ChonkyBird.WinRack.App.Views.Dialogs;
 using ChonkyBird.WinRack.App.Views.Pages;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
@@ -7,11 +8,13 @@ using ChonkyBird.WinRack.Core.Scoop.Scanner;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Windows.Graphics;
+using Windows.System;
 using WinUIEx;
 
 namespace ChonkyBird.WinRack.App.Views.Windows;
@@ -39,6 +42,7 @@ public sealed partial class MainWindow : Window
     private RectInt32? _lastNormalBounds;
     private bool _isSyncingNavigation;
     private bool _isCloseConfirmationOpen;
+    private bool _isGlobalSearchOpen;
     private bool _isClosingDrainInProgress;
     private bool _isShellInitialized;
     private bool _isDrainingAddLaunchQueue;
@@ -84,7 +88,25 @@ public sealed partial class MainWindow : Window
         _dialogService = dialogService;
         _localizationService = localizationService;
 
+        GlobalSearchButtonLabel = _localizationService.GetStringOrFallback(
+            "TitleBar_Search_AccessibleName",
+            "Open global search (Ctrl+K)");
+        ConsoleButtonLabel = _localizationService.GetStringOrFallback(
+            "TitleBar_Console_Tooltip",
+            "Toggle task console drawer (Ctrl+`)");
+        ShortcutsHelpLabel = _localizationService.GetStringOrFallback(
+            "TitleBar_Shortcuts_Tooltip",
+            "Keyboard shortcuts");
+
         InitializeComponent();
+        var consoleAccelerator = new KeyboardAccelerator
+        {
+            Key = (VirtualKey)192,
+            Modifiers = VirtualKeyModifiers.Control,
+        };
+        consoleAccelerator.Invoked += OnConsoleShortcutInvoked;
+        RootLayout.KeyboardAccelerators.Add(consoleAccelerator);
+
         Title = "WinRack";
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
@@ -106,6 +128,21 @@ public sealed partial class MainWindow : Window
     public MainShellViewModel ViewModel { get; }
 
     /// <summary>
+    /// Gets the localized accessibility name for the title bar global search button.
+    /// </summary>
+    public string GlobalSearchButtonLabel { get; }
+
+    /// <summary>
+    /// Gets the localized tooltip and accessibility name for the title bar console toggle button.
+    /// </summary>
+    public string ConsoleButtonLabel { get; }
+
+    /// <summary>
+    /// Gets the localized tooltip and accessibility name for the keyboard shortcuts help button.
+    /// </summary>
+    public string ShortcutsHelpLabel { get; }
+
+    /// <summary>
     /// Initializes the shell ViewModel, selects the initial destination, and starts Scoop monitoring.
     /// </summary>
     /// <param name="initialSettingsResult">Optional startup settings result preserving corrupt recovery metadata.</param>
@@ -120,7 +157,7 @@ public sealed partial class MainWindow : Window
 
         if (ContentFrame.Content is null)
         {
-            ViewModel.NavigateToCommand.Execute(AppPageKey.Apps);
+            ViewModel.NavigateToCommand.Execute(AppPageKey.Overview);
         }
         else
         {
@@ -433,13 +470,60 @@ public sealed partial class MainWindow : Window
 
         var target = tag switch
         {
+            "Overview" => AppPageKey.Overview,
             "Apps" => AppPageKey.Apps,
             "Sdks" => AppPageKey.Sdks,
             "Run" => AppPageKey.Run,
             "AiCli" => AppPageKey.AiCli,
-            _ => AppPageKey.Apps,
+            _ => AppPageKey.Overview,
         };
         ViewModel.NavigateToCommand.Execute(target);
+    }
+
+    private void OnTitleBarPaneToggleRequested(Microsoft.UI.Xaml.Controls.TitleBar sender, object args)
+        => ShellNavigationView.IsPaneOpen = !ShellNavigationView.IsPaneOpen;
+
+    private void OnGlobalSearchButtonClick(object sender, RoutedEventArgs e)
+        => _ = ShowGlobalSearchDialogAsync();
+
+    private void OnGlobalSearchShortcutInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        _ = ShowGlobalSearchDialogAsync();
+    }
+
+    private void OnConsoleShortcutInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        ViewModel.ToggleTaskDrawerCommand.Execute(null);
+    }
+
+    private async Task ShowGlobalSearchDialogAsync()
+    {
+        if (_isGlobalSearchOpen || _allowClose || _isClosingDrainInProgress || Content?.XamlRoot is not { } xamlRoot)
+        {
+            return;
+        }
+
+        _isGlobalSearchOpen = true;
+        try
+        {
+            var searchVm = App.CurrentInstance.Services.GetRequiredService<GlobalSearchViewModel>();
+            var dialog = new GlobalSearchDialog(searchVm)
+            {
+                XamlRoot = xamlRoot,
+                RequestedTheme = RootLayout.ActualTheme,
+            };
+            await dialog.ShowAsync().AsTask().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            // Ignore concurrent ContentDialog rejection cleanly if another modal is already active.
+        }
+        finally
+        {
+            _isGlobalSearchOpen = false;
+        }
     }
 
     private void OnNavigationServiceNavigated(object? sender, AppNavigationEventArgs e)

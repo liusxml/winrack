@@ -54,7 +54,28 @@ public sealed record TaskLogEntry(
     bool IsError);
 
 /// <summary>
-/// Manages streaming command execution logs, bounded log retention, user cancellation,
+/// Completed task execution snapshot stored in <see cref="TaskDrawerViewModel.RecentTasks"/> for post-run inspection.
+/// </summary>
+/// <param name="TaskId">Unique history entry identifier.</param>
+/// <param name="Title">Task display title.</param>
+/// <param name="CommandLine">Optional secret-redacted command line associated with the task.</param>
+/// <param name="State">Final execution outcome state.</param>
+/// <param name="StatusMessage">Localized status summary at completion.</param>
+/// <param name="StartedAtUtc">Task start timestamp in UTC.</param>
+/// <param name="CompletedAtUtc">Task completion timestamp in UTC.</param>
+/// <param name="Logs">Captured sanitized log lines for this execution.</param>
+public sealed record TaskHistoryItem(
+    string TaskId,
+    string Title,
+    string? CommandLine,
+    TaskExecutionState State,
+    string StatusMessage,
+    DateTimeOffset StartedAtUtc,
+    DateTimeOffset CompletedAtUtc,
+    IReadOnlyList<TaskLogEntry> Logs);
+
+/// <summary>
+/// Manages streaming command execution logs, bounded log retention, recent task history, user cancellation,
 /// and deterministic shutdown drainage for the desktop bottom task drawer.
 /// </summary>
 public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
@@ -63,6 +84,11 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
     /// Maximum number of log lines retained in the drawer ring buffer.
     /// </summary>
     public const int MaxLogEntries = 500;
+
+    /// <summary>
+    /// Maximum number of completed tasks retained in <see cref="RecentTasks"/>.
+    /// </summary>
+    public const int MaxHistoryEntries = 5;
 
     private readonly IUiDispatcher _uiDispatcher;
     private readonly IClipboardService _clipboardService;
@@ -117,12 +143,15 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
 
         _isInitializing = true;
         TaskTitle = string.Empty;
+        ActiveCommandLine = null;
         StatusMessage = string.Empty;
         State = TaskExecutionState.Idle;
         IsRunning = false;
         IsExpanded = false;
         IsVisible = false;
         LineCount = 0;
+        HistoryCount = 0;
+        SelectedHistoryTask = null;
         _isInitializing = false;
     }
 
@@ -131,6 +160,12 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty]
     public partial string TaskTitle { get; set; }
+
+    /// <summary>
+    /// Gets the optional secret-redacted command line associated with the displayed task.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? ActiveCommandLine { get; set; }
 
     /// <summary>
     /// Gets the localized status summary of the current or latest task.
@@ -169,9 +204,26 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
     public partial int LineCount { get; set; }
 
     /// <summary>
+    /// Gets the count of completed task runs retained in <see cref="RecentTasks"/>.
+    /// </summary>
+    [ObservableProperty]
+    public partial int HistoryCount { get; set; }
+
+    /// <summary>
+    /// Gets the currently inspected completed task entry from <see cref="RecentTasks"/>, if any.
+    /// </summary>
+    [ObservableProperty]
+    public partial TaskHistoryItem? SelectedHistoryTask { get; set; }
+
+    /// <summary>
     /// Gets the observable collection of sanitized task log lines.
     /// </summary>
     public ObservableCollection<TaskLogEntry> LogEntries { get; } = [];
+
+    /// <summary>
+    /// Gets up to <see cref="MaxHistoryEntries"/> recently completed task snapshots, ordered newest first.
+    /// </summary>
+    public ObservableCollection<TaskHistoryItem> RecentTasks { get; } = [];
 
     /// <summary>
     /// Gets a value indicating whether any drawer task or external lock-holding write operation is currently active.
@@ -218,13 +270,34 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
     /// <param name="operation">Asynchronous task body receiving a streaming line handler and linked cancellation token.</param>
     /// <param name="externalCancellationToken">Caller cancellation token.</param>
     /// <returns>The task outcome.</returns>
+    public Task<WinRackResult> RunTaskAsync(
+        string title,
+        Func<Action<ProcessOutputLine>, CancellationToken, Task<WinRackResult>> operation,
+        CancellationToken externalCancellationToken = default)
+        => RunTaskAsync(title, commandLine: null, operation, externalCancellationToken);
+
+    /// <summary>
+    /// Runs <paramref name="operation"/> with an optional redacted command line while streaming sanitized
+    /// stdout/stderr output lines to <see cref="LogEntries"/> and recording a bounded history entry on completion.
+    /// </summary>
+    /// <param name="title">Display title shown in the task drawer header.</param>
+    /// <param name="commandLine">Optional CLI command string (automatically redacted before storage).</param>
+    /// <param name="operation">Asynchronous task body receiving a streaming line handler and linked cancellation token.</param>
+    /// <param name="externalCancellationToken">Caller cancellation token.</param>
+    /// <returns>The task outcome.</returns>
     public async Task<WinRackResult> RunTaskAsync(
         string title,
+        string? commandLine,
         Func<Action<ProcessOutputLine>, CancellationToken, Task<WinRackResult>> operation,
         CancellationToken externalCancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         ArgumentNullException.ThrowIfNull(operation);
+
+        var redactedCommandLine = string.IsNullOrWhiteSpace(commandLine)
+            ? null
+            : SensitiveDataRedactor.Redact(commandLine.Trim());
+        var startedAtUtc = _timeProvider.GetUtcNow();
 
         CancellationTokenSource linkedCts;
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -252,6 +325,8 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
                 LogEntries.Clear();
                 LineCount = 0;
                 TaskTitle = title;
+                ActiveCommandLine = redactedCommandLine;
+                SelectedHistoryTask = null;
                 StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback("TaskDrawer_Running", "Running...");
                 State = TaskExecutionState.Running;
                 IsRunning = true;
@@ -278,7 +353,7 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
                 ReleaseActiveCts(linkedCts);
                 try
                 {
-                    await FinalizeTaskUiStateAsync(failureOutcome).ConfigureAwait(false);
+                    await FinalizeTaskUiStateAsync(title, redactedCommandLine, startedAtUtc, failureOutcome).ConfigureAwait(false);
                 }
                 catch (Exception finalizeEx) when (finalizeEx is InvalidOperationException or ObjectDisposedException or OperationCanceledException)
                 {
@@ -291,7 +366,7 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
             ReleaseActiveCts(linkedCts);
             try
             {
-                await FinalizeTaskUiStateAsync(outcome).ConfigureAwait(false);
+                await FinalizeTaskUiStateAsync(title, redactedCommandLine, startedAtUtc, outcome).ConfigureAwait(false);
             }
             catch (Exception finalizeEx) when (finalizeEx is InvalidOperationException or ObjectDisposedException or OperationCanceledException)
             {
@@ -462,6 +537,49 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
         => IsExpanded = !IsExpanded;
 
     [RelayCommand]
+    private void ToggleDrawerVisibility()
+    {
+        if (IsVisible && IsExpanded)
+        {
+            IsExpanded = false;
+            if (!IsRunning)
+            {
+                IsVisible = false;
+            }
+
+            return;
+        }
+
+        IsVisible = true;
+        IsExpanded = true;
+    }
+
+    [RelayCommand]
+    private void SelectHistoryTask(TaskHistoryItem? item)
+    {
+        if (item is null || IsRunning)
+        {
+            return;
+        }
+
+        SelectedHistoryTask = item;
+        TaskTitle = item.Title;
+        ActiveCommandLine = item.CommandLine;
+        State = item.State;
+        StatusMessage = item.StatusMessage;
+
+        LogEntries.Clear();
+        foreach (var entry in item.Logs)
+        {
+            LogEntries.Add(entry);
+        }
+
+        LineCount = LogEntries.Count;
+        IsVisible = true;
+        IsExpanded = true;
+    }
+
+    [RelayCommand]
     private void CloseDrawer()
     {
         IsExpanded = false;
@@ -537,7 +655,11 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
         LineCount = LogEntries.Count;
     }
 
-    private Task FinalizeTaskUiStateAsync(WinRackResult outcome)
+    private Task FinalizeTaskUiStateAsync(
+        string title,
+        string? redactedCommandLine,
+        DateTimeOffset startedAtUtc,
+        WinRackResult outcome)
         => _uiDispatcher.EnqueueAsync(() =>
         {
             if (_disposed)
@@ -550,19 +672,40 @@ public sealed partial class TaskDrawerViewModel : ObservableObject, IDisposable
             {
                 State = TaskExecutionState.Succeeded;
                 StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback("TaskDrawer_Succeeded", "Completed");
-                return;
             }
-
-            outcome.TryGetFailure(out var failure);
-            if (failure.Code == WinRackErrorCode.Cancelled)
+            else
             {
-                State = TaskExecutionState.Cancelled;
-                StatusMessage = _errorCodeLocalizer.GetErrorMessage(WinRackErrorCode.Cancelled);
-                return;
+                outcome.TryGetFailure(out var failure);
+                if (failure.Code == WinRackErrorCode.Cancelled)
+                {
+                    State = TaskExecutionState.Cancelled;
+                    StatusMessage = _errorCodeLocalizer.GetErrorMessage(WinRackErrorCode.Cancelled);
+                }
+                else
+                {
+                    State = TaskExecutionState.Failed;
+                    StatusMessage = _errorCodeLocalizer.FormatFailure(failure);
+                }
             }
 
-            State = TaskExecutionState.Failed;
-            StatusMessage = _errorCodeLocalizer.FormatFailure(failure);
+            var historyItem = new TaskHistoryItem(
+                Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                title,
+                redactedCommandLine,
+                State,
+                StatusMessage,
+                startedAtUtc,
+                _timeProvider.GetUtcNow(),
+                [.. LogEntries]);
+
+            RecentTasks.Insert(0, historyItem);
+            while (RecentTasks.Count > MaxHistoryEntries)
+            {
+                RecentTasks.RemoveAt(RecentTasks.Count - 1);
+            }
+
+            HistoryCount = RecentTasks.Count;
+            SelectedHistoryTask = historyItem;
         });
 
     private void ReleaseTrackedWrite(TrackedWriteEntry entry)
