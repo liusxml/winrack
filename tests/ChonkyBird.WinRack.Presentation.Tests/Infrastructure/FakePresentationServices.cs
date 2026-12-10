@@ -78,6 +78,8 @@ public sealed class FakeDialogService : IDialogService
 
     public object? NextCustomResult { get; set; }
 
+    public Func<object, CancellationToken, Task<object?>>? CustomDialogHandler { get; set; }
+
     public List<(string Title, string Message)> ConfirmationsShown { get; } = [];
 
     public List<object> CustomDialogsShown { get; } = [];
@@ -98,13 +100,19 @@ public sealed class FakeDialogService : IDialogService
         return Task.FromResult(NextPickedFolder);
     }
 
-    public Task<TResult?> ShowCustomDialogAsync<TResult>(
+    public async Task<TResult?> ShowCustomDialogAsync<TResult>(
         object dialogViewModel,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         CustomDialogsShown.Add(dialogViewModel);
-        return Task.FromResult((TResult?)NextCustomResult);
+        if (CustomDialogHandler is not null)
+        {
+            var handled = await CustomDialogHandler(dialogViewModel, cancellationToken).ConfigureAwait(false);
+            return (TResult?)handled;
+        }
+
+        return (TResult?)NextCustomResult;
     }
 }
 
@@ -210,6 +218,14 @@ public sealed class FakeShellLauncher : IShellLauncher
 
     public void OpenUrl(string url)
         => OpenedUrls.Add(url);
+}
+
+public sealed class FakeAppLifetimeService : IAppLifetimeService
+{
+    public int GracefulExitForSelfUpdateCount { get; private set; }
+
+    public void RequestGracefulExitForSelfUpdate()
+        => GracefulExitForSelfUpdateCount++;
 }
 
 public sealed class StubCheckupEngine : ICheckupEngine

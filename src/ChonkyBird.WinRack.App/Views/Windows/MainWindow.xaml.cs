@@ -396,6 +396,24 @@ public sealed partial class MainWindow : Window
         await DrainAndCloseAsync(placement).ConfigureAwait(true);
     }
 
+    /// <summary>
+    /// Immediately stops foreground watchers, drains bounded shutdown cleanup, and exits WinRack
+    /// without an extra confirmation prompt after a detached P2 self-updater has been launched.
+    /// </summary>
+    internal void RequestGracefulExitForSelfUpdate()
+    {
+        if (_allowClose || _isClosingDrainInProgress)
+        {
+            return;
+        }
+
+        _isClosingDrainInProgress = true;
+        var bounds = _lastNormalBounds ?? new RectInt32(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height);
+        var isMaximized = _presenter?.State == OverlappedPresenterState.Maximized;
+        var placement = new WindowPlacementRecord(bounds.X, bounds.Y, bounds.Width, bounds.Height, isMaximized);
+        _ = DrainAndCloseAsync(placement);
+    }
+
     private async Task DrainAndCloseAsync(WindowPlacementRecord placement)
     {
         try

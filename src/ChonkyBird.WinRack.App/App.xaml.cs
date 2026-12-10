@@ -74,6 +74,7 @@ public sealed partial class App : Application
         _services.GetRequiredService<LogBatchDispatcher>().Attach(window.DispatcherQueue);
         _services.GetRequiredService<DialogService>().Attach(window);
         _services.GetRequiredService<FilePickerService>().Attach(window);
+        _services.GetRequiredService<AppLifetimeService>().Attach(window);
 
         var themeService = _services.GetRequiredService<ThemeService>();
         themeService.Attach(window);
@@ -190,6 +191,8 @@ public sealed partial class App : Application
         services.TryAddSingleton<ILocalizationService>(sp => sp.GetRequiredService<WinUiLocalizationService>());
 
         services.TryAddSingleton<ThemeService>();
+        services.TryAddSingleton<AppLifetimeService>();
+        services.TryAddSingleton<IAppLifetimeService>(sp => sp.GetRequiredService<AppLifetimeService>());
         services.TryAddSingleton<LogBatchDispatcher>();
         services.TryAddSingleton<ScoopWatcherController>();
 

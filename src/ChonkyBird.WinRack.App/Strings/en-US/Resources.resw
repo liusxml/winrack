@@ -3093,4 +3093,130 @@
   <data name="Onboarding_Step4_KitClearAll" xml:space="preserve">
     <value>Deselect all</value>
   </data>
+  <data name="Dialog_RunningUpdate_ShellProtected" xml:space="preserve">
+    <value>Interactive terminal or shell detected. Automatic close is disabled to protect active sessions; save your work and close it manually before updating.</value>
+  </data>
+  <data name="Dialog_RunningUpdate_ElevatedProtected" xml:space="preserve">
+    <value>Elevated or inaccessible process detected. Close it manually with appropriate privileges before updating.</value>
+  </data>
+  <data name="Dialog_RunningUpdate_SafeUpdatedSummary" xml:space="preserve">
+    <value>Updated {0} idle app(s) first: {1}.</value>
+  </data>
+  <data name="Dialog_RunningUpdate_SkippedStatus" xml:space="preserve">
+    <value>Skipped for now.</value>
+  </data>
+  <data name="Dialog_RunningUpdate_ForceClosingStatus" xml:space="preserve">
+    <value>Terminating remaining process and updating...</value>
+  </data>
+  <data name="Dialog_RunningUpdate_ClosingStatus" xml:space="preserve">
+    <value>Requesting graceful close and updating...</value>
+  </data>
+  <data name="Dialog_RunningUpdate_SucceededRelaunched" xml:space="preserve">
+    <value>Updated and relaunched via current junction.</value>
+  </data>
+  <data name="Dialog_RunningUpdate_Succeeded" xml:space="preserve">
+    <value>Updated cleanly.</value>
+  </data>
+  <data name="Dialog_RunningUpdate_GracefulTimeout" xml:space="preserve">
+    <value>Graceful close timed out (the application may be minimized to the system tray or awaiting save confirmation). Confirm force termination or skip.</value>
+  </data>
+  <data name="Dialog_RunningUpdate_UpdateFailed" xml:space="preserve">
+    <value>Update did not complete while processes remained active.</value>
+  </data>
+  <data name="Dialog_RunningUpdate_StagePending" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="Dialog_RunningUpdate_StageWorking" xml:space="preserve">
+    <value>Updating</value>
+  </data>
+  <data name="Dialog_RunningUpdate_StageAwaitingConfirm" xml:space="preserve">
+    <value>Needs confirmation</value>
+  </data>
+  <data name="Dialog_RunningUpdate_StageSucceeded" xml:space="preserve">
+    <value>Updated</value>
+  </data>
+  <data name="Dialog_RunningUpdate_StageSkipped" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="Dialog_RunningUpdate_StageFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="SelfUpdate_NotEligible" xml:space="preserve">
+    <value>This WinRack instance is not managed by Scoop. Download the latest release from GitHub instead.</value>
+  </data>
+  <data name="Dialog_SelfUpdate_BlockingTasksError" xml:space="preserve">
+    <value>Finish or cancel active background tasks before starting WinRack self-update.</value>
+  </data>
+  <data name="Task_UpdateIdleBatchTitle" xml:space="preserve">
+    <value>Updating {0} idle Scoop app(s)</value>
+  </data>
+  <data name="Apps_IdleBatchPartialFailure" xml:space="preserve">
+    <value>Some idle apps failed to update: {0}.</value>
+  </data>
+  <data name="Overview_SelfUpdate_Summary" xml:space="preserve">
+    <value>WinRack v{0} → v{1} is available via Scoop detached self-update.</value>
+  </data>
+  <data name="RunningAppsUpdateDialog.Title" xml:space="preserve">
+    <value>Running Applications Detected</value>
+  </data>
+  <data name="RunningAppsUpdateDialog.CloseButtonText" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="RunningAppsUpdateIntro.Text" xml:space="preserve">
+    <value>Running Scoop applications were detected on demand. Approve each app below to close gracefully, update via Scoop, and optionally relaunch.</value>
+  </data>
+  <data name="RunningAppsUpdateWinRackNotice.Title" xml:space="preserve">
+    <value>WinRack update separated</value>
+  </data>
+  <data name="RunningAppsUpdateWinRackNotice.Message" xml:space="preserve">
+    <value>WinRack itself is excluded from this batch and will prompt for a detached single-shot self-update afterward.</value>
+  </data>
+  <data name="RunningAppsUpdateRelaunchCheckBox.Content" xml:space="preserve">
+    <value>Relaunch via current junction after update</value>
+  </data>
+  <data name="RunningAppsUpdateCloseAndUpdateButton.Content" xml:space="preserve">
+    <value>Gracefully Close &amp; Update</value>
+  </data>
+  <data name="RunningAppsUpdateForceTerminateButton.Content" xml:space="preserve">
+    <value>Confirm Terminate &amp; Update</value>
+  </data>
+  <data name="RunningAppsUpdateSkipButton.Content" xml:space="preserve">
+    <value>Skip for Now</value>
+  </data>
+  <data name="SelfUpdateDialog.Title" xml:space="preserve">
+    <value>Update WinRack via Scoop</value>
+  </data>
+  <data name="SelfUpdateDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Close &amp; Update WinRack</value>
+  </data>
+  <data name="SelfUpdateBlockingTasksInfoBar.Title" xml:space="preserve">
+    <value>Active task in progress</value>
+  </data>
+  <data name="SelfUpdateBlockingTasksInfoBar.Message" xml:space="preserve">
+    <value>Finish or cancel running tasks in the task console before launching self-update.</value>
+  </data>
+  <data name="SelfUpdateStepClose.Text" xml:space="preserve">
+    <value>1. WinRack releases cross-process locks, stops foreground file watchers, and exits cleanly while a detached single-shot updater waits for process exit.</value>
+  </data>
+  <data name="SelfUpdateStepScoop.Text" xml:space="preserve">
+    <value>2. The updater runs scoop update winrack via Windows PowerShell 5.1 outside WinRack's job object to avoid locking the running executable.</value>
+  </data>
+  <data name="SelfUpdateStepRelaunch.Text" xml:space="preserve">
+    <value>3. After updating, it relaunches the updated WinRack from current\WinRack.App.exe (if selected), removes its temporary script, and exits immediately with zero background residency.</value>
+  </data>
+  <data name="SelfUpdateRelaunchCheckBox.Content" xml:space="preserve">
+    <value>Automatically relaunch WinRack after update completes</value>
+  </data>
+  <data name="AppsInstalledDetailSelfUpdateButton.Content" xml:space="preserve">
+    <value>Close &amp; Self-Update</value>
+  </data>
+  <data name="OverviewSelfUpdateHeading.Text" xml:space="preserve">
+    <value>WinRack Update Available</value>
+  </data>
+  <data name="OverviewSelfUpdateButton.Content" xml:space="preserve">
+    <value>Update WinRack</value>
+  </data>
+  <data name="SettingsDetachedSelfUpdateButton.Content" xml:space="preserve">
+    <value>Update via Scoop</value>
+  </data>
 </root>

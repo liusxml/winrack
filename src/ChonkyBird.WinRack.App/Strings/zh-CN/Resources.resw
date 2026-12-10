@@ -3093,4 +3093,130 @@
   <data name="Onboarding_Step4_KitClearAll" xml:space="preserve">
     <value>取消全选</value>
   </data>
+  <data name="Dialog_RunningUpdate_ShellProtected" xml:space="preserve">
+    <value>检测到正在运行的交互式终端或命令行窗口。为保护活动会话，已禁用自动关闭；请保存工作并手动关闭后再更新。</value>
+  </data>
+  <data name="Dialog_RunningUpdate_ElevatedProtected" xml:space="preserve">
+    <value>检测到以管理员权限运行或不可访问的进程。请使用相应权限手动关闭后再更新。</value>
+  </data>
+  <data name="Dialog_RunningUpdate_SafeUpdatedSummary" xml:space="preserve">
+    <value>已优先更新 {0} 项未运行的应用：{1}。</value>
+  </data>
+  <data name="Dialog_RunningUpdate_SkippedStatus" xml:space="preserve">
+    <value>已暂时跳过。</value>
+  </data>
+  <data name="Dialog_RunningUpdate_ForceClosingStatus" xml:space="preserve">
+    <value>正在结束残留进程并执行更新...</value>
+  </data>
+  <data name="Dialog_RunningUpdate_ClosingStatus" xml:space="preserve">
+    <value>正在请求优雅关闭并执行更新...</value>
+  </data>
+  <data name="Dialog_RunningUpdate_SucceededRelaunched" xml:space="preserve">
+    <value>已完成更新并通过 current 目录重新启动。</value>
+  </data>
+  <data name="Dialog_RunningUpdate_Succeeded" xml:space="preserve">
+    <value>已完成更新。</value>
+  </data>
+  <data name="Dialog_RunningUpdate_GracefulTimeout" xml:space="preserve">
+    <value>优雅关闭超时（应用可能已最小化至系统托盘或正在等待保存确认）。可二次确认强制结束进程，或暂时跳过。</value>
+  </data>
+  <data name="Dialog_RunningUpdate_UpdateFailed" xml:space="preserve">
+    <value>仍有活动进程占用文件，更新未能完成。</value>
+  </data>
+  <data name="Dialog_RunningUpdate_StagePending" xml:space="preserve">
+    <value>占用中</value>
+  </data>
+  <data name="Dialog_RunningUpdate_StageWorking" xml:space="preserve">
+    <value>更新中</value>
+  </data>
+  <data name="Dialog_RunningUpdate_StageAwaitingConfirm" xml:space="preserve">
+    <value>待二次确认</value>
+  </data>
+  <data name="Dialog_RunningUpdate_StageSucceeded" xml:space="preserve">
+    <value>已更新</value>
+  </data>
+  <data name="Dialog_RunningUpdate_StageSkipped" xml:space="preserve">
+    <value>已跳过</value>
+  </data>
+  <data name="Dialog_RunningUpdate_StageFailed" xml:space="preserve">
+    <value>更新失败</value>
+  </data>
+  <data name="SelfUpdate_NotEligible" xml:space="preserve">
+    <value>当前 WinRack 实例并非由 Scoop 托管，请前往 GitHub Releases 页面下载最新版本。</value>
+  </data>
+  <data name="Dialog_SelfUpdate_BlockingTasksError" xml:space="preserve">
+    <value>请先等待或取消任务控制台中正在执行的后台操作，再启动 WinRack 自身更新。</value>
+  </data>
+  <data name="Task_UpdateIdleBatchTitle" xml:space="preserve">
+    <value>正在更新 {0} 项未运行的 Scoop 应用</value>
+  </data>
+  <data name="Apps_IdleBatchPartialFailure" xml:space="preserve">
+    <value>部分未运行应用更新失败：{0}。</value>
+  </data>
+  <data name="Overview_SelfUpdate_Summary" xml:space="preserve">
+    <value>检测到 WinRack v{0} → v{1} 可通过 Scoop 脱离式自身更新升级。</value>
+  </data>
+  <data name="RunningAppsUpdateDialog.Title" xml:space="preserve">
+    <value>检测到正在运行的应用</value>
+  </data>
+  <data name="RunningAppsUpdateDialog.CloseButtonText" xml:space="preserve">
+    <value>完成</value>
+  </data>
+  <data name="RunningAppsUpdateIntro.Text" xml:space="preserve">
+    <value>按需检测到以下 Scoop 应用正在运行，直接更新会导致文件占用失败。请逐项确认优雅关闭、执行 Scoop 更新，并按需重新启动。</value>
+  </data>
+  <data name="RunningAppsUpdateWinRackNotice.Title" xml:space="preserve">
+    <value>WinRack 自身更新已独立拆分</value>
+  </data>
+  <data name="RunningAppsUpdateWinRackNotice.Message" xml:space="preserve">
+    <value>WinRack 自身已从本批次中排除，随后将通过独立脱离式自身更新流程提示升级。</value>
+  </data>
+  <data name="RunningAppsUpdateRelaunchCheckBox.Content" xml:space="preserve">
+    <value>更新完成后通过 current 目录重新启动</value>
+  </data>
+  <data name="RunningAppsUpdateCloseAndUpdateButton.Content" xml:space="preserve">
+    <value>优雅关闭并更新</value>
+  </data>
+  <data name="RunningAppsUpdateForceTerminateButton.Content" xml:space="preserve">
+    <value>确认结束进程并更新</value>
+  </data>
+  <data name="RunningAppsUpdateSkipButton.Content" xml:space="preserve">
+    <value>暂时跳过</value>
+  </data>
+  <data name="SelfUpdateDialog.Title" xml:space="preserve">
+    <value>通过 Scoop 更新 WinRack</value>
+  </data>
+  <data name="SelfUpdateDialog.PrimaryButtonText" xml:space="preserve">
+    <value>关闭并更新 WinRack</value>
+  </data>
+  <data name="SelfUpdateBlockingTasksInfoBar.Title" xml:space="preserve">
+    <value>存在正在执行的任务</value>
+  </data>
+  <data name="SelfUpdateBlockingTasksInfoBar.Message" xml:space="preserve">
+    <value>请先完成或取消任务控制台中的活动任务，再启动 WinRack 自身更新。</value>
+  </data>
+  <data name="SelfUpdateStepClose.Text" xml:space="preserve">
+    <value>1. WinRack 释放跨进程锁、停止前台目录监听并干净退出；一次性脱离式更新器将在外部等待主进程退出。</value>
+  </data>
+  <data name="SelfUpdateStepScoop.Text" xml:space="preserve">
+    <value>2. 更新器在 WinRack 作业对象外通过 Windows PowerShell 5.1 执行 scoop update winrack，避免主程序文件占锁。</value>
+  </data>
+  <data name="SelfUpdateStepRelaunch.Text" xml:space="preserve">
+    <value>3. 更新完成后按选项从 current\WinRack.App.exe 重新启动新版 WinRack，并自动清理临时脚本立即退出，无后台常驻。</value>
+  </data>
+  <data name="SelfUpdateRelaunchCheckBox.Content" xml:space="preserve">
+    <value>更新完成后自动重新启动 WinRack</value>
+  </data>
+  <data name="AppsInstalledDetailSelfUpdateButton.Content" xml:space="preserve">
+    <value>关闭并自身更新</value>
+  </data>
+  <data name="OverviewSelfUpdateHeading.Text" xml:space="preserve">
+    <value>WinRack 有可用更新</value>
+  </data>
+  <data name="OverviewSelfUpdateButton.Content" xml:space="preserve">
+    <value>更新 WinRack</value>
+  </data>
+  <data name="SettingsDetachedSelfUpdateButton.Content" xml:space="preserve">
+    <value>通过 Scoop 自身更新</value>
+  </data>
 </root>

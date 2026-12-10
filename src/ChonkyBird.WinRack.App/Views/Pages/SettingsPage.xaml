@@ -359,6 +359,12 @@
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button x:Uid="SettingsCheckUpdatesButton" Command="{x:Bind ViewModel.CheckForUpdatesCommand}" />
           <Button
+            x:Uid="SettingsDetachedSelfUpdateButton"
+            AutomationProperties.AutomationId="SettingsDetachedSelfUpdateButton"
+            Command="{x:Bind ViewModel.LaunchDetachedSelfUpdateCommand}"
+            Style="{ThemeResource AccentButtonStyle}"
+            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowDetachedSelfUpdateButton), Mode=OneWay}" />
+          <Button
             x:Uid="SettingsOpenReleaseButton"
             Command="{x:Bind ViewModel.OpenReleaseUrlCommand}"
             Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenUpdateAvailable(ViewModel.LatestUpdate), Mode=OneWay}" />

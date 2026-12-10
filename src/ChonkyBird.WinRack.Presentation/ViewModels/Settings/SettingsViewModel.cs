@@ -8,6 +8,7 @@ using ChonkyBird.WinRack.Core.Foundation.Updates;
 using ChonkyBird.WinRack.Core.Launcher.Registry;
 using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
 using ChonkyBird.WinRack.Core.Orchestration.Proxy;
+using ChonkyBird.WinRack.Core.Orchestration.Updates;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Scoop.Paths;
 using ChonkyBird.WinRack.Presentation.Localization;
@@ -38,6 +39,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly ISupportBundleExporter? _supportBundleExporter;
     private readonly IFilePickerService? _filePickerService;
     private readonly IUnifiedProxyService? _unifiedProxyService;
+    private readonly IDetachedSelfUpdateLauncher? _selfUpdateLauncher;
+    private readonly IAppLifetimeService? _appLifetimeService;
     private readonly TimeProvider _timeProvider;
     private readonly string? _appExecutablePath;
     private readonly Func<bool> _isProcessElevated;
@@ -45,6 +48,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private WinRackLanguage? _startupLanguage;
     private string? _persistedWinRackProxyDisplay;
+    private DetachedSelfUpdateEligibility? _selfUpdateEligibility;
 
     /// <summary>
     /// Initializes a new <see cref="SettingsViewModel"/>.
@@ -68,6 +72,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <param name="filePickerService">Optional save-file picker service for support bundle exports.</param>
     /// <param name="timeProvider">Optional clock used to timestamp support bundle filenames.</param>
     /// <param name="unifiedProxyService">Optional unified Scoop + <c>vfox</c> network proxy orchestrator.</param>
+    /// <param name="selfUpdateLauncher">Optional GUI-only P2 detached Scoop self-update launcher.</param>
+    /// <param name="appLifetimeService">Optional host lifetime bridge for graceful exit after detached self-update launch.</param>
     public SettingsViewModel(
         WinRackSettingsStore settingsStore,
         IChangeJournal changeJournal,
@@ -87,7 +93,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         ISupportBundleExporter? supportBundleExporter = null,
         IFilePickerService? filePickerService = null,
         TimeProvider? timeProvider = null,
-        IUnifiedProxyService? unifiedProxyService = null)
+        IUnifiedProxyService? unifiedProxyService = null,
+        IDetachedSelfUpdateLauncher? selfUpdateLauncher = null,
+        IAppLifetimeService? appLifetimeService = null)
     {
         ArgumentNullException.ThrowIfNull(settingsStore);
         ArgumentNullException.ThrowIfNull(changeJournal);
@@ -114,6 +122,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         _supportBundleExporter = supportBundleExporter;
         _filePickerService = filePickerService;
         _unifiedProxyService = unifiedProxyService;
+        _selfUpdateLauncher = selfUpdateLauncher;
+        _appLifetimeService = appLifetimeService;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _appExecutablePath = string.IsNullOrWhiteSpace(appExecutablePath) ? Environment.ProcessPath : appExecutablePath;
         _isProcessElevated = isProcessElevated ?? (static () => Environment.IsPrivilegedProcess);
@@ -135,6 +145,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         LanguageRestartNoticeVisible = false;
         LatestUpdate = null;
         UpdateStatusMessage = null;
+        IsDetachedSelfUpdateEligible = false;
         StatusMessage = null;
         ErrorBanner = null;
         LastExportedBundlePath = null;
@@ -250,6 +261,22 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     public partial string? UpdateStatusMessage { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the running WinRack instance is Scoop-managed and eligible for P2 detached self-update.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsDetachedSelfUpdateEligible { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the P2 detached Scoop self-update action button should be visible.
+    /// </summary>
+    public bool ShowDetachedSelfUpdateButton => IsDetachedSelfUpdateEligible && LatestUpdate?.IsUpdateAvailable == true;
+
+    /// <summary>
+    /// Gets a value indicating whether the P2 detached Scoop self-update command can execute right now.
+    /// </summary>
+    public bool CanLaunchDetachedSelfUpdate => !IsBusy && IsDetachedSelfUpdateEligible && _selfUpdateLauncher is not null;
 
     /// <summary>
     /// Gets a status confirmation message after save or rollback actions.
@@ -520,6 +547,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(CanToggleClassicContextMenu));
         OnPropertyChanged(nameof(CanCleanupHostEnvironment));
         OnPropertyChanged(nameof(CanManageUnifiedProxy));
+        OnPropertyChanged(nameof(CanLaunchDetachedSelfUpdate));
         SaveSettingsCommand.NotifyCanExecuteChanged();
         BrowseCustomScoopRootCommand.NotifyCanExecuteChanged();
         ClearCustomScoopRootCommand.NotifyCanExecuteChanged();
@@ -531,6 +559,27 @@ public sealed partial class SettingsViewModel : ObservableObject
         ClearUnifiedProxyCommand.NotifyCanExecuteChanged();
         SaveAndSyncUnifiedProxyCommand.NotifyCanExecuteChanged();
         SyncAllProxyFromWinRackCommand.NotifyCanExecuteChanged();
+        LaunchDetachedSelfUpdateCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnLatestUpdateChanged(UpdateCheckResult? value)
+    {
+        _ = value;
+        if (!_isInitializing)
+        {
+            OnPropertyChanged(nameof(ShowDetachedSelfUpdateButton));
+        }
+    }
+
+    partial void OnIsDetachedSelfUpdateEligibleChanged(bool value)
+    {
+        _ = value;
+        if (!_isInitializing)
+        {
+            OnPropertyChanged(nameof(ShowDetachedSelfUpdateButton));
+            OnPropertyChanged(nameof(CanLaunchDetachedSelfUpdate));
+            LaunchDetachedSelfUpdateCommand.NotifyCanExecuteChanged();
+        }
     }
 
     partial void OnSelectedProxyModeChanged(WinRackProxyMode value)
@@ -576,7 +625,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         try
         {
-            var (settingsResult, snapshotsResult, contextMenuResult, runPathResult, proxyResult) = await Task.Run(
+            var (settingsResult, snapshotsResult, contextMenuResult, runPathResult, proxyResult, selfUpdateEligResult) = await Task.Run(
                 async () =>
                 {
                     var loadedSettings = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
@@ -590,12 +639,18 @@ public sealed partial class SettingsViewModel : ObservableObject
                     var unifiedProxy = _unifiedProxyService is not null
                         ? await _unifiedProxyService.ReadStateAsync(cancellationToken).ConfigureAwait(false)
                         : (WinRackResult<UnifiedProxySnapshot>?)null;
-                    return (loadedSettings, loadedSnapshots, ctxResult, pathResult, unifiedProxy);
+                    var selfUpdateElig = _selfUpdateLauncher is not null
+                        ? await _selfUpdateLauncher.CheckEligibilityAsync(_appExecutablePath, cancellationToken).ConfigureAwait(false)
+                        : (WinRackResult<DetachedSelfUpdateEligibility>?)null;
+                    return (loadedSettings, loadedSnapshots, ctxResult, pathResult, unifiedProxy, selfUpdateElig);
                 },
                 cancellationToken).ConfigureAwait(false);
 
             var contextMenuRegistered = contextMenuResult.TryGetSuccess(out var ctxReg) && ctxReg;
             var runPathRegistered = runPathResult.TryGetSuccess(out var pathReg) && pathReg;
+            var resolvedSelfUpdateElig = selfUpdateEligResult is { } eligOutcome && eligOutcome.TryGetSuccess(out var elig)
+                ? elig
+                : null;
 
             await _uiDispatcher.EnqueueAsync(() =>
             {
@@ -610,6 +665,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
                 IsContextMenuRegistered = contextMenuRegistered;
                 IsRunDirectoryOnPath = runPathRegistered;
+                _selfUpdateEligibility = resolvedSelfUpdateElig;
+                IsDetachedSelfUpdateEligible = resolvedSelfUpdateElig?.IsEligible == true;
                 ApplySnapshotsResult(snapshotsResult);
                 if (proxyResult is { } prxOutcome && prxOutcome.TryGetSuccess(out var proxySnapshot))
                 {
@@ -864,6 +921,29 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void OpenReleaseUrl()
         => _shellLauncher.TryOpenExternalHttpUri(LatestUpdate?.ReleaseUri.AbsoluteUri);
+
+    [RelayCommand(CanExecute = nameof(CanLaunchDetachedSelfUpdate))]
+    private async Task LaunchDetachedSelfUpdateAsync(CancellationToken cancellationToken = default)
+    {
+        if (_selfUpdateLauncher is null)
+        {
+            return;
+        }
+
+        _ = await SelfUpdateDialogRunner.TryPromptAndLaunchAsync(
+            _selfUpdateLauncher,
+            _dialogService,
+            _taskDrawer,
+            _appLifetimeService,
+            _errorCodeLocalizer,
+            _uiDispatcher,
+            error => ErrorBanner = error,
+            currentVersion: CurrentVersion,
+            latestVersion: LatestUpdate?.LatestVersion,
+            cachedEligibility: _selfUpdateEligibility,
+            currentExecutablePath: _appExecutablePath,
+            cancellationToken).ConfigureAwait(false);
+    }
 
     [RelayCommand]
     private async Task RefreshSnapshotsAsync(CancellationToken cancellationToken = default)
