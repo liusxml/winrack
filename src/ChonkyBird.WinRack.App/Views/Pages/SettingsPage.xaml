@@ -9,7 +9,7 @@
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
   <ScrollViewer Padding="24,16,24,24" Background="Transparent" VerticalScrollBarVisibility="Auto">
-    <StackPanel MaxWidth="920" HorizontalAlignment="Left" Spacing="12">
+    <StackPanel MaxWidth="940" HorizontalAlignment="Left" Spacing="12">
       <TextBlock x:Uid="SettingsPageTitle" Style="{ThemeResource TitleTextBlockStyle}" />
 
       <ProgressBar
@@ -34,22 +34,19 @@
         IsOpen="{x:Bind ViewModel.LanguageRestartNoticeVisible, Mode=OneWay}"
         Severity="Informational" />
 
+      <!-- Appearance & Language -->
       <toolkit:SettingsCard x:Uid="SettingsThemeCard">
         <toolkit:SettingsCard.HeaderIcon>
           <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE790;" />
         </toolkit:SettingsCard.HeaderIcon>
-        <ComboBox
-          x:Name="ThemeComboBox"
-          MinWidth="200"
+        <SelectorBar
+          x:Name="ThemeSelectorBar"
           IsEnabled="{x:Bind ViewModel.CanEditSettings, Mode=OneWay}"
-          ItemsSource="{x:Bind ThemeOptions}"
-          SelectionChanged="OnThemeSelectionChanged">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="local:ThemeOption">
-              <TextBlock Text="{x:Bind Label}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
+          SelectionChanged="OnThemeSelectorBarSelectionChanged">
+          <SelectorBarItem x:Uid="SettingsThemeOptionSystem" Tag="System" />
+          <SelectorBarItem x:Uid="SettingsThemeOptionLight" Tag="Light" />
+          <SelectorBarItem x:Uid="SettingsThemeOptionDark" Tag="Dark" />
+        </SelectorBar>
       </toolkit:SettingsCard>
 
       <toolkit:SettingsCard x:Uid="SettingsLanguageCard">
@@ -58,7 +55,7 @@
         </toolkit:SettingsCard.HeaderIcon>
         <ComboBox
           x:Name="LanguageComboBox"
-          MinWidth="200"
+          MinWidth="220"
           IsEnabled="{x:Bind ViewModel.CanEditSettings, Mode=OneWay}"
           ItemsSource="{x:Bind LanguageOptions}"
           SelectionChanged="OnLanguageSelectionChanged">
@@ -70,7 +67,7 @@
         </ComboBox>
       </toolkit:SettingsCard>
 
-      <toolkit:SettingsCard x:Uid="SettingsScoopRootCard">
+      <toolkit:SettingsCard x:Name="ScoopRootCard" x:Uid="SettingsScoopRootCard">
         <toolkit:SettingsCard.HeaderIcon>
           <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE8B7;" />
         </toolkit:SettingsCard.HeaderIcon>
@@ -98,6 +95,142 @@
           Style="{ThemeResource AccentButtonStyle}" />
       </StackPanel>
 
+      <!-- ================================================================ -->
+      <!-- Unified Network Proxy Control Center (Scoop + vfox)              -->
+      <!-- ================================================================ -->
+      <TextBlock x:Uid="SettingsProxySectionHeading" Margin="0,12,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" />
+
+      <Border
+        x:Name="UnifiedProxyCard"
+        Padding="16"
+        Background="{ThemeResource WinRackCardBackgroundBrush}"
+        BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="8">
+        <StackPanel Spacing="12">
+          <!-- Title & Alignment Status Pill -->
+          <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Spacing="3">
+              <TextBlock x:Uid="SettingsProxyCardTitle" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <TextBlock
+                x:Uid="SettingsProxyCardSubtitle"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                TextWrapping="WrapWholeWords" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Top">
+              <Border
+                Padding="8,3"
+                Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+                BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="4"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsUnifiedProxyAligned), Mode=OneWay}">
+                <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.UnifiedProxyAlignmentSummary, Mode=OneWay}" />
+              </Border>
+              <Border
+                Padding="8,3"
+                Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
+                BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="4"
+                Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.IsUnifiedProxyAligned), Mode=OneWay}">
+                <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.UnifiedProxyAlignmentSummary, Mode=OneWay}" />
+              </Border>
+            </StackPanel>
+          </Grid>
+
+          <!-- Live Redacted Per-Engine Status Strip -->
+          <Grid ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border
+              Grid.Column="0"
+              Padding="10,8"
+              Background="{ThemeResource WinRackSecondaryCardBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="6">
+              <StackPanel Spacing="2">
+                <TextBlock x:Uid="SettingsProxyScoopStatusLabel" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+                <TextBlock
+                  FontFamily="Cascadia Mono, Consolas"
+                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Text="{x:Bind ViewModel.ScoopProxyDisplay, Mode=OneWay}"
+                  TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </Border>
+
+            <Border
+              Grid.Column="1"
+              Padding="10,8"
+              Background="{ThemeResource WinRackSecondaryCardBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="6">
+              <StackPanel Spacing="2">
+                <TextBlock x:Uid="SettingsProxyVfoxStatusLabel" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+                <TextBlock
+                  FontFamily="Cascadia Mono, Consolas"
+                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Text="{x:Bind ViewModel.VfoxProxyDisplay, Mode=OneWay}"
+                  TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </Border>
+          </Grid>
+
+          <!-- Unified Controls -->
+          <ToggleSwitch
+            x:Uid="SettingsProxyEnableToggle"
+            IsEnabled="{x:Bind ViewModel.CanManageUnifiedProxy, Mode=OneWay}"
+            IsOn="{x:Bind ViewModel.IsUnifiedProxyEnabled, Mode=TwoWay}" />
+
+          <StackPanel Spacing="4">
+            <TextBox
+              x:Name="UnifiedProxyUrlBox"
+              x:Uid="SettingsProxyUrlInputBox"
+              IsEnabled="{x:Bind ViewModel.CanManageUnifiedProxy, Mode=OneWay}"
+              Text="{x:Bind ViewModel.UnifiedProxyUrlInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock
+              x:Uid="SettingsProxySecretHint"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+              Style="{ThemeResource CaptionTextBlockStyle}"
+              TextWrapping="WrapWholeWords" />
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" Spacing="16">
+            <CheckBox
+              x:Uid="SettingsProxyTargetScoopCheck"
+              IsChecked="{x:Bind ViewModel.ApplyProxyToScoop, Mode=TwoWay}"
+              IsEnabled="{x:Bind ViewModel.CanManageUnifiedProxy, Mode=OneWay}" />
+            <CheckBox
+              x:Uid="SettingsProxyTargetVfoxCheck"
+              IsChecked="{x:Bind ViewModel.ApplyProxyToVfox, Mode=TwoWay}"
+              IsEnabled="{x:Bind ViewModel.CanManageUnifiedProxy, Mode=OneWay}" />
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button
+              x:Uid="SettingsProxyApplyButton"
+              Command="{x:Bind ViewModel.ApplyUnifiedProxyCommand}"
+              Style="{ThemeResource AccentButtonStyle}" />
+            <Button
+              x:Uid="SettingsProxyClearButton"
+              Command="{x:Bind ViewModel.ClearUnifiedProxyCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Data, Diagnostics & Setup -->
       <TextBlock x:Uid="SettingsDataSectionHeading" Margin="0,12,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" />
 
       <toolkit:SettingsCard x:Uid="SettingsDataRootCard" Description="{x:Bind ViewModel.DataRoot, Mode=OneWay}">
@@ -134,6 +267,7 @@
         <Button x:Uid="SettingsRunOnboardingButton" Click="OnRunOnboardingClick" />
       </toolkit:SettingsCard>
 
+      <!-- Host Integration -->
       <TextBlock x:Uid="SettingsHostIntegrationHeading" Margin="0,12,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" />
 
       <toolkit:SettingsCard x:Uid="SettingsClassicContextMenuCard" Description="{x:Bind ViewModel.ClassicContextMenuStatusText, Mode=OneWay}">
@@ -154,6 +288,7 @@
         <Button x:Uid="SettingsCleanupHostButton" Command="{x:Bind ViewModel.CleanupHostEnvironmentCommand}" />
       </toolkit:SettingsCard>
 
+      <!-- Manual Updates -->
       <TextBlock x:Uid="SettingsUpdatesSectionHeading" Margin="0,12,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" />
 
       <toolkit:SettingsCard x:Uid="SettingsUpdatesCard" Description="{x:Bind ViewModel.CurrentVersion, Mode=OneWay}">
@@ -175,7 +310,8 @@
         TextWrapping="WrapWholeWords"
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.UpdateStatusMessage), Mode=OneWay}" />
 
-      <Grid Margin="0,12,0,0" ColumnSpacing="12">
+      <!-- Expandable ChangeJournal Rollback Snapshots -->
+      <Grid x:Name="SnapshotsSectionHeading" Margin="0,12,0,0" ColumnSpacing="12">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
@@ -192,37 +328,73 @@
       </Grid>
 
       <ItemsRepeater ItemsSource="{x:Bind ViewModel.Snapshots, Mode=OneWay}">
+        <ItemsRepeater.Layout>
+          <StackLayout Spacing="8" />
+        </ItemsRepeater.Layout>
         <ItemsRepeater.ItemTemplate>
           <DataTemplate x:DataType="persistence:ChangeSnapshot">
-            <Border
-              Margin="0,0,0,8"
-              Padding="14"
-              Background="{ThemeResource WinRackCardBackgroundBrush}"
-              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-              BorderThickness="1"
-              CornerRadius="6">
-              <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <Expander
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch">
+              <Expander.Header>
+                <Grid Padding="0,6" ColumnSpacing="12">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" Spacing="4">
-                  <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind SourceSummary}" />
-                  <TextBlock
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
-                    Text="{x:Bind views:ViewBindHelpers.FormatSnapshotSummary(CreatedAtUtc, Trigger, Entries.Count)}" />
-                </StackPanel>
+                  <StackPanel Grid.Column="0" Spacing="3">
+                    <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind SourceSummary}" />
+                    <TextBlock
+                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Text="{x:Bind views:ViewBindHelpers.FormatSnapshotSummary(CreatedAtUtc, Trigger, Entries.Count)}" />
+                  </StackPanel>
 
-                <Button
-                  x:Uid="SettingsRollbackButton"
-                  Grid.Column="1"
-                  Click="OnRollbackSnapshotClick"
-                  Tag="{x:Bind}"
-                  VerticalAlignment="Center" />
-              </Grid>
-            </Border>
+                  <Button
+                    x:Uid="SettingsRollbackButton"
+                    Grid.Column="1"
+                    Click="OnRollbackSnapshotClick"
+                    Tag="{x:Bind}"
+                    VerticalAlignment="Center" />
+                </Grid>
+              </Expander.Header>
+
+              <ItemsRepeater ItemsSource="{x:Bind Entries}">
+                <ItemsRepeater.Layout>
+                  <StackLayout Spacing="6" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                  <DataTemplate x:DataType="persistence:ChangeSnapshotEntry">
+                    <Border
+                      Padding="8,6"
+                      Background="{ThemeResource WinRackSecondaryCardBackgroundBrush}"
+                      CornerRadius="4">
+                      <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Padding="6,1" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
+                          <TextBlock
+                            FontFamily="Cascadia Mono, Consolas"
+                            Style="{ThemeResource CaptionTextBlockStyle}"
+                            Text="{x:Bind views:ViewBindHelpers.FormatSnapshotEntryKind(TargetKind)}" />
+                        </Border>
+                        <TextBlock
+                          Grid.Column="1"
+                          FontFamily="Cascadia Mono, Consolas"
+                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                          IsTextSelectionEnabled="True"
+                          Style="{ThemeResource CaptionTextBlockStyle}"
+                          Text="{x:Bind views:ViewBindHelpers.FormatSnapshotEntryTarget(TargetKind, TargetPath, RegistryKey, ValueName)}"
+                          TextWrapping="WrapWholeWords" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+              </ItemsRepeater>
+            </Expander>
           </DataTemplate>
         </ItemsRepeater.ItemTemplate>
       </ItemsRepeater>

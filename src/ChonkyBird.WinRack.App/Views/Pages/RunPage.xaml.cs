@@ -1,33 +1,31 @@
+using System.ComponentModel;
 using ChonkyBird.WinRack.App.Services;
 using ChonkyBird.WinRack.App.Views.Dialogs;
 using ChonkyBird.WinRack.Presentation.Localization;
+using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.Run;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace ChonkyBird.WinRack.App.Views.Pages;
 
 /// <summary>
-/// Display option pairing a <see cref="RunOwnerFilter"/> value with its localized filter label.
-/// </summary>
-/// <param name="Value">Filter enum value.</param>
-/// <param name="Label">Localized label shown in the owner selector.</param>
-public sealed record RunOwnerFilterOption(RunOwnerFilter Value, string Label);
-
-/// <summary>
 /// Manages WinRack <c>Win + R</c> shortcut aliases, health diagnostics, orphan reconciliation,
-/// drag-and-drop import, Desktop batch import, and Explorer <c>--add-launch</c> workflows.
+/// drag-and-drop import, Desktop batch import, deep-link filtering, and Explorer <c>--add-launch</c> workflows.
 /// </summary>
-public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage
+public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage, IDeepLinkTarget
 {
     private readonly IServiceScope _serviceScope;
     private readonly DialogService _dialogService;
     private readonly ILocalizationService _localization;
     private readonly string _dropOverlayCaption;
+    private RunNavigationRequest? _pendingRequest;
     private Task? _initialLoadTask;
     private bool _isSyncingFilter;
+    private bool _subscribed;
     private bool _disposed;
 
     /// <summary>
@@ -42,15 +40,13 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage
         _localization = services.GetRequiredService<ILocalizationService>();
 
         _dropOverlayCaption = _localization.GetStringOrFallback("Run_Drop_Caption", "Add to WinRack Run");
-        OwnerOptions =
-        [
-            new RunOwnerFilterOption(RunOwnerFilter.All, _localization.GetStringOrFallback("Run_Filter_All", "All Sources")),
-            new RunOwnerFilterOption(RunOwnerFilter.UserCustom, _localization.GetStringOrFallback("Run_Filter_UserCustom", "User Custom")),
-            new RunOwnerFilterOption(RunOwnerFilter.ScoopManaged, _localization.GetStringOrFallback("Run_Filter_ScoopManaged", "Scoop Managed")),
-        ];
+        UipiInfoTooltip = _localization.GetStringOrFallback("Run_Uipi_InfoTooltip", "Elevation & Win+R guidance");
+        MoreActionsTooltip = _localization.GetStringOrFallback("Run_MoreActions_Tooltip", "More shortcut actions");
 
         InitializeComponent();
-        SyncOwnerFilterSelection();
+        SyncOwnerFilterBar();
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        _subscribed = true;
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
     }
@@ -61,9 +57,14 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage
     public RunViewModel ViewModel { get; }
 
     /// <summary>
-    /// Gets the localized owner filter choices.
+    /// Gets localized tooltip and accessible label for the UIPI guidance flyout button.
     /// </summary>
-    public IReadOnlyList<RunOwnerFilterOption> OwnerOptions { get; }
+    public string UipiInfoTooltip { get; }
+
+    /// <summary>
+    /// Gets localized tooltip and accessible label for the overflow menu button.
+    /// </summary>
+    public string MoreActionsTooltip { get; }
 
     /// <inheritdoc />
     public void FocusSearchBox() => SearchBox.Focus(FocusState.Programmatic);
@@ -78,6 +79,33 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage
 
         _initialLoadTask = ViewModel.LoadCommand.ExecuteAsync(null);
         return _initialLoadTask;
+    }
+
+    /// <inheritdoc />
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        if (e.Parameter is RunNavigationRequest request)
+        {
+            _pendingRequest = request;
+            if (IsLoaded)
+            {
+                ApplyNavigationParameter(request);
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public void ApplyNavigationParameter(object? parameter)
+    {
+        if (parameter is not RunNavigationRequest request || _disposed)
+        {
+            return;
+        }
+
+        _pendingRequest = null;
+        ViewModel.ApplyNavigationRequest(request);
+        SyncOwnerFilterBar();
     }
 
     /// <summary>
@@ -154,7 +182,17 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage
 
     private void OnPageLoaded(object sender, RoutedEventArgs e)
     {
-        if (!_disposed && _initialLoadTask is null)
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (_pendingRequest is { } pending)
+        {
+            ApplyNavigationParameter(pending);
+        }
+
+        if (_initialLoadTask is null)
         {
             _initialLoadTask = ViewModel.LoadCommand.ExecuteAsync(null);
         }
@@ -164,6 +202,12 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage
     {
         Loaded -= OnPageLoaded;
         Unloaded -= OnPageUnloaded;
+        if (_subscribed)
+        {
+            _subscribed = false;
+            ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        }
+
         if (!_disposed)
         {
             _disposed = true;
@@ -172,13 +216,31 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage
         }
     }
 
-    private void SyncOwnerFilterSelection()
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (string.Equals(e.PropertyName, nameof(RunViewModel.OwnerFilter), StringComparison.Ordinal))
+        {
+            SyncOwnerFilterBar();
+        }
+    }
+
+    private void SyncOwnerFilterBar()
+    {
+        if (OwnerFilterBar is null)
+        {
+            return;
+        }
+
         _isSyncingFilter = true;
         try
         {
-            OwnerFilterComboBox.SelectedItem =
-                OwnerOptions.FirstOrDefault(o => o.Value == ViewModel.OwnerFilter) ?? OwnerOptions[0];
+            var tag = ViewModel.OwnerFilter.ToString();
+            var match = OwnerFilterBar.Items
+                .FirstOrDefault(item => string.Equals(item.Tag as string, tag, StringComparison.Ordinal));
+            if (match is not null)
+            {
+                OwnerFilterBar.SelectedItem = match;
+            }
         }
         finally
         {
@@ -186,14 +248,17 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage
         }
     }
 
-    private void OnOwnerFilterSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OnOwnerFilterBarSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        if (_isSyncingFilter || OwnerFilterComboBox.SelectedItem is not RunOwnerFilterOption option)
+        if (_isSyncingFilter || sender.SelectedItem?.Tag is not string tag)
         {
             return;
         }
 
-        ViewModel.OwnerFilter = option.Value;
+        if (Enum.TryParse<RunOwnerFilter>(tag, out var parsed) && ViewModel.OwnerFilter != parsed)
+        {
+            ViewModel.OwnerFilter = parsed;
+        }
     }
 
     private void OnAddShortcutClick(object sender, RoutedEventArgs e)
@@ -201,6 +266,15 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage
 
     private void OnImportDesktopClick(object sender, RoutedEventArgs e)
         => _ = PresentBatchAddDialogAsync(droppedPaths: null);
+
+    private void OnRowLaunchClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: RunShortcutItem item } &&
+            ViewModel.LaunchShortcutCommand.CanExecute(item))
+        {
+            _ = ViewModel.LaunchShortcutCommand.ExecuteAsync(item);
+        }
+    }
 
     private void OnRowEditClick(object sender, RoutedEventArgs e)
     {
@@ -263,14 +337,16 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage
         return false;
     }
 
-    private void OnRowDeleteClick(object sender, RoutedEventArgs e)
+    private void OnPageDragEnter(object sender, DragEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: RunShortcutItem item } &&
-            ViewModel.DeleteShortcutCommand.CanExecute(item))
+        if (e.DataView.Contains(StandardDataFormats.StorageItems))
         {
-            _ = ViewModel.DeleteShortcutCommand.ExecuteAsync(item);
+            DragOverlayBorder.Visibility = Visibility.Visible;
         }
     }
+
+    private void OnPageDragLeave(object sender, DragEventArgs e)
+        => DragOverlayBorder.Visibility = Visibility.Collapsed;
 
     private void OnPageDragOver(object sender, DragEventArgs e)
     {
@@ -279,6 +355,7 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage
             return;
         }
 
+        DragOverlayBorder.Visibility = Visibility.Visible;
         e.AcceptedOperation = DataPackageOperation.Copy;
         if (e.DragUIOverride is not null)
         {
@@ -289,6 +366,7 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage
 
     private async void OnPageDrop(object sender, DragEventArgs e)
     {
+        DragOverlayBorder.Visibility = Visibility.Collapsed;
         if (_disposed || !e.DataView.Contains(StandardDataFormats.StorageItems))
         {
             return;

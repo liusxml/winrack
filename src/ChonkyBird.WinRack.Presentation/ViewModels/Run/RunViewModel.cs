@@ -3,6 +3,7 @@ using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Launcher.Models;
 using ChonkyBird.WinRack.Core.Launcher.Registry;
 using ChonkyBird.WinRack.Core.Launcher.Services;
+using ChonkyBird.WinRack.Core.Orchestration.Launching;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
@@ -39,10 +40,13 @@ public sealed partial class RunViewModel : ObservableObject
     private readonly Func<bool> _isProcessElevated;
     private readonly Func<IReadOnlyList<string>> _desktopCandidateEnumerator;
     private readonly TaskDrawerViewModel? _taskDrawer;
+    private readonly IClipboardService? _clipboardService;
+    private readonly IFreshEnvironmentLauncher? _shortcutLauncher;
     private readonly List<RunShortcutItem> _allItems = [];
     private readonly bool _isInitializing;
 
     private IReadOnlyList<ShortcutEntry> _rawEntries = [];
+    private string? _pendingSelectionAliasId;
 
     /// <summary>
     /// Initializes a new <see cref="RunViewModel"/>.
@@ -60,6 +64,8 @@ public sealed partial class RunViewModel : ObservableObject
     /// <param name="isProcessElevated">Optional elevation probe override for testing.</param>
     /// <param name="desktopCandidateEnumerator">Optional Desktop file enumerator override for testing.</param>
     /// <param name="taskDrawer">Optional shared drawer tracker registering Run writes for window-close protection.</param>
+    /// <param name="clipboardService">Optional clipboard service for copying <c>winrack launch</c> commands.</param>
+    /// <param name="shortcutLauncher">Optional fresh-environment shortcut launcher for direct Run execution.</param>
     public RunViewModel(
         IShortcutCatalogService catalogService,
         ShortcutReconciler shortcutReconciler,
@@ -73,7 +79,9 @@ public sealed partial class RunViewModel : ObservableObject
         IUiDispatcher uiDispatcher,
         Func<bool>? isProcessElevated = null,
         Func<IReadOnlyList<string>>? desktopCandidateEnumerator = null,
-        TaskDrawerViewModel? taskDrawer = null)
+        TaskDrawerViewModel? taskDrawer = null,
+        IClipboardService? clipboardService = null,
+        IFreshEnvironmentLauncher? shortcutLauncher = null)
     {
         ArgumentNullException.ThrowIfNull(catalogService);
         ArgumentNullException.ThrowIfNull(shortcutReconciler);
@@ -99,6 +107,8 @@ public sealed partial class RunViewModel : ObservableObject
         _isProcessElevated = isProcessElevated ?? (static () => Environment.IsPrivilegedProcess);
         _desktopCandidateEnumerator = desktopCandidateEnumerator ?? EnumerateDefaultDesktopCandidates;
         _taskDrawer = taskDrawer;
+        _clipboardService = clipboardService;
+        _shortcutLauncher = shortcutLauncher;
 
         _isInitializing = true;
         SearchQuery = string.Empty;
@@ -112,6 +122,9 @@ public sealed partial class RunViewModel : ObservableObject
         IsRunningElevated = _isProcessElevated();
         BrokenUserCount = 0;
         TotalCount = 0;
+        ScoopManagedCount = 0;
+        UserCustomCount = 0;
+        BrokenCount = 0;
         StatusMessage = null;
         ErrorBanner = null;
         _isInitializing = false;
@@ -194,6 +207,24 @@ public sealed partial class RunViewModel : ObservableObject
     public partial int TotalCount { get; set; }
 
     /// <summary>
+    /// Gets the count of Scoop-managed shortcuts in the loaded catalog.
+    /// </summary>
+    [ObservableProperty]
+    public partial int ScoopManagedCount { get; set; }
+
+    /// <summary>
+    /// Gets the count of user-custom shortcuts in the loaded catalog.
+    /// </summary>
+    [ObservableProperty]
+    public partial int UserCustomCount { get; set; }
+
+    /// <summary>
+    /// Gets the total count of broken shortcuts across both Scoop and user owners.
+    /// </summary>
+    [ObservableProperty]
+    public partial int BrokenCount { get; set; }
+
+    /// <summary>
     /// Gets or sets an informational status banner message.
     /// </summary>
     [ObservableProperty]
@@ -245,6 +276,35 @@ public sealed partial class RunViewModel : ObservableObject
         : _errorCodeLocalizer.Localization.GetStringOrFallback(
             "Run_Uipi_StandardHint",
             "Win+R aliases launch immediately without requiring elevation; administrative targets still prompt UAC when needed.");
+
+    /// <summary>
+    /// Applies a typed deep-link navigation payload (broken filter, search query, or pre-selected alias).
+    /// </summary>
+    /// <param name="request">Deep-link navigation payload.</param>
+    public void ApplyNavigationRequest(RunNavigationRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.FilterBrokenOnly)
+        {
+            OwnerFilter = RunOwnerFilter.Broken;
+        }
+        else if (!string.IsNullOrWhiteSpace(request.SelectedAliasId))
+        {
+            OwnerFilter = RunOwnerFilter.All;
+        }
+
+        if (request.SearchQuery is not null)
+        {
+            SearchQuery = request.SearchQuery;
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.SelectedAliasId))
+        {
+            _pendingSelectionAliasId = request.SelectedAliasId.Trim();
+            ApplyFilter();
+        }
+    }
 
     /// <summary>
     /// Creates an <see cref="AddShortcutDialogViewModel"/> configured for adding a new shortcut alias.
@@ -694,6 +754,61 @@ public sealed partial class RunViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void CopyCliLaunch(RunShortcutItem? item)
+    {
+        var target = item ?? SelectedShortcut;
+        if (target is null || _clipboardService is null)
+        {
+            return;
+        }
+
+        _clipboardService.SetText(target.CliLaunchCommand);
+        ErrorBanner = null;
+        StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+            "Run_Status_CliCopied",
+            $"Copied '{target.CliLaunchCommand}' to clipboard.",
+            target.CliLaunchCommand);
+    }
+
+    [RelayCommand]
+    private async Task LaunchShortcutAsync(RunShortcutItem? item, CancellationToken cancellationToken = default)
+    {
+        var target = item ?? SelectedShortcut;
+        if (target is null)
+        {
+            return;
+        }
+
+        if (_shortcutLauncher is null)
+        {
+            OpenTargetLocation(target);
+            return;
+        }
+
+        await DispatchAsync(() =>
+        {
+            ErrorBanner = null;
+            StatusMessage = null;
+        }).ConfigureAwait(false);
+
+        var launchResult = await _shortcutLauncher.LaunchByAliasIdAsync(target.AliasId, cancellationToken)
+            .ConfigureAwait(false);
+        await DispatchAsync(() =>
+        {
+            if (launchResult.TryGetFailure(out var failure))
+            {
+                ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+                return;
+            }
+
+            StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Run_Status_Launched",
+                $"Launched '{target.Alias}' with fresh Registry environment.",
+                target.Alias);
+        }).ConfigureAwait(false);
+    }
+
+    [RelayCommand]
     private void OpenTargetLocation(RunShortcutItem? item)
     {
         var target = item ?? SelectedShortcut;
@@ -764,8 +879,26 @@ public sealed partial class RunViewModel : ObservableObject
 
             _allItems.Clear();
             var brokenUser = 0;
+            var scoopCount = 0;
+            var userCount = 0;
+            var brokenTotal = 0;
             foreach (var diag in diagnostics!)
             {
+                var row = BuildRowItem(diag, isHealthUnknown: !diagnosticsAvailable);
+                if (row.IsScoopManaged)
+                {
+                    scoopCount++;
+                }
+                else
+                {
+                    userCount++;
+                }
+
+                if (row.IsBroken)
+                {
+                    brokenTotal++;
+                }
+
                 if (diagnosticsAvailable &&
                     diag.Entry.Owner == ShortcutOwner.UserCustom &&
                     diag.Status != ShortcutHealthStatus.Healthy)
@@ -773,11 +906,14 @@ public sealed partial class RunViewModel : ObservableObject
                     brokenUser++;
                 }
 
-                _allItems.Add(BuildRowItem(diag, isHealthUnknown: !diagnosticsAvailable));
+                _allItems.Add(row);
             }
 
             BrokenUserCount = brokenUser;
             TotalCount = _allItems.Count;
+            ScoopManagedCount = scoopCount;
+            UserCustomCount = userCount;
+            BrokenCount = brokenTotal;
             ApplyFilter(preferredSelectionAliasId);
         }).ConfigureAwait(false);
     }
@@ -813,10 +949,12 @@ public sealed partial class RunViewModel : ObservableObject
 
     private void ApplyFilter(string? preferredAliasId = null)
     {
+        var pendingId = _pendingSelectionAliasId;
         var targetSelectionId = preferredAliasId ?? SelectedShortcut?.AliasId;
         var query = SearchQuery.Trim();
 
         FilteredShortcuts.Clear();
+        RunShortcutItem? pendingMatch = null;
         RunShortcutItem? nextSelection = null;
 
         foreach (var item in _allItems)
@@ -831,12 +969,23 @@ public sealed partial class RunViewModel : ObservableObject
                 continue;
             }
 
+            if (OwnerFilter == RunOwnerFilter.Broken && !item.IsBroken)
+            {
+                continue;
+            }
+
             if (!string.IsNullOrEmpty(query) && !MatchesQuery(item, query))
             {
                 continue;
             }
 
             FilteredShortcuts.Add(item);
+            if (pendingId is not null &&
+                string.Equals(item.AliasId, pendingId, StringComparison.OrdinalIgnoreCase))
+            {
+                pendingMatch = item;
+            }
+
             if (targetSelectionId is not null &&
                 string.Equals(item.AliasId, targetSelectionId, StringComparison.OrdinalIgnoreCase))
             {
@@ -844,7 +993,16 @@ public sealed partial class RunViewModel : ObservableObject
             }
         }
 
-        SelectedShortcut = nextSelection ?? FilteredShortcuts.FirstOrDefault();
+        if (pendingMatch is not null)
+        {
+            _pendingSelectionAliasId = null;
+            SelectedShortcut = pendingMatch;
+        }
+        else
+        {
+            SelectedShortcut = nextSelection ?? FilteredShortcuts.FirstOrDefault();
+        }
+
         OnPropertyChanged(nameof(IsFilteredEmpty));
     }
 

@@ -2232,4 +2232,133 @@
   <data name="Sdks_Conflict_ActionPathSettings" xml:space="preserve">
     <value>查看 PATH 策略</value>
   </data>
+  <data name="Run_Uipi_InfoTooltip" xml:space="preserve">
+    <value>权限与 Win+R 说明</value>
+  </data>
+  <data name="Run_MoreActions_Tooltip" xml:space="preserve">
+    <value>更多快捷方式操作</value>
+  </data>
+  <data name="RunUipiFlyoutTitle.Text" xml:space="preserve">
+    <value>Win+R 权限与拖放说明</value>
+  </data>
+  <data name="RunMenuImportDesktop.Text" xml:space="preserve">
+    <value>从桌面批量导入...</value>
+  </data>
+  <data name="RunMenuReconcile.Text" xml:space="preserve">
+    <value>清理失效的 Scoop 链接</value>
+  </data>
+  <data name="RunMenuOpenFolder.Text" xml:space="preserve">
+    <value>打开 run/ 目录</value>
+  </data>
+  <data name="RunMenuRefresh.Text" xml:space="preserve">
+    <value>刷新快捷方式</value>
+  </data>
+  <data name="Run_Filter_Broken" xml:space="preserve">
+    <value>失效</value>
+  </data>
+  <data name="RunRowLaunchButton.Content" xml:space="preserve">
+    <value>启动</value>
+  </data>
+  <data name="RunDetailLaunchButton.Content" xml:space="preserve">
+    <value>启动</value>
+  </data>
+  <data name="RunDetailCliHeading.Text" xml:space="preserve">
+    <value>无头 CLI 启动命令</value>
+  </data>
+  <data name="RunDetailCopyCliButton.Content" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="RunDropOverlayTitle.Text" xml:space="preserve">
+    <value>松开鼠标以将程序、目录或快捷方式绑定为 Win+R 别名</value>
+  </data>
+  <data name="Run_Status_CliCopied" xml:space="preserve">
+    <value>已复制命令“{0}”到剪贴板。</value>
+  </data>
+  <data name="Run_Status_Launched" xml:space="preserve">
+    <value>已使用最新注册表环境变量启动“{0}”。</value>
+  </data>
+  <data name="AiCliTabReference.Text" xml:space="preserve">
+    <value>CLI 与 SKILL.md</value>
+  </data>
+  <data name="AiCliTabAuditLog.Text" xml:space="preserve">
+    <value>跨角色审计日志</value>
+  </data>
+  <data name="AiCliOnPathBadge.Text" xml:space="preserve">
+    <value>已加入 PATH</value>
+  </data>
+  <data name="AiCliRolePillAll.Text" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="AiCliRolePillGui.Text" xml:space="preserve">
+    <value>GUI</value>
+  </data>
+  <data name="AiCliRolePillCli.Text" xml:space="preserve">
+    <value>CLI</value>
+  </data>
+  <data name="AiCliRolePillUac.Text" xml:space="preserve">
+    <value>UAC</value>
+  </data>
+  <data name="SettingsThemeOptionSystem.Text" xml:space="preserve">
+    <value>跟随 Windows</value>
+  </data>
+  <data name="SettingsThemeOptionLight.Text" xml:space="preserve">
+    <value>浅色</value>
+  </data>
+  <data name="SettingsThemeOptionDark.Text" xml:space="preserve">
+    <value>深色</value>
+  </data>
+  <data name="SettingsProxySectionHeading.Text" xml:space="preserve">
+    <value>统一网络代理</value>
+  </data>
+  <data name="SettingsProxyCardTitle.Text" xml:space="preserve">
+    <value>Scoop 与 vfox 代理控制中心</value>
+  </data>
+  <data name="SettingsProxyCardSubtitle.Text" xml:space="preserve">
+    <value>集中为 Scoop（config.json）与 vfox（config.yaml）配置统一代理地址，自动处理格式转换并生成回滚快照。</value>
+  </data>
+  <data name="SettingsProxyScoopStatusLabel.Text" xml:space="preserve">
+    <value>Scoop (config.json)</value>
+  </data>
+  <data name="SettingsProxyVfoxStatusLabel.Text" xml:space="preserve">
+    <value>vfox (config.yaml)</value>
+  </data>
+  <data name="SettingsProxyEnableToggle.Header" xml:space="preserve">
+    <value>为勾选的引擎启用代理</value>
+  </data>
+  <data name="SettingsProxyUrlInputBox.Header" xml:space="preserve">
+    <value>代理服务器地址</value>
+  </data>
+  <data name="SettingsProxyUrlInputBox.PlaceholderText" xml:space="preserve">
+    <value>http://127.0.0.1:7890 或 socks5://127.0.0.1:1080（留空则沿用已保存地址）</value>
+  </data>
+  <data name="SettingsProxySecretHint.Text" xml:space="preserve">
+    <value>代理凭证仅通过带锁原子写入本地配置文件，绝不通过命令行参数传递或记录到日志中；保存后输入框会自动清空。</value>
+  </data>
+  <data name="SettingsProxyTargetScoopCheck.Content" xml:space="preserve">
+    <value>同步到 Scoop (config.json)</value>
+  </data>
+  <data name="SettingsProxyTargetVfoxCheck.Content" xml:space="preserve">
+    <value>同步到 vfox (config.yaml)</value>
+  </data>
+  <data name="SettingsProxyApplyButton.Content" xml:space="preserve">
+    <value>应用代理配置</value>
+  </data>
+  <data name="SettingsProxyClearButton.Content" xml:space="preserve">
+    <value>禁用并清除已保存地址</value>
+  </data>
+  <data name="Settings_Proxy_OffBadge" xml:space="preserve">
+    <value>未开启</value>
+  </data>
+  <data name="Settings_Proxy_NotDetected" xml:space="preserve">
+    <value>未检测到</value>
+  </data>
+  <data name="Settings_Proxy_Applied" xml:space="preserve">
+    <value>已安全应用统一网络代理配置（未在命令行暴露任何凭证）。</value>
+  </data>
+  <data name="Settings_Proxy_Cleared" xml:space="preserve">
+    <value>已禁用代理并清除已保存的代理地址。</value>
+  </data>
+  <data name="Settings_Proxy_SelectTargetError" xml:space="preserve">
+    <value>请至少勾选一个目标引擎（Scoop 或 vfox）。</value>
+  </data>
 </root>
