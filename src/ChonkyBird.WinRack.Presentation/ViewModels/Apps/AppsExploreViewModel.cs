@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
-using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Scoop.Execution;
 using ChonkyBird.WinRack.Core.Scoop.Models;
@@ -15,7 +14,7 @@ namespace ChonkyBird.WinRack.Presentation.ViewModels.Apps;
 
 /// <summary>
 /// ViewModel driving the Scoop catalog explore page using the in-memory <c>WRC1</c> catalog index,
-/// bucket filtering, runtime SDK warnings, and supervised package installation.
+/// Master-Detail inspection, bucket filtering, advanced install flags, runtime SDK warnings, and post-install Win+R prompts.
 /// </summary>
 public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
 {
@@ -29,8 +28,11 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
     private readonly IShellLauncher _shellLauncher;
     private readonly ErrorCodeLocalizer _errorCodeLocalizer;
     private readonly IUiDispatcher _uiDispatcher;
+    private readonly INavigationService? _navigationService;
     private readonly bool _isInitializing;
 
+    private HashSet<string> _installedNames = new(StringComparer.OrdinalIgnoreCase);
+    private string? _pendingPackageSelection;
     private bool _disposed;
 
     /// <summary>
@@ -44,6 +46,7 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
     /// <param name="shellLauncher">Shell URL launcher.</param>
     /// <param name="errorCodeLocalizer">Error and localized resource helper.</param>
     /// <param name="uiDispatcher">UI thread dispatcher.</param>
+    /// <param name="navigationService">Optional navigation service for post-install Run binding and SDKs handoff.</param>
     public AppsExploreViewModel(
         ScoopWorkspaceStore workspaceStore,
         IScoopCommandExecutor commandExecutor,
@@ -52,7 +55,8 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
         IDialogService dialogService,
         IShellLauncher shellLauncher,
         ErrorCodeLocalizer errorCodeLocalizer,
-        IUiDispatcher uiDispatcher)
+        IUiDispatcher uiDispatcher,
+        INavigationService? navigationService = null)
     {
         ArgumentNullException.ThrowIfNull(workspaceStore);
         ArgumentNullException.ThrowIfNull(commandExecutor);
@@ -71,11 +75,21 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
         _shellLauncher = shellLauncher;
         _errorCodeLocalizer = errorCodeLocalizer;
         _uiDispatcher = uiDispatcher;
+        _navigationService = navigationService;
 
         _isInitializing = true;
         SearchQuery = string.Empty;
         SelectedBucketFilter = null;
+        SelectedEntry = null;
         AllowRuntimePackageOverride = false;
+        InstallGlobal = false;
+        InstallSkipHashCheck = false;
+        InstallArchitecture = string.Empty;
+        IsSelectedEntryRuntime = false;
+        IsSelectedEntryInstalled = false;
+        ResultCount = 0;
+        LastInstalledPackageName = null;
+        HasPostInstallPrompt = false;
         IsLoading = false;
         ErrorBanner = null;
         _isInitializing = false;
@@ -110,11 +124,65 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
     public partial string? SelectedBucketFilter { get; set; }
 
     /// <summary>
+    /// Gets or sets the currently selected catalog package in the Master-Detail list.
+    /// </summary>
+    [ObservableProperty]
+    public partial ScoopCatalogEntry? SelectedEntry { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether installing runtime SDK packages via Scoop
     /// skips the interactive <c>vfox</c> orthogonal boundary warning confirmation.
     /// </summary>
     [ObservableProperty]
     public partial bool AllowRuntimePackageOverride { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether advanced install passes <c>--global</c>.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool InstallGlobal { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether advanced install passes <c>--skip-hash-check</c>.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool InstallSkipHashCheck { get; set; }
+
+    /// <summary>
+    /// Gets or sets the optional explicit Scoop architecture (<c>""</c> for auto, <c>64bit</c>, <c>32bit</c>, or <c>arm64</c>).
+    /// </summary>
+    [ObservableProperty]
+    public partial string InstallArchitecture { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="SelectedEntry"/> is a language runtime recommended for <c>vfox</c>.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsSelectedEntryRuntime { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="SelectedEntry"/> is already installed locally.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsSelectedEntryInstalled { get; set; }
+
+    /// <summary>
+    /// Gets the number of entries currently displayed in <see cref="SearchResults"/>.
+    /// </summary>
+    [ObservableProperty]
+    public partial int ResultCount { get; set; }
+
+    /// <summary>
+    /// Gets the name of the package most recently installed from Explore to power the post-install Win+R prompt.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? LastInstalledPackageName { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the post-install Win+R binding suggestion bar is visible.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasPostInstallPrompt { get; set; }
 
     /// <summary>
     /// Gets a value indicating whether a full catalog refresh is executing.
@@ -146,6 +214,29 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
         return RuntimePackageRegex().IsMatch(unqualified);
     }
 
+    /// <summary>
+    /// Applies a typed deep-link navigation payload (initial search query and pre-selected catalog package).
+    /// </summary>
+    /// <param name="request">Deep-link navigation payload.</param>
+    public void ApplyNavigationRequest(AppsNavigationRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!string.IsNullOrWhiteSpace(request.SelectedPackageName))
+        {
+            _pendingPackageSelection = request.SelectedPackageName.Trim();
+        }
+
+        if (request.SearchQuery is not null)
+        {
+            SearchQuery = request.SearchQuery;
+        }
+        else if (_pendingPackageSelection is not null)
+        {
+            ExecuteSearch();
+        }
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {
@@ -174,6 +265,14 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
         }
     }
 
+    partial void OnSelectedEntryChanged(ScoopCatalogEntry? value)
+    {
+        if (!_isInitializing)
+        {
+            UpdateSelectedEntryFlags(value);
+        }
+    }
+
     [RelayCommand]
     private Task RefreshCatalogAsync(CancellationToken cancellationToken = default)
         => ScoopCommandTaskRunner.RefreshAsync(
@@ -190,13 +289,14 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task InstallPackageAsync(ScoopCatalogEntry? entry, CancellationToken cancellationToken = default)
     {
-        if (entry is null)
+        var target = entry ?? SelectedEntry;
+        if (target is null)
         {
             return;
         }
 
-        var packageSpec = $"{entry.BucketName}/{entry.PackageName}";
-        if (!AllowRuntimePackageOverride && IsManagedRuntimePackage(entry.PackageName))
+        var packageSpec = $"{target.BucketName}/{target.PackageName}";
+        if (!AllowRuntimePackageOverride && IsManagedRuntimePackage(target.PackageName))
         {
             var title = _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_RuntimeRecommend_Title", "Runtime SDK recommended in vfox");
             var message = _errorCodeLocalizer.Localization.FormatOrFallback(
@@ -212,9 +312,16 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
             }
         }
 
-        var argsResult = ScoopCommandBuilder.BuildInstallArgs(packageSpec);
+        var architecture = string.IsNullOrWhiteSpace(InstallArchitecture)
+            ? null
+            : InstallArchitecture.Trim();
+        var argsResult = ScoopCommandBuilder.BuildInstallArgs(
+            packageSpec,
+            global: InstallGlobal,
+            skipHashCheck: InstallSkipHashCheck,
+            architecture: architecture);
         var taskTitle = _errorCodeLocalizer.Localization.FormatOrFallback("Task_InstallAppTitle", $"Installing {packageSpec}", packageSpec);
-        await ScoopCommandTaskRunner.ExecuteWriteAndRefreshAsync(
+        var succeeded = await ScoopCommandTaskRunner.ExecuteWriteAndRefreshAsync(
             _taskDrawer,
             _commandExecutor,
             _workspaceStore,
@@ -229,11 +336,42 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
             error => ErrorBanner = error,
             ApplySnapshot,
             cancellationToken).ConfigureAwait(false);
+
+        if (succeeded && !_disposed)
+        {
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                if (!_disposed)
+                {
+                    LastInstalledPackageName = target.PackageName;
+                    HasPostInstallPrompt = true;
+                }
+            }).ConfigureAwait(false);
+        }
     }
 
     [RelayCommand]
     private void OpenHomepage(ScoopCatalogEntry? entry)
-        => _shellLauncher.TryOpenExternalHttpUri(entry?.Homepage);
+        => _shellLauncher.TryOpenExternalHttpUri((entry ?? SelectedEntry)?.Homepage);
+
+    [RelayCommand]
+    private void DismissPostInstallPrompt()
+    {
+        HasPostInstallPrompt = false;
+        LastInstalledPackageName = null;
+    }
+
+    [RelayCommand]
+    private void BindLastInstalledToRun()
+    {
+        var pkg = LastInstalledPackageName;
+        HasPostInstallPrompt = false;
+        _navigationService?.NavigateTo(AppPageKey.Run, new RunNavigationRequest(SearchQuery: pkg));
+    }
+
+    [RelayCommand]
+    private void OpenSdksForRuntime()
+        => _navigationService?.NavigateTo(AppPageKey.Sdks, new SdksNavigationRequest(SdksSubTab.Workbench));
 
     private void OnWorkspaceUpdated(object? sender, ScoopWorkspaceSnapshot snapshot)
         => ScoopCommandTaskRunner.DispatchSnapshotIfAlive(
@@ -244,6 +382,10 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
 
     private void ApplySnapshot(ScoopWorkspaceSnapshot snapshot)
     {
+        _installedNames = snapshot.InstalledApps
+            .Select(static a => a.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         AvailableBuckets.Clear();
         foreach (var bucket in snapshot.Catalog.Buckets.OrderBy(static b => b.Name, StringComparer.OrdinalIgnoreCase))
         {
@@ -259,17 +401,66 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
 
     private void ExecuteSearch()
     {
-        SearchResults.Clear();
-        var bucketFilter = string.IsNullOrWhiteSpace(SelectedBucketFilter)
-            ? null
-            : SelectedBucketFilter.Trim();
+        var previousKey = SelectedEntry is null ? null : $"{SelectedEntry.BucketName}/{SelectedEntry.PackageName}";
+        var pendingName = _pendingPackageSelection;
 
-        foreach (var entry in _workspaceStore.SearchCatalog(SearchQuery, bucketFilter, DefaultSearchResultLimit))
+        SearchResults.Clear();
+        ScoopCatalogEntry? pendingMatch = null;
+        ScoopCatalogEntry? restoredSelection = null;
+
+        var matches = _workspaceStore.SearchCatalog(SearchQuery, SelectedBucketFilter, DefaultSearchResultLimit);
+        foreach (var match in matches)
         {
-            SearchResults.Add(entry);
+            SearchResults.Add(match);
+
+            if (pendingName is not null &&
+                string.Equals(match.PackageName, pendingName, StringComparison.OrdinalIgnoreCase))
+            {
+                pendingMatch = match;
+            }
+
+            if (previousKey is not null &&
+                string.Equals($"{match.BucketName}/{match.PackageName}", previousKey, StringComparison.OrdinalIgnoreCase))
+            {
+                restoredSelection = match;
+            }
         }
+
+        ResultCount = SearchResults.Count;
+
+        if (pendingMatch is not null)
+        {
+            _pendingPackageSelection = null;
+            SelectedEntry = pendingMatch;
+        }
+        else if (restoredSelection is not null)
+        {
+            SelectedEntry = restoredSelection;
+        }
+        else
+        {
+            SelectedEntry = SearchResults.Count > 0 ? SearchResults[0] : null;
+        }
+
+        UpdateSelectedEntryFlags(SelectedEntry);
     }
 
-    [GeneratedRegex(@"^(java|openjdk|temurin|zulu|corretto|graalvm|nodejs|node|python|go|golang|flutter|maven|gradle|dotnet)([-0-9].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private void UpdateSelectedEntryFlags(ScoopCatalogEntry? entry)
+    {
+        if (entry is null)
+        {
+            IsSelectedEntryRuntime = false;
+            IsSelectedEntryInstalled = false;
+            return;
+        }
+
+        IsSelectedEntryRuntime = IsManagedRuntimePackage(entry.PackageName);
+        IsSelectedEntryInstalled = _installedNames.Contains(entry.PackageName);
+    }
+
+    [GeneratedRegex(
+        "^(nodejs|node|python|java|openjdk|temurin|corretto|zulu|graalvm|golang|go|rust|rustup|dotnet|dotnet-sdk|ruby|php|zig|bun|deno|gradle|maven|flutter|dart|kotlin|elixir|erlang|julia|nim|crystal)([0-9._-].*)?$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 500)]
     private static partial Regex RuntimePackageRegex();
 }

@@ -500,4 +500,69 @@ public static class ViewBindHelpers
     /// <returns>Corresponding XAML visibility value.</returns>
     public static Visibility VisibleWhenDrawerIdleEmpty(bool isExpanded, bool isRunning, int lineCount)
         => isExpanded && !isRunning && lineCount == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Formats an update version transition label such as <c>→ 14.1.0</c>.
+    /// </summary>
+    /// <param name="latestVersion">Latest available version from the local catalog.</param>
+    /// <returns>Formatted transition string.</returns>
+    public static string FormatUpdateArrow(string? latestVersion)
+        => string.IsNullOrWhiteSpace(latestVersion) ? string.Empty : $"→ {latestVersion}";
+
+    /// <summary>
+    /// Formats a localized post-install prompt message for a recently installed Scoop package.
+    /// </summary>
+    /// <param name="packageName">Installed package name.</param>
+    /// <returns>Localized prompt text.</returns>
+    public static string FormatPostInstallPrompt(string? packageName)
+        => string.IsNullOrWhiteSpace(packageName)
+            ? string.Empty
+            : TryGetLocalizationService()?.FormatOrFallback(
+                "AppsExplore_PostInstallPrompt",
+                $"Installed '{packageName}'. Bind a Win+R alias for instant launching?",
+                packageName) ?? $"Installed '{packageName}'. Bind a Win+R alias for instant launching?";
+
+    /// <summary>
+    /// Formats a localized Explore catalog result count label.
+    /// </summary>
+    /// <param name="count">Matched catalog entry count.</param>
+    /// <returns>Localized count summary.</returns>
+    public static string FormatCatalogResultsCount(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("AppsExplore_ResultsCount", $"{count} packages", count)
+           ?? $"{count} packages";
+
+    /// <summary>
+    /// Formats a localized Scoop cache file count label.
+    /// </summary>
+    /// <param name="count">Number of files in Scoop cache directories.</param>
+    /// <returns>Localized file count text.</returns>
+    public static string FormatCacheFilesCount(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("AppsMaintenance_CacheFilesFormat", $"{count} cached file(s)", count)
+           ?? $"{count} cached file(s)";
+
+    /// <summary>
+    /// Formats a localized Scoop old versions summary label.
+    /// </summary>
+    /// <param name="dirCount">Old version directory count.</param>
+    /// <param name="appCount">Affected app count.</param>
+    /// <returns>Localized old versions summary text.</returns>
+    public static string FormatOldVersionsSummary(int dirCount, int appCount)
+        => TryGetLocalizationService()?.FormatOrFallback(
+            "AppsMaintenance_OldVersionsFormat",
+            $"{dirCount} old version(s) across {appCount} app(s)",
+            dirCount,
+            appCount) ?? $"{dirCount} old version(s) across {appCount} app(s)";
+
+    /// <summary>
+    /// Formats a filter tab label with an item count suffix.
+    /// </summary>
+    /// <param name="resourceKey">Localization key for the label.</param>
+    /// <param name="fallbackLabel">English fallback label.</param>
+    /// <param name="count">Associated item count.</param>
+    /// <returns>Formatted pill label such as <c>Updates (3)</c>.</returns>
+    public static string FormatFilterCount(string resourceKey, string fallbackLabel, int count)
+    {
+        var label = TryGetLocalizationService()?.GetStringOrFallback(resourceKey, fallbackLabel) ?? fallbackLabel;
+        return $"{label} ({count})";
+    }
 }

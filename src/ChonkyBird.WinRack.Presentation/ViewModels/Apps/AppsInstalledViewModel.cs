@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
+using ChonkyBird.WinRack.Core.Launcher.Models;
+using ChonkyBird.WinRack.Core.Launcher.Services;
 using ChonkyBird.WinRack.Core.Scoop.Execution;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Scoop.Paths;
@@ -36,8 +38,34 @@ public enum ScoopScopeFilter
 }
 
 /// <summary>
-/// ViewModel driving the Installed Scoop Apps page, including search/scope filtering,
-/// template-rendered post-install notes, and lifecycle operations via <see cref="TaskDrawerViewModel"/>.
+/// Filters installed Scoop packages by lifecycle status pill.
+/// </summary>
+public enum AppsInstalledStatusFilter
+{
+    /// <summary>
+    /// Display all installed packages regardless of update/hold/health state.
+    /// </summary>
+    All = 0,
+
+    /// <summary>
+    /// Display only healthy, unheld packages with newer local catalog versions.
+    /// </summary>
+    Updates = 1,
+
+    /// <summary>
+    /// Display only packages pinned via <c>scoop hold</c>.
+    /// </summary>
+    Held = 2,
+
+    /// <summary>
+    /// Display only broken packages with missing or invalid metadata.
+    /// </summary>
+    Broken = 3,
+}
+
+/// <summary>
+/// ViewModel driving the Installed Scoop Apps page, including search/scope/status filtering,
+/// template-rendered post-install notes, Win+R shortcut linkage, and lifecycle operations via <see cref="TaskDrawerViewModel"/>.
 /// </summary>
 public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposable
 {
@@ -51,10 +79,14 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     private readonly ErrorCodeLocalizer _errorCodeLocalizer;
     private readonly IUiDispatcher _uiDispatcher;
     private readonly Func<bool> _isProcessElevated;
+    private readonly IShortcutCatalogService? _shortcutCatalogService;
+    private readonly INavigationService? _navigationService;
     private readonly bool _isInitializing;
 
     private IReadOnlyList<ScoopInstalledApp> _allInstalled = [];
+    private IReadOnlyList<ShortcutEntry> _shortcutEntries = [];
     private ScoopRootResolution? _snapshotRoots;
+    private string? _pendingPackageSelection;
     private bool _disposed;
 
     /// <summary>
@@ -70,6 +102,8 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     /// <param name="errorCodeLocalizer">Error and localized resource helper.</param>
     /// <param name="uiDispatcher">UI thread dispatcher.</param>
     /// <param name="isProcessElevated">Optional privilege probe returning whether the current session is elevated.</param>
+    /// <param name="shortcutCatalogService">Optional Win+R shortcut catalog service for displaying bound aliases.</param>
+    /// <param name="navigationService">Optional navigation service for jumping to the Run shortcut page.</param>
     public AppsInstalledViewModel(
         ScoopWorkspaceStore workspaceStore,
         IScoopCommandExecutor commandExecutor,
@@ -80,7 +114,9 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         IShellLauncher shellLauncher,
         ErrorCodeLocalizer errorCodeLocalizer,
         IUiDispatcher uiDispatcher,
-        Func<bool>? isProcessElevated = null)
+        Func<bool>? isProcessElevated = null,
+        IShortcutCatalogService? shortcutCatalogService = null,
+        INavigationService? navigationService = null)
     {
         ArgumentNullException.ThrowIfNull(workspaceStore);
         ArgumentNullException.ThrowIfNull(commandExecutor);
@@ -102,14 +138,24 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         _errorCodeLocalizer = errorCodeLocalizer;
         _uiDispatcher = uiDispatcher;
         _isProcessElevated = isProcessElevated ?? (static () => Environment.IsPrivilegedProcess);
+        _shortcutCatalogService = shortcutCatalogService;
+        _navigationService = navigationService;
 
         _isInitializing = true;
         SearchQuery = string.Empty;
         ScopeFilter = ScoopScopeFilter.All;
+        StatusFilter = AppsInstalledStatusFilter.All;
         SelectedApp = null;
         IsLoading = false;
         ErrorBanner = null;
         HasInvalidCustomScoopRoot = false;
+        TotalAppsCount = 0;
+        UpdatableAppsCount = 0;
+        HeldAppsCount = 0;
+        BrokenAppsCount = 0;
+        SelectedAppShortcutAlias = null;
+        SelectedAppShortcutAliasId = null;
+        HasSelectedAppShortcut = false;
         _isInitializing = false;
 
         _workspaceStore.WorkspaceUpdated += OnWorkspaceUpdated;
@@ -142,6 +188,12 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     public partial ScoopScopeFilter ScopeFilter { get; set; }
 
     /// <summary>
+    /// Gets or sets the active lifecycle status filter pill.
+    /// </summary>
+    [ObservableProperty]
+    public partial AppsInstalledStatusFilter StatusFilter { get; set; }
+
+    /// <summary>
     /// Gets or sets the currently selected installed app in the list.
     /// </summary>
     [ObservableProperty]
@@ -164,6 +216,77 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     /// </summary>
     [ObservableProperty]
     public partial bool HasInvalidCustomScoopRoot { get; set; }
+
+    /// <summary>
+    /// Gets the total installed Scoop application count across User and Global scopes.
+    /// </summary>
+    [ObservableProperty]
+    public partial int TotalAppsCount { get; set; }
+
+    /// <summary>
+    /// Gets the count of unheld Scoop applications with newer local catalog versions.
+    /// </summary>
+    [ObservableProperty]
+    public partial int UpdatableAppsCount { get; set; }
+
+    /// <summary>
+    /// Gets the count of Scoop applications currently pinned via <c>scoop hold</c>.
+    /// </summary>
+    [ObservableProperty]
+    public partial int HeldAppsCount { get; set; }
+
+    /// <summary>
+    /// Gets the count of broken Scoop applications.
+    /// </summary>
+    [ObservableProperty]
+    public partial int BrokenAppsCount { get; set; }
+
+    /// <summary>
+    /// Gets the Win+R alias bound to <see cref="SelectedApp"/>, if any.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? SelectedAppShortcutAlias { get; set; }
+
+    /// <summary>
+    /// Gets the shortcut catalog entry identifier bound to <see cref="SelectedApp"/>, if any.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? SelectedAppShortcutAliasId { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="SelectedApp"/> currently has a bound Win+R shortcut.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasSelectedAppShortcut { get; set; }
+
+    /// <summary>
+    /// Applies a typed deep-link navigation payload (update filter, search query, or pre-selected package).
+    /// </summary>
+    /// <param name="request">Deep-link payload forwarded from Overview or Ctrl+K search.</param>
+    public void ApplyNavigationRequest(AppsNavigationRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.FilterUpdatesOnly)
+        {
+            StatusFilter = AppsInstalledStatusFilter.Updates;
+        }
+        else if (!string.IsNullOrWhiteSpace(request.SelectedPackageName))
+        {
+            StatusFilter = AppsInstalledStatusFilter.All;
+        }
+
+        if (request.SearchQuery is not null)
+        {
+            SearchQuery = request.SearchQuery;
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.SelectedPackageName))
+        {
+            _pendingPackageSelection = request.SelectedPackageName.Trim();
+            ApplyFilter();
+        }
+    }
 
     /// <inheritdoc />
     public void Dispose()
@@ -193,17 +316,28 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         }
     }
 
+    partial void OnStatusFilterChanged(AppsInstalledStatusFilter value)
+    {
+        if (!_isInitializing)
+        {
+            ApplyFilter();
+        }
+    }
+
     partial void OnSelectedAppChanged(ScoopInstalledApp? value)
     {
         if (!_isInitializing)
         {
             UpdateSelectedAppNotes(value);
+            UpdateSelectedAppShortcutBinding(value);
         }
     }
 
     [RelayCommand]
-    private Task RefreshAsync(CancellationToken cancellationToken = default)
-        => ScoopCommandTaskRunner.RefreshAsync(
+    private async Task RefreshAsync(CancellationToken cancellationToken = default)
+    {
+        await RefreshShortcutsBestEffortAsync(cancellationToken).ConfigureAwait(false);
+        await ScoopCommandTaskRunner.RefreshAsync(
             _workspaceStore,
             _settingsStore,
             _uiDispatcher,
@@ -212,7 +346,8 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
             loading => IsLoading = loading,
             error => ErrorBanner = error,
             ApplySnapshot,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
+    }
 
     [RelayCommand]
     private Task UpdateAppAsync(ScoopInstalledApp? app, CancellationToken cancellationToken = default)
@@ -358,18 +493,35 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     }
 
     [RelayCommand]
-    private async Task UninstallAppAsync(ScoopInstalledApp? app, CancellationToken cancellationToken = default)
+    private Task UninstallAppAsync(ScoopInstalledApp? app, CancellationToken cancellationToken = default)
+        => UninstallCoreAsync(app, purge: false, cancellationToken);
+
+    [RelayCommand]
+    private Task PurgeUninstallAppAsync(ScoopInstalledApp? app, CancellationToken cancellationToken = default)
+        => UninstallCoreAsync(app, purge: true, cancellationToken);
+
+    private async Task UninstallCoreAsync(
+        ScoopInstalledApp? app,
+        bool purge,
+        CancellationToken cancellationToken)
     {
         if (app is null)
         {
             return;
         }
 
-        var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_UninstallConfirm_Title", "Uninstall Scoop package");
-        var confirmMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
-            "Dialog_UninstallConfirm_Message",
-            $"Uninstall '{app.Name}' from Scoop?",
-            app.Name);
+        var confirmTitle = purge
+            ? _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_PurgeUninstallConfirm_Title", "Uninstall and purge persistent data")
+            : _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_UninstallConfirm_Title", "Uninstall Scoop package");
+        var confirmMessage = purge
+            ? _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Dialog_PurgeUninstallConfirm_Message",
+                $"Uninstall '{app.Name}' and permanently delete its persisted user data folder?",
+                app.Name)
+            : _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Dialog_UninstallConfirm_Message",
+                $"Uninstall '{app.Name}' from Scoop?",
+                app.Name);
 
         var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
             .ConfigureAwait(false);
@@ -378,7 +530,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
             return;
         }
 
-        var argsResult = ScoopCommandBuilder.BuildUninstallArgs(app.Name, global: app.Scope == ScoopScope.Global);
+        var argsResult = ScoopCommandBuilder.BuildUninstallArgs(app.Name, global: app.Scope == ScoopScope.Global, purge: purge);
         var title = _errorCodeLocalizer.Localization.FormatOrFallback("Task_UninstallAppTitle", $"Uninstalling {app.Name}", app.Name);
         await ExecuteValidatedScoopCommandAsync(
             title,
@@ -435,8 +587,60 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     }
 
     [RelayCommand]
+    private void OpenAppPersistDirectory(ScoopInstalledApp? app)
+    {
+        if (LocalPathGuard.TryNormalizeLocalPath(app?.PersistDirectory, out var safeDirectory))
+        {
+            _shellLauncher.RevealInExplorer(safeDirectory);
+        }
+    }
+
+    [RelayCommand]
     private void OpenHomepage(ScoopInstalledApp? app)
         => _shellLauncher.TryOpenExternalHttpUri(app?.Homepage);
+
+    [RelayCommand]
+    private void ManageShortcut(ScoopInstalledApp? app)
+    {
+        if (app is null || _navigationService is null)
+        {
+            return;
+        }
+
+        _navigationService.NavigateTo(
+            AppPageKey.Run,
+            new RunNavigationRequest(
+                SearchQuery: HasSelectedAppShortcut ? null : app.Name,
+                SelectedAliasId: SelectedAppShortcutAliasId));
+    }
+
+    private async Task RefreshShortcutsBestEffortAsync(CancellationToken cancellationToken)
+    {
+        if (_shortcutCatalogService is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await _shortcutCatalogService.LoadAsync(cancellationToken).ConfigureAwait(false);
+            if (result.TryGetSuccess(out var loaded))
+            {
+                await _uiDispatcher.EnqueueAsync(() =>
+                {
+                    if (!_disposed)
+                    {
+                        _shortcutEntries = loaded.Document.Items;
+                        UpdateSelectedAppShortcutBinding(SelectedApp);
+                    }
+                }).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation triggered on page unload.
+        }
+    }
 
     private ScoopRootExpectation? BuildRootExpectation(ScoopScope scope)
     {
@@ -483,6 +687,11 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     {
         _snapshotRoots = snapshot.Roots;
         _allInstalled = snapshot.InstalledApps;
+        TotalAppsCount = _allInstalled.Count;
+        UpdatableAppsCount = _allInstalled.Count(static a => a.HasUpdate);
+        HeldAppsCount = _allInstalled.Count(static a => a.IsHeld);
+        BrokenAppsCount = _allInstalled.Count(static a => a.IsBroken);
+
         if (snapshot.RootResolutionFailure is { } rootFailure)
         {
             HasInvalidCustomScoopRoot = true;
@@ -500,9 +709,11 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     private void ApplyFilter()
     {
         var previousSelectedKey = SelectedApp is null ? null : $"{SelectedApp.Scope}:{SelectedApp.Name}";
+        var pendingName = _pendingPackageSelection;
         var query = SearchQuery.Trim();
 
         FilteredApps.Clear();
+        ScoopInstalledApp? pendingMatch = null;
         ScoopInstalledApp? restoredSelection = null;
 
         foreach (var app in _allInstalled)
@@ -517,12 +728,24 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
                 continue;
             }
 
+            if (!MatchesStatusFilter(app, StatusFilter))
+            {
+                continue;
+            }
+
             if (query.Length > 0 && !MatchesQuery(app, query))
             {
                 continue;
             }
 
             FilteredApps.Add(app);
+
+            if (pendingName is not null &&
+                string.Equals(app.Name, pendingName, StringComparison.OrdinalIgnoreCase))
+            {
+                pendingMatch = app;
+            }
+
             if (previousSelectedKey is not null &&
                 string.Equals($"{app.Scope}:{app.Name}", previousSelectedKey, StringComparison.OrdinalIgnoreCase))
             {
@@ -530,8 +753,48 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
             }
         }
 
-        SelectedApp = restoredSelection ?? (FilteredApps.Count > 0 ? FilteredApps[0] : null);
+        if (pendingMatch is not null)
+        {
+            _pendingPackageSelection = null;
+            SelectedApp = pendingMatch;
+        }
+        else if (restoredSelection is not null)
+        {
+            SelectedApp = restoredSelection;
+        }
+        else
+        {
+            SelectedApp = FilteredApps.Count > 0 ? FilteredApps[0] : null;
+        }
+
         UpdateSelectedAppNotes(SelectedApp);
+        UpdateSelectedAppShortcutBinding(SelectedApp);
+    }
+
+    private void UpdateSelectedAppShortcutBinding(ScoopInstalledApp? app)
+    {
+        if (app is null || _shortcutEntries.Count == 0)
+        {
+            SelectedAppShortcutAlias = null;
+            SelectedAppShortcutAliasId = null;
+            HasSelectedAppShortcut = false;
+            return;
+        }
+
+        var expectedScope = app.Scope == ScoopScope.Global
+            ? ShortcutScoopScope.Global
+            : ShortcutScoopScope.User;
+        var match = _shortcutEntries.FirstOrDefault(e =>
+                        !string.IsNullOrWhiteSpace(e.ScoopAppName) &&
+                        string.Equals(e.ScoopAppName, app.Name, StringComparison.OrdinalIgnoreCase) &&
+                        (e.ScoopScope is null || e.ScoopScope == expectedScope))
+                    ?? _shortcutEntries.FirstOrDefault(e =>
+                        !string.IsNullOrWhiteSpace(e.ScoopAppName) &&
+                        string.Equals(e.ScoopAppName, app.Name, StringComparison.OrdinalIgnoreCase));
+
+        SelectedAppShortcutAlias = match?.Alias;
+        SelectedAppShortcutAliasId = match?.AliasId;
+        HasSelectedAppShortcut = match is not null;
     }
 
     private void UpdateSelectedAppNotes(ScoopInstalledApp? app)
@@ -554,6 +817,14 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
             SelectedAppNotes.Add(expanded);
         }
     }
+
+    private static bool MatchesStatusFilter(ScoopInstalledApp app, AppsInstalledStatusFilter filter) => filter switch
+    {
+        AppsInstalledStatusFilter.Updates => app.HasUpdate,
+        AppsInstalledStatusFilter.Held => app.IsHeld,
+        AppsInstalledStatusFilter.Broken => app.IsBroken,
+        _ => true,
+    };
 
     private static bool MatchesQuery(ScoopInstalledApp app, string query)
         => app.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||

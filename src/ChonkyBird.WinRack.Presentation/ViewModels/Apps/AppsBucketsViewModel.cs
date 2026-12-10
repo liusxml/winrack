@@ -13,10 +13,34 @@ using CommunityToolkit.Mvvm.Input;
 namespace ChonkyBird.WinRack.Presentation.ViewModels.Apps;
 
 /// <summary>
-/// ViewModel managing local Scoop buckets, Git fingerprint diagnostics, and bucket add/remove operations.
+/// Describes a well-known official Scoop bucket displayed in the quick-add catalog grid.
+/// </summary>
+/// <param name="Name">Canonical Scoop bucket name (for example <c>extras</c> or <c>nerd-fonts</c>).</param>
+/// <param name="Description">Localized summary of what packages this bucket hosts.</param>
+/// <param name="IsInstalled">Whether the bucket is already added locally.</param>
+public sealed record KnownBucketOption(
+    string Name,
+    string Description,
+    bool IsInstalled);
+
+/// <summary>
+/// ViewModel managing local Scoop buckets, official known-bucket discovery, Git fingerprint diagnostics,
+/// and bucket add/remove operations.
 /// </summary>
 public sealed partial class AppsBucketsViewModel : ObservableObject, IDisposable
 {
+    private static readonly (string Name, string ResourceKey, string DefaultDescription)[] KnownBucketCatalog =
+    [
+        ("main", "AppsBuckets_Known_Main", "Core CLI tools and foundational Scoop packages"),
+        ("extras", "AppsBuckets_Known_Extras", "Popular desktop GUI apps and developer utilities"),
+        ("versions", "AppsBuckets_Known_Versions", "Alternative and older versions of Scoop packages"),
+        ("nerd-fonts", "AppsBuckets_Known_NerdFonts", "Patched developer monospace fonts with icon glyphs"),
+        ("java", "AppsBuckets_Known_Java", "JDK distributions and JVM tooling (prefer vfox for runtimes)"),
+        ("nonportable", "AppsBuckets_Known_NonPortable", "Installer-based applications requiring elevation"),
+        ("games", "AppsBuckets_Known_Games", "Open-source and freeware PC games"),
+        ("php", "AppsBuckets_Known_Php", "PHP builds and extensions (prefer vfox for runtimes)"),
+    ];
+
     private readonly ScoopWorkspaceStore _workspaceStore;
     private readonly IScoopCommandExecutor _commandExecutor;
     private readonly WinRackSettingsStore _settingsStore;
@@ -64,8 +88,12 @@ public sealed partial class AppsBucketsViewModel : ObservableObject, IDisposable
 
         NewBucketName = string.Empty;
         NewBucketRemoteUrl = null;
+        LocalBucketCount = 0;
+        TotalManifestCount = 0;
         IsLoading = false;
         ErrorBanner = null;
+
+        RebuildKnownBuckets([]);
 
         _workspaceStore.WorkspaceUpdated += OnWorkspaceUpdated;
         if (_workspaceStore.CurrentSnapshot is { } initialSnapshot)
@@ -80,6 +108,11 @@ public sealed partial class AppsBucketsViewModel : ObservableObject, IDisposable
     public ObservableCollection<ScoopBucketInfo> Buckets { get; } = [];
 
     /// <summary>
+    /// Gets official Scoop known buckets with live local installation status.
+    /// </summary>
+    public ObservableCollection<KnownBucketOption> KnownBuckets { get; } = [];
+
+    /// <summary>
     /// Gets or sets the bucket name typed into the Add Bucket input box.
     /// </summary>
     [ObservableProperty]
@@ -90,6 +123,18 @@ public sealed partial class AppsBucketsViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty]
     public partial string? NewBucketRemoteUrl { get; set; }
+
+    /// <summary>
+    /// Gets the count of locally installed buckets.
+    /// </summary>
+    [ObservableProperty]
+    public partial int LocalBucketCount { get; set; }
+
+    /// <summary>
+    /// Gets the total number of package manifests indexed across all local buckets.
+    /// </summary>
+    [ObservableProperty]
+    public partial int TotalManifestCount { get; set; }
 
     /// <summary>
     /// Gets a value indicating whether bucket metadata is refreshing.
@@ -210,13 +255,35 @@ public sealed partial class AppsBucketsViewModel : ObservableObject, IDisposable
     private void ApplySnapshot(ScoopWorkspaceSnapshot snapshot)
     {
         Buckets.Clear();
+        var installedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var manifestTotal = 0;
+
         foreach (var bucket in snapshot.Catalog.Buckets.OrderBy(static b => b.Name, StringComparer.OrdinalIgnoreCase))
         {
             Buckets.Add(bucket);
+            installedNames.Add(bucket.Name);
+            manifestTotal += bucket.ManifestCount;
         }
+
+        LocalBucketCount = Buckets.Count;
+        TotalManifestCount = manifestTotal;
+        RebuildKnownBuckets(installedNames);
 
         ErrorBanner = snapshot.RootResolutionFailure is { } rootFailure
             ? _errorCodeLocalizer.FormatFailure(rootFailure)
             : null;
+    }
+
+    private void RebuildKnownBuckets(HashSet<string> installedNames)
+    {
+        var loc = _errorCodeLocalizer.Localization;
+        KnownBuckets.Clear();
+        foreach (var (name, resourceKey, defaultDesc) in KnownBucketCatalog)
+        {
+            KnownBuckets.Add(new KnownBucketOption(
+                name,
+                loc.GetStringOrFallback(resourceKey, defaultDesc),
+                installedNames.Contains(name)));
+        }
     }
 }
