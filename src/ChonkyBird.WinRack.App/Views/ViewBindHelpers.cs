@@ -685,4 +685,40 @@ public static class ViewBindHelpers
     /// <returns>Corresponding XAML visibility value.</returns>
     public static Visibility VisibleWhenTierL3(HeadlessRiskLevel level)
         => level == HeadlessRiskLevel.L3InteractiveOnly ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when an installed Scoop package is healthy, unheld, and up to date.
+    /// </summary>
+    /// <param name="hasUpdate">Whether a newer local catalog version exists.</param>
+    /// <param name="isHeld">Whether the package is pinned via <c>scoop hold</c>.</param>
+    /// <param name="isBroken">Whether the package metadata is broken.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenUpToDate(bool hasUpdate, bool isHeld, bool isBroken)
+        => !hasUpdate && !isHeld && !isBroken ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Formats a localized single-app update CTA label targeting <paramref name="latestVersion"/>.
+    /// </summary>
+    /// <param name="latestVersion">Latest available local catalog version.</param>
+    /// <returns>Localized label such as <c>Update to 26.07</c>.</returns>
+    public static string FormatUpdateToVersion(string? latestVersion)
+    {
+        var loc = TryGetLocalizationService();
+        if (string.IsNullOrWhiteSpace(latestVersion))
+        {
+            return loc?.GetStringOrFallback("AppsInstalledDetailUpdateButton.Content", "Update") ?? "Update";
+        }
+
+        return loc?.FormatOrFallback("AppsInstalled_UpdateToFormat", $"Update to {latestVersion}", latestVersion)
+               ?? $"Update to {latestVersion}";
+    }
+
+    /// <summary>
+    /// Formats a localized bulk-update CTA label displaying the pending update count.
+    /// </summary>
+    /// <param name="count">Number of updatable Scoop packages.</param>
+    /// <returns>Localized label such as <c>Update All (3)</c>.</returns>
+    public static string FormatUpdateAllLabel(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("AppsInstalled_UpdateAllFormat", $"Update All ({count})", count)
+           ?? $"Update All ({count})";
 }

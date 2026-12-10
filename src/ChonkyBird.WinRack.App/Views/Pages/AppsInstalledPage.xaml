@@ -23,6 +23,7 @@
         <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
 
       <TextBox
@@ -53,11 +54,18 @@
         Command="{x:Bind ViewModel.RefreshCommand}" />
 
       <Button
-        x:Uid="AppsInstalledUpdateAllButton"
+        x:Uid="AppsInstalledCheckUpdatesButton"
         Grid.Column="3"
+        AutomationProperties.AutomationId="AppsInstalledCheckUpdatesButton"
+        Command="{x:Bind ViewModel.CheckUpdatesCommand}" />
+
+      <Button
+        Grid.Column="4"
         AutomationProperties.AutomationId="AppsInstalledUpdateAllButton"
         Command="{x:Bind ViewModel.UpdateAllAppsCommand}"
-        Style="{ThemeResource AccentButtonStyle}" />
+        Content="{x:Bind views:ViewBindHelpers.FormatUpdateAllLabel(ViewModel.UpdatableAppsCount), Mode=OneWay}"
+        Style="{ThemeResource AccentButtonStyle}"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.UpdatableAppsCount), Mode=OneWay}" />
     </Grid>
 
     <!-- Status Filter Pills -->
@@ -200,8 +208,10 @@
                 x:Uid="AppsInstalledRowUpdateButton"
                 Grid.Column="1"
                 Click="OnRowUpdateClick"
+                Style="{ThemeResource AccentButtonStyle}"
                 Tag="{x:Bind}"
-                VerticalAlignment="Center" />
+                VerticalAlignment="Center"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(HasUpdate)}" />
             </Grid>
           </DataTemplate>
         </ListView.ItemTemplate>
@@ -250,6 +260,19 @@
                 </Border>
                 <Border
                   Padding="8,2"
+                  Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+                  BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{ThemeResource ControlCornerRadius}"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenUpToDate(ViewModel.SelectedApp.HasUpdate, ViewModel.SelectedApp.IsHeld, ViewModel.SelectedApp.IsBroken), Mode=OneWay, FallbackValue=Collapsed}">
+                  <TextBlock
+                    x:Uid="AppsInstalledDetailUpToDateBadge"
+                    Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="Up to date" />
+                </Border>
+                <Border
+                  Padding="8,2"
                   Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
                   BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
                   BorderThickness="1"
@@ -294,13 +317,23 @@
               </Grid.ColumnDefinitions>
 
               <Button
-                x:Uid="AppsInstalledDetailUpdateButton"
                 Grid.Column="0"
                 HorizontalAlignment="Stretch"
                 AutomationProperties.AutomationId="AppsInstalledDetailUpdateButton"
                 Command="{x:Bind ViewModel.UpdateAppCommand}"
                 CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
-                Style="{ThemeResource AccentButtonStyle}" />
+                Content="{x:Bind views:ViewBindHelpers.FormatUpdateToVersion(ViewModel.SelectedApp.LatestVersion), Mode=OneWay, FallbackValue=''}"
+                Style="{ThemeResource AccentButtonStyle}"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.SelectedApp.HasUpdate), Mode=OneWay, FallbackValue=Collapsed}" />
+
+              <Button
+                x:Uid="AppsInstalledDetailOpenFolderButton"
+                Grid.Column="0"
+                HorizontalAlignment="Stretch"
+                AutomationProperties.AutomationId="AppsInstalledDetailOpenFolderButton"
+                Command="{x:Bind ViewModel.OpenAppDirectoryCommand}"
+                CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
+                Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.SelectedApp.HasUpdate), Mode=OneWay, FallbackValue=Visible}" />
 
               <Button
                 x:Uid="AppsInstalledDetailHoldButton"
@@ -326,6 +359,15 @@
                 <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE712;" />
                 <Button.Flyout>
                   <MenuFlyout Placement="BottomEdgeAlignedRight">
+                    <MenuFlyoutItem
+                      x:Uid="AppsInstalledMenuForceUpdate"
+                      Command="{x:Bind ViewModel.UpdateAppCommand}"
+                      CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
+                      Text="Check / Re-run Update">
+                      <MenuFlyoutItem.Icon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE895;" />
+                      </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
                     <MenuFlyoutItem
                       x:Uid="AppsInstalledMenuOpenFolder"
                       Command="{x:Bind ViewModel.OpenAppDirectoryCommand}"

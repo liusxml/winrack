@@ -2361,4 +2361,22 @@
   <data name="Settings_Proxy_SelectTargetError" xml:space="preserve">
     <value>请至少勾选一个目标引擎（Scoop 或 vfox）。</value>
   </data>
+  <data name="AppsInstalledCheckUpdatesButton.Content" xml:space="preserve">
+    <value>检查更新</value>
+  </data>
+  <data name="AppsInstalled_UpdateAllFormat" xml:space="preserve">
+    <value>全部更新 ({0})</value>
+  </data>
+  <data name="AppsInstalled_UpdateToFormat" xml:space="preserve">
+    <value>更新至 {0}</value>
+  </data>
+  <data name="AppsInstalledDetailUpToDateBadge.Text" xml:space="preserve">
+    <value>已是最新</value>
+  </data>
+  <data name="AppsInstalledMenuForceUpdate.Text" xml:space="preserve">
+    <value>检查 / 强制更新</value>
+  </data>
+  <data name="Task_CheckUpdatesTitle" xml:space="preserve">
+    <value>正在同步软件源并检查更新</value>
+  </data>
 </root>
