@@ -94,6 +94,33 @@ public sealed class ArchitectureBoundaryTests
     }
 
     [Fact]
+    public void CliShouldNotDependOnGuiOnlyOrchestrationServices()
+    {
+        string[] guiOnlyServiceFullNames =
+        [
+            "ChonkyBird.WinRack.Core.Orchestration.Terminal.IManagedProfileWriter",
+            "ChonkyBird.WinRack.Core.Orchestration.Terminal.ManagedProfileWriter",
+            "ChonkyBird.WinRack.Core.Orchestration.Terminal.ITerminalInfraInspector",
+            "ChonkyBird.WinRack.Core.Orchestration.Terminal.TerminalInfraInspector",
+            "ChonkyBird.WinRack.Core.Orchestration.Terminal.IStarshipPresetApplier",
+            "ChonkyBird.WinRack.Core.Orchestration.Terminal.StarshipPresetApplier",
+            "ChonkyBird.WinRack.Core.Orchestration.Updates.IAppUpdateCoordinator",
+            "ChonkyBird.WinRack.Core.Orchestration.Updates.AppUpdateCoordinator",
+            "ChonkyBird.WinRack.Core.Orchestration.Updates.IDetachedSelfUpdateLauncher",
+            "ChonkyBird.WinRack.Core.Orchestration.Updates.DetachedSelfUpdateLauncher",
+        ];
+
+        var cliTypes = ArchRuleDefinition.Types().That().ResideInAssembly(CliAssembly);
+        foreach (var fullName in guiOnlyServiceFullNames)
+        {
+            cliTypes.Should().NotDependOnAnyTypesThat()
+                .HaveFullName(fullName)
+                .WithoutRequiringPositiveResults()
+                .Check(SolutionArchitecture);
+        }
+    }
+
+    [Fact]
     public void CoreDomainsShouldNotDependOnEachOther()
     {
         string[] domainNamespaces =

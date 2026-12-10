@@ -13,6 +13,8 @@ using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
 using ChonkyBird.WinRack.Core.Orchestration.Launching;
 using ChonkyBird.WinRack.Core.Orchestration.Proxy;
 using ChonkyBird.WinRack.Core.Orchestration.Security;
+using ChonkyBird.WinRack.Core.Orchestration.Terminal;
+using ChonkyBird.WinRack.Core.Orchestration.Updates;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Checkup.Rules;
 using ChonkyBird.WinRack.Core.Scoop.Config;
@@ -56,6 +58,7 @@ public static class CoreServiceCollectionExtensions
         }
 
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton(new RegisteredProcessRole(processRole));
         services.TryAddSingleton<IWinRackPathProvider, WinRackPathProvider>();
         services.TryAddSingleton(AtomicFileWriter.Default);
 
@@ -358,8 +361,64 @@ public static class CoreServiceCollectionExtensions
             sp.GetRequiredService<TimeProvider>(),
             sp.GetService<ICrossProcessLockManager>()?.ProcessRole ?? ProcessRole.Gui));
 
+        services.TryAddSingleton<IRunningAppProcessInspector>(sp => new RunningAppProcessInspector(
+            sp.GetRequiredService<IScoopPathResolver>(),
+            sp.GetService<WinRackSettingsStore>()));
+
+        if (ResolveRegisteredProcessRole(services) == ProcessRole.Gui)
+        {
+            services.TryAddSingleton<ITerminalInfraInspector>(sp => new TerminalInfraInspector(
+                sp.GetRequiredService<IScoopPathResolver>(),
+                sp.GetRequiredService<IScoopScanner>(),
+                sp.GetRequiredService<IScoopCommandExecutor>(),
+                sp.GetRequiredService<IProcessRunner>(),
+                sp.GetService<WinRackSettingsStore>(),
+                sp.GetService<IChangeJournal>(),
+                sp.GetService<IAuditLogWriter>(),
+                sp.GetRequiredService<TimeProvider>()));
+
+            services.TryAddSingleton<IManagedProfileWriter>(sp => new ManagedProfileWriter(
+                sp.GetRequiredService<IProcessRunner>(),
+                sp.GetRequiredService<AtomicFileWriter>(),
+                sp.GetService<IChangeJournal>(),
+                sp.GetService<IAuditLogWriter>(),
+                sp.GetRequiredService<TimeProvider>()));
+
+            services.TryAddSingleton<IStarshipPresetApplier>(sp => new StarshipPresetApplier(
+                sp.GetRequiredService<IProcessRunner>(),
+                sp.GetRequiredService<AtomicFileWriter>(),
+                sp.GetService<IChangeJournal>(),
+                sp.GetService<IAuditLogWriter>(),
+                sp.GetRequiredService<TimeProvider>()));
+
+            services.TryAddSingleton<IAppUpdateCoordinator>(sp => new AppUpdateCoordinator(
+                sp.GetRequiredService<IRunningAppProcessInspector>(),
+                sp.GetRequiredService<IScoopPathResolver>(),
+                sp.GetRequiredService<IScoopCommandExecutor>(),
+                sp.GetRequiredService<IFreshEnvironmentProvider>(),
+                sp.GetService<WinRackSettingsStore>(),
+                sp.GetService<IAuditLogWriter>(),
+                sp.GetRequiredService<TimeProvider>()));
+
+            services.TryAddSingleton<IDetachedSelfUpdateLauncher>(sp => new DetachedSelfUpdateLauncher(
+                sp.GetRequiredService<IScoopPathResolver>(),
+                sp.GetService<WinRackSettingsStore>(),
+                sp.GetRequiredService<AtomicFileWriter>(),
+                sp.GetService<IAuditLogWriter>(),
+                sp.GetRequiredService<TimeProvider>()));
+        }
+
         return services;
     }
+
+    private static ProcessRole? ResolveRegisteredProcessRole(IServiceCollection services)
+        => services
+            .Select(static descriptor => descriptor.ImplementationInstance)
+            .OfType<RegisteredProcessRole>()
+            .Select(static marker => (ProcessRole?)marker.Role)
+            .FirstOrDefault();
+
+    private sealed record RegisteredProcessRole(ProcessRole Role);
 
     /// <summary>
     /// Adds WinRack's role-partitioned, secret-redacted rolling file logger provider to <paramref name="builder"/>.
