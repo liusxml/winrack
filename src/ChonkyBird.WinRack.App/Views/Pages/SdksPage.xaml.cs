@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using ChonkyBird.WinRack.App.Services;
 using ChonkyBird.WinRack.App.Views.Dialogs;
+using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
 using ChonkyBird.WinRack.Core.Vfox.Models;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
@@ -27,8 +28,9 @@ public sealed record PathModeOption(VfoxPathMode Value, string Label);
 public sealed record LegacyStrategyOption(VfoxLegacyVersionStrategy Value, string Label);
 
 /// <summary>
-/// Top-level <c>vfox</c> SDK management hub covering global overview and <c>.vfox.toml</c> export,
-/// plugin and version management with external SDK discovery, and comment-preserving configuration/shell guidance.
+/// Top-level <c>vfox</c> SDK management hub organized into three tabs:
+/// SDK Workbench (Master-Detail rail + 4-subtab cockpit), Diagnostics &amp; PATH Conflicts,
+/// and Config &amp; Shell Activation (linking centrally to unified Settings proxy controls).
 /// </summary>
 public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, IDeepLinkTarget
 {
@@ -37,7 +39,6 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
     private readonly ILocalizationService _localization;
     private SdksNavigationRequest? _pendingRequest;
     private bool _overviewLoaded;
-    private bool _overviewDirty;
     private bool _pluginsLoaded;
     private bool _settingsLoaded;
     private bool _isSyncingCombos;
@@ -59,9 +60,9 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
         _dialogService = services.GetRequiredService<DialogService>();
         _localization = services.GetRequiredService<ILocalizationService>();
 
-        AvailableVersionLabel = _localization.GetStringOrFallback("Sdks_Plugins_AvailableVersionLabel", "Available version");
         PathModeLabel = _localization.GetStringOrFallback("Sdks_Settings_PathModeLabel", "PATH mode");
         LegacyStrategyLabel = _localization.GetStringOrFallback("Sdks_Settings_LegacyStrategyLabel", "Legacy strategy");
+        MoreActionsTooltip = _localization.GetStringOrFallback("Sdks_MoreActions_Tooltip", "More actions");
 
         PathModeOptions =
         [
@@ -79,7 +80,7 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
 
         InitializeComponent();
         SyncSettingsCombos();
-        OverviewViewModel.PropertyChanged += OnOverviewViewModelPropertyChanged;
+        OverviewViewModel.InventoryChanged += OnOverviewInventoryChanged;
         _overviewSubscribed = true;
         SettingsViewModel.PropertyChanged += OnSettingsViewModelPropertyChanged;
         _settingsSubscribed = true;
@@ -90,7 +91,7 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
     }
 
     /// <summary>
-    /// Gets the Overview and <c>vfox doctor</c> ViewModel.
+    /// Gets the Overview, global switch, <c>vfox doctor</c>, and <c>PATH</c> conflict ViewModel.
     /// </summary>
     public SdksOverviewViewModel OverviewViewModel { get; }
 
@@ -105,11 +106,6 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
     public VfoxSettingsViewModel SettingsViewModel { get; }
 
     /// <summary>
-    /// Gets accessible label for the remote search version selector.
-    /// </summary>
-    public string AvailableVersionLabel { get; }
-
-    /// <summary>
     /// Gets accessible label for the PATH mode selector.
     /// </summary>
     public string PathModeLabel { get; }
@@ -118,6 +114,11 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
     /// Gets accessible label for the legacy version strategy selector.
     /// </summary>
     public string LegacyStrategyLabel { get; }
+
+    /// <summary>
+    /// Gets localized tooltip and accessible name for overflow action buttons.
+    /// </summary>
+    public string MoreActionsTooltip { get; }
 
     /// <summary>
     /// Gets localized <c>path.mode</c> selector items.
@@ -132,37 +133,41 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
     /// <inheritdoc />
     public void FocusSearchBox()
     {
-        if (PluginsPanel.Visibility == Visibility.Visible)
+        if (WorkbenchPanel.Visibility == Visibility.Visible)
         {
-            PluginsSearchBox.Focus(FocusState.Programmatic);
-        }
-        else if (OverviewPanel.Visibility == Visibility.Visible)
-        {
-            OverviewSearchBox.Focus(FocusState.Programmatic);
+            WorkbenchSearchBox.Focus(FocusState.Programmatic);
         }
     }
 
     /// <inheritdoc />
-    public Task RefreshAsync()
+    public async Task RefreshAsync()
     {
         if (_disposed)
         {
-            return Task.CompletedTask;
-        }
-
-        if (PluginsPanel.Visibility == Visibility.Visible && PluginsViewModel.LoadCommand.CanExecute(null))
-        {
-            return PluginsViewModel.LoadCommand.ExecuteAsync(null);
+            return;
         }
 
         if (SettingsPanel.Visibility == Visibility.Visible && SettingsViewModel.LoadCommand.CanExecute(null))
         {
-            return SettingsViewModel.LoadCommand.ExecuteAsync(null);
+            await SettingsViewModel.LoadCommand.ExecuteAsync(null).ConfigureAwait(true);
+            return;
         }
 
-        return OverviewViewModel.LoadCommand.CanExecute(null)
-            ? OverviewViewModel.LoadCommand.ExecuteAsync(null)
-            : Task.CompletedTask;
+        if (DiagnosticsPanel.Visibility == Visibility.Visible && OverviewViewModel.RunDoctorCommand.CanExecute(null))
+        {
+            await OverviewViewModel.RunDoctorCommand.ExecuteAsync(null).ConfigureAwait(true);
+            return;
+        }
+
+        if (OverviewViewModel.LoadCommand.CanExecute(null))
+        {
+            await OverviewViewModel.LoadCommand.ExecuteAsync(null).ConfigureAwait(true);
+        }
+
+        if (!_disposed && PluginsViewModel.LoadCommand.CanExecute(null))
+        {
+            await PluginsViewModel.LoadCommand.ExecuteAsync(null).ConfigureAwait(true);
+        }
     }
 
     /// <inheritdoc />
@@ -190,10 +195,16 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
         _pendingRequest = request;
         var targetTag = request.Tab switch
         {
-            SdksSubTab.Workbench => "Plugins",
+            SdksSubTab.Diagnostics => "Diagnostics",
             SdksSubTab.Settings => "Settings",
-            _ => "Overview",
+            _ => "Workbench",
         };
+
+        if (!string.IsNullOrWhiteSpace(request.SelectedSdkName))
+        {
+            PluginsViewModel.SelectSdkByName(request.SelectedSdkName);
+            OverviewViewModel.SelectSdkByName(request.SelectedSdkName);
+        }
 
         var match = SdksSelectorBar.Items
             .FirstOrDefault(item => string.Equals(item.Tag as string, targetTag, StringComparison.Ordinal));
@@ -210,10 +221,17 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
             return;
         }
 
+        if (!_overviewLoaded && OverviewViewModel.LoadCommand.CanExecute(null))
+        {
+            _overviewLoaded = true;
+            _ = OverviewViewModel.LoadCommand.ExecuteAsync(null);
+        }
+
         if (_pendingRequest is { } pending)
         {
             ApplyNavigationParameter(pending);
             _pendingRequest = null;
+            EnsureWorkbenchLoaded();
             return;
         }
 
@@ -222,10 +240,15 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
             SdksSelectorBar.SelectedItem = SdksSelectorBar.Items[0];
         }
 
-        if (!_overviewLoaded && OverviewViewModel.LoadCommand.CanExecute(null))
+        EnsureWorkbenchLoaded();
+    }
+
+    private void EnsureWorkbenchLoaded()
+    {
+        if (!_pluginsLoaded && PluginsViewModel.LoadCommand.CanExecute(null))
         {
-            _overviewLoaded = true;
-            _ = OverviewViewModel.LoadCommand.ExecuteAsync(null);
+            _pluginsLoaded = true;
+            _ = PluginsViewModel.LoadCommand.ExecuteAsync(null);
         }
     }
 
@@ -236,7 +259,7 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
         if (_overviewSubscribed)
         {
             _overviewSubscribed = false;
-            OverviewViewModel.PropertyChanged -= OnOverviewViewModelPropertyChanged;
+            OverviewViewModel.InventoryChanged -= OnOverviewInventoryChanged;
         }
 
         if (_settingsSubscribed)
@@ -267,9 +290,9 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
 
     private void OnSectionSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        var selectedTag = sender.SelectedItem?.Tag as string ?? "Overview";
-        OverviewPanel.Visibility = selectedTag == "Overview" ? Visibility.Visible : Visibility.Collapsed;
-        PluginsPanel.Visibility = selectedTag == "Plugins" ? Visibility.Visible : Visibility.Collapsed;
+        var selectedTag = sender.SelectedItem?.Tag as string ?? "Workbench";
+        WorkbenchPanel.Visibility = selectedTag == "Workbench" ? Visibility.Visible : Visibility.Collapsed;
+        DiagnosticsPanel.Visibility = selectedTag == "Diagnostics" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPanel.Visibility = selectedTag == "Settings" ? Visibility.Visible : Visibility.Collapsed;
 
         if (_disposed)
@@ -277,14 +300,13 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
             return;
         }
 
-        if (selectedTag == "Overview")
+        if (selectedTag == "Workbench")
         {
-            TryReloadOverviewIfDirty();
+            EnsureWorkbenchLoaded();
         }
-        else if (selectedTag == "Plugins" && !_pluginsLoaded && PluginsViewModel.LoadCommand.CanExecute(null))
+        else if (selectedTag == "Diagnostics" && !OverviewViewModel.HasDoctorReport && OverviewViewModel.RunDoctorCommand.CanExecute(null))
         {
-            _pluginsLoaded = true;
-            _ = PluginsViewModel.LoadCommand.ExecuteAsync(null);
+            _ = OverviewViewModel.RunDoctorCommand.ExecuteAsync(null);
         }
         else if (selectedTag == "Settings" && !_settingsLoaded && SettingsViewModel.LoadCommand.CanExecute(null))
         {
@@ -293,33 +315,54 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
         }
     }
 
+    private void OnCockpitSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (CockpitInstalledPanel is null ||
+            CockpitInstallPanel is null ||
+            CockpitAliasesPanel is null ||
+            CockpitExternalPanel is null)
+        {
+            return;
+        }
+
+        var tag = sender.SelectedItem?.Tag as string ?? "Installed";
+        CockpitInstalledPanel.Visibility = tag == "Installed" ? Visibility.Visible : Visibility.Collapsed;
+        CockpitInstallPanel.Visibility = tag == "Install" ? Visibility.Visible : Visibility.Collapsed;
+        CockpitAliasesPanel.Visibility = tag == "Aliases" ? Visibility.Visible : Visibility.Collapsed;
+        CockpitExternalPanel.Visibility = tag == "External" ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void OnPluginsInventoryChanged(object? sender, EventArgs e)
     {
-        _overviewDirty = true;
-        if (!_disposed && OverviewPanel.Visibility == Visibility.Visible)
+        if (!_disposed && OverviewViewModel.LoadCommand.CanExecute(null))
         {
-            TryReloadOverviewIfDirty();
-        }
-    }
-
-    private void OnOverviewViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(SdksOverviewViewModel.IsLoading) &&
-            !OverviewViewModel.IsLoading &&
-            !_disposed &&
-            OverviewPanel.Visibility == Visibility.Visible)
-        {
-            TryReloadOverviewIfDirty();
-        }
-    }
-
-    private void TryReloadOverviewIfDirty()
-    {
-        if (!_disposed && _overviewDirty && OverviewViewModel.LoadCommand.CanExecute(null))
-        {
-            _overviewDirty = false;
             _ = OverviewViewModel.LoadCommand.ExecuteAsync(null);
         }
+    }
+
+    private void OnOverviewInventoryChanged(object? sender, EventArgs e)
+    {
+        if (!_disposed && PluginsViewModel.LoadCommand.CanExecute(null))
+        {
+            _ = PluginsViewModel.LoadCommand.ExecuteAsync(null);
+        }
+    }
+
+    private void OnWorkbenchRefreshClick(object sender, RoutedEventArgs e)
+        => _ = RefreshAsync();
+
+    private void OnOpenAddPluginDialogClick(object sender, RoutedEventArgs e)
+        => _ = PresentAddPluginDialogAsync();
+
+    private async Task PresentAddPluginDialogAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _ = await _dialogService.ShowContentDialogAsync(
+            () => new AddSdkPluginDialog(PluginsViewModel)).ConfigureAwait(true);
     }
 
     private void OnExportTomlClick(object sender, RoutedEventArgs e)
@@ -354,7 +397,34 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
         }
     }
 
-    private void OnOverviewUseGlobalClick(object sender, RoutedEventArgs e)
+    private void OnSelectedPluginUpdateClick(object sender, RoutedEventArgs e)
+    {
+        if (PluginsViewModel.SelectedInstalledSdk is { } sdk &&
+            PluginsViewModel.UpdatePluginCommand.CanExecute(sdk))
+        {
+            _ = PluginsViewModel.UpdatePluginCommand.ExecuteAsync(sdk);
+        }
+    }
+
+    private void OnSelectedClearGlobalClick(object sender, RoutedEventArgs e)
+    {
+        if (PluginsViewModel.SelectedInstalledSdk is { } sdk &&
+            OverviewViewModel.UnuseGlobalVersionCommand.CanExecute(sdk))
+        {
+            _ = OverviewViewModel.UnuseGlobalVersionCommand.ExecuteAsync(sdk);
+        }
+    }
+
+    private void OnSelectedPluginRemoveClick(object sender, RoutedEventArgs e)
+    {
+        if (PluginsViewModel.SelectedInstalledSdk is { } sdk &&
+            PluginsViewModel.RemovePluginCommand.CanExecute(sdk))
+        {
+            _ = PluginsViewModel.RemovePluginCommand.ExecuteAsync(sdk);
+        }
+    }
+
+    private void OnVersionRowUseGlobalClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: VfoxSdkVersionInfo versionInfo } &&
             OverviewViewModel.UseGlobalVersionCommand.CanExecute(versionInfo))
@@ -363,58 +433,22 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
         }
     }
 
-    private void OnOverviewUnuseGlobalClick(object sender, RoutedEventArgs e)
+    private void OnVersionRowQuickAliasClick(object sender, RoutedEventArgs e)
     {
-        if (OverviewViewModel.SelectedSdk is { } sdk &&
-            OverviewViewModel.UnuseGlobalVersionCommand.CanExecute(sdk))
+        if (sender is not FrameworkElement { Tag: VfoxSdkVersionInfo versionInfo })
         {
-            _ = OverviewViewModel.UnuseGlobalVersionCommand.ExecuteAsync(sdk);
+            return;
         }
-    }
 
-    private void OnOverviewReinstallDriftClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: VfoxDoctorIssue issue } &&
-            OverviewViewModel.ReinstallDriftedSdkCommand.CanExecute(issue))
+        PluginsViewModel.NewAliasTargetVersion = versionInfo.Version;
+        var aliasTab = CockpitSelectorBar.Items
+            .FirstOrDefault(item => string.Equals(item.Tag as string, "Aliases", StringComparison.Ordinal));
+        if (aliasTab is not null)
         {
-            _ = OverviewViewModel.ReinstallDriftedSdkCommand.ExecuteAsync(issue);
+            CockpitSelectorBar.SelectedItem = aliasTab;
         }
-    }
 
-    private void OnPluginRowUpdateClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: VfoxInstalledSdk sdk } &&
-            PluginsViewModel.UpdatePluginCommand.CanExecute(sdk))
-        {
-            _ = PluginsViewModel.UpdatePluginCommand.ExecuteAsync(sdk);
-        }
-    }
-
-    private void OnPluginRowRemoveClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: VfoxInstalledSdk sdk } &&
-            PluginsViewModel.RemovePluginCommand.CanExecute(sdk))
-        {
-            _ = PluginsViewModel.RemovePluginCommand.ExecuteAsync(sdk);
-        }
-    }
-
-    private void OnAvailablePluginAddClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: VfoxPluginInfo plugin } &&
-            PluginsViewModel.AddPluginCommand.CanExecute(plugin))
-        {
-            _ = PluginsViewModel.AddPluginCommand.ExecuteAsync(plugin);
-        }
-    }
-
-    private void OnAvailableVersionSelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (AvailableVersionsComboBox.SelectedItem is string selected &&
-            !string.Equals(PluginsViewModel.SelectedAvailableVersion, selected, StringComparison.Ordinal))
-        {
-            PluginsViewModel.SelectedAvailableVersion = selected;
-        }
+        AliasNameInputBox.Focus(FocusState.Programmatic);
     }
 
     private void OnVersionRowUninstallClick(object sender, RoutedEventArgs e)
@@ -423,6 +457,15 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
             PluginsViewModel.UninstallVersionCommand.CanExecute(versionInfo))
         {
             _ = PluginsViewModel.UninstallVersionCommand.ExecuteAsync(versionInfo);
+        }
+    }
+
+    private void OnAvailableVersionInstallClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string version } &&
+            PluginsViewModel.InstallSpecificVersionCommand.CanExecute(version))
+        {
+            _ = PluginsViewModel.InstallSpecificVersionCommand.ExecuteAsync(version);
         }
     }
 
@@ -441,6 +484,24 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
             PluginsViewModel.SelectDetectedCandidateCommand.CanExecute(candidate))
         {
             PluginsViewModel.SelectDetectedCandidateCommand.Execute(candidate);
+        }
+    }
+
+    private void OnOverviewReinstallDriftClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: VfoxDoctorIssue issue } &&
+            OverviewViewModel.ReinstallDriftedSdkCommand.CanExecute(issue))
+        {
+            _ = OverviewViewModel.ReinstallDriftedSdkCommand.ExecuteAsync(issue);
+        }
+    }
+
+    private void OnConflictActionClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: PathShadowConflict conflict } &&
+            OverviewViewModel.OpenConflictTargetCommand.CanExecute(conflict))
+        {
+            OverviewViewModel.OpenConflictTargetCommand.Execute(conflict);
         }
     }
 

@@ -126,11 +126,13 @@ internal static class VfoxTaskExecutionHelper
         Action<string?> setError,
         IUiDispatcher uiDispatcher,
         ErrorCodeLocalizer errorCodeLocalizer,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? commandLine = null)
     {
         VfoxCommandResult? capturedCommandResult = null;
         var result = await taskDrawer.RunTaskAsync(
             taskTitle,
+            commandLine,
             async (onLine, ct) =>
             {
                 var outcome = await operation(onLine, ct).ConfigureAwait(false);

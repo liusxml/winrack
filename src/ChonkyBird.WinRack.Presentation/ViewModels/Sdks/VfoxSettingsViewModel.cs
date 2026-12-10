@@ -3,6 +3,7 @@ using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Localization;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
+using ChonkyBird.WinRack.Core.Orchestration.Proxy;
 using ChonkyBird.WinRack.Core.Scoop.Config;
 using ChonkyBird.WinRack.Core.Vfox.Config;
 using ChonkyBird.WinRack.Core.Vfox.Models;
@@ -34,6 +35,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     private readonly IClipboardService _clipboardService;
     private readonly ErrorCodeLocalizer _errorCodeLocalizer;
     private readonly IUiDispatcher _uiDispatcher;
+    private readonly IUnifiedProxyService? _unifiedProxyService;
+    private readonly INavigationService? _navigationService;
     private readonly Lock _syncLock = new();
 
     private enum SettingsSection
@@ -64,6 +67,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     /// <param name="clipboardService">Clipboard service for copying read-only shell snippets.</param>
     /// <param name="errorCodeLocalizer">Error and UI string localizer.</param>
     /// <param name="uiDispatcher">UI thread dispatcher.</param>
+    /// <param name="unifiedProxyService">Optional unified proxy service for read-only Scoop + <c>vfox</c> proxy alignment status.</param>
+    /// <param name="navigationService">Optional navigation service for deep-linking to centralized Settings proxy controls.</param>
     public VfoxSettingsViewModel(
         VfoxConfigStore vfoxConfigStore,
         IVfoxPathResolver vfoxPathResolver,
@@ -74,7 +79,9 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         IFilePickerService filePickerService,
         IClipboardService clipboardService,
         ErrorCodeLocalizer errorCodeLocalizer,
-        IUiDispatcher uiDispatcher)
+        IUiDispatcher uiDispatcher,
+        IUnifiedProxyService? unifiedProxyService = null,
+        INavigationService? navigationService = null)
     {
         ArgumentNullException.ThrowIfNull(vfoxConfigStore);
         ArgumentNullException.ThrowIfNull(vfoxPathResolver);
@@ -97,6 +104,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         _clipboardService = clipboardService;
         _errorCodeLocalizer = errorCodeLocalizer;
         _uiDispatcher = uiDispatcher;
+        _unifiedProxyService = unifiedProxyService;
+        _navigationService = navigationService;
 
         IsLoading = false;
         HasLoadedConfig = false;
@@ -117,6 +126,10 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         ProxyEnable = false;
         ProxyUrlInput = string.Empty;
         CurrentProxyDisplay = _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Settings_ProxyNone", "Not configured");
+        UnifiedProxyStatusSummary = _errorCodeLocalizer.Localization.GetStringOrFallback("Overview_Proxy_Disabled", "Direct connection (proxy off)");
+        UnifiedProxyEndpointDisplay = null;
+        IsUnifiedProxyEnabled = false;
+        IsUnifiedProxyAligned = true;
     }
 
     /// <summary>
@@ -255,6 +268,30 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     public partial string CurrentProxyDisplay { get; set; }
 
     /// <summary>
+    /// Gets the read-only localized summary of the unified Scoop + <c>vfox</c> proxy state.
+    /// </summary>
+    [ObservableProperty]
+    public partial string UnifiedProxyStatusSummary { get; set; }
+
+    /// <summary>
+    /// Gets the read-only secret-redacted endpoint shown on the unified proxy summary card.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? UnifiedProxyEndpointDisplay { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether unified proxy is currently enabled for Scoop or <c>vfox</c>.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsUnifiedProxyEnabled { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether Scoop and <c>vfox</c> proxy configurations are aligned.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsUnifiedProxyAligned { get; set; }
+
+    /// <summary>
     /// Gets a value indicating whether <see cref="ErrorBanner"/> is populated.
     /// </summary>
     public bool HasErrorBanner => !string.IsNullOrWhiteSpace(ErrorBanner);
@@ -303,6 +340,9 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                 : null;
             var pathResult = _vfoxPathResolver.ResolvePaths(settings);
             var configResult = await _vfoxConfigStore.LoadAsync(loadCts.Token).ConfigureAwait(false);
+            var proxyStateResult = _unifiedProxyService is not null
+                ? await _unifiedProxyService.ReadStateAsync(loadCts.Token).ConfigureAwait(false)
+                : (WinRackResult<UnifiedProxySnapshot>?)null;
             var culture = _errorCodeLocalizer.Localization.CurrentLanguage.ResolveCulture();
             var snippets = _shellHookSnippetProvider.GetSnippets(culture);
 
@@ -335,6 +375,11 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                 {
                     HasLoadedConfig = false;
                     ErrorBanner = _errorCodeLocalizer.FormatFailure(configFailure);
+                }
+
+                if (proxyStateResult is { } prxOutcome && prxOutcome.TryGetSuccess(out var prxSnapshot))
+                {
+                    ApplyUnifiedProxySummary(prxSnapshot);
                 }
             }).ConfigureAwait(false);
         }
@@ -641,6 +686,10 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             }).ConfigureAwait(false);
         }
     }
+
+    [RelayCommand]
+    private void OpenUnifiedProxySettings()
+        => _navigationService?.NavigateTo(AppPageKey.Settings, new SettingsNavigationRequest("proxy"));
 
     [RelayCommand]
     private void CopyShellSnippet(ShellHookSnippet? snippet)
@@ -951,6 +1000,37 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             _hasSavedProxyUrl = !string.IsNullOrWhiteSpace(doc.ProxyUrl);
             ProxyUrlInput = string.Empty;
             CurrentProxyDisplay = FormatSafeProxyDisplay(doc.ProxyUrl ?? doc.RedactedProxyUrl);
+            if (_unifiedProxyService is null)
+            {
+                IsUnifiedProxyEnabled = doc.ProxyEnable && _hasSavedProxyUrl;
+                IsUnifiedProxyAligned = true;
+                UnifiedProxyEndpointDisplay = IsUnifiedProxyEnabled ? CurrentProxyDisplay : null;
+                UnifiedProxyStatusSummary = IsUnifiedProxyEnabled
+                    ? _errorCodeLocalizer.Localization.GetStringOrFallback("Overview_Proxy_Aligned", "Unified proxy active & aligned")
+                    : _errorCodeLocalizer.Localization.GetStringOrFallback("Overview_Proxy_Disabled", "Direct connection (proxy off)");
+            }
+        }
+    }
+
+    private void ApplyUnifiedProxySummary(UnifiedProxySnapshot proxy)
+    {
+        var loc = _errorCodeLocalizer.Localization;
+        var enabled = proxy.ScoopProxyEnabled || proxy.VfoxProxyEnabled;
+        IsUnifiedProxyEnabled = enabled;
+        IsUnifiedProxyAligned = proxy.IsAligned;
+        UnifiedProxyEndpointDisplay = proxy.EffectiveEndpointDisplay;
+
+        if (!enabled)
+        {
+            UnifiedProxyStatusSummary = loc.GetStringOrFallback("Overview_Proxy_Disabled", "Direct connection (proxy off)");
+        }
+        else if (!proxy.IsAligned)
+        {
+            UnifiedProxyStatusSummary = loc.GetStringOrFallback("Overview_Proxy_OutOfSync", "Scoop & vfox proxy out of sync");
+        }
+        else
+        {
+            UnifiedProxyStatusSummary = loc.GetStringOrFallback("Overview_Proxy_Aligned", "Unified proxy active & aligned");
         }
     }
 
