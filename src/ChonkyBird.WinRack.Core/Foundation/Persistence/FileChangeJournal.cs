@@ -517,7 +517,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
                     "Snapshot contains an invalid target entry.");
             }
 
-            if (entry.TargetKind is SnapshotTargetKind.JsonFile or SnapshotTargetKind.YamlFile)
+            if (IsFileTargetKind(entry.TargetKind))
             {
                 if (string.IsNullOrWhiteSpace(entry.TargetPath))
                 {
@@ -858,7 +858,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
             domains.Add(LockDomain.Scoop);
         }
 
-        if (trigger == ChangeTrigger.VfoxConfig)
+        if (trigger == ChangeTrigger.VfoxConfig || SnapshotTargetsVfoxConfig(entries))
         {
             domains.Add(LockDomain.Vfox);
         }
@@ -871,11 +871,20 @@ public sealed partial class FileChangeJournal : IChangeJournal
         return domains;
     }
 
+    private static bool IsFileTargetKind(SnapshotTargetKind targetKind)
+        => targetKind is SnapshotTargetKind.JsonFile or SnapshotTargetKind.YamlFile or SnapshotTargetKind.TextFile;
+
     private bool SnapshotTargetsSettings(IReadOnlyList<ChangeSnapshotEntry> entries)
         => entries.Any(entry =>
-            entry.TargetKind is SnapshotTargetKind.JsonFile or SnapshotTargetKind.YamlFile &&
+            IsFileTargetKind(entry.TargetKind) &&
             !string.IsNullOrWhiteSpace(entry.TargetPath) &&
             string.Equals(Path.GetFullPath(entry.TargetPath), _normalizedSettingsPath, StringComparison.OrdinalIgnoreCase));
+
+    private static bool SnapshotTargetsVfoxConfig(IReadOnlyList<ChangeSnapshotEntry> entries)
+        => entries.Any(static entry =>
+            entry.TargetKind == SnapshotTargetKind.YamlFile &&
+            !string.IsNullOrWhiteSpace(entry.TargetPath) &&
+            string.Equals(Path.GetFileName(entry.TargetPath), "config.yaml", StringComparison.OrdinalIgnoreCase));
 
     private bool SnapshotTargetsScoopConfig(IReadOnlyList<ChangeSnapshotEntry> entries)
         => entries.Any(entry =>
@@ -943,7 +952,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
 
     private static WinRackResult<string?> ReadCurrentTargetHash(ChangeSnapshotEntry entry)
     {
-        if (entry.TargetKind is SnapshotTargetKind.JsonFile or SnapshotTargetKind.YamlFile)
+        if (IsFileTargetKind(entry.TargetKind))
         {
             var fullPath = Path.GetFullPath(entry.TargetPath!);
             if (!File.Exists(fullPath))
@@ -1014,7 +1023,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
         ChangeSnapshotEntry entry,
         CancellationToken cancellationToken)
     {
-        if (entry.TargetKind is SnapshotTargetKind.JsonFile or SnapshotTargetKind.YamlFile)
+        if (IsFileTargetKind(entry.TargetKind))
         {
             var fullPath = Path.GetFullPath(entry.TargetPath!);
             try
@@ -1304,7 +1313,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
             return entry.PreviousHash;
         }
 
-        if (entry.TargetKind is SnapshotTargetKind.JsonFile or SnapshotTargetKind.YamlFile &&
+        if (IsFileTargetKind(entry.TargetKind) &&
             entry.PreviousContent is not null)
         {
             return ComputeSha256Hex(entry.PreviousContent);
@@ -1315,7 +1324,7 @@ public sealed partial class FileChangeJournal : IChangeJournal
 
     private static string FormatDisplayTarget(ChangeSnapshotEntry entry)
     {
-        if (entry.TargetKind is SnapshotTargetKind.JsonFile or SnapshotTargetKind.YamlFile)
+        if (IsFileTargetKind(entry.TargetKind))
         {
             return entry.TargetPath ?? string.Empty;
         }

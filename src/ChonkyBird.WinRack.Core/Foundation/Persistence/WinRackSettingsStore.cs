@@ -299,6 +299,7 @@ public sealed class WinRackSettingsStore
                         existingBytes,
                         serializedBytes,
                         sourceSummary ?? "Update WinRack settings",
+                        ChangeTrigger.Settings,
                         cancellationToken).ConfigureAwait(false);
                     if (snapshotResult.TryGetFailure(out var snapshotFailure))
                     {
@@ -499,13 +500,38 @@ public sealed class WinRackSettingsStore
             cancellationToken);
     }
 
+    /// <summary>
+    /// Atomically updates <see cref="WinRackSettings.UnifiedProxy"/> under <see cref="LockDomain.Settings"/>,
+    /// preserving all unrelated user preferences while recording a <see cref="IChangeJournal"/> rollback snapshot.
+    /// </summary>
+    /// <param name="unifiedProxy">Unified proxy settings record to persist, or <see langword="null"/> to reset to system default.</param>
+    /// <param name="sourceSummary">Optional secret-redacted snapshot source summary description.</param>
+    /// <param name="trigger">Change journal trigger recorded for the snapshot; defaults to <see cref="ChangeTrigger.UnifiedProxySync"/>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The updated normalized settings document or structured failure.</returns>
+    public ValueTask<WinRackResult<WinRackSettings>> UpdateUnifiedProxyAsync(
+        UnifiedProxySettingsRecord? unifiedProxy,
+        string? sourceSummary = null,
+        ChangeTrigger trigger = ChangeTrigger.UnifiedProxySync,
+        CancellationToken cancellationToken = default)
+    {
+        return MutateSettingsUnderLockAsync(
+            "settings.update-unified-proxy",
+            current => current with { UnifiedProxy = unifiedProxy },
+            recordSnapshot: true,
+            sourceSummary: sourceSummary ?? "Update WinRack unified proxy preference",
+            cancellationToken,
+            trigger: trigger);
+    }
+
     private async ValueTask<WinRackResult<WinRackSettings>> MutateSettingsUnderLockAsync(
         string lockOperation,
         Func<WinRackSettings, WinRackSettings> mutator,
         bool recordSnapshot,
         string? sourceSummary,
         CancellationToken cancellationToken,
-        bool skipIfPlacementUnchanged = false)
+        bool skipIfPlacementUnchanged = false,
+        ChangeTrigger trigger = ChangeTrigger.Settings)
     {
         var lockResult = await _lockManager.AcquireAsync(
             LockDomain.Settings,
@@ -594,6 +620,7 @@ public sealed class WinRackSettingsStore
                         existingBytes,
                         serializedBytes,
                         sourceSummary ?? "Update WinRack settings",
+                        trigger,
                         cancellationToken).ConfigureAwait(false);
                     if (snapshotResult.IsFailure)
                     {
@@ -625,6 +652,7 @@ public sealed class WinRackSettingsStore
         byte[]? existingBytes,
         byte[] newBytes,
         string sourceSummary,
+        ChangeTrigger trigger,
         CancellationToken cancellationToken)
     {
         var existedBefore = existingBytes is not null;
@@ -640,7 +668,7 @@ public sealed class WinRackSettingsStore
             PostChangeHash: FileChangeJournal.ComputeSha256Hex(newBytes));
 
         var result = await _changeJournal!.RecordSnapshotAsync(
-            ChangeTrigger.Settings,
+            trigger,
             sourceSummary,
             [entry],
             cancellationToken: cancellationToken).ConfigureAwait(false);

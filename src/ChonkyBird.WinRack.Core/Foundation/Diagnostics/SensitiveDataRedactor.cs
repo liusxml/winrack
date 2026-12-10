@@ -26,6 +26,7 @@ public static partial class SensitiveDataRedactor
         "apikey",
         "access_token",
         "proxy_password",
+        "protectedUrlBase64",
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -192,7 +193,7 @@ public static partial class SensitiveDataRedactor
     }
 
     [GeneratedRegex(
-        @"\b(token|tokenHex|password|passwd|pwd|secret|api_key|apikey|access_token|proxy_password)\s*([=:])\s*(?:""(?>[^""\\]+|\\.)*""|'(?>[^'\\]+|\\.)*'|[^\s""',;}\]]+)",
+        @"\b(token|tokenHex|password|passwd|pwd|secret|api_key|apikey|access_token|proxy_password|protectedUrlBase64)\s*([=:])\s*(?:""(?>[^""\\]+|\\.)*""|'(?>[^'\\]+|\\.)*'|[^\s""',;}\]]+)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex KeyValueSecretRegex();

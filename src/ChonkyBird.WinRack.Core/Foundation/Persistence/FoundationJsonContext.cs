@@ -24,6 +24,8 @@ namespace ChonkyBird.WinRack.Core.Foundation.Persistence;
 [JsonSerializable(typeof(GitHubReleaseDto))]
 [JsonSerializable(typeof(LockLeaseInfo))]
 [JsonSerializable(typeof(WinRackTheme))]
+[JsonSerializable(typeof(WinRackProxyMode))]
+[JsonSerializable(typeof(UnifiedProxySettingsRecord))]
 [JsonSerializable(typeof(WindowPlacementRecord))]
 [JsonSerializable(typeof(WinRackSettings))]
 [JsonSerializable(typeof(ChangeTrigger))]

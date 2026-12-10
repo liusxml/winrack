@@ -31,6 +31,24 @@ public enum ChangeTrigger
     /// </summary>
     [JsonStringEnumMemberName("LauncherRegistry")]
     LauncherRegistry = 3,
+
+    /// <summary>
+    /// Explicit opt-in PowerShell <c>$PROFILE</c> managed fenced-block mutation.
+    /// </summary>
+    [JsonStringEnumMemberName("PowerShellProfile")]
+    PowerShellProfile = 4,
+
+    /// <summary>
+    /// Terminal configuration update (such as Starship preset or PowerShell user environment toggles).
+    /// </summary>
+    [JsonStringEnumMemberName("TerminalConfig")]
+    TerminalConfig = 5,
+
+    /// <summary>
+    /// Unified WinRack proxy preference persistence or sync to Scoop / <c>vfox</c>.
+    /// </summary>
+    [JsonStringEnumMemberName("UnifiedProxySync")]
+    UnifiedProxySync = 6,
 }
 
 /// <summary>
@@ -56,6 +74,12 @@ public enum SnapshotTargetKind
     /// </summary>
     [JsonStringEnumMemberName("RegistryValue")]
     RegistryValue = 2,
+
+    /// <summary>
+    /// A UTF-8 text or script file on disk (for example PowerShell <c>$PROFILE</c> or <c>starship.toml</c>).
+    /// </summary>
+    [JsonStringEnumMemberName("TextFile")]
+    TextFile = 3,
 }
 
 /// <summary>

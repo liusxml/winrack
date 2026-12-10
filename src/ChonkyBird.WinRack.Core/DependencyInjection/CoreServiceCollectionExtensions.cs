@@ -353,7 +353,10 @@ public static class CoreServiceCollectionExtensions
             sp.GetRequiredService<ScoopConfigStore>(),
             sp.GetRequiredService<IVfoxPathResolver>(),
             sp.GetRequiredService<VfoxConfigStore>(),
-            sp.GetService<WinRackSettingsStore>()));
+            sp.GetService<WinRackSettingsStore>(),
+            sp.GetService<IAuditLogWriter>(),
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetService<ICrossProcessLockManager>()?.ProcessRole ?? ProcessRole.Gui));
 
         return services;
     }

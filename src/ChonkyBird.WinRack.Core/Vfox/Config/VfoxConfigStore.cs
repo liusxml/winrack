@@ -114,7 +114,7 @@ public sealed partial class VfoxConfigStore
 
     /// <summary>
     /// Updates an allowlisted <c>vfox</c> configuration key via <c>vfox config</c>, or delegates credential-bearing
-    /// <c>proxy.url</c> updates directly to <see cref="SyncProxyAsync"/> so secrets never appear in CLI arguments.
+    /// <c>proxy.url</c> updates directly to <see cref="SyncProxyAsync(bool, string?, CancellationToken)"/> so secrets never appear in CLI arguments.
     /// </summary>
     /// <param name="key">Dotted key name (for example <c>path.mode</c> or <c>storage.sdkPath</c>).</param>
     /// <param name="value">Desired scalar or comma-delimited value.</param>
@@ -151,6 +151,7 @@ public sealed partial class VfoxConfigStore
                     enableOverride: null,
                     value,
                     preserveExistingUrl: false,
+                    ChangeTrigger.VfoxConfig,
                     cancellationToken).ConfigureAwait(false);
             }
         }
@@ -275,7 +276,23 @@ public sealed partial class VfoxConfigStore
         bool enable,
         string? proxyUrl,
         CancellationToken cancellationToken = default)
-        => SyncProxyCoreAsync(enableOverride: enable, proxyUrl, preserveExistingUrl: false, cancellationToken);
+        => SyncProxyAsync(enable, proxyUrl, ChangeTrigger.VfoxConfig, cancellationToken);
+
+    /// <summary>
+    /// Updates <c>proxy.enable</c> and <c>proxy.url</c> in user <c>config.yaml</c> via comment-preserving atomic YAML
+    /// replacement under <see cref="LockDomain.Vfox"/> with an explicit <see cref="ChangeTrigger"/>.
+    /// </summary>
+    /// <param name="enable">Whether the HTTP/HTTPS proxy should be enabled.</param>
+    /// <param name="proxyUrl">Optional proxy endpoint URL (supports <c>user:pass@host:port</c>; rejects Scoop sentinels).</param>
+    /// <param name="trigger">Change journal trigger recorded for the pre-change snapshot.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Mutation outcome containing commit status and refreshed document or reload failure.</returns>
+    public ValueTask<WinRackResult<VfoxConfigMutationResult>> SyncProxyAsync(
+        bool enable,
+        string? proxyUrl,
+        ChangeTrigger trigger,
+        CancellationToken cancellationToken = default)
+        => SyncProxyCoreAsync(enableOverride: enable, proxyUrl, preserveExistingUrl: false, trigger, cancellationToken);
 
     /// <summary>
     /// Updates only <c>proxy.enable</c> in user <c>config.yaml</c> under <see cref="LockDomain.Vfox"/>,
@@ -290,7 +307,21 @@ public sealed partial class VfoxConfigStore
     public ValueTask<WinRackResult<VfoxConfigMutationResult>> SetProxyEnabledAsync(
         bool enable,
         CancellationToken cancellationToken = default)
-        => SyncProxyCoreAsync(enableOverride: enable, proxyUrl: null, preserveExistingUrl: true, cancellationToken);
+        => SetProxyEnabledAsync(enable, ChangeTrigger.VfoxConfig, cancellationToken);
+
+    /// <summary>
+    /// Updates only <c>proxy.enable</c> in user <c>config.yaml</c> under <see cref="LockDomain.Vfox"/> with an explicit
+    /// <see cref="ChangeTrigger"/>, preserving any saved or externally modified <c>proxy.url</c> and YAML comments.
+    /// </summary>
+    /// <param name="enable">Whether the HTTP/HTTPS proxy should be enabled.</param>
+    /// <param name="trigger">Change journal trigger recorded for the pre-change snapshot.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Mutation outcome containing commit status and refreshed document or reload failure.</returns>
+    public ValueTask<WinRackResult<VfoxConfigMutationResult>> SetProxyEnabledAsync(
+        bool enable,
+        ChangeTrigger trigger,
+        CancellationToken cancellationToken = default)
+        => SyncProxyCoreAsync(enableOverride: enable, proxyUrl: null, preserveExistingUrl: true, trigger, cancellationToken);
 
     /// <summary>
     /// Updates a list-valued <c>vfox</c> configuration key (<c>path.preserve</c> or <c>diagnostics.ignore</c>)
@@ -427,6 +458,7 @@ public sealed partial class VfoxConfigStore
         bool? enableOverride,
         string? proxyUrl,
         bool preserveExistingUrl,
+        ChangeTrigger trigger,
         CancellationToken cancellationToken)
     {
         if (!preserveExistingUrl && IsScoopProxySentinel(proxyUrl))
@@ -461,13 +493,15 @@ public sealed partial class VfoxConfigStore
                 var updatedYaml = UpsertProxySectionPreservingComments(existingText, effectiveEnable, normalizedProxyUrl, preserveExistingUrl);
                 return (updatedYaml, summaryText);
             },
-            cancellationToken);
+            cancellationToken,
+            trigger);
     }
 
     private async ValueTask<WinRackResult<VfoxConfigMutationResult>> RewriteUserConfigYamlAsync(
         string operationName,
         Func<VfoxEnvironmentInfo, string, CancellationToken, ValueTask<(string UpdatedYaml, string RedactedSummary)>> transformAsync,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ChangeTrigger trigger = ChangeTrigger.VfoxConfig)
     {
         var envResult = await ResolveEnvironmentPathsAsync(cancellationToken).ConfigureAwait(false);
         if (!envResult.TryGetSuccess(out var env))
@@ -545,7 +579,8 @@ public sealed partial class VfoxConfigStore
                     existingBytes,
                     redactedSummary,
                     expectedPostHash,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken,
+                    trigger).ConfigureAwait(false);
                 if (!snapResult.TryGetSuccess(out _))
                 {
                     snapResult.TryGetFailure(out var snapFailure);
@@ -1913,7 +1948,8 @@ public sealed partial class VfoxConfigStore
         byte[]? existingBytes,
         string sourceSummary,
         string? postChangeHash,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ChangeTrigger trigger = ChangeTrigger.VfoxConfig)
     {
         var existedBefore = existingBytes is not null;
         var entry = new ChangeSnapshotEntry(
@@ -1928,7 +1964,7 @@ public sealed partial class VfoxConfigStore
             PostChangeHash: postChangeHash);
 
         var result = await _changeJournal!.RecordSnapshotAsync(
-            ChangeTrigger.VfoxConfig,
+            trigger,
             sourceSummary,
             [entry],
             cancellationToken: cancellationToken).ConfigureAwait(false);
