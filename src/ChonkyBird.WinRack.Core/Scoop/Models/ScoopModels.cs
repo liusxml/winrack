@@ -143,6 +143,8 @@ public sealed record ScoopManifestData(
 /// <param name="PrimaryExecutable">Primary desktop executable resolution.</param>
 /// <param name="IsBroken">Whether required metadata or directories are missing or corrupted.</param>
 /// <param name="BrokenReason">Diagnostic explanation when <paramref name="IsBroken"/> is <see langword="true"/>.</param>
+/// <param name="IsHeld">Whether the package is pinned via <c>scoop hold</c> (<c>install.json</c> <c>hold: true</c>).</param>
+/// <param name="LatestVersion">Latest version matched from the local <c>WRC1</c> catalog index, if available.</param>
 public sealed record ScoopInstalledApp(
     string Name,
     ScoopScope Scope,
@@ -158,7 +160,20 @@ public sealed record ScoopInstalledApp(
     IReadOnlyList<string> Notes,
     ScoopPrimaryExecutableResolution PrimaryExecutable,
     bool IsBroken,
-    string? BrokenReason);
+    string? BrokenReason,
+    bool IsHeld = false,
+    string? LatestVersion = null)
+{
+    /// <summary>
+    /// Gets a value indicating whether a newer local catalog version is available for this healthy, unheld application.
+    /// </summary>
+    public bool HasUpdate =>
+        !IsBroken &&
+        !IsHeld &&
+        !string.IsNullOrWhiteSpace(Version) &&
+        !string.IsNullOrWhiteSpace(LatestVersion) &&
+        ScoopVersionComparer.Instance.Compare(LatestVersion, Version) > 0;
+}
 
 /// <summary>
 /// Represents a discovered local Scoop bucket and its fingerprint metadata.
@@ -216,6 +231,25 @@ public sealed record ScoopCatalogSnapshot(
     bool WasRebuiltFromCorruption);
 
 /// <summary>
+/// Summarizes reclaimable local Scoop cache and old-version directory storage across User and Global roots.
+/// </summary>
+/// <param name="CacheBytes">Total bytes currently stored under Scoop <c>cache</c> directories.</param>
+/// <param name="CacheFileCount">Total files currently stored under Scoop <c>cache</c> directories.</param>
+/// <param name="OldVersionDirectoryCount">Count of non-active sibling version directories under <c>apps\&lt;name&gt;\</c>.</param>
+/// <param name="AppsWithOldVersionsCount">Count of distinct installed applications that retain at least one old version directory.</param>
+public sealed record ScoopStorageMetrics(
+    long CacheBytes,
+    int CacheFileCount,
+    int OldVersionDirectoryCount,
+    int AppsWithOldVersionsCount)
+{
+    /// <summary>
+    /// Gets an empty <see cref="ScoopStorageMetrics"/> snapshot with all counters at zero.
+    /// </summary>
+    public static ScoopStorageMetrics Empty { get; } = new(0, 0, 0, 0);
+}
+
+/// <summary>
 /// Represents a combined point-in-time Scoop workspace state containing roots, installed apps, and catalog entries.
 /// </summary>
 /// <param name="RefreshedAtUtc">UTC timestamp when the workspace scan completed.</param>
@@ -223,12 +257,14 @@ public sealed record ScoopCatalogSnapshot(
 /// <param name="RootResolutionFailure">Failure details when root resolution was blocked (for example invalid <c>customScoopRoot</c>).</param>
 /// <param name="InstalledApps">Installed User and Global apps.</param>
 /// <param name="Catalog">Catalog index snapshot.</param>
+/// <param name="StorageMetrics">Optional local cache and old-version storage metrics across User and Global roots.</param>
 public sealed record ScoopWorkspaceSnapshot(
     DateTimeOffset RefreshedAtUtc,
     ScoopRootResolution? Roots,
     WinRackFailure? RootResolutionFailure,
     IReadOnlyList<ScoopInstalledApp> InstalledApps,
-    ScoopCatalogSnapshot Catalog);
+    ScoopCatalogSnapshot Catalog,
+    ScoopStorageMetrics? StorageMetrics = null);
 
 internal sealed record ScoopInstallMetadataDto
 {

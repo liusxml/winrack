@@ -1637,6 +1637,62 @@ public sealed class VfoxServiceAndConfigTests
         Assert.DoesNotContain("path.shadowed", afterClearYaml, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void VfoxCommandRunnerClassifiesNetworkErrorsSanitizesLuaTracebackAndPreservesDeveloperModePrecedence()
+    {
+        const string mavenTlsError =
+            "plugin [Available] method error: plugin [Available] method error: C:\\Users\\Test\\.vfox\\plugin\\maven\\lib\\util.lua:84: " +
+            "parsing release info failed for https://archive.apache.org/dist/maven/maven-1/: " +
+            "Get \"https://archive.apache.org/dist/maven/maven-1/\": net/http: TLS handshake timeout\n" +
+            "stack traceback:\n" +
+            "\t[G]: in function 'error'\n" +
+            "\tC:\\Users\\Test\\.vfox\\plugin\\maven\\lib\\util.lua:84: in function 'parseVersion'\n" +
+            "\t[G]: ?";
+
+        var tlsFailure = VfoxCommandRunner.MapNonZeroExitFailure(1, string.Empty, mavenTlsError);
+        Assert.Equal(WinRackErrorCode.NetworkError, tlsFailure.Code);
+        Assert.NotNull(tlsFailure.Detail);
+        Assert.StartsWith("plugin [Available] method error: C:\\Users\\Test", tlsFailure.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("method error: plugin [Available]", tlsFailure.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("stack traceback:", tlsFailure.Detail, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("TLS handshake timeout", tlsFailure.Detail, StringComparison.Ordinal);
+
+        var eofFailure = VfoxCommandRunner.MapNonZeroExitFailure(
+            1,
+            string.Empty,
+            "failed to download java@8.0.342+7 via http://bob:SecretPass@127.0.0.1:7890, err:unexpected EOF");
+        Assert.Equal(WinRackErrorCode.NetworkError, eofFailure.Code);
+        Assert.DoesNotContain("SecretPass", eofFailure.Detail ?? string.Empty, StringComparison.Ordinal);
+        Assert.Contains("***:***", eofFailure.Detail ?? string.Empty, StringComparison.Ordinal);
+
+        Assert.Equal(
+            WinRackErrorCode.NetworkError,
+            VfoxCommandRunner.MapNonZeroExitFailure(1, string.Empty, "dial tcp 1.2.3.4:443: i/o timeout").Code);
+        Assert.Equal(
+            WinRackErrorCode.NetworkError,
+            VfoxCommandRunner.MapNonZeroExitFailure(1, string.Empty, "proxyconnect tcp: connection refused").Code);
+
+        // DeveloperModeDisabled takes precedence over NetworkError if both signals appear.
+        var devModeFailure = VfoxCommandRunner.MapNonZeroExitFailure(
+            1,
+            string.Empty,
+            "A required privilege is not held by the client (0x80070522) after net/http: fetch");
+        Assert.Equal(WinRackErrorCode.DeveloperModeDisabled, devModeFailure.Code);
+
+        // Non-network plugin error remains GeneralError while still removing Lua stack traceback.
+        var generalFailure = VfoxCommandRunner.MapNonZeroExitFailure(
+            1,
+            string.Empty,
+            "plugin [PreInstall] method error: invalid checksum\r\nstack traceback:\r\n\t[G]: in function 'error'");
+        Assert.Equal(WinRackErrorCode.GeneralError, generalFailure.Code);
+        Assert.Equal("plugin [PreInstall] method error: invalid checksum", generalFailure.Detail);
+
+        // Empty output yields deterministic exit-code message.
+        var emptyFailure = VfoxCommandRunner.MapNonZeroExitFailure(2, string.Empty, "   ");
+        Assert.Equal(WinRackErrorCode.GeneralError, emptyFailure.Code);
+        Assert.Equal("vfox exited with code 2.", emptyFailure.Detail);
+    }
+
     private sealed class HookedFinalizeChangeJournal(
         IChangeJournal inner,
         Func<string, CancellationToken, ValueTask<WinRackResult<ChangeSnapshot>>> onFinalize) : IChangeJournal

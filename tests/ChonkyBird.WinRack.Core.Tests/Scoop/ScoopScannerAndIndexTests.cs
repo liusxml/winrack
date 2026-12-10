@@ -749,6 +749,171 @@ public sealed class ScoopScannerAndIndexTests
         Assert.Equal(Path.Combine(archAppDir, "bin", "app.exe"), fallbackExe.PrimaryExecutablePath);
     }
 
+    [Fact]
+    public async Task ScoopScannerEnrichesHoldLatestVersionHasUpdateAndStorageMetrics()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider(allowCustomHome: true);
+        paths.EnsureDirectoriesExist();
+
+        var scoopUser = Path.Combine(sandbox.RootDirectory, "scoop-user");
+        var scoopGlobal = Path.Combine(sandbox.RootDirectory, "scoop-global");
+
+        // Scoop self directory so resolver marks user root as existing.
+        var scoopSelfDir = Path.Combine(scoopUser, "apps", "scoop", "current");
+        Directory.CreateDirectory(scoopSelfDir);
+        await File.WriteAllTextAsync(
+            Path.Combine(scoopSelfDir, "manifest.json"),
+            """{"version":"0.6.0","description":"Scoop"}""",
+            ct);
+
+        // 1. Held outdated app with 2 old version directories (LatestVersion populated, HasUpdate suppressed by hold).
+        var rgCurrentTarget = Path.Combine(scoopUser, "apps", "ripgrep", "14.0.0");
+        Directory.CreateDirectory(rgCurrentTarget);
+        Directory.CreateDirectory(Path.Combine(scoopUser, "apps", "ripgrep", "13.0.0"));
+        Directory.CreateDirectory(Path.Combine(scoopUser, "apps", "ripgrep", "13.5.0"));
+        CreateDirectoryJunction(Path.Combine(scoopUser, "apps", "ripgrep", "current"), rgCurrentTarget);
+        await File.WriteAllTextAsync(
+            Path.Combine(rgCurrentTarget, "manifest.json"),
+            """{"version":"14.0.0","description":"Fast search"}""",
+            ct);
+        await File.WriteAllTextAsync(
+            Path.Combine(rgCurrentTarget, "install.json"),
+            """{"bucket":"main","architecture":"64bit","hold":true}""",
+            ct);
+
+        // 1b. Unheld outdated app matched by explicit bucket.
+        var batCurrentTarget = Path.Combine(scoopUser, "apps", "bat", "0.24.0");
+        Directory.CreateDirectory(batCurrentTarget);
+        CreateDirectoryJunction(Path.Combine(scoopUser, "apps", "bat", "current"), batCurrentTarget);
+        await File.WriteAllTextAsync(
+            Path.Combine(batCurrentTarget, "manifest.json"),
+            """{"version":"0.24.0","description":"Cat clone"}""",
+            ct);
+        await File.WriteAllTextAsync(
+            Path.Combine(batCurrentTarget, "install.json"),
+            """{"bucket":"main","architecture":"64bit","hold":false}""",
+            ct);
+
+        // 2. Up-to-date unheld app.
+        var jqCurrentTarget = Path.Combine(scoopUser, "apps", "jq", "1.7.1");
+        Directory.CreateDirectory(jqCurrentTarget);
+        CreateDirectoryJunction(Path.Combine(scoopUser, "apps", "jq", "current"), jqCurrentTarget);
+        await File.WriteAllTextAsync(
+            Path.Combine(jqCurrentTarget, "manifest.json"),
+            """{"version":"1.7.1","description":"JSON processor"}""",
+            ct);
+        await File.WriteAllTextAsync(
+            Path.Combine(jqCurrentTarget, "install.json"),
+            """{"bucket":"main","architecture":"64bit","hold":false}""",
+            ct);
+
+        // 3. Bucketless app uniquely matched in extras bucket.
+        var fdCurrentTarget = Path.Combine(scoopUser, "apps", "fd", "9.0.0");
+        Directory.CreateDirectory(fdCurrentTarget);
+        CreateDirectoryJunction(Path.Combine(scoopUser, "apps", "fd", "current"), fdCurrentTarget);
+        await File.WriteAllTextAsync(
+            Path.Combine(fdCurrentTarget, "manifest.json"),
+            """{"version":"9.0.0","description":"Find alternative"}""",
+            ct);
+
+        // 4. Bucketless app present in multiple buckets (ambiguous -> LatestVersion stays null).
+        var dupCurrentTarget = Path.Combine(scoopUser, "apps", "dup", "1.0.0");
+        Directory.CreateDirectory(dupCurrentTarget);
+        CreateDirectoryJunction(Path.Combine(scoopUser, "apps", "dup", "current"), dupCurrentTarget);
+        await File.WriteAllTextAsync(
+            Path.Combine(dupCurrentTarget, "manifest.json"),
+            """{"version":"1.0.0","description":"Ambiguous"}""",
+            ct);
+
+        // 5. Broken app (no current directory).
+        Directory.CreateDirectory(Path.Combine(scoopUser, "apps", "broken-app"));
+
+        // 6. Global app with 1 old version directory.
+        var globalCurrentTarget = Path.Combine(scoopGlobal, "apps", "7zip", "24.08");
+        Directory.CreateDirectory(globalCurrentTarget);
+        Directory.CreateDirectory(Path.Combine(scoopGlobal, "apps", "7zip", "23.00"));
+        CreateDirectoryJunction(Path.Combine(scoopGlobal, "apps", "7zip", "current"), globalCurrentTarget);
+        await File.WriteAllTextAsync(
+            Path.Combine(globalCurrentTarget, "manifest.json"),
+            """{"version":"24.08","description":"Archiver"}""",
+            ct);
+
+        // 7. Cache files + junction inside cache (junction target must be skipped to prevent double counting).
+        var cacheDir = Path.Combine(scoopUser, "cache");
+        Directory.CreateDirectory(cacheDir);
+        await File.WriteAllBytesAsync(Path.Combine(cacheDir, "ripgrep#14.0.0#a.zip"), new byte[128], ct);
+        await File.WriteAllBytesAsync(Path.Combine(cacheDir, "jq#1.7.1#b.zip"), new byte[256], ct);
+        var externalCacheTarget = Path.Combine(sandbox.RootDirectory, "external-cache-target");
+        Directory.CreateDirectory(externalCacheTarget);
+        await File.WriteAllBytesAsync(Path.Combine(externalCacheTarget, "ignored.bin"), new byte[1024], ct);
+        CreateDirectoryJunction(Path.Combine(cacheDir, "linked-dir"), externalCacheTarget);
+
+        // 8. Buckets (main + extras).
+        var mainBucketDir = Path.Combine(scoopUser, "buckets", "main", "bucket");
+        var extrasBucketDir = Path.Combine(scoopUser, "buckets", "extras", "bucket");
+        Directory.CreateDirectory(mainBucketDir);
+        Directory.CreateDirectory(extrasBucketDir);
+        await File.WriteAllTextAsync(Path.Combine(mainBucketDir, "ripgrep.json"), """{"version":"14.1.0","description":"Fast search"}""", ct);
+        await File.WriteAllTextAsync(Path.Combine(mainBucketDir, "bat.json"), """{"version":"0.25.0","description":"Cat clone"}""", ct);
+        await File.WriteAllTextAsync(Path.Combine(mainBucketDir, "jq.json"), """{"version":"1.7.1","description":"JSON processor"}""", ct);
+        await File.WriteAllTextAsync(Path.Combine(mainBucketDir, "dup.json"), """{"version":"2.0.0","description":"Dup main"}""", ct);
+        await File.WriteAllTextAsync(Path.Combine(extrasBucketDir, "fd.json"), """{"version":"10.2.0","description":"Find alternative"}""", ct);
+        await File.WriteAllTextAsync(Path.Combine(extrasBucketDir, "dup.json"), """{"version":"3.0.0","description":"Dup extras"}""", ct);
+
+        var env = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SCOOP"] = scoopUser,
+            ["SCOOP_GLOBAL"] = scoopGlobal,
+        };
+        var pathResolver = new ScoopPathResolver(
+            k => env.TryGetValue(k, out var v) ? v : null,
+            sandbox.UserProfileDirectory,
+            sandbox.RootDirectory);
+        var catalogStore = new CatalogIndexStore(paths, timeProvider: sandbox.TimeProvider);
+        var scanner = new ScoopScanner(pathResolver, catalogStore, timeProvider: sandbox.TimeProvider);
+
+        var snapshot = await scanner.ScanWorkspaceAsync(forceRefreshCatalog: true, cancellationToken: ct);
+        Assert.Null(snapshot.RootResolutionFailure);
+
+        var rg = Assert.Single(snapshot.InstalledApps, static a => a.Name == "ripgrep");
+        Assert.True(rg.IsHeld);
+        Assert.Equal("14.1.0", rg.LatestVersion);
+        Assert.False(rg.HasUpdate);
+
+        var bat = Assert.Single(snapshot.InstalledApps, static a => a.Name == "bat");
+        Assert.False(bat.IsHeld);
+        Assert.Equal("0.25.0", bat.LatestVersion);
+        Assert.True(bat.HasUpdate);
+
+        var jq = Assert.Single(snapshot.InstalledApps, static a => a.Name == "jq");
+        Assert.False(jq.IsHeld);
+        Assert.Equal("1.7.1", jq.LatestVersion);
+        Assert.False(jq.HasUpdate);
+
+        var fd = Assert.Single(snapshot.InstalledApps, static a => a.Name == "fd");
+        Assert.False(fd.IsHeld);
+        Assert.Equal("10.2.0", fd.LatestVersion);
+        Assert.True(fd.HasUpdate);
+
+        var dup = Assert.Single(snapshot.InstalledApps, static a => a.Name == "dup");
+        Assert.Null(dup.LatestVersion);
+        Assert.False(dup.HasUpdate);
+
+        var broken = Assert.Single(snapshot.InstalledApps, static a => a.Name == "broken-app");
+        Assert.True(broken.IsBroken);
+        Assert.False(broken.IsHeld);
+        Assert.Null(broken.LatestVersion);
+        Assert.False(broken.HasUpdate);
+
+        Assert.NotNull(snapshot.StorageMetrics);
+        Assert.Equal(384L, snapshot.StorageMetrics.CacheBytes);
+        Assert.Equal(2, snapshot.StorageMetrics.CacheFileCount);
+        Assert.Equal(3, snapshot.StorageMetrics.OldVersionDirectoryCount);
+        Assert.Equal(2, snapshot.StorageMetrics.AppsWithOldVersionsCount);
+    }
+
     private sealed class ControlledOrderingScanner(
         TaskCompletionSource slowStarted,
         TaskCompletionSource allowSlowFinish,
@@ -760,6 +925,8 @@ public sealed class ScoopScannerAndIndexTests
         public IReadOnlyList<ScoopInstalledApp> ScanInstalledApps(ScoopRootResolution roots) => [];
 
         public IReadOnlyList<ScoopBucketInfo> ScanBuckets(ScoopRootResolution roots) => [];
+
+        public ScoopStorageMetrics ScanStorageMetrics(ScoopRootResolution roots) => ScoopStorageMetrics.Empty;
 
         public Task<ScoopCatalogSnapshot> ScanCatalogAsync(
             ScoopRootResolution roots,

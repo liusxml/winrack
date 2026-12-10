@@ -11,6 +11,7 @@ using ChonkyBird.WinRack.Core.Launcher.Services;
 using ChonkyBird.WinRack.Core.Orchestration.Bootstrap;
 using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
 using ChonkyBird.WinRack.Core.Orchestration.Launching;
+using ChonkyBird.WinRack.Core.Orchestration.Proxy;
 using ChonkyBird.WinRack.Core.Orchestration.Security;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Checkup.Rules;
@@ -339,6 +340,13 @@ public static class CoreServiceCollectionExtensions
             sp.GetService<IAuditLogWriter>(),
             sp.GetRequiredService<TimeProvider>(),
             sp.GetService<ICrossProcessLockManager>()?.ProcessRole ?? ProcessRole.Cli));
+
+        services.TryAddSingleton<IUnifiedProxyService>(sp => new UnifiedProxyService(
+            sp.GetRequiredService<IScoopPathResolver>(),
+            sp.GetRequiredService<ScoopConfigStore>(),
+            sp.GetRequiredService<IVfoxPathResolver>(),
+            sp.GetRequiredService<VfoxConfigStore>(),
+            sp.GetService<WinRackSettingsStore>()));
 
         return services;
     }

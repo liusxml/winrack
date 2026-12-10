@@ -55,6 +55,10 @@ public sealed class ScoopScanner : IScoopScanner
     }
 
     /// <inheritdoc />
+    public ScoopStorageMetrics ScanStorageMetrics(ScoopRootResolution roots)
+        => ScanStorageMetricsCore(roots, CancellationToken.None);
+
+    /// <inheritdoc />
     public async Task<ScoopWorkspaceSnapshot> ScanWorkspaceAsync(
         WinRackSettings? settings = null,
         bool forceRefreshCatalog = false,
@@ -67,18 +71,21 @@ public sealed class ScoopScanner : IScoopScanner
         {
             rootResult.TryGetFailure(out var failure);
             var emptyCatalog = new ScoopCatalogSnapshot(_timeProvider.GetUtcNow(), [], [], WasRebuiltFromCorruption: false);
-            return new ScoopWorkspaceSnapshot(_timeProvider.GetUtcNow(), null, failure, [], emptyCatalog);
+            return new ScoopWorkspaceSnapshot(_timeProvider.GetUtcNow(), null, failure, [], emptyCatalog, ScoopStorageMetrics.Empty);
         }
 
         var installedApps = ScanInstalledAppsCore(roots, cancellationToken);
         var catalog = await ScanCatalogAsync(roots, forceRefreshCatalog, cancellationToken).ConfigureAwait(false);
+        var enrichedApps = EnrichInstalledAppsWithCatalogVersions(installedApps, catalog.Entries);
+        var storageMetrics = ScanStorageMetricsCore(roots, cancellationToken);
 
         return new ScoopWorkspaceSnapshot(
             _timeProvider.GetUtcNow(),
             roots,
             RootResolutionFailure: null,
-            installedApps,
-            catalog);
+            enrichedApps,
+            catalog,
+            storageMetrics);
     }
 
     private static List<ScoopInstalledApp> ScanInstalledAppsCore(ScoopRootResolution roots, CancellationToken cancellationToken)
@@ -276,7 +283,8 @@ public sealed class ScoopScanner : IScoopScanner
             manifest.Notes,
             primaryExe,
             IsBroken: false,
-            BrokenReason: null);
+            BrokenReason: null,
+            IsHeld: installMeta?.Hold == true);
     }
 
     private static ScoopInstalledApp CreateBrokenApp(
@@ -303,5 +311,243 @@ public sealed class ScoopScanner : IScoopScanner
             Notes: [],
             new ScoopPrimaryExecutableResolution(null, [], IsAmbiguous: false),
             IsBroken: true,
-            brokenReason);
+            brokenReason,
+            IsHeld: installMeta?.Hold == true);
+
+    private static List<ScoopInstalledApp> EnrichInstalledAppsWithCatalogVersions(
+        List<ScoopInstalledApp> installedApps,
+        IReadOnlyList<ScoopCatalogEntry> catalogEntries)
+    {
+        if (installedApps.Count == 0 || catalogEntries.Count == 0)
+        {
+            return installedApps;
+        }
+
+        var byBucketAndName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var byUniqueName = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var entry in catalogEntries)
+        {
+            if (string.IsNullOrWhiteSpace(entry.PackageName) || string.IsNullOrWhiteSpace(entry.Version))
+            {
+                continue;
+            }
+
+            if (!string.IsNullOrWhiteSpace(entry.BucketName))
+            {
+                byBucketAndName.TryAdd($"{entry.BucketName}/{entry.PackageName}", entry.Version);
+            }
+
+            if (!byUniqueName.TryAdd(entry.PackageName, entry.Version))
+            {
+                byUniqueName[entry.PackageName] = null;
+            }
+        }
+
+        var enriched = new List<ScoopInstalledApp>(installedApps.Count);
+        foreach (var app in installedApps)
+        {
+            if (app.IsBroken || string.IsNullOrWhiteSpace(app.Version))
+            {
+                enriched.Add(app);
+                continue;
+            }
+
+            string? latestVersion = null;
+            if (!string.IsNullOrWhiteSpace(app.Bucket) &&
+                byBucketAndName.TryGetValue($"{app.Bucket}/{app.Name}", out var bucketMatch))
+            {
+                latestVersion = bucketMatch;
+            }
+            else if (byUniqueName.TryGetValue(app.Name, out var uniqueMatch))
+            {
+                latestVersion = uniqueMatch;
+            }
+
+            enriched.Add(latestVersion is null ? app : app with { LatestVersion = latestVersion });
+        }
+
+        return enriched;
+    }
+
+    private static ScoopStorageMetrics ScanStorageMetricsCore(
+        ScoopRootResolution roots,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(roots);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        long cacheBytes = 0;
+        var cacheFileCount = 0;
+        var oldVersionDirCount = 0;
+        var appsWithOldVersions = 0;
+
+        ScanRootStorage(roots.UserRoot, ref cacheBytes, ref cacheFileCount, ref oldVersionDirCount, ref appsWithOldVersions, cancellationToken);
+        ScanRootStorage(roots.GlobalRoot, ref cacheBytes, ref cacheFileCount, ref oldVersionDirCount, ref appsWithOldVersions, cancellationToken);
+
+        return new ScoopStorageMetrics(cacheBytes, cacheFileCount, oldVersionDirCount, appsWithOldVersions);
+    }
+
+    private static void ScanRootStorage(
+        string? rootDirectory,
+        ref long cacheBytes,
+        ref int cacheFileCount,
+        ref int oldVersionDirCount,
+        ref int appsWithOldVersions,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(rootDirectory) ||
+            !LocalPathGuard.TryNormalizeLocalPath(rootDirectory, out var safeRoot))
+        {
+            return;
+        }
+
+        ScanCacheDirectory(Path.Combine(safeRoot, "cache"), ref cacheBytes, ref cacheFileCount, cancellationToken);
+        ScanOldVersionDirectories(Path.Combine(safeRoot, "apps"), ref oldVersionDirCount, ref appsWithOldVersions, cancellationToken);
+    }
+
+    private static void ScanCacheDirectory(
+        string cacheDirectory,
+        ref long cacheBytes,
+        ref int cacheFileCount,
+        CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(cacheDirectory) || IsReparsePoint(cacheDirectory))
+        {
+            return;
+        }
+
+        var pending = new Stack<string>();
+        pending.Push(cacheDirectory);
+
+        while (pending.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var currentDir = pending.Pop();
+
+            try
+            {
+                foreach (var filePath in Directory.EnumerateFiles(currentDir))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    try
+                    {
+                        var info = new FileInfo(filePath);
+                        if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                        {
+                            continue;
+                        }
+
+                        cacheBytes += info.Length;
+                        cacheFileCount++;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        // Ignore transiently locked or inaccessible cache entries.
+                    }
+                }
+
+                foreach (var childDir in Directory.EnumerateDirectories(currentDir))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!IsReparsePoint(childDir))
+                    {
+                        pending.Push(childDir);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Ignore transiently inaccessible directories under cache.
+            }
+        }
+    }
+
+    private static void ScanOldVersionDirectories(
+        string appsDirectory,
+        ref int oldVersionDirCount,
+        ref int appsWithOldVersions,
+        CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(appsDirectory) || IsReparsePoint(appsDirectory))
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (var appDir in Directory.EnumerateDirectories(appsDirectory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (IsReparsePoint(appDir))
+                {
+                    continue;
+                }
+
+                var activeVersion = JunctionVersionResolver.ResolveCurrentVersion(appDir);
+                var appOldCount = CountOldVersionsForApp(appDir, activeVersion, cancellationToken);
+                if (appOldCount > 0)
+                {
+                    oldVersionDirCount += appOldCount;
+                    appsWithOldVersions++;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Ignore transiently inaccessible apps directories.
+        }
+    }
+
+    private static int CountOldVersionsForApp(
+        string appDir,
+        string? activeVersion,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(activeVersion))
+        {
+            return 0;
+        }
+
+        var oldCount = 0;
+        try
+        {
+            foreach (var versionDir in Directory.EnumerateDirectories(appDir))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (IsReparsePoint(versionDir))
+                {
+                    continue;
+                }
+
+                var folderName = Path.GetFileName(versionDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                if (string.IsNullOrWhiteSpace(folderName) ||
+                    folderName.Equals("current", StringComparison.OrdinalIgnoreCase) ||
+                    folderName.Equals(activeVersion, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                oldCount++;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return oldCount;
+        }
+
+        return oldCount;
+    }
+
+    private static bool IsReparsePoint(string path)
+    {
+        try
+        {
+            return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FileNotFoundException or DirectoryNotFoundException)
+        {
+            return true;
+        }
+    }
 }

@@ -595,14 +595,22 @@ public sealed class SdksViewModelTests
         service.OnListAvailable = static _ => WinRackResult.Fail<IReadOnlyList<VfoxPluginInfo>>(WinRackErrorCode.GeneralError, "cat-err");
         await vm.FetchAvailablePluginsCommand.ExecuteAsync(null);
         Assert.True(vm.HasErrorBanner);
+        Assert.False(vm.HasStatusMessage);
 
-        service.OnSearchVersions = static (_, _) => WinRackResult.Fail<IReadOnlyList<string>>(WinRackErrorCode.GeneralError, "ver-err");
+        // A successful plugin add sets StatusMessage; a subsequent search failure must clear the stale green StatusMessage.
+        service.OnMutation = static (_, _, _) => WinRackResult.Ok(new VfoxCommandResult(0, string.Empty, string.Empty));
+        await vm.AddPluginCommand.ExecuteAsync(new VfoxPluginInfo("maven", "Build", "https://github.com/version-fox/vfox-maven"));
+        Assert.True(vm.HasStatusMessage);
+
+        service.OnSearchVersions = static (_, _) => WinRackResult.Fail<IReadOnlyList<string>>(WinRackErrorCode.NetworkError, "net/http: TLS handshake timeout");
         await vm.SearchVersionsCommand.ExecuteAsync(null);
         Assert.True(vm.HasErrorBanner);
+        Assert.False(vm.HasStatusMessage);
 
         service.OnDetectExternal = static (_, _) => WinRackResult.Fail<IReadOnlyList<VfoxLinkCandidate>>(WinRackErrorCode.GeneralError, "det-err");
         await vm.DetectExternalSdksCommand.ExecuteAsync(null);
         Assert.True(vm.HasErrorBanner);
+        Assert.False(vm.HasStatusMessage);
 
         service.OnListInstalled = static _ => WinRackResult.Ok<IReadOnlyList<VfoxInstalledSdk>>(
             [new VfoxInstalledSdk("nodejs", null, [])]);

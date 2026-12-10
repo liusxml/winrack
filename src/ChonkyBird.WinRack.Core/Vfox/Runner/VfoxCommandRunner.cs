@@ -320,13 +320,22 @@ public sealed class VfoxCommandRunner
     internal static WinRackFailure MapNonZeroExitFailure(int exitCode, string cleanedOut, string cleanedErr)
     {
         var combined = string.IsNullOrWhiteSpace(cleanedErr) ? cleanedOut : $"{cleanedErr}\n{cleanedOut}";
-        var errorCode = LooksLikeDeveloperModeError(combined)
-            ? WinRackErrorCode.DeveloperModeDisabled
-            : WinRackErrorCode.GeneralError;
-        var redactedDetail = SensitiveDataRedactor.Redact(
-            string.IsNullOrWhiteSpace(combined)
-                ? string.Create(CultureInfo.InvariantCulture, $"vfox exited with code {exitCode}.")
-                : combined.Trim());
+        WinRackErrorCode errorCode;
+        if (LooksLikeDeveloperModeError(combined))
+        {
+            errorCode = WinRackErrorCode.DeveloperModeDisabled;
+        }
+        else if (LooksLikeNetworkError(combined))
+        {
+            errorCode = WinRackErrorCode.NetworkError;
+        }
+        else
+        {
+            errorCode = WinRackErrorCode.GeneralError;
+        }
+
+        var detail = SanitizeFailureDetail(exitCode, combined);
+        var redactedDetail = SensitiveDataRedactor.Redact(detail);
 
         return new WinRackFailure(errorCode, redactedDetail);
     }
@@ -469,6 +478,70 @@ public sealed class VfoxCommandRunner
             output.Contains("0x80070522", StringComparison.OrdinalIgnoreCase) ||
             output.Contains("symlink", StringComparison.OrdinalIgnoreCase) &&
             output.Contains("denied", StringComparison.OrdinalIgnoreCase));
+
+    private static bool LooksLikeNetworkError(string output)
+        => !string.IsNullOrWhiteSpace(output) &&
+           (output.Contains("TLS handshake timeout", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("unexpected EOF", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("connection timed out", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("i/o timeout", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("no such host", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("connection refused", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("connection reset by peer", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("dial tcp", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("proxyconnect", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("net/http:", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("context deadline exceeded", StringComparison.OrdinalIgnoreCase));
+
+    private static string SanitizeFailureDetail(int exitCode, string combined)
+    {
+        if (string.IsNullOrWhiteSpace(combined))
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"vfox exited with code {exitCode}.");
+        }
+
+        var trimmed = combined.Trim();
+        var tracebackIdx = trimmed.IndexOf("\nstack traceback:", StringComparison.OrdinalIgnoreCase);
+        if (tracebackIdx < 0)
+        {
+            tracebackIdx = trimmed.IndexOf("\r\nstack traceback:", StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (tracebackIdx > 0)
+        {
+            trimmed = trimmed[..tracebackIdx].TrimEnd();
+        }
+
+        return CollapseDuplicatePluginErrorPrefix(trimmed);
+    }
+
+    private static string CollapseDuplicatePluginErrorPrefix(string text)
+    {
+        const string openPrefix = "plugin [";
+        const string markerSuffix = "] method error:";
+
+        if (!text.StartsWith(openPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return text;
+        }
+
+        var markerIndex = text.IndexOf(markerSuffix, openPrefix.Length, StringComparison.OrdinalIgnoreCase);
+        if (markerIndex < 0)
+        {
+            return text;
+        }
+
+        var prefixLength = markerIndex + markerSuffix.Length;
+        var prefix = text[..prefixLength];
+        var remainder = text[prefixLength..].TrimStart();
+
+        while (remainder.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            remainder = remainder[prefixLength..].TrimStart();
+        }
+
+        return remainder.Length == 0 ? prefix : $"{prefix} {remainder}";
+    }
 
     private async ValueTask WriteAuditBestEffortAsync(
         string operation,
