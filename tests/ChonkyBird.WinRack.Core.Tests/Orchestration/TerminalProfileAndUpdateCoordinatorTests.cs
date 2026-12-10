@@ -10,7 +10,6 @@ using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Orchestration.Terminal;
 using ChonkyBird.WinRack.Core.Orchestration.Updates;
 using ChonkyBird.WinRack.Core.Scoop.Execution;
-using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Scoop.Paths;
 using ChonkyBird.WinRack.Core.Scoop.Scanner;
 using ChonkyBird.WinRack.Core.Tests.Infrastructure;
@@ -766,6 +765,404 @@ public sealed class TerminalProfileAndUpdateCoordinatorTests
         Assert.IsType<StarshipPresetApplier>(guiProvider.GetRequiredService<IStarshipPresetApplier>());
         Assert.IsType<AppUpdateCoordinator>(guiProvider.GetRequiredService<IAppUpdateCoordinator>());
         Assert.IsType<DetachedSelfUpdateLauncher>(guiProvider.GetRequiredService<IDetachedSelfUpdateLauncher>());
+    }
+
+    [Fact]
+    public async Task TerminalServicesHandleProbeFallbacksErrorPathsAndEdgeCasesCleanly()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider(allowCustomHome: true);
+        paths.EnsureDirectoriesExist();
+
+        var lockManager = new FileCrossProcessLockManager(paths, ProcessRole.Gui, sandbox.TimeProvider);
+        var journal = new FileChangeJournal(paths, AtomicFileWriter.Default, sandbox.TimeProvider, lockManager: lockManager);
+        var settingsStore = new WinRackSettingsStore(paths, lockManager, AtomicFileWriter.Default, journal, sandbox.TimeProvider);
+        var audit = new JsonlAuditLogWriter(paths, ProcessRole.Gui, sandbox.TimeProvider);
+
+        // 1. ManagedProfileWriter: probe via IProcessRunner (without resolver override), no-op all-duplicate, policy edge cases, remove absent/no-block.
+        var profilePath = Path.Combine(sandbox.RootDirectory, "ps-profile", "profile.ps1");
+        var pwshBinDir = Path.Combine(sandbox.RootDirectory, "pwsh-bin");
+        Directory.CreateDirectory(pwshBinDir);
+        await File.WriteAllTextAsync(Path.Combine(pwshBinDir, "pwsh.exe"), "stub", Utf8NoBom, ct);
+        var pwshEnv = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { ["PATH"] = pwshBinDir };
+
+        var probeExitCode = 0;
+        var setPolicyExitCode = 1;
+        var probeRunner = new DelegateProcessRunner(req =>
+        {
+            var cmd = req.Arguments.Count > 0 ? req.Arguments[^1] : string.Empty;
+            if (cmd.Contains("$PROFILE", StringComparison.Ordinal))
+            {
+                return new ProcessExecutionResult(probeExitCode, profilePath + "\n", string.Empty, TimeSpan.FromMilliseconds(5));
+            }
+
+            if (cmd.Contains("Get-ExecutionPolicy", StringComparison.Ordinal))
+            {
+                return new ProcessExecutionResult(0, "MachinePolicy=Undefined\nUserPolicy=Undefined\nCurrentUser=Restricted\nLocalMachine=Undefined\n", string.Empty, TimeSpan.FromMilliseconds(5));
+            }
+
+            return new ProcessExecutionResult(setPolicyExitCode, string.Empty, "policy denied", TimeSpan.FromMilliseconds(5));
+        });
+
+        var writerViaRunner = new ManagedProfileWriter(
+            probeRunner,
+            AtomicFileWriter.Default,
+            journal,
+            audit,
+            sandbox.TimeProvider,
+            environmentReader: name => pwshEnv.TryGetValue(name, out var v) ? v : null);
+
+        // Remove on missing file returns BlockRemoved = false.
+        var removeMissing = await writerViaRunner.RemoveManagedBlockAsync(ct);
+        Assert.True(removeMissing.TryGetSuccess(out var remMiss));
+        Assert.False(remMiss.BlockRemoved);
+
+        // All requested components already external -> no-op write (BlockInserted=false, Policy=Failed).
+        Directory.CreateDirectory(Path.GetDirectoryName(profilePath)!);
+        await File.WriteAllTextAsync(
+            profilePath,
+            "Set-PSReadLineOption -PredictionSource History\nInvoke-Expression (& starship init powershell)\nInvoke-Expression \"$(vfox activate pwsh)\"\nInvoke-Expression (& { (zoxide init powershell | Out-String) })\n",
+            Utf8NoBom,
+            ct);
+        var allDupRes = await writerViaRunner.WriteManagedBlockAsync(
+            new ProfileSnippetSelection(IncludePsReadLine: true, IncludeStarship: true, IncludeVfox: true, IncludeZoxide: true),
+            ensureExecutionPolicy: true,
+            cancellationToken: ct);
+        Assert.True(allDupRes.TryGetSuccess(out var allDup));
+        Assert.False(allDup.BlockInserted);
+        Assert.False(allDup.BlockUpdated);
+        Assert.Equal(4, allDup.SkippedDuplicateComponents.Count);
+        Assert.Equal(PowerShellExecutionPolicyStatus.Failed, allDup.ExecutionPolicyStatus);
+
+        // Remove when file exists without WinRack fence -> BlockRemoved = false.
+        var removeNoFence = await writerViaRunner.RemoveManagedBlockAsync(ct);
+        Assert.True(removeNoFence.TryGetSuccess(out var remNoFence));
+        Assert.False(remNoFence.BlockRemoved);
+
+        // Update existing fence when all selected items become external -> cleans up old fence.
+        await File.WriteAllTextAsync(
+            profilePath,
+            "Invoke-Expression \"$(vfox activate pwsh)\"\n# >>> WinRack managed block >>>\n# old\n# <<< WinRack managed block <<<\n",
+            Utf8NoBom,
+            ct);
+        var cleanFenceRes = await writerViaRunner.WriteManagedBlockAsync(
+            new ProfileSnippetSelection(IncludePsReadLine: false, IncludeStarship: false, IncludeVfox: true, IncludeZoxide: false),
+            ensureExecutionPolicy: false,
+            cancellationToken: ct);
+        Assert.True(cleanFenceRes.TryGetSuccess(out var cleanedFence));
+        Assert.True(cleanedFence.BlockUpdated);
+        Assert.False(CompositeProfileSnippetGenerator.ContainsManagedBlock(await File.ReadAllTextAsync(profilePath, ct)));
+
+        // Probe failure path & ParseExecutionPolicyList edge variants.
+        probeExitCode = 1;
+        var failedInspect = await writerViaRunner.InspectAsync(ct);
+        Assert.True(failedInspect.TryGetSuccess(out var unresolvedStatus));
+        Assert.False(unresolvedStatus.ProfilePathResolved);
+        var failedWrite = await writerViaRunner.WriteManagedBlockAsync(new ProfileSnippetSelection(IncludePsReadLine: true), cancellationToken: ct);
+        Assert.True(failedWrite.IsFailure);
+        Assert.Equal(PowerShellExecutionPolicyStatus.Unknown, ManagedProfileWriter.ParseExecutionPolicyList(string.Empty));
+        Assert.Equal(PowerShellExecutionPolicyStatus.LockedByGroupPolicy, ManagedProfileWriter.ParseExecutionPolicyList("UserPolicy=Restricted\nCurrentUser=Bypass\n"));
+        Assert.Equal(PowerShellExecutionPolicyStatus.AlreadyReady, ManagedProfileWriter.ParseExecutionPolicyList("MachinePolicy=RemoteSigned\n"));
+        Assert.Equal(PowerShellExecutionPolicyStatus.AlreadyReady, ManagedProfileWriter.ParseExecutionPolicyList("CurrentUser=Undefined\nLocalMachine=Unrestricted\n"));
+
+        // 2. StarshipPresetApplier: new file creation + rollback delete, non-zero exit, runner failure, UNC STARSHIP_CONFIG.
+        var starshipExe = Path.Combine(pwshBinDir, "starship.exe");
+        await File.WriteAllTextAsync(starshipExe, "stub", Utf8NoBom, ct);
+        var newStarshipToml = Path.Combine(sandbox.RootDirectory, "fresh-starship", "starship.toml");
+        var starshipEnv = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["PATH"] = pwshBinDir,
+            ["STARSHIP_CONFIG"] = newStarshipToml,
+        };
+        var starshipExit = 0;
+        var starshipStderr = string.Empty;
+        var starshipFailResult = false;
+        var starshipRunner = new FlexibleProcessRunner(_ =>
+        {
+            if (starshipFailResult)
+            {
+                return WinRackResult.Fail<ProcessExecutionResult>(WinRackErrorCode.ProcessTimeout, "timed out");
+            }
+
+            var stdout = starshipExit == 0 ? "add_newline = false" : string.Empty;
+            return WinRackResult.Ok(new ProcessExecutionResult(starshipExit, stdout, starshipStderr, TimeSpan.FromMilliseconds(5)));
+        });
+
+        var applier = new StarshipPresetApplier(
+            starshipRunner,
+            AtomicFileWriter.Default,
+            journal,
+            audit,
+            sandbox.TimeProvider,
+            name => starshipEnv.TryGetValue(name, out var v) ? v : null,
+            sandbox.UserProfileDirectory);
+
+        var freshApply = await applier.ApplyPresetAsync("plain-text-symbols", ct);
+        Assert.True(freshApply.TryGetSuccess(out var freshApplied));
+        Assert.True(File.Exists(newStarshipToml));
+        Assert.NotNull(freshApplied.SnapshotId);
+        Assert.True((await journal.RollbackAsync(freshApplied.SnapshotId, forceOnConflict: false, ct)).IsSuccess);
+        Assert.False(File.Exists(newStarshipToml));
+
+        starshipExit = 1;
+        starshipStderr = "unknown preset";
+        Assert.True((await applier.ApplyPresetAsync("unknown-preset", ct)).IsFailure);
+        starshipStderr = string.Empty;
+        Assert.True((await applier.ApplyPresetAsync("unknown-preset", ct)).IsFailure);
+        starshipFailResult = true;
+        Assert.True((await applier.ApplyPresetAsync("plain-text-symbols", ct)).IsFailure);
+
+        starshipEnv["STARSHIP_CONFIG"] = @"\\server\share\starship.toml";
+        Assert.True((await applier.ApplyPresetAsync("plain-text-symbols", ct)).TryGetFailure(out var uncStarshipFail));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, uncStarshipFail.Code);
+
+        // 3. TerminalInfraInspector: missing winget, non-zero winget, runner failure, empty/failing kit install, no-op HKCU env.
+        var scoopRoot = Path.Combine(sandbox.RootDirectory, "scoop-edge");
+        Directory.CreateDirectory(Path.Combine(scoopRoot, "apps", "scoop", "current"));
+        var edgeEnv = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SCOOP"] = scoopRoot,
+            ["PATH"] = pwshBinDir,
+        };
+        var scoopResolver = new ScoopPathResolver(name => edgeEnv.TryGetValue(name, out var v) ? v : null, sandbox.UserProfileDirectory, sandbox.RootDirectory);
+        var scanner = new ScoopScanner(scoopResolver, new CatalogIndexStore(paths), sandbox.TimeProvider);
+
+        var executorExitCode = 0;
+        var executorReturnsFailure = false;
+        var flexExecutor = new FlexibleScoopExecutor(_ => executorReturnsFailure
+            ? WinRackResult.Fail<ScoopCommandExecutionResult>(WinRackErrorCode.LockBusy, "busy")
+            : WinRackResult.Ok(new ScoopCommandExecutionResult(executorExitCode, "out", string.Empty, TimeSpan.FromMilliseconds(5))));
+
+        var wingetExitCode = 1;
+        var wingetReturnsFailure = false;
+        var flexRunner = new FlexibleProcessRunner(_ => wingetReturnsFailure
+            ? WinRackResult.Fail<ProcessExecutionResult>(WinRackErrorCode.ProcessTimeout, "timeout")
+            : WinRackResult.Ok(new ProcessExecutionResult(wingetExitCode, string.Empty, "err", TimeSpan.FromMilliseconds(5))));
+
+        var testSubKey = $@"Software\ChonkyBird\WinRackTests\TerminalEdge-{Guid.NewGuid():N}";
+        try
+        {
+            var inspectorNoWinGet = new TerminalInfraInspector(
+                scoopResolver,
+                scanner,
+                flexExecutor,
+                flexRunner,
+                settingsStore,
+                journal,
+                audit,
+                sandbox.TimeProvider,
+                name => edgeEnv.TryGetValue(name, out var v) ? v : null,
+                localAppDataDirectory: Path.Combine(sandbox.RootDirectory, "empty-localappdata"),
+                environmentSubKey: testSubKey,
+                broadcastEnvironmentChange: false);
+
+            // Missing winget -> ValidationFailed.
+            Assert.True((await inspectorNoWinGet.BootstrapWithWinGetAsync(TerminalWinGetBootstrapTarget.PowerShell7, cancellationToken: ct)).TryGetFailure(out var noWgFail));
+            Assert.Equal(WinRackErrorCode.ValidationFailed, noWgFail.Code);
+
+            // No-op HKCU env update (already false/false) and empty kit list succeed immediately.
+            Assert.True((await inspectorNoWinGet.SetPowerShellEnvironmentSettingsAsync(new PowerShellEnvironmentSettings(false, false), ct)).IsSuccess);
+            Assert.True((await inspectorNoWinGet.InstallKitPackagesAsync([], cancellationToken: ct)).IsSuccess);
+
+            // Kit install failure paths: bucket add non-zero & failure, package install non-zero & failure.
+            executorExitCode = 1;
+            Assert.True((await inspectorNoWinGet.InstallKitPackagesAsync(["JetBrainsMono-NF"], cancellationToken: ct)).IsFailure);
+            Assert.True((await inspectorNoWinGet.InstallKitPackagesAsync(["starship"], cancellationToken: ct)).IsFailure);
+            executorReturnsFailure = true;
+            Assert.True((await inspectorNoWinGet.InstallKitPackagesAsync(["JetBrainsMono-NF"], cancellationToken: ct)).IsFailure);
+            Assert.True((await inspectorNoWinGet.InstallKitPackagesAsync(["starship"], cancellationToken: ct)).IsFailure);
+
+            // Present winget returning non-zero exit code & runner failure.
+            var wingetDir = Path.Combine(sandbox.RootDirectory, "wg-local", "Microsoft", "WindowsApps");
+            Directory.CreateDirectory(wingetDir);
+            await File.WriteAllTextAsync(Path.Combine(wingetDir, "winget.exe"), "stub", Utf8NoBom, ct);
+            var inspectorWithWinGet = new TerminalInfraInspector(
+                scoopResolver,
+                scanner,
+                flexExecutor,
+                flexRunner,
+                settingsStore,
+                journal,
+                audit,
+                sandbox.TimeProvider,
+                name => edgeEnv.TryGetValue(name, out var v) ? v : null,
+                localAppDataDirectory: Path.Combine(sandbox.RootDirectory, "wg-local"),
+                environmentSubKey: testSubKey,
+                broadcastEnvironmentChange: false);
+            Assert.True((await inspectorWithWinGet.BootstrapWithWinGetAsync(TerminalWinGetBootstrapTarget.WindowsTerminal, cancellationToken: ct)).IsFailure);
+            wingetReturnsFailure = true;
+            Assert.True((await inspectorWithWinGet.BootstrapWithWinGetAsync(TerminalWinGetBootstrapTarget.WindowsTerminal, cancellationToken: ct)).IsFailure);
+            Assert.Null(TerminalInfraInspector.ResolveAllowlistedWinGetPackageId((TerminalWinGetBootstrapTarget)42));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(testSubKey, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
+    public async Task UpdateCoordinatorAndDetachedLauncherHandleGlobalScopeErrorPathsAndValidation()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider(allowCustomHome: true);
+        paths.EnsureDirectoriesExist();
+
+        var lockManager = new FileCrossProcessLockManager(paths, ProcessRole.Gui, sandbox.TimeProvider);
+        var journal = new FileChangeJournal(paths, AtomicFileWriter.Default, sandbox.TimeProvider, lockManager: lockManager);
+        var settingsStore = new WinRackSettingsStore(paths, lockManager, AtomicFileWriter.Default, journal, sandbox.TimeProvider);
+        var audit = new JsonlAuditLogWriter(paths, ProcessRole.Gui, sandbox.TimeProvider);
+
+        var userRoot = Path.Combine(sandbox.RootDirectory, "scoop-u");
+        var globalRoot = Path.Combine(sandbox.RootDirectory, "scoop-g");
+        var scoopBin = Path.Combine(userRoot, "apps", "scoop", "current", "bin");
+        var globalWinRackExe = Path.Combine(globalRoot, "apps", "winrack", "current", "WinRack.App.exe");
+        Directory.CreateDirectory(scoopBin);
+        Directory.CreateDirectory(Path.GetDirectoryName(globalWinRackExe)!);
+        await File.WriteAllTextAsync(globalWinRackExe, "stub", Utf8NoBom, ct);
+
+        var env = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SCOOP"] = userRoot,
+            ["SCOOP_GLOBAL"] = globalRoot,
+        };
+        var scoopResolver = new ScoopPathResolver(name => env.TryGetValue(name, out var v) ? v : null, sandbox.UserProfileDirectory, sandbox.RootDirectory);
+
+        // 1. DetachedSelfUpdateLauncher edge cases: UNC path, missing scoop.ps1, missing powershell.exe, GlobalScope + -Relaunch args.
+        var launcher = new DetachedSelfUpdateLauncher(
+            scoopResolver,
+            settingsStore,
+            AtomicFileWriter.Default,
+            audit,
+            sandbox.TimeProvider,
+            tempDirectory: Path.Combine(sandbox.RootDirectory, "tmp-upd"));
+
+        var uncElig = await launcher.CheckEligibilityAsync(@"\\server\share\WinRack.App.exe", ct);
+        Assert.True(uncElig.TryGetSuccess(out var uncRes));
+        Assert.False(uncRes.IsEligible);
+
+        // Missing scoop.ps1 -> ineligible.
+        var missingScoopElig = await launcher.CheckEligibilityAsync(globalWinRackExe, ct);
+        Assert.True(missingScoopElig.TryGetSuccess(out var missScoopRes));
+        Assert.False(missScoopRes.IsEligible);
+
+        // Create scoop.ps1 -> missing Windows PowerShell 5.1 -> ineligible.
+        await File.WriteAllTextAsync(Path.Combine(scoopBin, "scoop.ps1"), "# stub\n", Utf8NoBom, ct);
+        var noPsLauncher = new DetachedSelfUpdateLauncher(
+            scoopResolver,
+            settingsStore,
+            windowsPowerShellResolver: static () => null);
+        var noPsElig = await noPsLauncher.CheckEligibilityAsync(globalWinRackExe, ct);
+        Assert.True(noPsElig.TryGetSuccess(out var noPsRes));
+        Assert.False(noPsRes.IsEligible);
+
+        // Global scope launch passes both -GlobalScope and -Relaunch, clamps timeout, and returns eligibility.
+        ProcessStartInfo? capturedGlobalPsi = null;
+        var globalLauncher = new DetachedSelfUpdateLauncher(
+            scoopResolver,
+            settingsStore,
+            AtomicFileWriter.Default,
+            audit,
+            sandbox.TimeProvider,
+            tempDirectory: Path.Combine(sandbox.RootDirectory, "tmp-upd"),
+            detachedProcessStarter: psi =>
+            {
+                capturedGlobalPsi = psi;
+                return WinRackResult.Ok<int?>(4242);
+            });
+
+        var globalLaunchRes = await globalLauncher.LaunchDetachedSelfUpdateAsync(
+            new DetachedSelfUpdateOptions(
+                ParentProcessId: 1234,
+                WaitForParentTimeoutSeconds: 999,
+                RelaunchAfterUpdate: true,
+                CurrentExecutablePath: globalWinRackExe),
+            ct);
+        Assert.True(globalLaunchRes.TryGetSuccess(out var globalLaunched));
+        Assert.Equal(4242, globalLaunched.UpdaterProcessId);
+        Assert.NotNull(capturedGlobalPsi);
+        Assert.Contains("-GlobalScope", capturedGlobalPsi.ArgumentList);
+        Assert.Contains("-Relaunch", capturedGlobalPsi.ArgumentList);
+        Assert.Contains("60", capturedGlobalPsi.ArgumentList);
+
+        // Ineligible launch fails validation cleanly.
+        var ineligibleLaunch = await globalLauncher.LaunchDetachedSelfUpdateAsync(
+            new DetachedSelfUpdateOptions(ParentProcessId: 1234, CurrentExecutablePath: Path.Combine(sandbox.RootDirectory, "other.exe")),
+            ct);
+        Assert.True(ineligibleLaunch.TryGetFailure(out var ineligFail));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, ineligFail.Code);
+
+        // 2. AppUpdateCoordinator edge cases: empty/invalid batch, failed idle updates, failed/non-zero coordinated update.
+        var inspector = new RunningAppProcessInspector(scoopResolver, settingsStore, processEnumerator: static () => []);
+        var execExitCode = 1;
+        var execFails = false;
+        var flexExecutor = new FlexibleScoopExecutor(_ => execFails
+            ? WinRackResult.Fail<ScoopCommandExecutionResult>(WinRackErrorCode.LockBusy, "locked")
+            : WinRackResult.Ok(new ScoopCommandExecutionResult(execExitCode, string.Empty, "err", TimeSpan.FromMilliseconds(5))));
+        var freshEnv = new StaticFreshEnvironmentProvider(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+
+        var coordinator = new AppUpdateCoordinator(
+            inspector,
+            scoopResolver,
+            flexExecutor,
+            freshEnv,
+            settingsStore,
+            audit,
+            sandbox.TimeProvider);
+
+        var emptyPlan = await coordinator.AnalyzeUpdateBatchAsync(["", "   "], ct);
+        Assert.True(emptyPlan.TryGetSuccess(out var ep));
+        Assert.Empty(ep.ReadyToUpdateApps);
+        Assert.False(ep.ContainsWinRackSelf);
+
+        var invalidPlan = await coordinator.AnalyzeUpdateBatchAsync(["bad app name!"], ct);
+        Assert.True(invalidPlan.TryGetFailure(out var invalidPlanFail));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, invalidPlanFail.Code);
+
+        // Idle updates capture both invalid names, non-zero exit codes, and executor failures cleanly.
+        var idleNonZero = await coordinator.ExecuteIdleUpdatesAsync(["", "bad app!", "demoapp"], cancellationToken: ct);
+        Assert.True(idleNonZero.TryGetSuccess(out var idleNzRes));
+        Assert.Empty(idleNzRes.SucceededApps);
+        Assert.Equal(2, idleNzRes.FailedApps.Count);
+
+        execFails = true;
+        var idleExecFail = await coordinator.ExecuteIdleUpdatesAsync(["demoapp"], cancellationToken: ct);
+        Assert.True(idleExecFail.TryGetSuccess(out var idleEfRes));
+        Assert.Equal(WinRackErrorCode.LockBusy, idleEfRes.FailedApps["demoapp"].Code);
+
+        // Coordinated update invalid name, executor failure, and non-zero exit code.
+        Assert.True((await coordinator.CoordinateOccupiedAppUpdateAsync(new OccupiedAppUpdateRequest("bad name!"), cancellationToken: ct)).IsFailure);
+
+        var coordExecFail = await coordinator.CoordinateOccupiedAppUpdateAsync(new OccupiedAppUpdateRequest("demoapp"), cancellationToken: ct);
+        Assert.True(coordExecFail.TryGetSuccess(out var cef));
+        Assert.False(cef.UpdateSucceeded);
+        Assert.NotNull(cef.Failure);
+        Assert.Equal(WinRackErrorCode.LockBusy, cef.Failure.Value.Code);
+
+        execFails = false;
+        var coordNonZero = await coordinator.CoordinateOccupiedAppUpdateAsync(new OccupiedAppUpdateRequest("demoapp"), cancellationToken: ct);
+        Assert.True(coordNonZero.TryGetSuccess(out var cnz));
+        Assert.False(cnz.UpdateSucceeded);
+        Assert.NotNull(cnz.Failure);
+        Assert.Equal(WinRackErrorCode.GeneralError, cnz.Failure.Value.Code);
+    }
+
+    private sealed class FlexibleProcessRunner(Func<ProcessExecutionRequest, WinRackResult<ProcessExecutionResult>> handler) : IProcessRunner
+    {
+        public ValueTask<WinRackResult<ProcessExecutionResult>> RunAsync(
+            ProcessExecutionRequest request,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(handler(request));
+    }
+
+    private sealed class FlexibleScoopExecutor(Func<IReadOnlyList<string>, WinRackResult<ScoopCommandExecutionResult>> handler) : IScoopCommandExecutor
+    {
+        public ValueTask<WinRackResult<ScoopCommandExecutionResult>> ExecuteAsync(
+            IReadOnlyList<string> scoopArguments,
+            ScoopCommandExecutionOptions? options = null,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(handler(scoopArguments));
     }
 
     private sealed class DelegateProcessRunner(Func<ProcessExecutionRequest, ProcessExecutionResult> handler) : IProcessRunner
