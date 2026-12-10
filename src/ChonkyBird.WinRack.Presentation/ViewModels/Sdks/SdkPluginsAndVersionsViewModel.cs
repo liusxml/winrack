@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 using ChonkyBird.WinRack.Core.Vfox.Abstractions;
 using ChonkyBird.WinRack.Core.Vfox.Models;
@@ -25,6 +26,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     private readonly bool _isInitializing;
 
     private IReadOnlyList<VfoxPluginInfo> _allPlugins = [];
+    private string? _pendingSdkSelection;
     private CancellationTokenSource? _loadCts;
     private CancellationTokenSource? _catalogCts;
     private CancellationTokenSource? _searchCts;
@@ -81,6 +83,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         ErrorBanner = null;
         StatusMessage = null;
         SearchQuery = string.Empty;
+        InstalledSdkSearchQuery = string.Empty;
+        VersionSearchQuery = string.Empty;
         CustomPluginName = string.Empty;
         CustomPluginSourceUrl = string.Empty;
         SelectedInstalledSdk = null;
@@ -90,6 +94,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         NewAliasTargetVersion = string.Empty;
         ManualLinkVersionLabel = string.Empty;
         ManualLinkDirectoryPath = string.Empty;
+        IsEmptyInstalledSdks = true;
         _isInitializing = false;
     }
 
@@ -136,10 +141,28 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     public partial string? StatusMessage { get; set; }
 
     /// <summary>
-    /// Gets or sets the filter text for available plugins.
+    /// Gets or sets the filter text for available plugins in the Add Plugin dialog.
     /// </summary>
     [ObservableProperty]
     public partial string SearchQuery { get; set; }
+
+    /// <summary>
+    /// Gets or sets the filter text for locally installed SDKs in the left workbench rail.
+    /// </summary>
+    [ObservableProperty]
+    public partial string InstalledSdkSearchQuery { get; set; }
+
+    /// <summary>
+    /// Gets or sets the filter text for remote versions returned by <c>vfox search</c>.
+    /// </summary>
+    [ObservableProperty]
+    public partial string VersionSearchQuery { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the filtered installed SDK rail is currently empty.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsEmptyInstalledSdks { get; set; }
 
     /// <summary>
     /// Gets or sets the custom plugin name for <c>vfox add -s</c>.
@@ -227,6 +250,11 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     public ObservableCollection<VfoxInstalledSdk> InstalledSdks { get; } = [];
 
     /// <summary>
+    /// Gets the filtered view of <see cref="InstalledSdks"/> displayed in the left SDK rail.
+    /// </summary>
+    public ObservableCollection<VfoxInstalledSdk> FilteredInstalledSdks { get; } = [];
+
+    /// <summary>
     /// Gets installed versions of <see cref="SelectedInstalledSdk"/>.
     /// </summary>
     public ObservableCollection<VfoxSdkVersionInfo> SelectedInstalledVersions { get; } = [];
@@ -235,6 +263,26 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     /// Gets remote versions retrieved via <c>vfox search</c>.
     /// </summary>
     public ObservableCollection<string> AvailableVersions { get; } = [];
+
+    /// <summary>
+    /// Gets the filtered view of <see cref="AvailableVersions"/> matching <see cref="VersionSearchQuery"/>.
+    /// </summary>
+    public ObservableCollection<string> FilteredAvailableVersions { get; } = [];
+
+    /// <summary>
+    /// Pre-selects an installed SDK by name immediately or after the next <see cref="LoadCommand"/> finishes.
+    /// </summary>
+    /// <param name="sdkName">Target SDK plugin identifier.</param>
+    public void SelectSdkByName(string? sdkName)
+    {
+        if (string.IsNullOrWhiteSpace(sdkName))
+        {
+            return;
+        }
+
+        _pendingSdkSelection = sdkName.Trim();
+        ApplyInstalledSdkFilter();
+    }
 
     /// <summary>
     /// Gets aliases defined for <see cref="SelectedInstalledSdk"/>.
@@ -256,6 +304,26 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         ApplyPluginFilter();
     }
 
+    partial void OnInstalledSdkSearchQueryChanged(string value)
+    {
+        if (_isInitializing)
+        {
+            return;
+        }
+
+        ApplyInstalledSdkFilter();
+    }
+
+    partial void OnVersionSearchQueryChanged(string value)
+    {
+        if (_isInitializing)
+        {
+            return;
+        }
+
+        ApplyVersionFilter();
+    }
+
     partial void OnSelectedInstalledSdkChanged(VfoxInstalledSdk? value)
     {
         if (_isInitializing)
@@ -271,6 +339,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
 
         VfoxTaskExecutionHelper.ReplaceCollection(SelectedInstalledVersions, value?.Versions ?? []);
         AvailableVersions.Clear();
+        FilteredAvailableVersions.Clear();
+        VersionSearchQuery = string.Empty;
         SelectedAvailableVersion = null;
         DetectedCandidates.Clear();
         SelectedSdkAliases.Clear();
@@ -331,13 +401,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                     return;
                 }
 
-                var previousName = SelectedInstalledSdk?.SdkName;
                 VfoxTaskExecutionHelper.ReplaceCollection(InstalledSdks, sdks);
-
-                var restored = previousName is not null
-                    ? InstalledSdks.FirstOrDefault(s => string.Equals(s.SdkName, previousName, StringComparison.OrdinalIgnoreCase))
-                    : null;
-                SelectedInstalledSdk = restored ?? InstalledSdks.FirstOrDefault();
+                ApplyInstalledSdkFilter();
 
                 VfoxTaskExecutionHelper.ReplaceCollection(
                     SelectedInstalledVersions,
@@ -489,7 +554,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             msg => ErrorBanner = msg,
             _uiDispatcher,
             _errorCodeLocalizer,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            $"vfox update {target.SdkName}").ConfigureAwait(false);
 
         if (!runOutcome.Succeeded || _disposed)
         {
@@ -525,7 +591,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             msg => ErrorBanner = msg,
             _uiDispatcher,
             _errorCodeLocalizer,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            "vfox update --all").ConfigureAwait(false);
 
         if (!runOutcome.Succeeded || _disposed)
         {
@@ -574,7 +641,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             msg => ErrorBanner = msg,
             _uiDispatcher,
             _errorCodeLocalizer,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            $"vfox remove --yes {target.SdkName}").ConfigureAwait(false);
 
         if (!runOutcome.Succeeded || _disposed)
         {
@@ -636,6 +704,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                 }
 
                 VfoxTaskExecutionHelper.ReplaceCollection(AvailableVersions, versions);
+                ApplyVersionFilter();
                 SelectedAvailableVersion = AvailableVersions.FirstOrDefault();
             }).ConfigureAwait(false);
         }
@@ -684,6 +753,26 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         }
 
         var targetVersion = rawVersion.Trim();
+        await ExecuteInstallVersionCoreAsync(sdk, targetVersion, clearManualInput: true, cancellationToken).ConfigureAwait(false);
+    }
+
+    [RelayCommand]
+    private Task InstallSpecificVersionAsync(string? version, CancellationToken cancellationToken = default)
+    {
+        if (_disposed || SelectedInstalledSdk is not { } sdk || string.IsNullOrWhiteSpace(version))
+        {
+            return Task.CompletedTask;
+        }
+
+        return ExecuteInstallVersionCoreAsync(sdk, version.Trim(), clearManualInput: false, cancellationToken);
+    }
+
+    private async Task ExecuteInstallVersionCoreAsync(
+        VfoxInstalledSdk sdk,
+        string targetVersion,
+        bool clearManualInput,
+        CancellationToken cancellationToken)
+    {
         await ClearBannersAsync().ConfigureAwait(false);
 
         var title = _errorCodeLocalizer.Localization.FormatOrFallback(
@@ -700,7 +789,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             msg => ErrorBanner = msg,
             _uiDispatcher,
             _errorCodeLocalizer,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            $"vfox install {sdk.SdkName}@{targetVersion}").ConfigureAwait(false);
 
         if (!runOutcome.Succeeded || _disposed)
         {
@@ -712,7 +802,11 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         {
             if (!_disposed)
             {
-                ManualVersionInput = string.Empty;
+                if (clearManualInput)
+                {
+                    ManualVersionInput = string.Empty;
+                }
+
                 StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
                     "Sdks_Status_VersionInstalled",
                     $"Installed {sdk.SdkName}@{targetVersion}.",
@@ -761,7 +855,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             msg => ErrorBanner = msg,
             _uiDispatcher,
             _errorCodeLocalizer,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            $"vfox uninstall {versionInfo.SdkName}@{versionInfo.Version}").ConfigureAwait(false);
 
         if (!runOutcome.Succeeded || _disposed)
         {
@@ -821,7 +916,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             msg => ErrorBanner = msg,
             _uiDispatcher,
             _errorCodeLocalizer,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            $"vfox alias set {sdk.SdkName} {aliasName} {targetVersion}").ConfigureAwait(false);
 
         if (!runOutcome.Succeeded || _disposed)
         {
@@ -882,7 +978,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             msg => ErrorBanner = msg,
             _uiDispatcher,
             _errorCodeLocalizer,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            $"vfox alias unset {aliasEntry.SdkName} {aliasEntry.AliasName}").ConfigureAwait(false);
 
         if (!runOutcome.Succeeded || _disposed)
         {
@@ -1042,7 +1139,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             msg => ErrorBanner = msg,
             _uiDispatcher,
             _errorCodeLocalizer,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            $"vfox link {sdk.SdkName}@{versionLabel} \"{directoryPath}\"").ConfigureAwait(false);
 
         if (!runOutcome.Succeeded || _disposed)
         {
@@ -1083,6 +1181,10 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             $"Add plugin {pluginName}",
             pluginName);
 
+        var commandLine = string.IsNullOrWhiteSpace(sourceUrl)
+            ? $"vfox add {pluginName}"
+            : $"vfox add -s {sourceUrl} {pluginName}";
+
         var runOutcome = await VfoxTaskExecutionHelper.RunDrawerCommandAsync(
             _taskDrawer,
             title,
@@ -1091,7 +1193,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             msg => ErrorBanner = msg,
             _uiDispatcher,
             _errorCodeLocalizer,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            commandLine).ConfigureAwait(false);
 
         if (!runOutcome.Succeeded || _disposed)
         {
@@ -1181,7 +1284,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     {
         var installedNames = InstalledSdks
             .Select(static s => s.SdkName)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
         if (_allPlugins.Any(p => installedNames.Contains(p.Name) != p.IsInstalled))
         {
@@ -1189,6 +1292,47 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         }
 
         ApplyPluginFilter();
+    }
+
+    private void ApplyInstalledSdkFilter()
+    {
+        var previousName = SelectedInstalledSdk?.SdkName;
+        var pendingName = _pendingSdkSelection;
+        var query = InstalledSdkSearchQuery.Trim();
+
+        IEnumerable<VfoxInstalledSdk> filtered = string.IsNullOrEmpty(query)
+            ? InstalledSdks
+            : InstalledSdks.Where(s =>
+                s.SdkName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                s.Versions.Any(v => v.Version.Contains(query, StringComparison.OrdinalIgnoreCase)));
+
+        VfoxTaskExecutionHelper.ReplaceCollection(FilteredInstalledSdks, filtered);
+        IsEmptyInstalledSdks = FilteredInstalledSdks.Count == 0;
+
+        var pendingMatch = pendingName is not null
+            ? FilteredInstalledSdks.FirstOrDefault(s => string.Equals(s.SdkName, pendingName, StringComparison.OrdinalIgnoreCase))
+            : null;
+        if (pendingMatch is not null)
+        {
+            _pendingSdkSelection = null;
+            SelectedInstalledSdk = pendingMatch;
+            return;
+        }
+
+        var restored = previousName is not null
+            ? FilteredInstalledSdks.FirstOrDefault(s => string.Equals(s.SdkName, previousName, StringComparison.OrdinalIgnoreCase))
+            : null;
+        SelectedInstalledSdk = restored ?? FilteredInstalledSdks.FirstOrDefault();
+    }
+
+    private void ApplyVersionFilter()
+    {
+        var query = VersionSearchQuery.Trim();
+        IEnumerable<string> filtered = string.IsNullOrEmpty(query)
+            ? AvailableVersions
+            : AvailableVersions.Where(v => v.Contains(query, StringComparison.OrdinalIgnoreCase));
+
+        VfoxTaskExecutionHelper.ReplaceCollection(FilteredAvailableVersions, filtered);
     }
 
     private void ApplyPluginFilter()

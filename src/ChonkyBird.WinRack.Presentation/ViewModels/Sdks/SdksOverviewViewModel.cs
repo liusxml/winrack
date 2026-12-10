@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
+using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
 using ChonkyBird.WinRack.Core.Vfox.Abstractions;
 using ChonkyBird.WinRack.Core.Vfox.Models;
 using ChonkyBird.WinRack.Core.Vfox.ProjectExport;
@@ -24,16 +25,24 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
     private readonly IFilePickerService _filePickerService;
     private readonly ErrorCodeLocalizer _errorCodeLocalizer;
     private readonly IUiDispatcher _uiDispatcher;
+    private readonly IPathConflictAnalyzer? _pathConflictAnalyzer;
+    private readonly INavigationService? _navigationService;
     private readonly Lock _syncLock = new();
     private readonly bool _isInitializing;
 
     private IReadOnlyList<VfoxInstalledSdk> _allSdks = [];
     private IReadOnlyList<VfoxAliasEntry> _allAliases = [];
+    private string? _pendingSdkSelection;
     private CancellationTokenSource? _loadCts;
     private CancellationTokenSource? _doctorCts;
     private long _loadVersion;
     private long _doctorVersion;
     private bool _disposed;
+
+    /// <summary>
+    /// Occurs on the UI dispatcher after a global version switch, receipt adoption, or drift reinstall modifies SDK state.
+    /// </summary>
+    public event EventHandler? InventoryChanged;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SdksOverviewViewModel"/> class.
@@ -45,6 +54,8 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
     /// <param name="filePickerService">Folder picker abstraction passed to export dialogs.</param>
     /// <param name="errorCodeLocalizer">Error and UI string localizer.</param>
     /// <param name="uiDispatcher">UI thread dispatcher.</param>
+    /// <param name="pathConflictAnalyzer">Optional read-only <c>PATH</c> shadow conflict analyzer.</param>
+    /// <param name="navigationService">Optional navigation service for conflict deep-link actions.</param>
     public SdksOverviewViewModel(
         IVfoxService vfoxService,
         IVfoxTomlGenerator tomlGenerator,
@@ -52,7 +63,9 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
         IDialogService dialogService,
         IFilePickerService filePickerService,
         ErrorCodeLocalizer errorCodeLocalizer,
-        IUiDispatcher uiDispatcher)
+        IUiDispatcher uiDispatcher,
+        IPathConflictAnalyzer? pathConflictAnalyzer = null,
+        INavigationService? navigationService = null)
     {
         ArgumentNullException.ThrowIfNull(vfoxService);
         ArgumentNullException.ThrowIfNull(tomlGenerator);
@@ -69,6 +82,8 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
         _filePickerService = filePickerService;
         _errorCodeLocalizer = errorCodeLocalizer;
         _uiDispatcher = uiDispatcher;
+        _pathConflictAnalyzer = pathConflictAnalyzer;
+        _navigationService = navigationService;
 
         _isInitializing = true;
         Environment = null;
@@ -87,6 +102,9 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
         HasDoctorReport = false;
         IsDoctorHealthy = true;
         HasAdoptableReceipts = false;
+        DoctorIssueCount = 0;
+        PathConflictCount = 0;
+        HasPathConflicts = false;
         ErrorBanner = null;
         StatusMessage = null;
         HasInstalledSdks = false;
@@ -204,6 +222,31 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
     public partial bool HasAdoptableReceipts { get; set; }
 
     /// <summary>
+    /// Gets the count of <c>vfox doctor</c> findings returned by the latest diagnostic scan.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalDiagnosticsCount))]
+    public partial int DoctorIssueCount { get; set; }
+
+    /// <summary>
+    /// Gets the count of active (non-muted) <c>PATH</c> shadow conflicts detected across effective Windows <c>PATH</c>.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalDiagnosticsCount))]
+    public partial int PathConflictCount { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether any <c>PATH</c> shadow conflicts were detected.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasPathConflicts { get; set; }
+
+    /// <summary>
+    /// Gets the total active diagnostics count across <c>vfox doctor</c> and <c>PATH</c> shadow conflicts.
+    /// </summary>
+    public int TotalDiagnosticsCount => DoctorIssueCount + PathConflictCount;
+
+    /// <summary>
     /// Gets the latest error banner message, if any.
     /// </summary>
     [ObservableProperty]
@@ -253,6 +296,26 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
     /// Gets the diagnostic findings returned by <c>vfox doctor --json</c>.
     /// </summary>
     public ObservableCollection<VfoxDoctorIssue> DoctorIssues { get; } = [];
+
+    /// <summary>
+    /// Gets the detected <c>PATH</c> executable shadow conflicts ordered by command name.
+    /// </summary>
+    public ObservableCollection<PathShadowConflict> PathConflicts { get; } = [];
+
+    /// <summary>
+    /// Pre-selects an installed SDK by name immediately or once the next <see cref="LoadCommand"/> finishes.
+    /// </summary>
+    /// <param name="sdkName">Target SDK plugin identifier.</param>
+    public void SelectSdkByName(string? sdkName)
+    {
+        if (string.IsNullOrWhiteSpace(sdkName))
+        {
+            return;
+        }
+
+        _pendingSdkSelection = sdkName.Trim();
+        ApplyFilter();
+    }
 
     /// <summary>
     /// Creates an initialized <see cref="ExportVfoxTomlViewModel"/> seeded with current installed SDKs and aliases.
@@ -438,7 +501,8 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
             msg => ErrorBanner = msg,
             _uiDispatcher,
             _errorCodeLocalizer,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            $"vfox use -g {versionInfo.SdkName}@{versionInfo.Version}").ConfigureAwait(false);
 
         if (!runOutcome.Succeeded || _disposed)
         {
@@ -464,6 +528,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
                 fallback,
                 versionInfo.SdkName,
                 versionInfo.Version);
+            InventoryChanged?.Invoke(this, EventArgs.Empty);
         }).ConfigureAwait(false);
     }
 
@@ -511,7 +576,8 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
             msg => ErrorBanner = msg,
             _uiDispatcher,
             _errorCodeLocalizer,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            $"vfox unuse -g {targetSdk.SdkName}").ConfigureAwait(false);
 
         if (!runOutcome.Succeeded || _disposed)
         {
@@ -527,6 +593,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
                     "Sdks_Status_GlobalCleared",
                     $"Cleared global activation for {targetSdk.SdkName}.",
                     targetSdk.SdkName);
+                InventoryChanged?.Invoke(this, EventArgs.Empty);
             }
         }).ConfigureAwait(false);
     }
@@ -560,12 +627,26 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
         try
         {
             var result = await _vfoxService.RunDoctorAsync(doctorCts.Token).ConfigureAwait(false);
+            var conflictResult = _pathConflictAnalyzer is not null
+                ? await _pathConflictAnalyzer.AnalyzeAsync(cancellationToken: doctorCts.Token).ConfigureAwait(false)
+                : (WinRackResult<PathConflictAnalysisReport>?)null;
+
             await _uiDispatcher.EnqueueAsync(() =>
             {
                 if (_disposed || version != Volatile.Read(ref _doctorVersion))
                 {
                     return;
                 }
+
+                IReadOnlyList<PathShadowConflict> detectedConflicts = [];
+                if (conflictResult is { } conflictOutcome && conflictOutcome.TryGetSuccess(out var conflictReport))
+                {
+                    detectedConflicts = conflictReport.Conflicts;
+                }
+
+                VfoxTaskExecutionHelper.ReplaceCollection(PathConflicts, detectedConflicts);
+                PathConflictCount = detectedConflicts.Count(static c => !c.IsIgnoredByVfox);
+                HasPathConflicts = detectedConflicts.Count > 0;
 
                 if (!result.TryGetSuccess(out var report))
                 {
@@ -575,8 +656,9 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
                 }
 
                 VfoxTaskExecutionHelper.ReplaceCollection(DoctorIssues, report.Issues);
+                DoctorIssueCount = report.Issues.Count(static i => !i.Ignored);
                 HasDoctorReport = true;
-                IsDoctorHealthy = report.Healthy;
+                IsDoctorHealthy = report.Healthy && PathConflictCount == 0;
                 HasAdoptableReceipts = report.Issues.Any(static i => !i.Ignored && i.RequiresAdopt);
             }).ConfigureAwait(false);
         }
@@ -633,7 +715,8 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
             msg => ErrorBanner = msg,
             _uiDispatcher,
             _errorCodeLocalizer,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            "vfox doctor --adopt").ConfigureAwait(false);
 
         if (!runOutcome.Succeeded || _disposed)
         {
@@ -649,6 +732,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
                 StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
                     "Sdks_Status_ReceiptsAdopted",
                     "SDK installation receipts adopted.");
+                InventoryChanged?.Invoke(this, EventArgs.Empty);
             }
         }).ConfigureAwait(false);
     }
@@ -712,7 +796,8 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
             msg => ErrorBanner = msg,
             _uiDispatcher,
             _errorCodeLocalizer,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            $"vfox install {issue.SdkName}@{issue.Version} --reinstall").ConfigureAwait(false);
 
         if (!runOutcome.Succeeded || _disposed)
         {
@@ -730,8 +815,34 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
                     $"Reinstalled {issue.SdkName}@{issue.Version}.",
                     issue.SdkName,
                     issue.Version);
+                InventoryChanged?.Invoke(this, EventArgs.Empty);
             }
         }).ConfigureAwait(false);
+    }
+
+    [RelayCommand]
+    private void OpenConflictTarget(PathShadowConflict? conflict)
+    {
+        if (conflict is null || _navigationService is null)
+        {
+            return;
+        }
+
+        if (conflict.InvolvesWinRackRun)
+        {
+            _navigationService.NavigateTo(AppPageKey.Run, new RunNavigationRequest(SearchQuery: conflict.CommandName));
+            return;
+        }
+
+        if (conflict.InvolvesScoop && !conflict.InvolvesVfox)
+        {
+            _navigationService.NavigateTo(
+                AppPageKey.Apps,
+                new AppsNavigationRequest(AppsSubTab.Installed, SearchQuery: conflict.CommandName));
+            return;
+        }
+
+        _navigationService.NavigateTo(AppPageKey.Sdks, new SdksNavigationRequest(SdksSubTab.Settings));
     }
 
     private void ApplyEnvironment(VfoxEnvironmentInfo envInfo)
@@ -781,6 +892,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
     private void ApplyFilter()
     {
         var previousSelectedName = SelectedSdk?.SdkName;
+        var pendingName = _pendingSdkSelection;
         var query = SearchQuery.Trim();
 
         IEnumerable<VfoxInstalledSdk> filtered = string.IsNullOrEmpty(query)
@@ -791,6 +903,16 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
 
         VfoxTaskExecutionHelper.ReplaceCollection(FilteredSdks, filtered);
         IsEmptyInventory = FilteredSdks.Count == 0;
+
+        var pendingMatch = pendingName is not null
+            ? FilteredSdks.FirstOrDefault(s => string.Equals(s.SdkName, pendingName, StringComparison.OrdinalIgnoreCase))
+            : null;
+        if (pendingMatch is not null)
+        {
+            _pendingSdkSelection = null;
+            SelectedSdk = pendingMatch;
+            return;
+        }
 
         var restored = previousSelectedName is not null
             ? FilteredSdks.FirstOrDefault(s => string.Equals(s.SdkName, previousSelectedName, StringComparison.OrdinalIgnoreCase))

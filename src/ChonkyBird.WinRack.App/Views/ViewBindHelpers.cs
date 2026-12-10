@@ -4,6 +4,7 @@ using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Foundation.Updates;
 using ChonkyBird.WinRack.Core.Orchestration.Bootstrap;
+using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Vfox.Models;
@@ -565,4 +566,53 @@ public static class ViewBindHelpers
         var label = TryGetLocalizationService()?.GetStringOrFallback(resourceKey, fallbackLabel) ?? fallbackLabel;
         return $"{label} ({count})";
     }
+
+    /// <summary>
+    /// Formats a localized origin pill label for an effective <c>PATH</c> entry.
+    /// </summary>
+    /// <param name="origin">Classified domain origin.</param>
+    /// <returns>Localized origin badge text.</returns>
+    public static string FormatPathOrigin(PathEntryOrigin origin)
+    {
+        var loc = TryGetLocalizationService();
+        return origin switch
+        {
+            PathEntryOrigin.WinRackRun => loc?.GetStringOrFallback("Sdks_PathOrigin_WinRackRun", "WinRack Run") ?? "WinRack Run",
+            PathEntryOrigin.ScoopShims => loc?.GetStringOrFallback("Sdks_PathOrigin_ScoopShims", "Scoop Shims") ?? "Scoop Shims",
+            PathEntryOrigin.VfoxManaged => loc?.GetStringOrFallback("Sdks_PathOrigin_VfoxManaged", "vfox") ?? "vfox",
+            _ => loc?.GetStringOrFallback("Sdks_PathOrigin_SystemOrUser", "System / User") ?? "System / User",
+        };
+    }
+
+    /// <summary>
+    /// Formats the contextual action button text for a detected <c>PATH</c> shadow conflict.
+    /// </summary>
+    /// <param name="involvesWinRackRun">Whether the conflict involves WinRack Run shortcuts.</param>
+    /// <param name="involvesScoop">Whether the conflict involves Scoop shims.</param>
+    /// <param name="involvesVfox">Whether the conflict involves <c>vfox</c>.</param>
+    /// <returns>Localized action label matching <c>SdksOverviewViewModel.OpenConflictTargetCommand</c>.</returns>
+    public static string FormatConflictActionLabel(bool involvesWinRackRun, bool involvesScoop, bool involvesVfox)
+    {
+        var loc = TryGetLocalizationService();
+        if (involvesWinRackRun)
+        {
+            return loc?.GetStringOrFallback("Sdks_Conflict_ActionRun", "Inspect in Run") ?? "Inspect in Run";
+        }
+
+        if (involvesScoop && !involvesVfox)
+        {
+            return loc?.GetStringOrFallback("Sdks_Conflict_ActionApps", "Inspect in Apps") ?? "Inspect in Apps";
+        }
+
+        return loc?.GetStringOrFallback("Sdks_Conflict_ActionPathSettings", "PATH Settings") ?? "PATH Settings";
+    }
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when a diagnostic scan has completed with zero findings.
+    /// </summary>
+    /// <param name="hasReport">Whether a report was loaded.</param>
+    /// <param name="issueCount">Number of findings returned.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenHealthyReport(bool hasReport, int issueCount)
+        => hasReport && issueCount == 0 ? Visibility.Visible : Visibility.Collapsed;
 }

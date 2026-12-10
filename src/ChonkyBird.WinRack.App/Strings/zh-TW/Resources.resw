@@ -2094,4 +2094,142 @@
   <data name="AppsMaintenanceDefenderWarningText.Text" xml:space="preserve">
     <value>將 Scoop 目錄加入 Defender 排除項目可加快套件解壓速度，但即時防毒掃描將略過 Scoop 目錄內解壓的可執行檔。僅在您瞭解安全權衡時手動執行。</value>
   </data>
+  <data name="Sdks_MoreActions_Tooltip" xml:space="preserve">
+    <value>更多動作</value>
+  </data>
+  <data name="SdksTabWorkbench.Text" xml:space="preserve">
+    <value>SDK 工作台</value>
+  </data>
+  <data name="SdksTabDiagnostics.Text" xml:space="preserve">
+    <value>診斷與 PATH 衝突</value>
+  </data>
+  <data name="SdksWorkbenchAddPluginButton.Content" xml:space="preserve">
+    <value>+ 新增外掛</value>
+  </data>
+  <data name="SdksUpdateAllPluginsMenuItem.Text" xml:space="preserve">
+    <value>更新全部外掛</value>
+  </data>
+  <data name="SdksExportTomlMenuItem.Text" xml:space="preserve">
+    <value>匯出 .vfox.toml...</value>
+  </data>
+  <data name="SdksRefreshMenuItem.Text" xml:space="preserve">
+    <value>重新整理清單</value>
+  </data>
+  <data name="SdksWorkbenchSelectPrompt.Text" xml:space="preserve">
+    <value>請在左側選取已安裝的 SDK，或點擊「+ 新增外掛」開始管理執行階段。</value>
+  </data>
+  <data name="SdksPluginUpdateMenuItem.Text" xml:space="preserve">
+    <value>更新外掛</value>
+  </data>
+  <data name="SdksClearGlobalMenuItem.Text" xml:space="preserve">
+    <value>清除全域啟用版本</value>
+  </data>
+  <data name="SdksPluginRemoveMenuItem.Text" xml:space="preserve">
+    <value>移除外掛</value>
+  </data>
+  <data name="SdksCockpitTabInstalled.Text" xml:space="preserve">
+    <value>已安裝版本</value>
+  </data>
+  <data name="SdksCockpitTabInstall.Text" xml:space="preserve">
+    <value>安裝新版本</value>
+  </data>
+  <data name="SdksCockpitTabAliases.Text" xml:space="preserve">
+    <value>版本別名</value>
+  </data>
+  <data name="SdksCockpitTabExternal.Text" xml:space="preserve">
+    <value>納管外部 SDK</value>
+  </data>
+  <data name="SdksQuickAliasButton.Content" xml:space="preserve">
+    <value>設為別名</value>
+  </data>
+  <data name="SdksCockpitNoVersionsHint.Text" xml:space="preserve">
+    <value>目前尚未安裝任何版本。請切換至「安裝新版本」或「納管外部 SDK」進行新增。</value>
+  </data>
+  <data name="SdksVersionFilterBox.PlaceholderText" xml:space="preserve">
+    <value>篩選遠端版本（例如 20、lts、3.12）...</value>
+  </data>
+  <data name="SdksCockpitSearchHint.Text" xml:space="preserve">
+    <value>點擊「查詢遠端版本」按需擷取可用版本清單，或直接在上方輸入版本號安裝。</value>
+  </data>
+  <data name="SdksCockpitNoAliasesHint.Text" xml:space="preserve">
+    <value>尚未為此 SDK 設定版本別名。</value>
+  </data>
+  <data name="SdksExternalManualHeading.Text" xml:space="preserve">
+    <value>手動納管本機目錄</value>
+  </data>
+  <data name="SdksAddPluginDialog.Title" xml:space="preserve">
+    <value>新增 SDK 外掛</value>
+  </data>
+  <data name="SdksAddPluginDialog.CloseButtonText" xml:space="preserve">
+    <value>關閉</value>
+  </data>
+  <data name="SdksAddPluginTabRegistry.Text" xml:space="preserve">
+    <value>官方外掛目錄</value>
+  </data>
+  <data name="SdksAddPluginTabCustom.Text" xml:space="preserve">
+    <value>自訂 Git / 封存檔</value>
+  </data>
+  <data name="SdksAddPluginRegistryHint.Text" xml:space="preserve">
+    <value>點擊「擷取可用外掛目錄」按需載入上游 vfox 官方外掛清單。</value>
+  </data>
+  <data name="SdksPluginAddedBadge.Text" xml:space="preserve">
+    <value>已新增</value>
+  </data>
+  <data name="SdksAddPluginCustomHint.Text" xml:space="preserve">
+    <value>透過 Git 存放庫網址或本機外掛檔案（.lua / .zip）安裝自訂 vfox 外掛。</value>
+  </data>
+  <data name="SdksDiagnosticsBannerTitle.Text" xml:space="preserve">
+    <value>SDK 完整性與 PATH 遮蔽衝突診斷</value>
+  </data>
+  <data name="SdksDiagnosticsBannerSubtitle.Text" xml:space="preserve">
+    <value>唯讀執行 vfox doctor 健檢，並分析系統、Scoop、vfox 與 WinRack Run 之間的有效 PATH 可執行檔遮蔽衝突。</value>
+  </data>
+  <data name="SdksDoctorHealthyText.Text" xml:space="preserve">
+    <value>vfox doctor 檢查全部通過，未發現異常。</value>
+  </data>
+  <data name="SdksPathConflictsHeading.Text" xml:space="preserve">
+    <value>有效 PATH 遮蔽衝突</value>
+  </data>
+  <data name="SdksPathConflictsHealthyText.Text" xml:space="preserve">
+    <value>目前 Windows PATH 中未偵測到作用中的可執行檔遮蔽衝突。</value>
+  </data>
+  <data name="SdksConflictMutedBadge.Text" xml:space="preserve">
+    <value>已在 vfox 中忽略</value>
+  </data>
+  <data name="SdksConflictWinnerLabel.Text" xml:space="preserve">
+    <value>目前生效優先項</value>
+  </data>
+  <data name="SdksConflictShadowedLabel.Text" xml:space="preserve">
+    <value>被遮蔽的後續項目</value>
+  </data>
+  <data name="SdksSettingsUnifiedProxyHeading.Text" xml:space="preserve">
+    <value>統一網路 Proxy（Scoop 與 vfox）</value>
+  </data>
+  <data name="SdksSettingsUnifiedProxyHint.Text" xml:space="preserve">
+    <value>Scoop 與 vfox 的 Proxy 設定、憑證遮罩與狀態對齊均已在「設定」頁面集中管理。</value>
+  </data>
+  <data name="SdksSettingsConfigureProxyButton.Content" xml:space="preserve">
+    <value>前往設定管理</value>
+  </data>
+  <data name="Sdks_PathOrigin_WinRackRun" xml:space="preserve">
+    <value>WinRack Run</value>
+  </data>
+  <data name="Sdks_PathOrigin_ScoopShims" xml:space="preserve">
+    <value>Scoop Shims</value>
+  </data>
+  <data name="Sdks_PathOrigin_VfoxManaged" xml:space="preserve">
+    <value>vfox</value>
+  </data>
+  <data name="Sdks_PathOrigin_SystemOrUser" xml:space="preserve">
+    <value>系統 / 使用者 PATH</value>
+  </data>
+  <data name="Sdks_Conflict_ActionRun" xml:space="preserve">
+    <value>前往 Run 檢查</value>
+  </data>
+  <data name="Sdks_Conflict_ActionApps" xml:space="preserve">
+    <value>前往 Apps 檢查</value>
+  </data>
+  <data name="Sdks_Conflict_ActionPathSettings" xml:space="preserve">
+    <value>檢視 PATH 策略</value>
+  </data>
 </root>
