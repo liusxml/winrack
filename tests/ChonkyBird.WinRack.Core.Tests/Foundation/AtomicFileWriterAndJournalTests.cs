@@ -1513,9 +1513,9 @@ public sealed class AtomicFileWriterAndJournalTests
         await File.WriteAllTextAsync(profilePath, managedProfile + "# manual edit\n", ct);
         var conflictsRes = await journal.CheckRollbackConflictsAsync(profileSnap.SnapshotId, ct);
         Assert.True(conflictsRes.TryGetSuccess(out var conflicts));
-        Assert.Single(conflicts);
-        Assert.Equal(SnapshotTargetKind.TextFile, conflicts[0].TargetKind);
-        Assert.Equal(profilePath, conflicts[0].TargetDisplay);
+        var conflict = Assert.Single(conflicts);
+        Assert.Equal(SnapshotTargetKind.TextFile, conflict.TargetKind);
+        Assert.Equal(profilePath, conflict.TargetDisplay);
 
         var rollbackExisting = await journal.RollbackAsync(profileSnap.SnapshotId, forceOnConflict: true, ct);
         Assert.True(rollbackExisting.IsSuccess);
