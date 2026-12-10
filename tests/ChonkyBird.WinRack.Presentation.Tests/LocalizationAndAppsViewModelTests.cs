@@ -111,7 +111,8 @@ public sealed class LocalizationAndAppsViewModelTests
         Assert.Equal("All done", drawer.StatusMessage);
         Assert.Equal(1, drawer.LineCount);
         Assert.Equal(1, drawer.HistoryCount);
-        Assert.Single(drawer.RecentTasks);
+        var firstHistory = Assert.Single(drawer.RecentTasks);
+        Assert.Equal("Install Test Package", firstHistory.Title);
         Assert.DoesNotContain("\x1B", drawer.LogEntries[0].Text, StringComparison.Ordinal);
         Assert.DoesNotContain("secretpw", drawer.LogEntries[0].Text, StringComparison.Ordinal);
 
