@@ -471,6 +471,7 @@ public sealed partial class MainWindow : Window
         var target = tag switch
         {
             "Overview" => AppPageKey.Overview,
+            "Terminal" => AppPageKey.Terminal,
             "Apps" => AppPageKey.Apps,
             "Sdks" => AppPageKey.Sdks,
             "Run" => AppPageKey.Run,

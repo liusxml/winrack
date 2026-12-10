@@ -290,6 +290,51 @@
         </Button>
       </Grid>
 
+      <!-- Terminal Readiness Strip -->
+      <Border
+        Padding="14,12"
+        Background="{ThemeResource WinRackCardBackgroundBrush}"
+        BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="{ThemeResource OverlayCornerRadius}"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasTerminalStatus), Mode=OneWay}">
+        <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+
+          <FontIcon
+            Grid.Column="0"
+            VerticalAlignment="Center"
+            FontFamily="{ThemeResource SymbolThemeFontFamily}"
+            FontSize="16"
+            Foreground="{ThemeResource WinRackAccentTextBrush}"
+            Glyph="&#xE756;" />
+
+          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+            <TextBlock
+              x:Uid="OverviewTerminalHeading"
+              Style="{ThemeResource BodyStrongTextBlockStyle}"
+              Text="Terminal Infrastructure" />
+            <TextBlock
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+              Style="{ThemeResource CaptionTextBlockStyle}"
+              Text="{x:Bind ViewModel.TerminalStatusSummary, Mode=OneWay}"
+              TextWrapping="WrapWholeWords" />
+          </StackPanel>
+
+          <Button
+            x:Uid="OverviewTerminalManageButton"
+            Grid.Column="2"
+            VerticalAlignment="Center"
+            AutomationProperties.AutomationId="OverviewTerminalManageButton"
+            Command="{x:Bind ViewModel.OpenTerminalToolsCommand}"
+            Content="Manage Terminal Tools" />
+        </Grid>
+      </Border>
+
       <!-- Lower 2-Column Content -->
       <Grid ColumnSpacing="16">
         <Grid.ColumnDefinitions>

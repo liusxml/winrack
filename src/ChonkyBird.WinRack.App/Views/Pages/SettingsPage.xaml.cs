@@ -55,6 +55,7 @@ public sealed partial class SettingsPage : Page, IRefreshablePage, IDeepLinkTarg
         InitializeComponent();
         SyncThemeSelection();
         SyncLanguageSelection();
+        SyncProxyModeSelection();
         SyncClassicContextMenuToggle();
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
@@ -160,6 +161,12 @@ public sealed partial class SettingsPage : Page, IRefreshablePage, IDeepLinkTarg
             return;
         }
 
+        if (string.Equals(e.PropertyName, nameof(SettingsViewModel.SelectedProxyMode), StringComparison.Ordinal))
+        {
+            SyncProxyModeSelection();
+            return;
+        }
+
         if (string.Equals(e.PropertyName, nameof(SettingsViewModel.ResolvedScoopRoot), StringComparison.Ordinal))
         {
             _watcherController.ApplyRoot(ViewModel.ResolvedScoopRoot);
@@ -207,6 +214,43 @@ public sealed partial class SettingsPage : Page, IRefreshablePage, IDeepLinkTarg
         finally
         {
             _isSyncingSelectors = false;
+        }
+    }
+
+    private void SyncProxyModeSelection()
+    {
+        if (ProxyModeSelectorBar is null)
+        {
+            return;
+        }
+
+        _isSyncingSelectors = true;
+        try
+        {
+            var tag = ViewModel.SelectedProxyMode.ToString();
+            var match = ProxyModeSelectorBar.Items
+                .FirstOrDefault(item => string.Equals(item.Tag as string, tag, StringComparison.Ordinal));
+            if (match is not null)
+            {
+                ProxyModeSelectorBar.SelectedItem = match;
+            }
+        }
+        finally
+        {
+            _isSyncingSelectors = false;
+        }
+    }
+
+    private void OnProxyModeSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (_isSyncingSelectors || sender.SelectedItem?.Tag is not string tag)
+        {
+            return;
+        }
+
+        if (Enum.TryParse<WinRackProxyMode>(tag, out var mode) && ViewModel.SelectedProxyMode != mode)
+        {
+            ViewModel.SelectedProxyMode = mode;
         }
     }
 

@@ -7,6 +7,7 @@ using ChonkyBird.WinRack.Presentation.ViewModels.Run;
 using ChonkyBird.WinRack.Presentation.ViewModels.Sdks;
 using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
+using ChonkyBird.WinRack.Presentation.ViewModels.Terminal;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -34,6 +35,7 @@ public static class PresentationServiceCollectionExtensions
         services.TryAddSingleton<MainShellViewModel>();
         services.TryAddTransient<GlobalSearchViewModel>();
         services.TryAddTransient<OverviewViewModel>();
+        services.TryAddTransient<TerminalToolsViewModel>();
 
         services.TryAddTransient<AppsInstalledViewModel>();
         services.TryAddTransient<AppsExploreViewModel>();

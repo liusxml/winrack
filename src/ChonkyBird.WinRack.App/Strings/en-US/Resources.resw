@@ -2370,4 +2370,463 @@
   <data name="Task_CheckUpdatesTitle" xml:space="preserve">
     <value>Checking Scoop buckets for updates</value>
   </data>
+  <data name="Common_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="NavTerminalItem.Content" xml:space="preserve">
+    <value>Terminal Tools</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Terminal" xml:space="preserve">
+    <value>Terminal Tools &amp; PowerShell $PROFILE</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Terminal_Desc" xml:space="preserve">
+    <value>Windows Terminal, PowerShell 7, modern kit, and managed $PROFILE block</value>
+  </data>
+  <data name="OverviewTerminalHeading.Text" xml:space="preserve">
+    <value>Terminal Infrastructure</value>
+  </data>
+  <data name="OverviewTerminalManageButton.Content" xml:space="preserve">
+    <value>Manage Terminal Tools</value>
+  </data>
+  <data name="Overview_Terminal_WtReady" xml:space="preserve">
+    <value>Windows Terminal ready</value>
+  </data>
+  <data name="Overview_Terminal_WtMissing" xml:space="preserve">
+    <value>Windows Terminal missing</value>
+  </data>
+  <data name="Overview_Terminal_PwshReady" xml:space="preserve">
+    <value>PowerShell 7 ready</value>
+  </data>
+  <data name="Overview_Terminal_PwshMissing" xml:space="preserve">
+    <value>PowerShell 7 missing</value>
+  </data>
+  <data name="Overview_Terminal_SummaryFormat" xml:space="preserve">
+    <value>{0} · {1} · {2}/{3} optional terminal tools</value>
+  </data>
+  <data name="Overview_Alert_TerminalInfra_Title" xml:space="preserve">
+    <value>Terminal baseline tools incomplete</value>
+  </data>
+  <data name="Overview_Alert_TerminalInfra_Subtitle" xml:space="preserve">
+    <value>Install Windows Terminal or PowerShell 7 via official Microsoft Store or WinGet in Terminal Tools.</value>
+  </data>
+  <data name="Settings_Trigger_PowerShellProfile" xml:space="preserve">
+    <value>PowerShell $PROFILE</value>
+  </data>
+  <data name="Settings_Trigger_TerminalConfig" xml:space="preserve">
+    <value>Terminal Config</value>
+  </data>
+  <data name="Settings_Trigger_UnifiedProxySync" xml:space="preserve">
+    <value>Unified Proxy Sync</value>
+  </data>
+  <data name="Settings_Proxy_ModeSystemSummary" xml:space="preserve">
+    <value>Follow system proxy (synced)</value>
+  </data>
+  <data name="Settings_Proxy_SyncedBadge" xml:space="preserve">
+    <value>Synced with WinRack</value>
+  </data>
+  <data name="Settings_Proxy_PendingSyncBadge" xml:space="preserve">
+    <value>Pending sync</value>
+  </data>
+  <data name="Settings_Proxy_SavedAndSynced" xml:space="preserve">
+    <value>Saved WinRack unified proxy settings and synchronized selected engines.</value>
+  </data>
+  <data name="Settings_Proxy_SyncedAll" xml:space="preserve">
+    <value>Synchronized Scoop and vfox proxy configurations from WinRack.</value>
+  </data>
+  <data name="SettingsProxyModeSystem.Text" xml:space="preserve">
+    <value>Follow System Proxy</value>
+  </data>
+  <data name="SettingsProxyModeNone.Text" xml:space="preserve">
+    <value>Direct (No Proxy)</value>
+  </data>
+  <data name="SettingsProxyModeCustom.Text" xml:space="preserve">
+    <value>Custom Proxy</value>
+  </data>
+  <data name="SettingsProxySocksWarning.Message" xml:space="preserve">
+    <value>Scoop and aria2 primarily support HTTP/HTTPS proxies. Prefer an HTTP proxy port (such as http://127.0.0.1:7890) for full compatibility.</value>
+  </data>
+  <data name="SettingsProxyPreviewHeading.Text" xml:space="preserve">
+    <value>Target configuration format preview</value>
+  </data>
+  <data name="SettingsProxySaveSyncButton.Content" xml:space="preserve">
+    <value>Save &amp; Sync to Scoop &amp; vfox</value>
+  </data>
+  <data name="SettingsProxySyncAllButton.Content" xml:space="preserve">
+    <value>Sync Engines</value>
+  </data>
+  <data name="AppsMaintenanceAria2SplitCombo.Header" xml:space="preserve">
+    <value>aria2-split</value>
+  </data>
+  <data name="AppsMaintenanceIsolatedPathToggle.Header" xml:space="preserve">
+    <value>use_isolated_path (isolate Scoop PATH)</value>
+  </data>
+  <data name="AppsMaintenanceSqliteCacheToggle.Header" xml:space="preserve">
+    <value>use_sqlite_cache (faster search index)</value>
+  </data>
+  <data name="AppsMaintenanceShowUpdateLogToggle.Header" xml:space="preserve">
+    <value>show_update_log (display update commit log)</value>
+  </data>
+  <data name="AppsMaintenanceAutostashToggle.Header" xml:space="preserve">
+    <value>autostash_on_conflict (auto-stash bucket edits)</value>
+  </data>
+  <data name="AppsMaintenanceCatStyleToggle.Header" xml:space="preserve">
+    <value>cat_style = full (bat syntax highlight)</value>
+  </data>
+  <data name="AppsMaintenanceSyncProxyButton.Content" xml:space="preserve">
+    <value>Sync from WinRack</value>
+  </data>
+  <data name="Maintenance_ProxySyncedFromWinRack" xml:space="preserve">
+    <value>Synced WinRack unified proxy settings into Scoop config.json.</value>
+  </data>
+  <data name="SdksCopyVersionPathButton.Content" xml:space="preserve">
+    <value>Copy Path</value>
+  </data>
+  <data name="SdksInstallUseGlobalCheck.Content" xml:space="preserve">
+    <value>Activate after install (--use)</value>
+  </data>
+  <data name="SdksInstallAliasBox.PlaceholderText" xml:space="preserve">
+    <value>Optional alias (--as, e.g. lts)</value>
+  </data>
+  <data name="Sdks_Status_VersionPathCopied" xml:space="preserve">
+    <value>Copied installation path for {0}@{1}: {2}</value>
+  </data>
+  <data name="SdksSettingsSyncProxyButton.Content" xml:space="preserve">
+    <value>Sync from WinRack</value>
+  </data>
+  <data name="SdksSettingsCacheDurationBox.Header" xml:space="preserve">
+    <value>cache.availableHookDuration</value>
+  </data>
+  <data name="SdksSettingsCacheDurationBox.PlaceholderText" xml:space="preserve">
+    <value>24h / 0 / -1</value>
+  </data>
+  <data name="SdksSettingsGithubBaseUrlBox.Header" xml:space="preserve">
+    <value>github.baseUrl (HTTPS)</value>
+  </data>
+  <data name="SdksSettingsGithubBaseUrlBox.PlaceholderText" xml:space="preserve">
+    <value>Optional HTTPS mirror prefix (leave empty for default)</value>
+  </data>
+  <data name="SdksSettingsGitignoreToggle.Header" xml:space="preserve">
+    <value>gitignore.enable</value>
+  </data>
+  <data name="SdksSettingsDiagnosticsOnUseToggle.Header" xml:space="preserve">
+    <value>diagnostics.onUse</value>
+  </data>
+  <data name="SdksSettingsTerminalJumpHint.Text" xml:space="preserve">
+    <value>PowerShell $PROFILE managed block and Git Bash / Nushell / CMD + Clink activation snippets are centrally managed in Terminal Tools.</value>
+  </data>
+  <data name="SdksSettingsOpenTerminalButton.Content" xml:space="preserve">
+    <value>Open Terminal Tools</value>
+  </data>
+  <data name="Sdks_Settings_StoragePathInvalid" xml:space="preserve">
+    <value>SDK storage path must be a valid local drive-rooted directory.</value>
+  </data>
+  <data name="Sdks_Task_MigrateStorage" xml:space="preserve">
+    <value>Migrating vfox SDK storage to {0}</value>
+  </data>
+  <data name="Sdks_Settings_StorageMigrated" xml:space="preserve">
+    <value>Migrated vfox SDK storage directory to '{0}'.</value>
+  </data>
+  <data name="Sdks_Settings_ProxySyncedFromWinRack" xml:space="preserve">
+    <value>Synced WinRack unified proxy settings into vfox config.yaml securely.</value>
+  </data>
+  <data name="VfoxMigrateDialog.Title" xml:space="preserve">
+    <value>Change vfox SDK Storage Directory (storage.sdkPath)</value>
+  </data>
+  <data name="VfoxMigrateDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Run vfox migrate</value>
+  </data>
+  <data name="VfoxMigrateDialog.SecondaryButtonText" xml:space="preserve">
+    <value>Update config.yaml Only</value>
+  </data>
+  <data name="VfoxMigrateDialog_IntroFormat" xml:space="preserve">
+    <value>Detected {0} installed SDK plugin(s). Choose how to apply the new storage.sdkPath (acquires LockDomain.Vfox and records a rollback snapshot):</value>
+  </data>
+  <data name="VfoxMigrateDialog_CurrentPathFormat" xml:space="preserve">
+    <value>Current path: {0}</value>
+  </data>
+  <data name="VfoxMigrateDialog_TargetPathFormat" xml:space="preserve">
+    <value>New path: {0}</value>
+  </data>
+  <data name="VfoxMigrateOptionMoveTitle.Text" xml:space="preserve">
+    <value>Migrate existing SDKs (Recommended)</value>
+  </data>
+  <data name="VfoxMigrateOptionMoveDesc.Text" xml:space="preserve">
+    <value>Runs vfox migrate to move installed SDKs, update symlinks, and synchronize config.yaml.</value>
+  </data>
+  <data name="VfoxMigrateOptionConfigTitle.Text" xml:space="preserve">
+    <value>Update config.yaml only</value>
+  </data>
+  <data name="VfoxMigrateOptionConfigDesc.Text" xml:space="preserve">
+    <value>Updates storage.sdkPath without moving existing files. Use if you already moved the directory manually.</value>
+  </data>
+  <data name="ProfileWriteConfirmDialog.Title" xml:space="preserve">
+    <value>Confirm Writing PowerShell $PROFILE Managed Block</value>
+  </data>
+  <data name="ProfileWriteConfirmDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Back Up and Write</value>
+  </data>
+  <data name="ProfileWriteConfirmPathLabel.Text" xml:space="preserve">
+    <value>Target PowerShell $PROFILE:</value>
+  </data>
+  <data name="ProfileWriteConfirmGpoInfoBar.Message" xml:space="preserve">
+    <value>Group Policy restricts PowerShell script execution. WinRack will write the block without overriding Group Policy; contact your administrator if the profile does not load.</value>
+  </data>
+  <data name="ProfileWriteConfirmStepPolicy.Text" xml:space="preserve">
+    <value>1. Execution policy: configures Set-ExecutionPolicy RemoteSigned -Scope CurrentUser without administrator elevation (never overrides Group Policy).</value>
+  </data>
+  <data name="ProfileWriteConfirmStepFence.Text" xml:space="preserve">
+    <value>2. Managed fenced block: inserts or updates only # &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt;, preserving existing lines and skipping external duplicates.</value>
+  </data>
+  <data name="ProfileWriteConfirmStepBackup.Text" xml:space="preserve">
+    <value>3. Automatic rollback snapshot: saves a ChangeJournal TextFile snapshot before writing; if the file did not exist previously, rollback removes it cleanly.</value>
+  </data>
+  <data name="Terminal_ProfileConfirm_ExternalDetected" xml:space="preserve">
+    <value>Detected existing configuration outside the WinRack block ({0}); those components will be skipped automatically.</value>
+  </data>
+  <data name="WtSettingsSnippetDialog.Title" xml:space="preserve">
+    <value>Recommended Windows Terminal settings.json (Read-Only)</value>
+  </data>
+  <data name="WtSettingsSnippetDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Copy Snippet</value>
+  </data>
+  <data name="WtSettingsSnippetDialogIntro.Text" xml:space="preserve">
+    <value>WinRack never modifies Windows Terminal settings.json automatically. Hold Shift and click Settings in Windows Terminal to open settings.json and merge the fields you want:</value>
+  </data>
+  <data name="Terminal_WtSnippet_Copied" xml:space="preserve">
+    <value>Copied recommended Windows Terminal settings.json snippet to clipboard.</value>
+  </data>
+  <data name="TerminalPageTitle.Text" xml:space="preserve">
+    <value>Terminal Tools</value>
+  </data>
+  <data name="TerminalPageSubtitle.Text" xml:space="preserve">
+    <value>Manage Windows Terminal, PowerShell 7, optional terminal productivity tools, and PowerShell $PROFILE startup configuration.</value>
+  </data>
+  <data name="TerminalRefreshButtonText.Text" xml:space="preserve">
+    <value>Re-detect</value>
+  </data>
+  <data name="TerminalWtSnippetButton.Content" xml:space="preserve">
+    <value>WT Recommended Config</value>
+  </data>
+  <data name="TerminalSectionInfraHeading.Text" xml:space="preserve">
+    <value>1. System Terminal Infrastructure (Official Microsoft Channels)</value>
+  </data>
+  <data name="TerminalSectionInfraHint.Text" xml:space="preserve">
+    <value>Installed via Microsoft Store or official WinGet (never via Scoop) for automatic updates and native default terminal hosting.</value>
+  </data>
+  <data name="TerminalWtInstallWinGetButton.Content" xml:space="preserve">
+    <value>Install via WinGet</value>
+  </data>
+  <data name="TerminalWtViewSnippetButton.Content" xml:space="preserve">
+    <value>View settings.json Snippet</value>
+  </data>
+  <data name="TerminalPwshInstallWinGetButton.Content" xml:space="preserve">
+    <value>Install via WinGet</value>
+  </data>
+  <data name="TerminalOpenStoreButton.Content" xml:space="preserve">
+    <value>Microsoft Store</value>
+  </data>
+  <data name="TerminalCopyCommandButton.Content" xml:space="preserve">
+    <value>Copy Command</value>
+  </data>
+  <data name="TerminalPwshTelemetryToggle.Header" xml:space="preserve">
+    <value>Disable telemetry (POWERSHELL_TELEMETRY_OPTOUT=1)</value>
+  </data>
+  <data name="TerminalPwshUpdateCheckToggle.Header" xml:space="preserve">
+    <value>LTS update notifications only (POWERSHELL_UPDATECHECK=LTS)</value>
+  </data>
+  <data name="TerminalPwshSaveEnvButton.Content" xml:space="preserve">
+    <value>Save Environment Variables</value>
+  </data>
+  <data name="TerminalSectionKitHeading.Text" xml:space="preserve">
+    <value>2. Optional Terminal Productivity Kit &amp; Starship Presets</value>
+  </data>
+  <data name="TerminalKitAllInstalledBadge.Text" xml:space="preserve">
+    <value>All 5 items installed</value>
+  </data>
+  <data name="TerminalKitInstallSingleButton.Content" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="TerminalStarshipPresetHeading.Text" xml:space="preserve">
+    <value>Official Starship Prompt Preset (starship preset)</value>
+  </data>
+  <data name="TerminalStarshipApplyButton.Content" xml:space="preserve">
+    <value>Apply Preset...</value>
+  </data>
+  <data name="TerminalSectionProfileHeading.Text" xml:space="preserve">
+    <value>3. Terminal Startup Configuration ($PROFILE &amp; Multi-Shell Snippets)</value>
+  </data>
+  <data name="TerminalSectionProfileHint.Text" xml:space="preserve">
+    <value>Strictly orders PSReadLine → Starship → vfox → zoxide. PowerShell supports explicit opt-in fenced block writes with automatic backup; other shells provide read-only snippets.</value>
+  </data>
+  <data name="TerminalShellTabPwsh.Text" xml:space="preserve">
+    <value>PowerShell 7 ($PROFILE)</value>
+  </data>
+  <data name="TerminalShellTabGitBash.Text" xml:space="preserve">
+    <value>Git Bash</value>
+  </data>
+  <data name="TerminalShellTabNushell.Text" xml:space="preserve">
+    <value>Nushell (nu)</value>
+  </data>
+  <data name="TerminalShellTabCmdClink.Text" xml:space="preserve">
+    <value>CMD + Clink</value>
+  </data>
+  <data name="TerminalProfileOptPsReadLine.Content" xml:space="preserve">
+    <value>1. PSReadLine Prediction</value>
+  </data>
+  <data name="TerminalProfileOptStarship.Content" xml:space="preserve">
+    <value>2. Starship Prompt</value>
+  </data>
+  <data name="TerminalProfileOptVfox.Content" xml:space="preserve">
+    <value>3. vfox activate pwsh</value>
+  </data>
+  <data name="TerminalProfileOptZoxide.Content" xml:space="preserve">
+    <value>4. zoxide init (last)</value>
+  </data>
+  <data name="TerminalProfileWriteButton.Content" xml:space="preserve">
+    <value>Write Managed Block</value>
+  </data>
+  <data name="TerminalProfileRemoveButton.Content" xml:space="preserve">
+    <value>Remove Managed Block</value>
+  </data>
+  <data name="TerminalProfileCopyButton.Content" xml:space="preserve">
+    <value>Copy Snippet</value>
+  </data>
+  <data name="TerminalProfileRevealButton.Content" xml:space="preserve">
+    <value>Reveal File</value>
+  </data>
+  <data name="Terminal_Kit_Desc_Starship" xml:space="preserve">
+    <value>Cross-shell prompt displaying Git status and active runtime versions.</value>
+  </data>
+  <data name="Terminal_Kit_Desc_Zoxide" xml:space="preserve">
+    <value>Smart directory jumper tracking frequently visited paths.</value>
+  </data>
+  <data name="Terminal_Kit_Desc_Fzf" xml:space="preserve">
+    <value>Interactive command-line fuzzy finder for files and history.</value>
+  </data>
+  <data name="Terminal_Kit_Desc_Bat" xml:space="preserve">
+    <value>Syntax-highlighted file viewer integrated with Scoop cat_style.</value>
+  </data>
+  <data name="Terminal_Kit_Desc_JetBrainsMonoNf" xml:space="preserve">
+    <value>Monospace coding font patched with Nerd Font terminal glyphs.</value>
+  </data>
+  <data name="Terminal_Kit_NotInstalled" xml:space="preserve">
+    <value>Not installed</value>
+  </data>
+  <data name="Terminal_Kit_Installed" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Terminal_Kit_InstallMissingFormat" xml:space="preserve">
+    <value>Install Missing ({0})</value>
+  </data>
+  <data name="Terminal_Badge_WtMissing" xml:space="preserve">
+    <value>wt.exe not detected</value>
+  </data>
+  <data name="Terminal_Badge_WtDefault" xml:space="preserve">
+    <value>Installed · Default terminal</value>
+  </data>
+  <data name="Terminal_Badge_WtInstalled" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Terminal_Badge_PwshMissing" xml:space="preserve">
+    <value>Windows PowerShell 5.1 only</value>
+  </data>
+  <data name="Terminal_Wt_InstalledDesc" xml:space="preserve">
+    <value>Detected locally. Supports tabbed sessions, GPU-accelerated rendering, and default terminal hosting; WinRack never modifies settings.json automatically.</value>
+  </data>
+  <data name="Terminal_Wt_MissingDesc" xml:space="preserve">
+    <value>Recommended via Microsoft Store or official WinGet for native default terminal hosting and automatic updates.</value>
+  </data>
+  <data name="Terminal_Pwsh_InstalledDesc" xml:space="preserve">
+    <value>Modern cross-platform PowerShell runtime with native UTF-8 support. Updating Scoop-managed pwsh automatically routes via Windows PowerShell 5.1 to prevent file locking.</value>
+  </data>
+  <data name="Terminal_Pwsh_MissingDesc" xml:space="preserve">
+    <value>Recommended via Microsoft Store or official WinGet MSIX for native UTF-8 and modern completion features.</value>
+  </data>
+  <data name="Terminal_Profile_PathUnavailable" xml:space="preserve">
+    <value>Unable to resolve local PowerShell $PROFILE path</value>
+  </data>
+  <data name="Terminal_Profile_BlockPresent" xml:space="preserve">
+    <value>WinRack managed block active</value>
+  </data>
+  <data name="Terminal_Profile_BlockAbsent" xml:space="preserve">
+    <value>Managed block not written</value>
+  </data>
+  <data name="Terminal_ExecPolicy_Ready" xml:space="preserve">
+    <value>Execution policy: Ready</value>
+  </data>
+  <data name="Terminal_ExecPolicy_Updated" xml:space="preserve">
+    <value>Execution policy: RemoteSigned (CurrentUser)</value>
+  </data>
+  <data name="Terminal_ExecPolicy_GpoLocked" xml:space="preserve">
+    <value>Execution policy: Restricted by Group Policy</value>
+  </data>
+  <data name="Terminal_ExecPolicy_Pending" xml:space="preserve">
+    <value>Execution policy: RemoteSigned (CurrentUser, no admin)</value>
+  </data>
+  <data name="Terminal_Profile_PwshNotes" xml:space="preserve">
+    <value>Only writes inside # &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt; and preserves existing lines. Headless CLI, CMD AutoRun, and PATHEXT remain strictly unchanged.</value>
+  </data>
+  <data name="Terminal_Profile_OtherShellNotes" xml:space="preserve">
+    <value>Read-only snippet for manual copy. WinRack never modifies Git Bash, Nushell, or CMD profile files automatically.</value>
+  </data>
+  <data name="Terminal_Task_InstallWt" xml:space="preserve">
+    <value>Installing Windows Terminal via WinGet</value>
+  </data>
+  <data name="Terminal_Task_InstallPwsh" xml:space="preserve">
+    <value>Installing PowerShell 7 via WinGet</value>
+  </data>
+  <data name="Terminal_Task_InstallKit" xml:space="preserve">
+    <value>Installing terminal kit ({0})</value>
+  </data>
+  <data name="Terminal_Status_WtInstalled" xml:space="preserve">
+    <value>Windows Terminal installation completed.</value>
+  </data>
+  <data name="Terminal_Status_PwshInstalled" xml:space="preserve">
+    <value>PowerShell 7 installation completed.</value>
+  </data>
+  <data name="Terminal_Status_CopiedWtCommand" xml:space="preserve">
+    <value>Copied Windows Terminal WinGet install command to clipboard.</value>
+  </data>
+  <data name="Terminal_Status_CopiedPwshCommand" xml:space="preserve">
+    <value>Copied PowerShell 7 WinGet install command to clipboard.</value>
+  </data>
+  <data name="Terminal_Status_EnvSaved" xml:space="preserve">
+    <value>Saved PowerShell user environment variables with a ChangeJournal snapshot.</value>
+  </data>
+  <data name="Terminal_Status_KitInstalled" xml:space="preserve">
+    <value>Installed terminal kit component(s): {0}.</value>
+  </data>
+  <data name="Terminal_Status_StarshipPresetApplied" xml:space="preserve">
+    <value>Applied Starship preset '{0}' to {1}.</value>
+  </data>
+  <data name="Terminal_Status_ProfileWritten" xml:space="preserve">
+    <value>Wrote WinRack's managed block to PowerShell $PROFILE (snapshot saved).</value>
+  </data>
+  <data name="Terminal_Status_ProfileUpdated" xml:space="preserve">
+    <value>Updated WinRack's managed block in PowerShell $PROFILE (snapshot saved).</value>
+  </data>
+  <data name="Terminal_Status_ProfileSkippedDuplicates" xml:space="preserve">
+    <value>Skipped components already configured outside the fence: {0}.</value>
+  </data>
+  <data name="Terminal_Status_ProfileRemoved" xml:space="preserve">
+    <value>Removed WinRack's managed block from PowerShell $PROFILE.</value>
+  </data>
+  <data name="Terminal_Status_ProfileBlockNotFound" xml:space="preserve">
+    <value>No WinRack managed block was present in PowerShell $PROFILE.</value>
+  </data>
+  <data name="Terminal_Status_SnippetCopied" xml:space="preserve">
+    <value>Copied terminal startup snippet to clipboard.</value>
+  </data>
+  <data name="Terminal_StarshipPreset_ConfirmTitle" xml:space="preserve">
+    <value>Apply official Starship preset</value>
+  </data>
+  <data name="Terminal_StarshipPreset_ConfirmMessage" xml:space="preserve">
+    <value>Overwrite {0} with the official Starship '{1}' preset? WinRack saves a rollback snapshot before writing.</value>
+  </data>
+  <data name="Terminal_Profile_RemoveConfirmTitle" xml:space="preserve">
+    <value>Remove WinRack managed block</value>
+  </data>
+  <data name="Terminal_Profile_RemoveConfirmMessage" xml:space="preserve">
+    <value>Remove only the WinRack managed block from {0}? Your own profile lines remain untouched and a ChangeJournal snapshot is recorded first.</value>
+  </data>
 </root>

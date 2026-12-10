@@ -2370,4 +2370,463 @@
   <data name="Task_CheckUpdatesTitle" xml:space="preserve">
     <value>正在同步套件來源並檢查更新</value>
   </data>
+  <data name="Common_Close" xml:space="preserve">
+    <value>關閉</value>
+  </data>
+  <data name="NavTerminalItem.Content" xml:space="preserve">
+    <value>基礎終端工具</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Terminal" xml:space="preserve">
+    <value>基礎終端工具與 PowerShell $PROFILE</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Terminal_Desc" xml:space="preserve">
+    <value>Windows Terminal、PowerShell 7、終端效率套裝與受管 $PROFILE 圍欄區塊</value>
+  </data>
+  <data name="OverviewTerminalHeading.Text" xml:space="preserve">
+    <value>基礎終端工具</value>
+  </data>
+  <data name="OverviewTerminalManageButton.Content" xml:space="preserve">
+    <value>管理基礎終端工具</value>
+  </data>
+  <data name="Overview_Terminal_WtReady" xml:space="preserve">
+    <value>Windows Terminal 已就緒</value>
+  </data>
+  <data name="Overview_Terminal_WtMissing" xml:space="preserve">
+    <value>未偵測到 Windows Terminal</value>
+  </data>
+  <data name="Overview_Terminal_PwshReady" xml:space="preserve">
+    <value>PowerShell 7 已就緒</value>
+  </data>
+  <data name="Overview_Terminal_PwshMissing" xml:space="preserve">
+    <value>未偵測到 PowerShell 7</value>
+  </data>
+  <data name="Overview_Terminal_SummaryFormat" xml:space="preserve">
+    <value>{0} · {1} · 終端套裝 {2}/{3}</value>
+  </data>
+  <data name="Overview_Alert_TerminalInfra_Title" xml:space="preserve">
+    <value>系統基礎終端工具尚未完整安裝</value>
+  </data>
+  <data name="Overview_Alert_TerminalInfra_Subtitle" xml:space="preserve">
+    <value>建議在「基礎終端工具」透過 Microsoft Store 或官方 WinGet 安裝 Windows Terminal 與 PowerShell 7。</value>
+  </data>
+  <data name="Settings_Trigger_PowerShellProfile" xml:space="preserve">
+    <value>PowerShell $PROFILE</value>
+  </data>
+  <data name="Settings_Trigger_TerminalConfig" xml:space="preserve">
+    <value>終端工具設定</value>
+  </data>
+  <data name="Settings_Trigger_UnifiedProxySync" xml:space="preserve">
+    <value>統一 Proxy 同步</value>
+  </data>
+  <data name="Settings_Proxy_ModeSystemSummary" xml:space="preserve">
+    <value>跟隨系統 Proxy（已同步）</value>
+  </data>
+  <data name="Settings_Proxy_SyncedBadge" xml:space="preserve">
+    <value>已與 WinRack 同步</value>
+  </data>
+  <data name="Settings_Proxy_PendingSyncBadge" xml:space="preserve">
+    <value>待同步</value>
+  </data>
+  <data name="Settings_Proxy_SavedAndSynced" xml:space="preserve">
+    <value>已儲存 WinRack 統一網路 Proxy 設定並同步至所選引擎。</value>
+  </data>
+  <data name="Settings_Proxy_SyncedAll" xml:space="preserve">
+    <value>已將 WinRack 統一網路 Proxy 同步至 Scoop 與 vfox。</value>
+  </data>
+  <data name="SettingsProxyModeSystem.Text" xml:space="preserve">
+    <value>跟隨系統 Proxy</value>
+  </data>
+  <data name="SettingsProxyModeNone.Text" xml:space="preserve">
+    <value>直連（停用 Proxy）</value>
+  </data>
+  <data name="SettingsProxyModeCustom.Text" xml:space="preserve">
+    <value>自訂 Proxy</value>
+  </data>
+  <data name="SettingsProxySocksWarning.Message" xml:space="preserve">
+    <value>Scoop 與 aria2 主要支援 HTTP/HTTPS Proxy，建議填寫本機 Proxy 服務的 HTTP 連接埠（例如 http://127.0.0.1:7890）以確保相容性。</value>
+  </data>
+  <data name="SettingsProxyPreviewHeading.Text" xml:space="preserve">
+    <value>目標設定檔格式預覽</value>
+  </data>
+  <data name="SettingsProxySaveSyncButton.Content" xml:space="preserve">
+    <value>儲存並同步至 Scoop 與 vfox</value>
+  </data>
+  <data name="SettingsProxySyncAllButton.Content" xml:space="preserve">
+    <value>一鍵同步引擎</value>
+  </data>
+  <data name="AppsMaintenanceAria2SplitCombo.Header" xml:space="preserve">
+    <value>並發分割數 (aria2-split)</value>
+  </data>
+  <data name="AppsMaintenanceIsolatedPathToggle.Header" xml:space="preserve">
+    <value>use_isolated_path（獨立環境變數託管 PATH）</value>
+  </data>
+  <data name="AppsMaintenanceSqliteCacheToggle.Header" xml:space="preserve">
+    <value>use_sqlite_cache（啟用 SQLite 搜尋快取）</value>
+  </data>
+  <data name="AppsMaintenanceShowUpdateLogToggle.Header" xml:space="preserve">
+    <value>show_update_log（更新時顯示變更提交記錄）</value>
+  </data>
+  <data name="AppsMaintenanceAutostashToggle.Header" xml:space="preserve">
+    <value>autostash_on_conflict（套件來源衝突時自動暫存）</value>
+  </data>
+  <data name="AppsMaintenanceCatStyleToggle.Header" xml:space="preserve">
+    <value>cat_style = full（使用 bat 語法突顯檢視清單）</value>
+  </data>
+  <data name="AppsMaintenanceSyncProxyButton.Content" xml:space="preserve">
+    <value>從 WinRack 同步</value>
+  </data>
+  <data name="Maintenance_ProxySyncedFromWinRack" xml:space="preserve">
+    <value>已將 WinRack 統一網路 Proxy 同步至 Scoop config.json。</value>
+  </data>
+  <data name="SdksCopyVersionPathButton.Content" xml:space="preserve">
+    <value>複製路徑</value>
+  </data>
+  <data name="SdksInstallUseGlobalCheck.Content" xml:space="preserve">
+    <value>安裝後立即啟用 (--use)</value>
+  </data>
+  <data name="SdksInstallAliasBox.PlaceholderText" xml:space="preserve">
+    <value>選用版本別名 (--as，例如 lts)</value>
+  </data>
+  <data name="Sdks_Status_VersionPathCopied" xml:space="preserve">
+    <value>已複製 {0}@{1} 的安裝目錄路徑：{2}</value>
+  </data>
+  <data name="SdksSettingsSyncProxyButton.Content" xml:space="preserve">
+    <value>從 WinRack 同步</value>
+  </data>
+  <data name="SdksSettingsCacheDurationBox.Header" xml:space="preserve">
+    <value>版本清單快取時長 (cache.availableHookDuration)</value>
+  </data>
+  <data name="SdksSettingsCacheDurationBox.PlaceholderText" xml:space="preserve">
+    <value>24h / 0 / -1</value>
+  </data>
+  <data name="SdksSettingsGithubBaseUrlBox.Header" xml:space="preserve">
+    <value>GitHub 下載鏡像前綴 (github.baseUrl · 僅限 HTTPS)</value>
+  </data>
+  <data name="SdksSettingsGithubBaseUrlBox.PlaceholderText" xml:space="preserve">
+    <value>選用 HTTPS 鏡像前綴（留空還原官方預設）</value>
+  </data>
+  <data name="SdksSettingsGitignoreToggle.Header" xml:space="preserve">
+    <value>自動更新 .gitignore (gitignore.enable)</value>
+  </data>
+  <data name="SdksSettingsDiagnosticsOnUseToggle.Header" xml:space="preserve">
+    <value>切換版本時執行輕量診斷 (diagnostics.onUse)</value>
+  </data>
+  <data name="SdksSettingsTerminalJumpHint.Text" xml:space="preserve">
+    <value>PowerShell $PROFILE 受管圍欄區塊寫入與 Git Bash、Nushell、CMD + Clink 啟用程式碼片段已集中至「基礎終端工具」管理。</value>
+  </data>
+  <data name="SdksSettingsOpenTerminalButton.Content" xml:space="preserve">
+    <value>前往基礎終端工具</value>
+  </data>
+  <data name="Sdks_Settings_StoragePathInvalid" xml:space="preserve">
+    <value>SDK 儲存根目錄必須為有效的本機磁碟絕對路徑。</value>
+  </data>
+  <data name="Sdks_Task_MigrateStorage" xml:space="preserve">
+    <value>正在將 vfox SDK 目錄移轉至 {0}</value>
+  </data>
+  <data name="Sdks_Settings_StorageMigrated" xml:space="preserve">
+    <value>已透過 vfox migrate 將 SDK 目錄移轉至「{0}」。</value>
+  </data>
+  <data name="Sdks_Settings_ProxySyncedFromWinRack" xml:space="preserve">
+    <value>已將 WinRack 統一網路 Proxy 安全同步至 vfox config.yaml。</value>
+  </data>
+  <data name="VfoxMigrateDialog.Title" xml:space="preserve">
+    <value>變更 vfox SDK 儲存根目錄 (storage.sdkPath)</value>
+  </data>
+  <data name="VfoxMigrateDialog.PrimaryButtonText" xml:space="preserve">
+    <value>執行 vfox migrate</value>
+  </data>
+  <data name="VfoxMigrateDialog.SecondaryButtonText" xml:space="preserve">
+    <value>僅更新 config.yaml</value>
+  </data>
+  <data name="VfoxMigrateDialog_IntroFormat" xml:space="preserve">
+    <value>偵測到本機已安裝 {0} 種語言 SDK 外掛。請選擇目錄變更方式（操作將持有 LockDomain.Vfox 寫鎖並記錄還原快照）：</value>
+  </data>
+  <data name="VfoxMigrateDialog_CurrentPathFormat" xml:space="preserve">
+    <value>目前目錄：{0}</value>
+  </data>
+  <data name="VfoxMigrateDialog_TargetPathFormat" xml:space="preserve">
+    <value>目標目錄：{0}</value>
+  </data>
+  <data name="VfoxMigrateOptionMoveTitle.Text" xml:space="preserve">
+    <value>移轉既有 SDK（建議）</value>
+  </data>
+  <data name="VfoxMigrateOptionMoveDesc.Text" xml:space="preserve">
+    <value>執行 vfox migrate 自動移轉已安裝 SDK、更新符號連結並同步 config.yaml。</value>
+  </data>
+  <data name="VfoxMigrateOptionConfigTitle.Text" xml:space="preserve">
+    <value>僅更新設定檔</value>
+  </data>
+  <data name="VfoxMigrateOptionConfigDesc.Text" xml:space="preserve">
+    <value>僅寫入 storage.sdkPath 而不移動現有檔案，適用於已手動移動目錄或計畫重新安裝的情境。</value>
+  </data>
+  <data name="ProfileWriteConfirmDialog.Title" xml:space="preserve">
+    <value>確認安全寫入 PowerShell 啟動設定 ($PROFILE)</value>
+  </data>
+  <data name="ProfileWriteConfirmDialog.PrimaryButtonText" xml:space="preserve">
+    <value>確認備份並寫入</value>
+  </data>
+  <data name="ProfileWriteConfirmPathLabel.Text" xml:space="preserve">
+    <value>目標 PowerShell $PROFILE 檔案：</value>
+  </data>
+  <data name="ProfileWriteConfirmGpoInfoBar.Message" xml:space="preserve">
+    <value>目前系統由群組原則限制 PowerShell 指令碼執行。WinRack 僅會寫入圍欄區塊而不會覆寫群組原則；若啟動後未生效請洽系統管理員。</value>
+  </data>
+  <data name="ProfileWriteConfirmStepPolicy.Text" xml:space="preserve">
+    <value>1. 設定目前使用者指令碼執行原則：免系統管理員設定 Set-ExecutionPolicy RemoteSigned -Scope CurrentUser（若受群組原則限制則略過）。</value>
+  </data>
+  <data name="ProfileWriteConfirmStepFence.Text" xml:space="preserve">
+    <value>2. 獨立受管圍欄區塊：僅附加或原地更新 # &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt; 區間，完整保留原有內容並自動略過重複元件。</value>
+  </data>
+  <data name="ProfileWriteConfirmStepBackup.Text" xml:space="preserve">
+    <value>3. 變更前自動備份：向 ChangeJournal 儲存 TextFile 還原快照；若原檔案不存在，還原時將自動清理。</value>
+  </data>
+  <data name="Terminal_ProfileConfirm_ExternalDetected" xml:space="preserve">
+    <value>偵測到受管區塊外部已設定以下元件（{0}），寫入時將自動略過以避免重複初始化。</value>
+  </data>
+  <data name="WtSettingsSnippetDialog.Title" xml:space="preserve">
+    <value>Windows Terminal 建議 settings.json 片段（唯讀）</value>
+  </data>
+  <data name="WtSettingsSnippetDialog.PrimaryButtonText" xml:space="preserve">
+    <value>複製片段</value>
+  </data>
+  <data name="WtSettingsSnippetDialogIntro.Text" xml:space="preserve">
+    <value>WinRack 不會自動修改 Windows Terminal 的 settings.json。請在 Windows Terminal 中按住 Shift 點選「設定」開啟設定檔並按需合併：</value>
+  </data>
+  <data name="Terminal_WtSnippet_Copied" xml:space="preserve">
+    <value>已複製 Windows Terminal 建議 settings.json 片段至剪貼簿。</value>
+  </data>
+  <data name="TerminalPageTitle.Text" xml:space="preserve">
+    <value>基礎終端工具</value>
+  </data>
+  <data name="TerminalPageSubtitle.Text" xml:space="preserve">
+    <value>集中管理 Windows Terminal、PowerShell 7、選用終端效率套裝與 PowerShell $PROFILE 啟動設定。</value>
+  </data>
+  <data name="TerminalRefreshButtonText.Text" xml:space="preserve">
+    <value>重新偵測</value>
+  </data>
+  <data name="TerminalWtSnippetButton.Content" xml:space="preserve">
+    <value>WT 建議設定</value>
+  </data>
+  <data name="TerminalSectionInfraHeading.Text" xml:space="preserve">
+    <value>1. 系統終端基礎（Microsoft 官方管道 · 不經由 Scoop 安裝）</value>
+  </data>
+  <data name="TerminalSectionInfraHint.Text" xml:space="preserve">
+    <value>建議透過 Microsoft Store 或官方 WinGet 安裝，取得原生預設終端託管與自動更新。</value>
+  </data>
+  <data name="TerminalWtInstallWinGetButton.Content" xml:space="preserve">
+    <value>官方 WinGet 一鍵安裝</value>
+  </data>
+  <data name="TerminalWtViewSnippetButton.Content" xml:space="preserve">
+    <value>檢視建議 settings.json</value>
+  </data>
+  <data name="TerminalPwshInstallWinGetButton.Content" xml:space="preserve">
+    <value>官方 WinGet 一鍵安裝</value>
+  </data>
+  <data name="TerminalOpenStoreButton.Content" xml:space="preserve">
+    <value>Microsoft Store</value>
+  </data>
+  <data name="TerminalCopyCommandButton.Content" xml:space="preserve">
+    <value>複製命令</value>
+  </data>
+  <data name="TerminalPwshTelemetryToggle.Header" xml:space="preserve">
+    <value>停用 PowerShell 遙測 (POWERSHELL_TELEMETRY_OPTOUT=1)</value>
+  </data>
+  <data name="TerminalPwshUpdateCheckToggle.Header" xml:space="preserve">
+    <value>僅檢查 LTS 更新通知 (POWERSHELL_UPDATECHECK=LTS)</value>
+  </data>
+  <data name="TerminalPwshSaveEnvButton.Content" xml:space="preserve">
+    <value>儲存環境變數</value>
+  </data>
+  <data name="TerminalSectionKitHeading.Text" xml:space="preserve">
+    <value>2. 選用終端效率套裝與 Starship 預設主題</value>
+  </data>
+  <data name="TerminalKitAllInstalledBadge.Text" xml:space="preserve">
+    <value>全部 5 項已安裝</value>
+  </data>
+  <data name="TerminalKitInstallSingleButton.Content" xml:space="preserve">
+    <value>安裝</value>
+  </data>
+  <data name="TerminalStarshipPresetHeading.Text" xml:space="preserve">
+    <value>Starship 官方外觀預設 (starship preset)</value>
+  </data>
+  <data name="TerminalStarshipApplyButton.Content" xml:space="preserve">
+    <value>套用預設...</value>
+  </data>
+  <data name="TerminalSectionProfileHeading.Text" xml:space="preserve">
+    <value>3. 終端啟動設定（PowerShell $PROFILE 安全寫入與多 Shell 片段）</value>
+  </data>
+  <data name="TerminalSectionProfileHint.Text" xml:space="preserve">
+    <value>依防衝突順序組合 PSReadLine → Starship → vfox → zoxide 置底；PowerShell 支援授權後以圍欄區塊安全寫入（寫前備份），其他 Shell 提供唯讀複製。</value>
+  </data>
+  <data name="TerminalShellTabPwsh.Text" xml:space="preserve">
+    <value>PowerShell 7 ($PROFILE)</value>
+  </data>
+  <data name="TerminalShellTabGitBash.Text" xml:space="preserve">
+    <value>Git Bash</value>
+  </data>
+  <data name="TerminalShellTabNushell.Text" xml:space="preserve">
+    <value>Nushell (nu)</value>
+  </data>
+  <data name="TerminalShellTabCmdClink.Text" xml:space="preserve">
+    <value>CMD + Clink</value>
+  </data>
+  <data name="TerminalProfileOptPsReadLine.Content" xml:space="preserve">
+    <value>1. PSReadLine 命令預測</value>
+  </data>
+  <data name="TerminalProfileOptStarship.Content" xml:space="preserve">
+    <value>2. Starship 提示字元</value>
+  </data>
+  <data name="TerminalProfileOptVfox.Content" xml:space="preserve">
+    <value>3. vfox activate pwsh</value>
+  </data>
+  <data name="TerminalProfileOptZoxide.Content" xml:space="preserve">
+    <value>4. zoxide init（置底）</value>
+  </data>
+  <data name="TerminalProfileWriteButton.Content" xml:space="preserve">
+    <value>安全寫入受管區塊</value>
+  </data>
+  <data name="TerminalProfileRemoveButton.Content" xml:space="preserve">
+    <value>移除受管區塊</value>
+  </data>
+  <data name="TerminalProfileCopyButton.Content" xml:space="preserve">
+    <value>複製片段</value>
+  </data>
+  <data name="TerminalProfileRevealButton.Content" xml:space="preserve">
+    <value>定位檔案</value>
+  </data>
+  <data name="Terminal_Kit_Desc_Starship" xml:space="preserve">
+    <value>跨 Shell 提示字元工具，可顯示 Git 狀態與目前語言版本。</value>
+  </data>
+  <data name="Terminal_Kit_Desc_Zoxide" xml:space="preserve">
+    <value>智慧目錄跳轉工具，記錄常用工作路徑並支援關鍵字快速切換。</value>
+  </data>
+  <data name="Terminal_Kit_Desc_Fzf" xml:space="preserve">
+    <value>命令列互動式模糊搜尋工具，適用於檔案與歷史命令檢索。</value>
+  </data>
+  <data name="Terminal_Kit_Desc_Bat" xml:space="preserve">
+    <value>支援程式碼語法突顯的檔案檢視工具，可搭配 Scoop cat_style 使用。</value>
+  </data>
+  <data name="Terminal_Kit_Desc_JetBrainsMonoNf" xml:space="preserve">
+    <value>包含 Nerd Font 終端圖示字形的等寬程式設計字型。</value>
+  </data>
+  <data name="Terminal_Kit_NotInstalled" xml:space="preserve">
+    <value>未安裝</value>
+  </data>
+  <data name="Terminal_Kit_Installed" xml:space="preserve">
+    <value>已安裝</value>
+  </data>
+  <data name="Terminal_Kit_InstallMissingFormat" xml:space="preserve">
+    <value>一鍵補齊缺漏項目 ({0})</value>
+  </data>
+  <data name="Terminal_Badge_WtMissing" xml:space="preserve">
+    <value>未偵測到 wt.exe</value>
+  </data>
+  <data name="Terminal_Badge_WtDefault" xml:space="preserve">
+    <value>已安裝 · 預設終端</value>
+  </data>
+  <data name="Terminal_Badge_WtInstalled" xml:space="preserve">
+    <value>已安裝</value>
+  </data>
+  <data name="Terminal_Badge_PwshMissing" xml:space="preserve">
+    <value>僅偵測到 Windows PowerShell 5.1</value>
+  </data>
+  <data name="Terminal_Wt_InstalledDesc" xml:space="preserve">
+    <value>已於本機偵測到 Windows Terminal。支援多分頁、GPU 加速算繪與系統預設終端；WinRack 不會自動覆寫 settings.json。</value>
+  </data>
+  <data name="Terminal_Wt_MissingDesc" xml:space="preserve">
+    <value>建議透過 Microsoft Store 或官方 WinGet 安裝，取得原生預設終端託管與自動更新。</value>
+  </data>
+  <data name="Terminal_Pwsh_InstalledDesc" xml:space="preserve">
+    <value>新一代跨平台 PowerShell 引擎，原生支援 UTF-8 與現代補全特性；更新 Scoop 受管 pwsh 時將自動切換至系統 powershell.exe 防止檔案鎖定。</value>
+  </data>
+  <data name="Terminal_Pwsh_MissingDesc" xml:space="preserve">
+    <value>建議透過 Microsoft Store 或官方 WinGet MSIX 安裝，取得完整 UTF-8 與現代命令列體驗。</value>
+  </data>
+  <data name="Terminal_Profile_PathUnavailable" xml:space="preserve">
+    <value>無法解析有效的本機 PowerShell $PROFILE 路徑</value>
+  </data>
+  <data name="Terminal_Profile_BlockPresent" xml:space="preserve">
+    <value>已寫入 WinRack 受管區塊</value>
+  </data>
+  <data name="Terminal_Profile_BlockAbsent" xml:space="preserve">
+    <value>尚未寫入受管區塊</value>
+  </data>
+  <data name="Terminal_ExecPolicy_Ready" xml:space="preserve">
+    <value>指令碼執行原則：已就緒</value>
+  </data>
+  <data name="Terminal_ExecPolicy_Updated" xml:space="preserve">
+    <value>指令碼執行原則：RemoteSigned（目前使用者）</value>
+  </data>
+  <data name="Terminal_ExecPolicy_GpoLocked" xml:space="preserve">
+    <value>指令碼執行原則：受群組原則限制</value>
+  </data>
+  <data name="Terminal_ExecPolicy_Pending" xml:space="preserve">
+    <value>指令碼執行原則：待設定（免系統管理員）</value>
+  </data>
+  <data name="Terminal_Profile_PwshNotes" xml:space="preserve">
+    <value>僅寫入 # &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt; 圍欄區塊，絕不覆蓋原有內容；無頭 CLI、CMD AutoRun 與 PATHEXT 嚴格保持不變。</value>
+  </data>
+  <data name="Terminal_Profile_OtherShellNotes" xml:space="preserve">
+    <value>僅提供唯讀片段供手動複製貼上；WinRack 絕不自動修改 Git Bash、Nushell 或 CMD 設定檔。</value>
+  </data>
+  <data name="Terminal_Task_InstallWt" xml:space="preserve">
+    <value>正在透過官方 WinGet 安裝 Windows Terminal</value>
+  </data>
+  <data name="Terminal_Task_InstallPwsh" xml:space="preserve">
+    <value>正在透過官方 WinGet 安裝 PowerShell 7</value>
+  </data>
+  <data name="Terminal_Task_InstallKit" xml:space="preserve">
+    <value>正在安裝終端效率套裝 ({0})</value>
+  </data>
+  <data name="Terminal_Status_WtInstalled" xml:space="preserve">
+    <value>Windows Terminal 安裝已完成。</value>
+  </data>
+  <data name="Terminal_Status_PwshInstalled" xml:space="preserve">
+    <value>PowerShell 7 安裝已完成。</value>
+  </data>
+  <data name="Terminal_Status_CopiedWtCommand" xml:space="preserve">
+    <value>已複製 Windows Terminal 官方 WinGet 安裝命令。</value>
+  </data>
+  <data name="Terminal_Status_CopiedPwshCommand" xml:space="preserve">
+    <value>已複製 PowerShell 7 官方 WinGet 安裝命令。</value>
+  </data>
+  <data name="Terminal_Status_EnvSaved" xml:space="preserve">
+    <value>已儲存 PowerShell 使用者環境變數並記錄還原快照。</value>
+  </data>
+  <data name="Terminal_Status_KitInstalled" xml:space="preserve">
+    <value>已安裝終端效率套裝元件：{0}。</value>
+  </data>
+  <data name="Terminal_Status_StarshipPresetApplied" xml:space="preserve">
+    <value>已將 Starship 官方預設「{0}」套用至 {1}。</value>
+  </data>
+  <data name="Terminal_Status_ProfileWritten" xml:space="preserve">
+    <value>已向 PowerShell $PROFILE 寫入 WinRack 受管區塊（已儲存還原快照）。</value>
+  </data>
+  <data name="Terminal_Status_ProfileUpdated" xml:space="preserve">
+    <value>已更新 PowerShell $PROFILE 中的 WinRack 受管區塊（已儲存還原快照）。</value>
+  </data>
+  <data name="Terminal_Status_ProfileSkippedDuplicates" xml:space="preserve">
+    <value>已自動略過受管區塊外重複設定的元件：{0}。</value>
+  </data>
+  <data name="Terminal_Status_ProfileRemoved" xml:space="preserve">
+    <value>已從 PowerShell $PROFILE 移除 WinRack 受管區塊。</value>
+  </data>
+  <data name="Terminal_Status_ProfileBlockNotFound" xml:space="preserve">
+    <value>PowerShell $PROFILE 中未偵測到 WinRack 受管區塊。</value>
+  </data>
+  <data name="Terminal_Status_SnippetCopied" xml:space="preserve">
+    <value>已複製終端啟動程式碼片段至剪貼簿。</value>
+  </data>
+  <data name="Terminal_StarshipPreset_ConfirmTitle" xml:space="preserve">
+    <value>套用 Starship 官方預設</value>
+  </data>
+  <data name="Terminal_StarshipPreset_ConfirmMessage" xml:space="preserve">
+    <value>將使用 Starship 官方預設「{1}」覆寫 {0}。WinRack 會在寫入前自動儲存還原快照，是否繼續？</value>
+  </data>
+  <data name="Terminal_Profile_RemoveConfirmTitle" xml:space="preserve">
+    <value>移除 WinRack 受管區塊</value>
+  </data>
+  <data name="Terminal_Profile_RemoveConfirmMessage" xml:space="preserve">
+    <value>僅從 {0} 移除 WinRack 受管區塊，完整保留原有個人指令碼並在操作前儲存還原快照，是否繼續？</value>
+  </data>
 </root>

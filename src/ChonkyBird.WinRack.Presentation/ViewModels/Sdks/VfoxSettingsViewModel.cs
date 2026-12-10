@@ -5,6 +5,7 @@ using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Orchestration.Proxy;
 using ChonkyBird.WinRack.Core.Scoop.Config;
+using ChonkyBird.WinRack.Core.Vfox.Abstractions;
 using ChonkyBird.WinRack.Core.Vfox.Config;
 using ChonkyBird.WinRack.Core.Vfox.Models;
 using ChonkyBird.WinRack.Core.Vfox.Paths;
@@ -37,6 +38,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     private readonly IUiDispatcher _uiDispatcher;
     private readonly IUnifiedProxyService? _unifiedProxyService;
     private readonly INavigationService? _navigationService;
+    private readonly IVfoxService? _vfoxService;
+    private readonly IDialogService? _dialogService;
     private readonly Lock _syncLock = new();
 
     private enum SettingsSection
@@ -50,6 +53,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     }
 
     private bool _hasSavedProxyUrl;
+    private string? _loadedStorageSdkPath;
+    private string? _loadedGithubBaseUrl;
     private CancellationTokenSource? _loadCts;
     private long _loadVersion;
     private bool _disposed;
@@ -68,7 +73,9 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     /// <param name="errorCodeLocalizer">Error and UI string localizer.</param>
     /// <param name="uiDispatcher">UI thread dispatcher.</param>
     /// <param name="unifiedProxyService">Optional unified proxy service for read-only Scoop + <c>vfox</c> proxy alignment status.</param>
-    /// <param name="navigationService">Optional navigation service for deep-linking to centralized Settings proxy controls.</param>
+    /// <param name="navigationService">Optional navigation service for deep-linking to centralized Settings proxy controls and Terminal Tools.</param>
+    /// <param name="vfoxService">Optional <c>vfox</c> domain service enabling native <c>vfox migrate</c> directory migration.</param>
+    /// <param name="dialogService">Optional dialog service presenting the storage migration choice modal.</param>
     public VfoxSettingsViewModel(
         VfoxConfigStore vfoxConfigStore,
         IVfoxPathResolver vfoxPathResolver,
@@ -81,7 +88,9 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         ErrorCodeLocalizer errorCodeLocalizer,
         IUiDispatcher uiDispatcher,
         IUnifiedProxyService? unifiedProxyService = null,
-        INavigationService? navigationService = null)
+        INavigationService? navigationService = null,
+        IVfoxService? vfoxService = null,
+        IDialogService? dialogService = null)
     {
         ArgumentNullException.ThrowIfNull(vfoxConfigStore);
         ArgumentNullException.ThrowIfNull(vfoxPathResolver);
@@ -106,6 +115,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         _uiDispatcher = uiDispatcher;
         _unifiedProxyService = unifiedProxyService;
         _navigationService = navigationService;
+        _vfoxService = vfoxService;
+        _dialogService = dialogService;
 
         IsLoading = false;
         HasLoadedConfig = false;
@@ -123,6 +134,10 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         LegacyVersionFileStrategy = VfoxLegacyVersionStrategy.LatestInstalled;
         RegistryAddress = string.Empty;
         DiagnosticsIgnoreText = string.Empty;
+        CacheAvailableHookDuration = string.Empty;
+        GitignoreEnable = false;
+        DiagnosticsOnUse = false;
+        GithubBaseUrl = string.Empty;
         ProxyEnable = false;
         ProxyUrlInput = string.Empty;
         CurrentProxyDisplay = _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Settings_ProxyNone", "Not configured");
@@ -130,6 +145,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         UnifiedProxyEndpointDisplay = null;
         IsUnifiedProxyEnabled = false;
         IsUnifiedProxyAligned = true;
+        IsVfoxProxySyncedWithWinRack = true;
     }
 
     /// <summary>
@@ -157,6 +173,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     /// Gets a value indicating whether a configuration write operation is running.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSyncProxyFromWinRack))]
     [NotifyCanExecuteChangedFor(nameof(BrowseCustomVfoxHomeCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearCustomVfoxHomeCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveStorageSdkPathCommand))]
@@ -167,6 +184,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     [NotifyCanExecuteChangedFor(nameof(SaveProxyCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearProxyCommand))]
     [NotifyCanExecuteChangedFor(nameof(SyncProxyFromScoopCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SyncProxyFromWinRackCommand))]
     public partial bool IsSaving { get; set; }
 
     /// <summary>
@@ -250,6 +268,30 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     public partial string DiagnosticsIgnoreText { get; set; }
 
     /// <summary>
+    /// Gets or sets <c>cache.availableHookDuration</c> (for example <c>24h</c>, <c>0</c>, or <c>-1</c>).
+    /// </summary>
+    [ObservableProperty]
+    public partial string CacheAvailableHookDuration { get; set; }
+
+    /// <summary>
+    /// Gets or sets <c>gitignore.enable</c> controlling automatic <c>.vfox.toml</c> gitignore handling.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool GitignoreEnable { get; set; }
+
+    /// <summary>
+    /// Gets or sets <c>diagnostics.onUse</c> controlling lightweight shadowing checks during <c>vfox use</c>.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool DiagnosticsOnUse { get; set; }
+
+    /// <summary>
+    /// Gets or sets optional <c>github.baseUrl</c> HTTPS download mirror override (empty clears override).
+    /// </summary>
+    [ObservableProperty]
+    public partial string GithubBaseUrl { get; set; }
+
+    /// <summary>
     /// Gets or sets whether <c>proxy.enable</c> is turned on.
     /// </summary>
     [ObservableProperty]
@@ -290,6 +332,17 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     /// </summary>
     [ObservableProperty]
     public partial bool IsUnifiedProxyAligned { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether <c>vfox</c>'s proxy currently matches WinRack's unified proxy preference.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsVfoxProxySyncedWithWinRack { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether syncing <c>vfox</c> proxy from WinRack is currently actionable.
+    /// </summary>
+    public bool CanSyncProxyFromWinRack => _unifiedProxyService is not null && !IsSaving;
 
     /// <summary>
     /// Gets a value indicating whether <see cref="ErrorBanner"/> is populated.
@@ -462,13 +515,125 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     }
 
     [RelayCommand(CanExecute = nameof(CanEditConfig))]
-    private Task SaveStorageSdkPathAsync(CancellationToken cancellationToken = default)
-        => SaveMutationBatchAsync(
-            [ct => _vfoxConfigStore.SetValueAsync("storage.sdkPath", StorageSdkPath, ct)],
+    private async Task SaveStorageSdkPathAsync(CancellationToken cancellationToken = default)
+    {
+        var trimmedTarget = StorageSdkPath?.Trim() ?? string.Empty;
+        var hasChangedPath = !string.IsNullOrWhiteSpace(trimmedTarget) &&
+                             !string.Equals(trimmedTarget, _loadedStorageSdkPath, StringComparison.OrdinalIgnoreCase);
+
+        if (hasChangedPath && _vfoxService is not null && _dialogService is not null)
+        {
+            if (!LocalPathGuard.TryNormalizeLocalPath(trimmedTarget, out var normalizedTarget))
+            {
+                await _uiDispatcher.EnqueueAsync(() =>
+                {
+                    if (!_disposed)
+                    {
+                        ErrorBanner = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                            "Sdks_Settings_StoragePathInvalid",
+                            "SDK storage path must be a valid local drive-rooted directory.");
+                    }
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            var sdksCount = 0;
+            var sdksResult = await _vfoxService.ListInstalledSdksAsync(cancellationToken).ConfigureAwait(false);
+            if (sdksResult.TryGetSuccess(out var sdks))
+            {
+                sdksCount = sdks.Count;
+            }
+
+            var migrateVm = new VfoxMigrateDialogViewModel(
+                _loadedStorageSdkPath ?? string.Empty,
+                normalizedTarget,
+                sdksCount);
+            var decision = await _dialogService
+                .ShowCustomDialogAsync<VfoxStorageChangeDecision>(migrateVm, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (decision == VfoxStorageChangeDecision.Cancel || _disposed)
+            {
+                return;
+            }
+
+            if (decision == VfoxStorageChangeDecision.MigrateWithVfox)
+            {
+                await ExecuteMigrateStorageAsync(normalizedTarget, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            trimmedTarget = normalizedTarget;
+        }
+
+        await SaveMutationBatchAsync(
+            [ct => _vfoxConfigStore.SetValueAsync("storage.sdkPath", trimmedTarget, ct)],
             SettingsSection.Storage,
             "Sdks_Settings_StorageSaved",
             "Saved storage.sdkPath configuration.",
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task ExecuteMigrateStorageAsync(string normalizedTarget, CancellationToken cancellationToken)
+    {
+        if (_vfoxService is null || _disposed)
+        {
+            return;
+        }
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            IsSaving = true;
+            ErrorBanner = null;
+            StatusMessage = null;
+        }).ConfigureAwait(false);
+
+        try
+        {
+            var title = _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Sdks_Task_MigrateStorage",
+                $"Migrate vfox SDK storage to {normalizedTarget}",
+                normalizedTarget);
+
+            var outcome = await VfoxTaskExecutionHelper.RunDrawerCommandAsync(
+                _taskDrawer,
+                title,
+                (onLine, ct) => _vfoxService.MigrateStorageAsync(normalizedTarget, onLine, ct),
+                () => _disposed,
+                msg => ErrorBanner = msg,
+                _uiDispatcher,
+                _errorCodeLocalizer,
+                cancellationToken,
+                $"vfox migrate \"{normalizedTarget}\"").ConfigureAwait(false);
+
+            if (!outcome.Succeeded || _disposed)
+            {
+                return;
+            }
+
+            await LoadAsync(cancellationToken).ConfigureAwait(false);
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                if (!_disposed)
+                {
+                    StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+                        "Sdks_Settings_StorageMigrated",
+                        $"Migrated vfox SDK storage to '{normalizedTarget}'.",
+                        normalizedTarget);
+                }
+            }).ConfigureAwait(false);
+        }
+        finally
+        {
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
+            {
+                if (!_disposed)
+                {
+                    IsSaving = false;
+                }
+            }).ConfigureAwait(false);
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(CanEditConfig))]
     private Task SavePathSettingsAsync(CancellationToken cancellationToken = default)
@@ -522,6 +687,24 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         {
             var mirror = RegistryAddress.Trim();
             steps.Add(ct => _vfoxConfigStore.SetValueAsync("registry.address", mirror, ct));
+        }
+
+        if (!string.IsNullOrWhiteSpace(CacheAvailableHookDuration))
+        {
+            var duration = CacheAvailableHookDuration.Trim();
+            steps.Add(ct => _vfoxConfigStore.SetValueAsync("cache.availableHookDuration", duration, ct));
+        }
+
+        var gitignoreToken = GitignoreEnable ? "true" : "false";
+        steps.Add(ct => _vfoxConfigStore.SetValueAsync("gitignore.enable", gitignoreToken, ct));
+
+        var onUseToken = DiagnosticsOnUse ? "true" : "false";
+        steps.Add(ct => _vfoxConfigStore.SetValueAsync("diagnostics.onUse", onUseToken, ct));
+
+        var githubUrl = GithubBaseUrl?.Trim() ?? string.Empty;
+        if (!string.IsNullOrEmpty(githubUrl) || !string.IsNullOrEmpty(_loadedGithubBaseUrl))
+        {
+            steps.Add(ct => _vfoxConfigStore.SetValueAsync("github.baseUrl", githubUrl, ct));
         }
 
         var ignoreItems = ParseTokenList(DiagnosticsIgnoreText);
@@ -690,6 +873,76 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     private void OpenUnifiedProxySettings()
         => _navigationService?.NavigateTo(AppPageKey.Settings, new SettingsNavigationRequest("proxy"));
+
+    [RelayCommand]
+    private void OpenTerminalTools()
+        => _navigationService?.NavigateTo(AppPageKey.Terminal, new TerminalNavigationRequest("profile"));
+
+    [RelayCommand(CanExecute = nameof(CanSyncProxyFromWinRack))]
+    private async Task SyncProxyFromWinRackAsync(CancellationToken cancellationToken = default)
+    {
+        if (_unifiedProxyService is null || _disposed)
+        {
+            return;
+        }
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            IsSaving = true;
+            ErrorBanner = null;
+            StatusMessage = null;
+        }).ConfigureAwait(false);
+
+        try
+        {
+            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var writeScope = _taskDrawer.TrackWriteOperation(writeCts);
+
+            var syncResult = await _unifiedProxyService
+                .SyncVfoxFromWinRackAsync(writeCts.Token)
+                .ConfigureAwait(false);
+
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                if (!syncResult.TryGetSuccess(out var outcome))
+                {
+                    syncResult.TryGetFailure(out var failure);
+                    ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+                    return;
+                }
+
+                ApplyUnifiedProxySummary(outcome.Snapshot);
+                if (outcome.VfoxFailure is { } vfoxFailure)
+                {
+                    ErrorBanner = _errorCodeLocalizer.FormatFailure(vfoxFailure);
+                    return;
+                }
+
+                StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                    "Sdks_Settings_ProxySyncedFromWinRack",
+                    "Synced WinRack unified proxy settings into vfox config.yaml securely.");
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation triggered cleanly on close or user cancel.
+        }
+        finally
+        {
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
+            {
+                if (!_disposed)
+                {
+                    IsSaving = false;
+                }
+            }).ConfigureAwait(false);
+        }
+    }
 
     [RelayCommand]
     private void CopyShellSnippet(ShellHookSnippet? snippet)
@@ -973,6 +1226,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
 
         if (section is SettingsSection.All or SettingsSection.Storage)
         {
+            _loadedStorageSdkPath = string.IsNullOrWhiteSpace(doc.StorageSdkPath) ? null : doc.StorageSdkPath.Trim();
             StorageSdkPath = doc.StorageSdkPath ?? string.Empty;
         }
 
@@ -992,6 +1246,11 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         {
             RegistryAddress = doc.RegistryAddress ?? string.Empty;
             DiagnosticsIgnoreText = string.Join(", ", doc.DiagnosticsIgnore);
+            CacheAvailableHookDuration = doc.CacheAvailableHookDuration ?? string.Empty;
+            GitignoreEnable = doc.GitignoreEnable;
+            DiagnosticsOnUse = doc.DiagnosticsOnUse;
+            _loadedGithubBaseUrl = string.IsNullOrWhiteSpace(doc.GithubBaseUrl) ? null : doc.GithubBaseUrl.Trim();
+            GithubBaseUrl = doc.GithubBaseUrl ?? string.Empty;
         }
 
         if (section is SettingsSection.All or SettingsSection.Proxy)
@@ -1018,6 +1277,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         var enabled = proxy.ScoopProxyEnabled || proxy.VfoxProxyEnabled;
         IsUnifiedProxyEnabled = enabled;
         IsUnifiedProxyAligned = proxy.IsAligned;
+        IsVfoxProxySyncedWithWinRack = proxy.VfoxSyncedWithWinRack;
         UnifiedProxyEndpointDisplay = proxy.EffectiveEndpointDisplay;
 
         if (!enabled)

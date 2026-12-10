@@ -433,6 +433,15 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
         }
     }
 
+    private void OnVersionRowCopyPathClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: VfoxSdkVersionInfo versionInfo } &&
+            PluginsViewModel.CopyVersionPathCommand.CanExecute(versionInfo))
+        {
+            _ = PluginsViewModel.CopyVersionPathCommand.ExecuteAsync(versionInfo);
+        }
+    }
+
     private void OnVersionRowQuickAliasClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { Tag: VfoxSdkVersionInfo versionInfo })
@@ -502,15 +511,6 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
             OverviewViewModel.OpenConflictTargetCommand.CanExecute(conflict))
         {
             OverviewViewModel.OpenConflictTargetCommand.Execute(conflict);
-        }
-    }
-
-    private void OnCopyShellSnippetClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: ShellHookSnippet snippet } &&
-            SettingsViewModel.CopyShellSnippetCommand.CanExecute(snippet))
-        {
-            SettingsViewModel.CopyShellSnippetCommand.Execute(snippet);
         }
     }
 

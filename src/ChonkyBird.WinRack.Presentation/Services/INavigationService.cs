@@ -39,6 +39,16 @@ public enum AppPageKey
     /// Offline workstation overview dashboard summarizing apps, SDKs, shortcuts, health, and proxy alignment.
     /// </summary>
     Overview = 6,
+
+    /// <summary>
+    /// First-level terminal tools, optional productivity kit, and managed PowerShell <c>$PROFILE</c> page.
+    /// </summary>
+    Terminal = 7,
+
+    /// <summary>
+    /// Embedded four-step initialization wizard hosted inside <c>MainWindow</c>.
+    /// </summary>
+    Onboarding = 8,
 }
 
 /// <summary>
@@ -150,6 +160,23 @@ public sealed record AiCliNavigationRequest(
 /// <param name="FocusSection">Optional section key (for example <c>proxy</c>, <c>rollback</c>, or <c>scoop-root</c>).</param>
 public sealed record SettingsNavigationRequest(
     string? FocusSection = null);
+
+/// <summary>
+/// Typed deep-link navigation payload targeting a section inside the Terminal Tools page.
+/// </summary>
+/// <param name="FocusSection">Optional section key (for example <c>infra</c>, <c>kit</c>, or <c>profile</c>).</param>
+public sealed record TerminalNavigationRequest(
+    string? FocusSection = null);
+
+/// <summary>
+/// Typed navigation payload launching the embedded four-step onboarding wizard inside <c>MainWindow</c>.
+/// </summary>
+/// <param name="IsFullScreenColdStart">
+/// <see langword="true"/> on initial cold start when shell chrome (navigation pane, global search, and drawer) is hidden;
+/// <see langword="false"/> when re-opened from Settings with a return-to-workbench option.
+/// </param>
+public sealed record OnboardingNavigationRequest(
+    bool IsFullScreenColdStart = false);
 
 /// <summary>
 /// Describes a completed navigation transition raised by <see cref="INavigationService"/>.

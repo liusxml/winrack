@@ -1,0 +1,611 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+  x:Class="ChonkyBird.WinRack.App.Views.Pages.TerminalToolsPage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:terminal="using:ChonkyBird.WinRack.Presentation.ViewModels.Terminal"
+  xmlns:views="using:ChonkyBird.WinRack.App.Views"
+  Background="Transparent">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel MaxWidth="1040" HorizontalAlignment="Left" Padding="28,24,28,32" Spacing="20">
+      <!-- Page Header -->
+      <Grid ColumnSpacing="16">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Grid.Column="0" Spacing="4">
+          <TextBlock
+            x:Uid="TerminalPageTitle"
+            Style="{ThemeResource TitleTextBlockStyle}"
+            Text="Terminal Tools" />
+          <TextBlock
+            x:Uid="TerminalPageSubtitle"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Style="{ThemeResource BodyTextBlockStyle}"
+            Text="Manage Windows Terminal, PowerShell 7, optional terminal productivity tools, and PowerShell $PROFILE startup configuration."
+            TextWrapping="WrapWholeWords" />
+        </StackPanel>
+
+        <StackPanel
+          Grid.Column="1"
+          Orientation="Horizontal"
+          Spacing="8"
+          VerticalAlignment="Center">
+          <Button
+            AutomationProperties.AutomationId="TerminalRefreshButton"
+            Command="{x:Bind ViewModel.RefreshCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE72C;" />
+              <TextBlock x:Uid="TerminalRefreshButtonText" Text="Re-detect" />
+            </StackPanel>
+          </Button>
+          <Button
+            x:Uid="TerminalWtSnippetButton"
+            AutomationProperties.AutomationId="TerminalWtSnippetButton"
+            Command="{x:Bind ViewModel.OpenWtSnippetDialogCommand}"
+            Content="WT Recommended Config"
+            Style="{ThemeResource AccentButtonStyle}" />
+        </StackPanel>
+      </Grid>
+
+      <ProgressBar
+        IsIndeterminate="True"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenAnyTrue(ViewModel.IsLoading, ViewModel.IsBusy), Mode=OneWay}" />
+
+      <InfoBar
+        IsClosable="False"
+        IsOpen="{x:Bind ViewModel.HasErrorBanner, Mode=OneWay}"
+        Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
+        Severity="Error" />
+
+      <InfoBar
+        IsClosable="False"
+        IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=OneWay}"
+        Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+        Severity="Success" />
+
+      <!-- Section 1: Windows Terminal & PowerShell 7 -->
+      <StackPanel x:Name="InfraSection" Spacing="10">
+        <StackPanel Spacing="2">
+          <TextBlock
+            x:Uid="TerminalSectionInfraHeading"
+            Style="{ThemeResource SubtitleTextBlockStyle}"
+            Text="1. System Terminal Infrastructure (Official Microsoft Channels)" />
+          <TextBlock
+            x:Uid="TerminalSectionInfraHint"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Style="{ThemeResource CaptionTextBlockStyle}"
+            Text="Installed via Microsoft Store or official WinGet (never via Scoop) for automatic updates and native default terminal hosting."
+            TextWrapping="WrapWholeWords" />
+        </StackPanel>
+
+        <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+
+          <!-- Windows Terminal Card -->
+          <Border
+            Grid.Column="0"
+            Padding="16"
+            Background="{ThemeResource WinRackCardBackgroundBrush}"
+            BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}">
+            <StackPanel Spacing="10">
+              <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                  Grid.Column="0"
+                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Text="Windows Terminal" />
+                <Border
+                  Grid.Column="1"
+                  Padding="8,2"
+                  Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+                  BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{ThemeResource ControlCornerRadius}"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.WindowsTerminalInstalled), Mode=OneWay}">
+                  <TextBlock
+                    Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModel.WindowsTerminalStatusBadge, Mode=OneWay}" />
+                </Border>
+                <Border
+                  Grid.Column="1"
+                  Padding="8,2"
+                  Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
+                  BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{ThemeResource ControlCornerRadius}"
+                  Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.WindowsTerminalInstalled), Mode=OneWay}">
+                  <TextBlock
+                    Foreground="{ThemeResource WinRackWarningTextBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModel.WindowsTerminalStatusBadge, Mode=OneWay}" />
+                </Border>
+              </Grid>
+
+              <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.WindowsTerminalDescription, Mode=OneWay}"
+                TextWrapping="WrapWholeWords" />
+
+              <TextBlock
+                FontFamily="Cascadia Mono, Consolas"
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                IsTextSelectionEnabled="True"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.WindowsTerminalPath, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.WindowsTerminalPath), Mode=OneWay}" />
+
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button
+                  x:Uid="TerminalWtInstallWinGetButton"
+                  AutomationProperties.AutomationId="TerminalWtInstallWinGetButton"
+                  Command="{x:Bind ViewModel.BootstrapWindowsTerminalCommand}"
+                  Content="Install via WinGet"
+                  Style="{ThemeResource AccentButtonStyle}"
+                  Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.WindowsTerminalInstalled), Mode=OneWay}" />
+                <Button
+                  x:Uid="TerminalWtViewSnippetButton"
+                  AutomationProperties.AutomationId="TerminalWtViewSnippetButton"
+                  Command="{x:Bind ViewModel.OpenWtSnippetDialogCommand}"
+                  Content="View settings.json Snippet"
+                  Style="{ThemeResource AccentButtonStyle}"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.WindowsTerminalInstalled), Mode=OneWay}" />
+                <Button
+                  x:Uid="TerminalOpenStoreButton"
+                  AutomationProperties.AutomationId="TerminalWtStoreButton"
+                  Command="{x:Bind ViewModel.OpenWindowsTerminalStoreCommand}"
+                  Content="Microsoft Store" />
+                <Button
+                  x:Uid="TerminalCopyCommandButton"
+                  AutomationProperties.AutomationId="TerminalWtCopyCommandButton"
+                  Command="{x:Bind ViewModel.CopyWinGetWindowsTerminalCommand}"
+                  Content="Copy Command"
+                  Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.WindowsTerminalInstalled), Mode=OneWay}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- PowerShell 7 Card -->
+          <Border
+            Grid.Column="1"
+            Padding="16"
+            Background="{ThemeResource WinRackCardBackgroundBrush}"
+            BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}">
+            <StackPanel Spacing="10">
+              <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                  Grid.Column="0"
+                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Text="PowerShell 7 (pwsh)" />
+                <Border
+                  Grid.Column="1"
+                  Padding="8,2"
+                  Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+                  BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{ThemeResource ControlCornerRadius}"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.PowerShell7Installed), Mode=OneWay}">
+                  <TextBlock
+                    Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModel.PowerShell7StatusBadge, Mode=OneWay}" />
+                </Border>
+                <Border
+                  Grid.Column="1"
+                  Padding="8,2"
+                  Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
+                  BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{ThemeResource ControlCornerRadius}"
+                  Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.PowerShell7Installed), Mode=OneWay}">
+                  <TextBlock
+                    Foreground="{ThemeResource WinRackWarningTextBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModel.PowerShell7StatusBadge, Mode=OneWay}" />
+                </Border>
+              </Grid>
+
+              <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.PowerShell7Description, Mode=OneWay}"
+                TextWrapping="WrapWholeWords" />
+
+              <!-- When not installed: WinGet / Store / Copy -->
+              <StackPanel
+                Orientation="Horizontal"
+                Spacing="8"
+                Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.PowerShell7Installed), Mode=OneWay}">
+                <Button
+                  x:Uid="TerminalPwshInstallWinGetButton"
+                  AutomationProperties.AutomationId="TerminalPwshInstallWinGetButton"
+                  Command="{x:Bind ViewModel.BootstrapPowerShell7Command}"
+                  Content="Install via WinGet"
+                  Style="{ThemeResource AccentButtonStyle}" />
+                <Button
+                  x:Uid="TerminalOpenStoreButton"
+                  AutomationProperties.AutomationId="TerminalPwshStoreButton"
+                  Command="{x:Bind ViewModel.OpenPowerShell7StoreCommand}"
+                  Content="Microsoft Store" />
+                <Button
+                  x:Uid="TerminalCopyCommandButton"
+                  AutomationProperties.AutomationId="TerminalPwshCopyCommandButton"
+                  Command="{x:Bind ViewModel.CopyWinGetPowerShellCommand}"
+                  Content="Copy Command" />
+              </StackPanel>
+
+              <!-- When installed: Per-user PowerShell environment toggles -->
+              <StackPanel
+                Spacing="6"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.PowerShell7Installed), Mode=OneWay}">
+                <ToggleSwitch
+                  x:Uid="TerminalPwshTelemetryToggle"
+                  AutomationProperties.AutomationId="TerminalPwshTelemetryToggle"
+                  Header="POWERSHELL_TELEMETRY_OPTOUT=1"
+                  IsOn="{x:Bind ViewModel.TelemetryOptOutEnabled, Mode=TwoWay}" />
+                <ToggleSwitch
+                  x:Uid="TerminalPwshUpdateCheckToggle"
+                  AutomationProperties.AutomationId="TerminalPwshUpdateCheckToggle"
+                  Header="POWERSHELL_UPDATECHECK=LTS"
+                  IsOn="{x:Bind ViewModel.UpdateCheckLtsEnabled, Mode=TwoWay}" />
+                <Button
+                  x:Uid="TerminalPwshSaveEnvButton"
+                  AutomationProperties.AutomationId="TerminalPwshSaveEnvButton"
+                  Command="{x:Bind ViewModel.SavePowerShellEnvSettingsCommand}"
+                  Content="Save Environment Variables" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </StackPanel>
+
+      <!-- Section 2: Modern Terminal Kit & Starship Presets -->
+      <StackPanel x:Name="KitSection" Spacing="10">
+        <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock
+            x:Uid="TerminalSectionKitHeading"
+            Grid.Column="0"
+            VerticalAlignment="Center"
+            Style="{ThemeResource SubtitleTextBlockStyle}"
+            Text="2. Optional Terminal Productivity Kit &amp; Starship Presets" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button
+              AutomationProperties.AutomationId="TerminalInstallMissingKitButton"
+              Command="{x:Bind ViewModel.InstallMissingKitCommand}"
+              Content="{x:Bind views:ViewBindHelpers.FormatMissingKitLabel(ViewModel.MissingKitCount), Mode=OneWay}"
+              Style="{ThemeResource AccentButtonStyle}"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasMissingKit), Mode=OneWay}" />
+            <Border
+              Padding="8,3"
+              Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="{ThemeResource ControlCornerRadius}"
+              Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.HasMissingKit), Mode=OneWay}">
+              <TextBlock
+                x:Uid="TerminalKitAllInstalledBadge"
+                Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="All 5 items installed" />
+            </Border>
+          </StackPanel>
+        </Grid>
+
+        <Border
+          Padding="16"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="{ThemeResource OverlayCornerRadius}">
+          <StackPanel Spacing="14">
+            <ItemsRepeater ItemsSource="{x:Bind ViewModel.KitItems, Mode=OneWay}">
+              <ItemsRepeater.Layout>
+                <UniformGridLayout
+                  ItemsStretch="Fill"
+                  MinColumnSpacing="10"
+                  MinItemHeight="116"
+                  MinItemWidth="280"
+                  MinRowSpacing="10" />
+              </ItemsRepeater.Layout>
+              <ItemsRepeater.ItemTemplate>
+                <DataTemplate x:DataType="terminal:TerminalKitItemViewModel">
+                  <Border
+                    Padding="12"
+                    Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+                    BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
+                    <Grid RowSpacing="8">
+                      <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                      </Grid.RowDefinitions>
+
+                      <StackPanel Grid.Row="0" Spacing="4">
+                        <Grid ColumnSpacing="6">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                          </Grid.ColumnDefinitions>
+                          <TextBlock
+                            Grid.Column="0"
+                            Style="{ThemeResource BodyStrongTextBlockStyle}"
+                            Text="{x:Bind DisplayName}" />
+                          <Border
+                            Grid.Column="1"
+                            Padding="6,1"
+                            Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                            CornerRadius="4">
+                            <TextBlock
+                              FontFamily="Cascadia Mono, Consolas"
+                              Style="{ThemeResource CaptionTextBlockStyle}"
+                              Text="{x:Bind StatusBadgeText}" />
+                          </Border>
+                        </Grid>
+                        <TextBlock
+                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                          Style="{ThemeResource CaptionTextBlockStyle}"
+                          Text="{x:Bind Description}"
+                          TextWrapping="WrapWholeWords" />
+                      </StackPanel>
+
+                      <StackPanel
+                        Grid.Row="1"
+                        HorizontalAlignment="Right"
+                        Orientation="Horizontal"
+                        Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(IsInstalled)}">
+                        <Button
+                          x:Uid="TerminalKitInstallSingleButton"
+                          Click="OnInstallKitItemClick"
+                          Content="Install"
+                          Tag="{x:Bind}" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+
+            <!-- Starship Official Preset Row -->
+            <Border
+              Padding="12"
+              Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="{ThemeResource ControlCornerRadius}">
+              <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                  <TextBlock
+                    x:Uid="TerminalStarshipPresetHeading"
+                    Style="{ThemeResource BodyStrongTextBlockStyle}"
+                    Text="Official Starship Prompt Preset (starship preset)" />
+                  <TextBlock
+                    FontFamily="Cascadia Mono, Consolas"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    IsTextSelectionEnabled="True"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModel.StarshipConfigPathDisplay, Mode=OneWay}"
+                    TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <ComboBox
+                    MinWidth="190"
+                    AutomationProperties.AutomationId="TerminalStarshipPresetCombo"
+                    IsEnabled="{x:Bind ViewModel.StarshipInstalled, Mode=OneWay}"
+                    ItemsSource="{x:Bind ViewModel.AvailableStarshipPresets}"
+                    SelectedItem="{x:Bind ViewModel.SelectedStarshipPreset, Mode=OneWay}"
+                    SelectionChanged="OnStarshipPresetSelectionChanged" />
+                  <Button
+                    x:Uid="TerminalStarshipApplyButton"
+                    AutomationProperties.AutomationId="TerminalStarshipApplyButton"
+                    Command="{x:Bind ViewModel.ApplyStarshipPresetCommand}"
+                    Content="Apply Preset..." />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- Section 3: PowerShell $PROFILE Safe Managed Writer & Multi-Shell Snippets -->
+      <Border
+        x:Name="ProfileSection"
+        Padding="18"
+        Background="{ThemeResource WinRackCardBackgroundBrush}"
+        BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="{ThemeResource OverlayCornerRadius}">
+        <StackPanel Spacing="12">
+          <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Spacing="3">
+              <TextBlock
+                x:Uid="TerminalSectionProfileHeading"
+                Style="{ThemeResource SubtitleTextBlockStyle}"
+                Text="3. Terminal Startup Configuration ($PROFILE &amp; Multi-Shell Snippets)" />
+              <TextBlock
+                x:Uid="TerminalSectionProfileHint"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="Strictly orders PSReadLine → Starship → vfox → zoxide. PowerShell supports explicit opt-in fenced block writes with automatic backup; other shells provide read-only snippets."
+                TextWrapping="WrapWholeWords" />
+            </StackPanel>
+
+            <SelectorBar
+              x:Name="ShellSelectorBar"
+              Grid.Column="1"
+              VerticalAlignment="Center"
+              SelectionChanged="OnShellSelectionChanged">
+              <SelectorBarItem x:Uid="TerminalShellTabPwsh" IsSelected="True" Tag="PowerShell" Text="PowerShell 7" />
+              <SelectorBarItem x:Uid="TerminalShellTabGitBash" Tag="GitBash" Text="Git Bash" />
+              <SelectorBarItem x:Uid="TerminalShellTabNushell" Tag="Nushell" Text="Nushell" />
+              <SelectorBarItem x:Uid="TerminalShellTabCmdClink" Tag="CmdClink" Text="CMD + Clink" />
+            </SelectorBar>
+          </Grid>
+
+          <!-- PowerShell-only target path, badges, and component checkboxes -->
+          <StackPanel
+            Spacing="10"
+            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsPowerShellTabSelected), Mode=OneWay}">
+            <Border
+              Padding="10,8"
+              Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="{ThemeResource ControlCornerRadius}">
+              <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock
+                  Grid.Column="0"
+                  VerticalAlignment="Center"
+                  FontFamily="Cascadia Mono, Consolas"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  IsTextSelectionEnabled="True"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="{x:Bind ViewModel.ProfilePathDisplay, Mode=OneWay}"
+                  TextTrimming="CharacterEllipsis" />
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Border
+                    Padding="7,2"
+                    Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                    CornerRadius="4">
+                    <TextBlock
+                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Text="{x:Bind ViewModel.ManagedBlockBadgeText, Mode=OneWay}" />
+                  </Border>
+                  <Border
+                    Padding="7,2"
+                    Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                    CornerRadius="4">
+                    <TextBlock
+                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Text="{x:Bind ViewModel.ExecutionPolicyBadgeText, Mode=OneWay}" />
+                  </Border>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Spacing="16">
+              <CheckBox
+                x:Uid="TerminalProfileOptPsReadLine"
+                AutomationProperties.AutomationId="TerminalProfileOptPsReadLine"
+                Content="1. PSReadLine Prediction"
+                IsChecked="{x:Bind ViewModel.IncludePsReadLine, Mode=TwoWay}" />
+              <CheckBox
+                x:Uid="TerminalProfileOptStarship"
+                AutomationProperties.AutomationId="TerminalProfileOptStarship"
+                Content="2. Starship Prompt"
+                IsChecked="{x:Bind ViewModel.IncludeStarship, Mode=TwoWay}" />
+              <CheckBox
+                x:Uid="TerminalProfileOptVfox"
+                AutomationProperties.AutomationId="TerminalProfileOptVfox"
+                Content="3. vfox activate pwsh"
+                IsChecked="{x:Bind ViewModel.IncludeVfox, Mode=TwoWay}" />
+              <CheckBox
+                x:Uid="TerminalProfileOptZoxide"
+                AutomationProperties.AutomationId="TerminalProfileOptZoxide"
+                Content="4. zoxide init (last)"
+                IsChecked="{x:Bind ViewModel.IncludeZoxide, Mode=TwoWay}" />
+            </StackPanel>
+          </StackPanel>
+
+          <!-- Live Code Preview -->
+          <Border
+            Padding="12"
+            Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+            BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource ControlCornerRadius}">
+            <TextBlock
+              FontFamily="Cascadia Mono, Consolas"
+              IsTextSelectionEnabled="True"
+              Style="{ThemeResource CaptionTextBlockStyle}"
+              Text="{x:Bind ViewModel.ActiveSnippetPreview, Mode=OneWay}"
+              TextWrapping="WrapWholeWords" />
+          </Border>
+
+          <!-- Footer Notes + Actions -->
+          <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock
+              Grid.Column="0"
+              VerticalAlignment="Center"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+              Style="{ThemeResource CaptionTextBlockStyle}"
+              Text="{x:Bind ViewModel.ActiveShellNotes, Mode=OneWay}"
+              TextWrapping="WrapWholeWords" />
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button
+                x:Uid="TerminalProfileWriteButton"
+                AutomationProperties.AutomationId="TerminalProfileWriteButton"
+                Command="{x:Bind ViewModel.WriteManagedProfileCommand}"
+                Content="Write Managed Block"
+                Style="{ThemeResource AccentButtonStyle}"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
+              <Button
+                x:Uid="TerminalProfileRemoveButton"
+                AutomationProperties.AutomationId="TerminalProfileRemoveButton"
+                Command="{x:Bind ViewModel.RemoveManagedProfileCommand}"
+                Content="Remove Managed Block"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenBothTrue(ViewModel.IsPowerShellTabSelected, ViewModel.HasManagedBlock), Mode=OneWay}" />
+              <Button
+                x:Uid="TerminalProfileCopyButton"
+                AutomationProperties.AutomationId="TerminalProfileCopyButton"
+                Command="{x:Bind ViewModel.CopyActiveSnippetCommand}"
+                Content="Copy Snippet" />
+              <Button
+                x:Uid="TerminalProfileRevealButton"
+                AutomationProperties.AutomationId="TerminalProfileRevealButton"
+                Command="{x:Bind ViewModel.RevealProfileFileCommand}"
+                Content="Reveal File"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</Page>
