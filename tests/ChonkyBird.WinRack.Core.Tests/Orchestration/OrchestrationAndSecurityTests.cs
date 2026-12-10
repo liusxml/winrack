@@ -9,6 +9,7 @@ using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Elevation;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Execution;
+using ChonkyBird.WinRack.Core.Foundation.Interop;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Launcher.Interop;
@@ -621,6 +622,109 @@ public sealed class OrchestrationAndSecurityTests
         Assert.True(cappedResult.LogsTruncated);
         Assert.True(cappedResult.TotalRawLogBytes <= 1024);
         Assert.True(cappedResult.SkippedLogFileCount >= 1);
+    }
+
+    [Fact]
+    public async Task SupportBundleExporterStripsDpapiProtectedUrlBase64FromSettingsJson()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var ct = TestContext.Current.CancellationToken;
+        var pathProvider = sandbox.CreatePathProvider(allowCustomHome: true);
+        pathProvider.EnsureDirectoriesExist();
+
+        var lockManager = new FileCrossProcessLockManager(pathProvider, ProcessRole.Gui, sandbox.TimeProvider);
+        var settingsStore = CreateSettingsStore(pathProvider, sandbox.TimeProvider);
+        var auditWriter = new JsonlAuditLogWriter(pathProvider, ProcessRole.Gui, sandbox.TimeProvider);
+        var shortcutService = new ShortcutCatalogService(
+            pathProvider,
+            lockManager,
+            new NativeShortcutFileService(),
+            new AliasCollisionDetector(pathProvider),
+            AtomicFileWriter.Default,
+            auditWriter,
+            sandbox.TimeProvider);
+
+        var protectedBlob = Win32DataProtectionInterop.ProtectUtf8ToBase64("http://alice:SecretProxyPass42@127.0.0.1:7890");
+        var saveResult = await settingsStore.SaveAsync(
+            WinRackSettings.CreateDefault() with
+            {
+                DismissedCheckupRuleIds = ["baseline.aria2"],
+                UnifiedProxy = new UnifiedProxySettingsRecord(
+                    WinRackProxyMode.Custom,
+                    protectedBlob,
+                    "http://***:***@127.0.0.1:7890"),
+            },
+            recordSnapshot: false,
+            cancellationToken: ct);
+        Assert.True(saveResult.IsSuccess);
+
+        var xdgConfigDir = Path.Combine(sandbox.UserProfileDirectory, ".config");
+        var scoopConfigDir = Path.Combine(xdgConfigDir, "scoop");
+        Directory.CreateDirectory(scoopConfigDir);
+        // Seed malformed JSON to confirm TrySanitizeJsonConfig skips invalid JSON without failing export.
+        await File.WriteAllTextAsync(Path.Combine(scoopConfigDir, "config.json"), "{ invalid json", Utf8NoBom, ct);
+
+        // Seed a PATH shadowing conflict between a user directory and Scoop shims so conflict sanitization is exercised.
+        var scoopRoot = Path.Combine(sandbox.RootDirectory, "scoop");
+        var scoopShims = Path.Combine(scoopRoot, "shims");
+        var dirA = Path.Combine(sandbox.RootDirectory, "path-a");
+        Directory.CreateDirectory(Path.Combine(scoopRoot, "apps", "scoop", "current"));
+        Directory.CreateDirectory(scoopShims);
+        Directory.CreateDirectory(dirA);
+        await File.WriteAllTextAsync(Path.Combine(dirA, "node.exe"), "stub", Utf8NoBom, ct);
+        await File.WriteAllTextAsync(Path.Combine(scoopShims, "node.exe"), "stub", Utf8NoBom, ct);
+
+        var envVars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["PATH"] = $"{dirA};{scoopShims}",
+            ["SCOOP"] = scoopRoot,
+            ["XDG_CONFIG_HOME"] = xdgConfigDir,
+        };
+        var scoopResolver = new ScoopPathResolver(
+            name => envVars.TryGetValue(name, out var val) ? val : null,
+            sandbox.UserProfileDirectory,
+            sandbox.RootDirectory);
+        var scoopConfigStore = new ScoopConfigStore(scoopResolver, lockManager);
+        var scoopScanner = new ScoopScanner(scoopResolver, new CatalogIndexStore(pathProvider), sandbox.TimeProvider);
+        var checkupEngine = new CheckupEngine([], scoopResolver, scoopScanner, scoopConfigStore, settingsStore, pathProvider, timeProvider: sandbox.TimeProvider);
+        var freshProvider = new Win32FreshEnvironmentProvider(() => envVars, () => envVars);
+        var vfoxResolver = new VfoxPathResolver(
+            new FakeProcessRunner(),
+            freshProvider,
+            name => envVars.TryGetValue(name, out var val) ? val : null,
+            sandbox.UserProfileDirectory,
+            sandbox.RootDirectory);
+        var analyzer = new PathConflictAnalyzer(pathProvider, scoopResolver, vfoxResolver, freshProvider, null, settingsStore, sandbox.TimeProvider, () => envVars);
+
+        var exporter = new SupportBundleExporter(
+            pathProvider,
+            scoopResolver,
+            vfoxResolver,
+            checkupEngine,
+            analyzer,
+            shortcutService,
+            auditWriter,
+            settingsStore,
+            scoopScanner,
+            sandbox.TimeProvider,
+            sandbox.UserProfileDirectory);
+
+        var zipPath = Path.Combine(sandbox.RootDirectory, "exports", "dpapi-stripped.zip");
+        var exportRes = await exporter.ExportAsync(zipPath, cancellationToken: ct);
+        Assert.True(exportRes.TryGetSuccess(out _));
+
+        await using var archive = await ZipFile.OpenReadAsync(zipPath, ct);
+        var settingsEntry = archive.GetEntry("configs/settings.json");
+        Assert.NotNull(settingsEntry);
+        await using var stream = await settingsEntry.OpenAsync(ct);
+        using var reader = new StreamReader(stream, Utf8NoBom);
+        var exportedSettings = await reader.ReadToEndAsync(ct);
+
+        Assert.Contains("\"mode\": \"custom\"", exportedSettings, StringComparison.Ordinal);
+        Assert.Contains("\"redactedDisplayUrl\": \"http://***:***@127.0.0.1:7890\"", exportedSettings, StringComparison.Ordinal);
+        Assert.DoesNotContain("protectedUrlBase64", exportedSettings, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(protectedBlob, exportedSettings, StringComparison.Ordinal);
+        Assert.DoesNotContain("SecretProxyPass42", exportedSettings, StringComparison.Ordinal);
     }
 
     [Fact]

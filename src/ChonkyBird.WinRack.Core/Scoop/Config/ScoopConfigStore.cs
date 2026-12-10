@@ -234,15 +234,32 @@ public sealed class ScoopConfigStore
     /// <summary>
     /// Updates specific keys inside Scoop's <c>config.json</c> under <see cref="LockDomain.Scoop"/>,
     /// recording a pre-change <see cref="ChangeSnapshot"/> when <see cref="IChangeJournal"/> is configured.
-    /// Refuses mutations to <c>root_path</c> so WinRack never overwrites upstream Scoop storage paths.
+    /// Refuses mutations to <c>root_path</c> and <c>global_path</c> so WinRack never overwrites upstream Scoop storage paths.
     /// </summary>
     /// <param name="updates">Key/value pairs to apply or remove.</param>
     /// <param name="sourceSummary">Optional human-readable snapshot summary.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Updated <see cref="ScoopConfigSnapshot"/> or structured failure.</returns>
-    public async ValueTask<WinRackResult<ScoopConfigSnapshot>> UpdateValuesAsync(
+    public ValueTask<WinRackResult<ScoopConfigSnapshot>> UpdateValuesAsync(
         IReadOnlyDictionary<string, ScoopConfigValue> updates,
         string? sourceSummary = null,
+        CancellationToken cancellationToken = default)
+        => UpdateValuesAsync(updates, sourceSummary, ChangeTrigger.CheckupBaseline, cancellationToken);
+
+    /// <summary>
+    /// Updates specific keys inside Scoop's <c>config.json</c> under <see cref="LockDomain.Scoop"/>,
+    /// recording a pre-change <see cref="ChangeSnapshot"/> tagged with <paramref name="trigger"/>.
+    /// Refuses mutations to <c>root_path</c> and <c>global_path</c> so WinRack never overwrites upstream Scoop storage paths.
+    /// </summary>
+    /// <param name="updates">Key/value pairs to apply or remove.</param>
+    /// <param name="sourceSummary">Optional human-readable snapshot summary.</param>
+    /// <param name="trigger">Change journal trigger associated with the mutation.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Updated <see cref="ScoopConfigSnapshot"/> or structured failure.</returns>
+    public async ValueTask<WinRackResult<ScoopConfigSnapshot>> UpdateValuesAsync(
+        IReadOnlyDictionary<string, ScoopConfigValue> updates,
+        string? sourceSummary,
+        ChangeTrigger trigger,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(updates);
@@ -361,7 +378,7 @@ public sealed class ScoopConfigStore
                     postChangeHash);
 
                 var snapResult = await _changeJournal.RecordSnapshotAsync(
-                    ChangeTrigger.CheckupBaseline,
+                    trigger,
                     sourceSummary ?? "Update Scoop configuration",
                     [entry],
                     cancellationToken: cancellationToken).ConfigureAwait(false);

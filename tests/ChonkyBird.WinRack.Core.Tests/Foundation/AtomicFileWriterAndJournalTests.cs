@@ -1,6 +1,7 @@
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
+using ChonkyBird.WinRack.Core.Foundation.Interop;
 using ChonkyBird.WinRack.Core.Foundation.Localization;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Tests.Infrastructure;
@@ -1430,6 +1431,148 @@ public sealed class AtomicFileWriterAndJournalTests
         Assert.True(snapshotsResult.TryGetSuccess(out var snapshots));
         Assert.Contains(snapshots, static s => s.SourceSummary == "Enable classic Explorer context menu preference");
         Assert.Contains(snapshots, static s => s.SourceSummary == "Disable classic Explorer context menu preference");
+    }
+
+    [Fact]
+    public void Win32DataProtectionInteropRoundTripsUtf8AndRejectsInvalidCiphertext()
+    {
+        var secret = "http://user_中文:P@ssw0rd!#2026@127.0.0.1:7890";
+        var cipher = Win32DataProtectionInterop.ProtectUtf8ToBase64(secret);
+        Assert.False(string.IsNullOrWhiteSpace(cipher));
+        Assert.DoesNotContain("P@ssw0rd", cipher, StringComparison.Ordinal);
+
+        Assert.True(Win32DataProtectionInterop.TryUnprotectBase64ToUtf8(cipher, out var decrypted));
+        Assert.Equal(secret, decrypted);
+
+        // Empty string round-trip.
+        var emptyCipher = Win32DataProtectionInterop.ProtectUtf8ToBase64(string.Empty);
+        Assert.True(Win32DataProtectionInterop.TryUnprotectBase64ToUtf8(emptyCipher, out var emptyDecrypted));
+        Assert.Equal(string.Empty, emptyDecrypted);
+
+        // Custom entropy mismatch fails cleanly without throwing.
+        Assert.False(Win32DataProtectionInterop.TryUnprotectBase64ToUtf8(cipher, out var wrongEntropy, "wrong-entropy"u8));
+        Assert.Null(wrongEntropy);
+
+        // Blank, malformed, tampered, or oversized inputs fail cleanly.
+        Assert.False(Win32DataProtectionInterop.TryUnprotectBase64ToUtf8(null, out _));
+        Assert.False(Win32DataProtectionInterop.TryUnprotectBase64ToUtf8("   ", out _));
+        Assert.False(Win32DataProtectionInterop.TryUnprotectBase64ToUtf8("not-valid-base64!!!", out _));
+        Assert.False(Win32DataProtectionInterop.TryUnprotectBase64ToUtf8("AQIDBA==", out _));
+        Assert.False(Win32DataProtectionInterop.TryUnprotectBase64ToUtf8(new string('A', 70_000), out _));
+
+        // Redactor masks protectedUrlBase64 values in JSON and key=value text.
+        var redactedJson = SensitiveDataRedactor.Redact($$"""{"protectedUrlBase64":"{{cipher}}"}""");
+        Assert.DoesNotContain(cipher, redactedJson, StringComparison.Ordinal);
+        Assert.Contains("\"protectedUrlBase64\":\"***\"", redactedJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ChangeJournalTextFileSupportsExistingRollbackConflictCheckNewFileDeletionAndSchema1BackCompat()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider(allowCustomHome: true);
+        paths.EnsureDirectoriesExist();
+
+        var lockManager = new FileCrossProcessLockManager(paths, ProcessRole.Gui, sandbox.TimeProvider);
+        var journal = new FileChangeJournal(paths, AtomicFileWriter.Default, sandbox.TimeProvider, lockManager: lockManager);
+        var store = new WinRackSettingsStore(paths, lockManager, AtomicFileWriter.Default, journal, sandbox.TimeProvider);
+
+        // Legacy schemaVersion=1 settings.json without unifiedProxy loads cleanly with UnifiedProxy == null.
+        await File.WriteAllTextAsync(paths.SettingsFilePath, """{"schemaVersion":1,"theme":"dark"}""", ct);
+        var legacyLoad = await store.LoadAsync(ct);
+        Assert.True(legacyLoad.TryGetSuccess(out var legacy));
+        Assert.Equal(WinRackTheme.Dark, legacy.Settings.Theme);
+        Assert.Null(legacy.Settings.UnifiedProxy);
+
+        // Existing TextFile (.ps1): backup -> modify -> external drift conflict -> force rollback restores exact content.
+        var profilePath = Path.Combine(sandbox.RootDirectory, "Microsoft.PowerShell_profile.ps1");
+        const string originalProfile = "# user profile\nWrite-Host 'hello'\n";
+        const string managedProfile = "# user profile\nWrite-Host 'hello'\n# >>> WinRack managed block >>>\nInvoke-Expression \"$(vfox activate pwsh)\"\n# <<< WinRack managed block <<<\n";
+        await File.WriteAllTextAsync(profilePath, originalProfile, ct);
+
+        var profileSnapRes = await journal.RecordSnapshotAsync(
+            ChangeTrigger.PowerShellProfile,
+            "Write PowerShell managed profile block",
+            [
+                new ChangeSnapshotEntry(
+                    SnapshotTargetKind.TextFile,
+                    profilePath,
+                    RegistryKey: null,
+                    ValueName: null,
+                    ValueKind: null,
+                    ExistedBefore: true,
+                    PreviousContent: originalProfile,
+                    PreviousHash: FileChangeJournal.ComputeSha256Hex(originalProfile),
+                    PostChangeHash: FileChangeJournal.ComputeSha256Hex(managedProfile)),
+            ],
+            cancellationToken: ct);
+        Assert.True(profileSnapRes.TryGetSuccess(out var profileSnap));
+
+        // Simulate external drift on disk -> conflict preview detects drift.
+        await File.WriteAllTextAsync(profilePath, managedProfile + "# manual edit\n", ct);
+        var conflictsRes = await journal.CheckRollbackConflictsAsync(profileSnap.SnapshotId, ct);
+        Assert.True(conflictsRes.TryGetSuccess(out var conflicts));
+        var conflict = Assert.Single(conflicts);
+        Assert.Equal(SnapshotTargetKind.TextFile, conflict.TargetKind);
+        Assert.Equal(profilePath, conflict.TargetDisplay);
+
+        var rollbackExisting = await journal.RollbackAsync(profileSnap.SnapshotId, forceOnConflict: true, ct);
+        Assert.True(rollbackExisting.IsSuccess);
+        Assert.Equal(originalProfile, await File.ReadAllTextAsync(profilePath, ct));
+
+        // New TextFile (.toml with ExistedBefore=false): create -> rollback cleanly deletes the file.
+        var starshipPath = Path.Combine(sandbox.RootDirectory, "starship.toml");
+        const string presetContent = "add_newline = false\n";
+        var starshipSnapRes = await journal.RecordSnapshotAsync(
+            ChangeTrigger.TerminalConfig,
+            "Apply Starship preset",
+            [
+                new ChangeSnapshotEntry(
+                    SnapshotTargetKind.TextFile,
+                    starshipPath,
+                    RegistryKey: null,
+                    ValueName: null,
+                    ValueKind: null,
+                    ExistedBefore: false,
+                    PreviousContent: null,
+                    PreviousHash: null,
+                    PostChangeHash: FileChangeJournal.ComputeSha256Hex(presetContent)),
+            ],
+            cancellationToken: ct);
+        Assert.True(starshipSnapRes.TryGetSuccess(out var starshipSnap));
+        await File.WriteAllTextAsync(starshipPath, presetContent, ct);
+        Assert.True(File.Exists(starshipPath));
+
+        var rollbackNew = await journal.RollbackAsync(starshipSnap.SnapshotId, forceOnConflict: false, ct);
+        Assert.True(rollbackNew.IsSuccess);
+        Assert.False(File.Exists(starshipPath));
+
+        // UnifiedProxySync snapshot covering settings.json + vfox config.yaml rolls back cleanly under Settings + Vfox locks.
+        var vfoxConfigPath = Path.Combine(sandbox.RootDirectory, "config.yaml");
+        const string oldYaml = "proxy:\n  enable: false\n";
+        const string newYaml = "proxy:\n  enable: true\n";
+        await File.WriteAllTextAsync(vfoxConfigPath, newYaml, ct);
+        var proxySyncSnapRes = await journal.RecordSnapshotAsync(
+            ChangeTrigger.UnifiedProxySync,
+            "Unified proxy sync snapshot",
+            [
+                new ChangeSnapshotEntry(
+                    SnapshotTargetKind.YamlFile,
+                    vfoxConfigPath,
+                    RegistryKey: null,
+                    ValueName: null,
+                    ValueKind: null,
+                    ExistedBefore: true,
+                    PreviousContent: oldYaml,
+                    PreviousHash: FileChangeJournal.ComputeSha256Hex(oldYaml),
+                    PostChangeHash: FileChangeJournal.ComputeSha256Hex(newYaml)),
+            ],
+            cancellationToken: ct);
+        Assert.True(proxySyncSnapRes.TryGetSuccess(out var proxySyncSnap));
+        var rollbackProxySync = await journal.RollbackAsync(proxySyncSnap.SnapshotId, forceOnConflict: false, ct);
+        Assert.True(rollbackProxySync.IsSuccess);
+        Assert.Equal(oldYaml, await File.ReadAllTextAsync(vfoxConfigPath, ct));
     }
 
     public sealed class StubHklmRollbackHandler : IHklmRegistryRollbackHandler

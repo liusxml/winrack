@@ -4,6 +4,7 @@ using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Execution;
+using ChonkyBird.WinRack.Core.Foundation.Interop;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Orchestration.Proxy;
 using ChonkyBird.WinRack.Core.Scoop.Config;
@@ -220,6 +221,167 @@ public sealed class UnifiedProxyServiceTests
         Assert.IsType<UnifiedProxyService>(provider.GetRequiredService<IUnifiedProxyService>());
     }
 
+    [Fact]
+    public async Task SaveAndSyncSupportsThreeModesDpapiStorageLockOrderSocksWarningAndSingleDomainSync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new IsolatedWinRackSandbox();
+        var lockOrder = new List<LockDomain>();
+        var harness = CreateHarness(sandbox, lockOrder);
+
+        // Save custom credential-bearing HTTP proxy -> Settings -> Scoop -> Vfox lock order, DPAPI ciphertext only in settings.json.
+        var customSaveRes = await harness.Service.SaveAndSyncAsync(
+            new UnifiedProxySaveRequest(
+                WinRackProxyMode.Custom,
+                "http://alice:TopSecret99@127.0.0.1:7890/",
+                SyncToScoop: true,
+                SyncToVfox: true),
+            ct);
+        Assert.True(customSaveRes.TryGetSuccess(out var customSave));
+        Assert.True(customSave.IsFullySucceeded);
+        Assert.True(customSave.SettingsUpdated);
+        Assert.True(customSave.ScoopUpdated);
+        Assert.True(customSave.VfoxUpdated);
+        Assert.False(customSave.HasScoopSocksCompatibilityWarning);
+        Assert.Equal(WinRackProxyMode.Custom, customSave.Snapshot.WinRackMode);
+        Assert.True(customSave.Snapshot.ScoopSyncedWithWinRack);
+        Assert.True(customSave.Snapshot.VfoxSyncedWithWinRack);
+        Assert.Equal("http://***:***@127.0.0.1:7890", customSave.Snapshot.WinRackProxyDisplay);
+        Assert.DoesNotContain("TopSecret99", customSave.Snapshot.WinRackProxyDisplay ?? string.Empty, StringComparison.Ordinal);
+
+        // Verify exact non-nested lock acquisition order: Settings -> Scoop -> Vfox.
+        Assert.Equal([LockDomain.Settings, LockDomain.Scoop, LockDomain.Vfox], lockOrder);
+
+        // settings.json stores DPAPI ciphertext only (zero plaintext password) and decrypts back to the exact endpoint.
+        var settingsJson = await File.ReadAllTextAsync(harness.SettingsFilePath, ct);
+        Assert.DoesNotContain("TopSecret99", settingsJson, StringComparison.Ordinal);
+        Assert.Contains("\"protectedUrlBase64\"", settingsJson, StringComparison.Ordinal);
+
+        var loadedSettingsRes = await harness.SettingsStore.LoadAsync(ct);
+        Assert.True(loadedSettingsRes.TryGetSuccess(out var loadedSettings));
+        Assert.NotNull(loadedSettings.Settings.UnifiedProxy);
+        Assert.Equal(WinRackProxyMode.Custom, loadedSettings.Settings.UnifiedProxy.Mode);
+        Assert.True(Win32DataProtectionInterop.TryUnprotectBase64ToUtf8(
+            loadedSettings.Settings.UnifiedProxy.ProtectedUrlBase64,
+            out var decryptedUrl));
+        Assert.Equal("http://alice:TopSecret99@127.0.0.1:7890", decryptedUrl);
+
+        // ChangeJournal and audit log contain zero plaintext credentials and tag snapshots as UnifiedProxySync.
+        var snapshotsRes = await harness.ChangeJournal.ListSnapshotsAsync(ct);
+        Assert.True(snapshotsRes.TryGetSuccess(out var snapshots));
+        Assert.Contains(snapshots, static s => s.Trigger == ChangeTrigger.UnifiedProxySync);
+        Assert.DoesNotContain(snapshots, static s => s.SourceSummary.Contains("TopSecret99", StringComparison.Ordinal));
+        var auditFiles = Directory.GetFiles(harness.AuditDirectory, "audit-*.jsonl");
+        Assert.NotEmpty(auditFiles);
+        var auditContent = await File.ReadAllTextAsync(auditFiles[0], ct);
+        Assert.Contains("proxy.save-and-sync", auditContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("TopSecret99", auditContent, StringComparison.Ordinal);
+
+        // Drift Scoop and vfox independently -> verify per-engine sync status & single-domain sync methods.
+        await File.WriteAllTextAsync(harness.ScoopConfigPath, """{"proxy":"none"}""", Utf8NoBom, ct);
+        var driftedScoopRes = await harness.Service.ReadStateAsync(ct);
+        Assert.True(driftedScoopRes.TryGetSuccess(out var driftedScoop));
+        Assert.False(driftedScoop.ScoopSyncedWithWinRack);
+        Assert.True(driftedScoop.VfoxSyncedWithWinRack);
+        Assert.True(driftedScoop.ScoopUsesExplicitNone);
+
+        var syncScoopRes = await harness.Service.SyncScoopFromWinRackAsync(ct);
+        Assert.True(syncScoopRes.TryGetSuccess(out var syncScoop));
+        Assert.True(syncScoop.ScoopUpdated);
+        Assert.False(syncScoop.VfoxUpdated);
+        Assert.True(syncScoop.Snapshot.ScoopSyncedWithWinRack);
+
+        await File.WriteAllTextAsync(harness.VfoxConfigPath, "proxy:\n  enable: false\n  url: \"\"\n", Utf8NoBom, ct);
+        var driftedVfoxRes = await harness.Service.ReadStateAsync(ct);
+        Assert.True(driftedVfoxRes.TryGetSuccess(out var driftedVfox));
+        Assert.True(driftedVfox.ScoopSyncedWithWinRack);
+        Assert.False(driftedVfox.VfoxSyncedWithWinRack);
+
+        var syncVfoxRes = await harness.Service.SyncVfoxFromWinRackAsync(ct);
+        Assert.True(syncVfoxRes.TryGetSuccess(out var syncVfox));
+        Assert.False(syncVfox.ScoopUpdated);
+        Assert.True(syncVfox.VfoxUpdated);
+        Assert.True(syncVfox.Snapshot.VfoxSyncedWithWinRack);
+
+        // SOCKS5 custom proxy flags HasScoopSocksCompatibilityWarning on both result and snapshot.
+        var socksSaveRes = await harness.Service.SaveAndSyncAsync(
+            new UnifiedProxySaveRequest(WinRackProxyMode.Custom, "socks5://127.0.0.1:1080", SyncToScoop: true, SyncToVfox: true),
+            ct);
+        Assert.True(socksSaveRes.TryGetSuccess(out var socksSave));
+        Assert.True(socksSave.HasScoopSocksCompatibilityWarning);
+        Assert.True(socksSave.Snapshot.HasScoopSocksCompatibilityWarning);
+        Assert.Equal("socks5://127.0.0.1:1080", socksSave.Snapshot.ScoopProxyDisplay);
+        Assert.Equal("socks5://127.0.0.1:1080", socksSave.Snapshot.VfoxProxyDisplay);
+
+        // Direct (None) mode writes Scoop "none" and vfox proxy.enable=false while preserving saved DPAPI endpoint.
+        var noneSaveRes = await harness.Service.SaveAndSyncAsync(
+            new UnifiedProxySaveRequest(WinRackProxyMode.None, SyncToScoop: true, SyncToVfox: true),
+            ct);
+        Assert.True(noneSaveRes.TryGetSuccess(out var noneSave));
+        Assert.True(noneSave.IsFullySucceeded);
+        Assert.Equal(WinRackProxyMode.None, noneSave.Snapshot.WinRackMode);
+        Assert.True(noneSave.Snapshot.ScoopUsesExplicitNone);
+        Assert.False(noneSave.Snapshot.ScoopProxyEnabled);
+        Assert.False(noneSave.Snapshot.VfoxProxyEnabled);
+        Assert.True(noneSave.Snapshot.ScoopSyncedWithWinRack);
+        Assert.True(noneSave.Snapshot.VfoxSyncedWithWinRack);
+
+        // System mode writes Scoop "default" and vfox proxy.enable=false.
+        var systemSaveRes = await harness.Service.SaveAndSyncAsync(
+            new UnifiedProxySaveRequest(WinRackProxyMode.System, SyncToScoop: true, SyncToVfox: true),
+            ct);
+        Assert.True(systemSaveRes.TryGetSuccess(out var systemSave));
+        Assert.True(systemSave.IsFullySucceeded);
+        Assert.Equal(WinRackProxyMode.System, systemSave.Snapshot.WinRackMode);
+        Assert.True(systemSave.Snapshot.ScoopUsesSystemSentinel);
+        Assert.False(systemSave.Snapshot.VfoxProxyEnabled);
+        Assert.True(systemSave.Snapshot.ScoopSyncedWithWinRack);
+        Assert.True(systemSave.Snapshot.VfoxSyncedWithWinRack);
+
+        // Re-enabling Custom with blank CustomProxyUrl reuses previously saved DPAPI-protected URL.
+        var reuseRes = await harness.Service.SaveAndSyncAsync(
+            new UnifiedProxySaveRequest(WinRackProxyMode.Custom, CustomProxyUrl: null, SyncToScoop: true, SyncToVfox: true),
+            ct);
+        Assert.True(reuseRes.TryGetSuccess(out var reused));
+        Assert.True(reused.IsFullySucceeded);
+        Assert.Equal("socks5://127.0.0.1:1080", reused.Snapshot.WinRackProxyDisplay);
+
+        // Direct (None) with ClearSavedUrlWhenDisabled wipes DPAPI ciphertext and vfox proxy.url.
+        var clearRes = await harness.Service.SaveAndSyncAsync(
+            new UnifiedProxySaveRequest(WinRackProxyMode.None, SyncToScoop: true, SyncToVfox: true, ClearSavedUrlWhenDisabled: true),
+            ct);
+        Assert.True(clearRes.TryGetSuccess(out var cleared));
+        Assert.Null(cleared.Snapshot.WinRackProxyDisplay);
+        Assert.Null(cleared.Snapshot.VfoxProxyDisplay);
+
+        // Invalid custom inputs fail validation BEFORE touching settings.json.
+        var invalidKeyword = await harness.Service.SaveAndSyncAsync(
+            new UnifiedProxySaveRequest(WinRackProxyMode.Custom, "default"),
+            ct);
+        Assert.True(invalidKeyword.TryGetFailure(out var kwFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, kwFailure.Code);
+
+        var invalidUrl = await harness.Service.SaveAndSyncAsync(
+            new UnifiedProxySaveRequest(WinRackProxyMode.Custom, "not-a-proxy"),
+            ct);
+        Assert.True(invalidUrl.TryGetFailure(out var urlFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, urlFailure.Code);
+
+        var missingSavedUrl = await harness.Service.SaveAndSyncAsync(
+            new UnifiedProxySaveRequest(WinRackProxyMode.Custom, CustomProxyUrl: null),
+            ct);
+        Assert.True(missingSavedUrl.TryGetFailure(out var missingFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, missingFailure.Code);
+
+        // Corrupted DPAPI ciphertext in settings.json fails SyncAllFromWinRackAsync cleanly with ConfigCorrupted.
+        await harness.SettingsStore.UpdateUnifiedProxyAsync(
+            new UnifiedProxySettingsRecord(WinRackProxyMode.Custom, "bm90LWRwYXBp", "http://127.0.0.1:7890"),
+            cancellationToken: ct);
+        var corruptSyncRes = await harness.Service.SyncAllFromWinRackAsync(ct);
+        Assert.True(corruptSyncRes.TryGetFailure(out var corruptFailure));
+        Assert.Equal(WinRackErrorCode.ConfigCorrupted, corruptFailure.Code);
+    }
+
     private static async Task AssertValidationFailureAsync(
         UnifiedProxyService service,
         UnifiedProxyApplyRequest request,
@@ -230,7 +392,7 @@ public sealed class UnifiedProxyServiceTests
         Assert.Equal(WinRackErrorCode.ValidationFailed, failure.Code);
     }
 
-    private static ProxyTestHarness CreateHarness(IsolatedWinRackSandbox sandbox)
+    private static ProxyTestHarness CreateHarness(IsolatedWinRackSandbox sandbox, List<LockDomain>? recordedLockOrder = null)
     {
         var paths = sandbox.CreatePathProvider(allowCustomHome: true);
         paths.EnsureDirectoriesExist();
@@ -262,9 +424,13 @@ public sealed class UnifiedProxyServiceTests
 
         string? ReadEnv(string name) => env.TryGetValue(name, out var val) ? val : null;
 
-        var lockManager = new FileCrossProcessLockManager(paths, ProcessRole.Gui, sandbox.TimeProvider);
+        ICrossProcessLockManager innerLockManager = new FileCrossProcessLockManager(paths, ProcessRole.Gui, sandbox.TimeProvider);
+        ICrossProcessLockManager lockManager = recordedLockOrder is null
+            ? innerLockManager
+            : new RecordingLockManager(innerLockManager, recordedLockOrder);
         var changeJournal = new FileChangeJournal(paths, AtomicFileWriter.Default, sandbox.TimeProvider, lockManager: lockManager);
         var settingsStore = new WinRackSettingsStore(paths, lockManager, AtomicFileWriter.Default, changeJournal, sandbox.TimeProvider);
+        var auditLogWriter = new JsonlAuditLogWriter(paths, ProcessRole.Gui, sandbox.TimeProvider);
         var processRunner = new CliWrapProcessRunner(new StaticFreshEnvProvider(env), sandbox.TimeProvider);
 
         var scoopPathResolver = new ScoopPathResolver(ReadEnv, sandbox.UserProfileDirectory, sandbox.RootDirectory);
@@ -297,9 +463,48 @@ public sealed class UnifiedProxyServiceTests
             scoopConfigStore,
             vfoxPathResolver,
             vfoxConfigStore,
-            settingsStore);
+            settingsStore,
+            auditLogWriter,
+            sandbox.TimeProvider,
+            ProcessRole.Gui);
 
-        return new ProxyTestHarness(service, changeJournal, scoopConfigPath, vfoxConfigPath, vfoxArgsLogPath);
+        return new ProxyTestHarness(
+            service,
+            changeJournal,
+            settingsStore,
+            paths.AuditDirectory,
+            paths.SettingsFilePath,
+            scoopConfigPath,
+            vfoxConfigPath,
+            vfoxArgsLogPath);
+    }
+
+    private sealed class RecordingLockManager(ICrossProcessLockManager inner, List<LockDomain> acquired) : ICrossProcessLockManager
+    {
+        public ProcessRole ProcessRole => inner.ProcessRole;
+
+        public LockLeaseInfo? TryReadLease(LockDomain domain) => inner.TryReadLease(domain);
+
+        public ValueTask<WinRackResult<ICrossProcessLockLease>> AcquireAsync(
+            LockDomain domain,
+            string operation,
+            TimeSpan? timeout = null,
+            CancellationToken cancellationToken = default)
+        {
+            acquired.Add(domain);
+            return inner.AcquireAsync(domain, operation, timeout, cancellationToken);
+        }
+
+        public ValueTask<WinRackResult<ICrossProcessLockLease>> AcquireManyAsync(
+            IEnumerable<LockDomain> domains,
+            string operation,
+            TimeSpan? timeout = null,
+            CancellationToken cancellationToken = default)
+        {
+            var list = domains.ToArray();
+            acquired.AddRange(list);
+            return inner.AcquireManyAsync(list, operation, timeout, cancellationToken);
+        }
     }
 
     private sealed class StaticFreshEnvProvider(IReadOnlyDictionary<string, string?> env) : IFreshEnvironmentProvider
@@ -314,6 +519,9 @@ public sealed class UnifiedProxyServiceTests
     private sealed record ProxyTestHarness(
         UnifiedProxyService Service,
         FileChangeJournal ChangeJournal,
+        WinRackSettingsStore SettingsStore,
+        string AuditDirectory,
+        string SettingsFilePath,
         string ScoopConfigPath,
         string VfoxConfigPath,
         string VfoxArgsLogPath);

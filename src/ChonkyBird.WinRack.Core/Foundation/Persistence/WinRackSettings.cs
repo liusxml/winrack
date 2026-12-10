@@ -29,6 +29,43 @@ public enum WinRackTheme
 }
 
 /// <summary>
+/// Selects WinRack's unified network proxy strategy stored in <c>settings.json</c>.
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<WinRackProxyMode>))]
+public enum WinRackProxyMode
+{
+    /// <summary>
+    /// Follow the current Windows system proxy configuration (Scoop <c>default</c>, <c>vfox</c> <c>proxy.enable=false</c>).
+    /// </summary>
+    [JsonStringEnumMemberName("system")]
+    System = 0,
+
+    /// <summary>
+    /// Bypass proxies and connect directly (Scoop <c>none</c>, <c>vfox</c> <c>proxy.enable=false</c>).
+    /// </summary>
+    [JsonStringEnumMemberName("none")]
+    None = 1,
+
+    /// <summary>
+    /// Use an explicit custom proxy endpoint persisted with Windows DPAPI protection.
+    /// </summary>
+    [JsonStringEnumMemberName("custom")]
+    Custom = 2,
+}
+
+/// <summary>
+/// Stores WinRack's unified proxy preference in <c>settings.json</c>. Raw proxy credentials are never stored
+/// in plaintext; <paramref name="ProtectedUrlBase64"/> holds Windows DPAPI (<c>CurrentUser</c>) ciphertext.
+/// </summary>
+/// <param name="Mode">Selected unified proxy mode (<c>system</c>, <c>none</c>, or <c>custom</c>).</param>
+/// <param name="ProtectedUrlBase64">Optional Base64-encoded Windows DPAPI ciphertext for the custom proxy URL.</param>
+/// <param name="RedactedDisplayUrl">Optional secret-redacted display URL for UI cards and diagnostics.</param>
+public sealed record UnifiedProxySettingsRecord(
+    WinRackProxyMode Mode = WinRackProxyMode.System,
+    string? ProtectedUrlBase64 = null,
+    string? RedactedDisplayUrl = null);
+
+/// <summary>
 /// Represents the last persisted desktop main window bounds and maximize state.
 /// </summary>
 /// <param name="X">Window left coordinate in device pixels.</param>
@@ -97,6 +134,12 @@ public sealed record WinRackSettings
     /// Gets the optional saved desktop window placement record.
     /// </summary>
     public WindowPlacementRecord? WindowPlacement { get; init; }
+
+    /// <summary>
+    /// Gets the optional unified network proxy preference stored in <c>settings.json</c>.
+    /// When <see langword="null"/>, WinRack treats the effective mode as <see cref="WinRackProxyMode.System"/>.
+    /// </summary>
+    public UnifiedProxySettingsRecord? UnifiedProxy { get; init; }
 
     /// <summary>
     /// Creates a new <see cref="WinRackSettings"/> instance populated with default values.

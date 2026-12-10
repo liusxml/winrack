@@ -803,6 +803,11 @@ public sealed partial class SupportBundleExporter : ISupportBundleExporter
                 var copy = new JsonObject();
                 foreach (var property in obj)
                 {
+                    if (string.Equals(property.Key, "protectedUrlBase64", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
                     copy[SanitizeForBundle(property.Key)] = SanitizeJsonNode(property.Value);
                 }
 
