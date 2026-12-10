@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
@@ -31,7 +32,7 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
     private readonly INavigationService? _navigationService;
     private readonly bool _isInitializing;
 
-    private HashSet<string> _installedNames = new(StringComparer.OrdinalIgnoreCase);
+    private FrozenSet<string> _installedNames = FrozenSet<string>.Empty;
     private string? _pendingPackageSelection;
     private bool _disposed;
 
@@ -384,7 +385,7 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
     {
         _installedNames = snapshot.InstalledApps
             .Select(static a => a.Name)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
         AvailableBuckets.Clear();
         foreach (var bucket in snapshot.Catalog.Buckets.OrderBy(static b => b.Name, StringComparer.OrdinalIgnoreCase))
