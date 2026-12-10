@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 
 namespace ChonkyBird.WinRack.Core.Scoop.Scanner;
@@ -26,6 +27,21 @@ public sealed class ScoopExternalChangeEventArgs(string changedPath, DateTimeOff
 /// </summary>
 public sealed class ScoopFileWatcher : IDisposable
 {
+    private static readonly char[] PathSeparators =
+    [
+        Path.DirectorySeparatorChar,
+        Path.AltDirectorySeparatorChar,
+    ];
+
+    private static readonly FrozenSet<string> ScoopMetadataFileNames = FrozenSet.ToFrozenSet(
+        [
+            "manifest.json",
+            "scoop-manifest.json",
+            "install.json",
+            "scoop-install.json",
+        ],
+        StringComparer.OrdinalIgnoreCase);
+
     private readonly TimeSpan _debounceWindow;
     private readonly TimeProvider _timeProvider;
     private readonly Lock _sync = new();
@@ -184,10 +200,75 @@ public sealed class ScoopFileWatcher : IDisposable
                 return;
             }
 
+            if (!useWatchedRoot && _watchedRoot is not null && !IsRelevantScoopPath(_watchedRoot, targetPath))
+            {
+                return;
+            }
+
             _pendingPath = targetPath;
             _hasPendingExternalChange = true;
             ArmDebounceTimerLocked();
         }
+    }
+
+    internal static bool IsRelevantScoopPath(string watchedRoot, string fullPath)
+    {
+        if (string.IsNullOrWhiteSpace(watchedRoot) || string.IsNullOrWhiteSpace(fullPath))
+        {
+            return false;
+        }
+
+        string relative;
+        try
+        {
+            relative = Path.GetRelativePath(watchedRoot, fullPath);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(relative) ||
+            string.Equals(relative, ".", StringComparison.Ordinal) ||
+            relative.StartsWith("..", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var segments = relative.Split(PathSeparators, StringSplitOptions.RemoveEmptyEntries);
+
+        if (segments.Length <= 1)
+        {
+            return true;
+        }
+
+        var top = segments[0];
+        if (string.Equals(top, "apps", StringComparison.OrdinalIgnoreCase))
+        {
+            // Watch apps/<app>, apps/<app>/<version|current>, and Scoop metadata files only;
+            // ignore runtime data/logs written deep inside running Scoop apps (e.g., IDEs/browsers).
+            return segments.Length <= 3 ||
+                   (segments.Length == 4 && ScoopMetadataFileNames.Contains(segments[3]));
+        }
+
+        if (string.Equals(top, "persist", StringComparison.OrdinalIgnoreCase))
+        {
+            // Only observe top-level persist/<app> creation/removal; ignore app profile/cache churn inside persist/<app>/...
+            return segments.Length == 2;
+        }
+
+        if (string.Equals(top, "buckets", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (string.Equals(top, "shims", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(top, "cache", StringComparison.OrdinalIgnoreCase))
+        {
+            return segments.Length == 2;
+        }
+
+        return false;
     }
 
     private void ArmDebounceTimerLocked()

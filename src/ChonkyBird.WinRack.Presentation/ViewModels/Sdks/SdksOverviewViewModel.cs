@@ -656,7 +656,8 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
                 }
 
                 VfoxTaskExecutionHelper.ReplaceCollection(DoctorIssues, report.Issues);
-                DoctorIssueCount = report.Issues.Count(static i => !i.Ignored);
+                DoctorIssueCount = report.Issues.Count(
+                    static i => !i.Ignored && i.Severity is VfoxDoctorSeverity.Warning or VfoxDoctorSeverity.Error);
                 HasDoctorReport = true;
                 IsDoctorHealthy = report.Healthy && PathConflictCount == 0;
                 HasAdoptableReceipts = report.Issues.Any(static i => !i.Ignored && i.RequiresAdopt);

@@ -503,6 +503,12 @@ public sealed class PathConflictAnalyzer : IPathConflictAnalyzer
 
             var winning = matches[0];
             var shadowed = matches.Skip(1).ToArray();
+            if (winning.Origin != PathEntryOrigin.SystemOrUser &&
+                shadowed.All(static m => m.Origin == PathEntryOrigin.SystemOrUser))
+            {
+                continue;
+            }
+
             var involvesVfox = matches.Any(static m => m.Origin == PathEntryOrigin.VfoxManaged);
             var involvesScoop = matches.Any(static m => m.Origin == PathEntryOrigin.ScoopShims);
             var involvesWinRackRun = matches.Any(static m => m.Origin == PathEntryOrigin.WinRackRun);

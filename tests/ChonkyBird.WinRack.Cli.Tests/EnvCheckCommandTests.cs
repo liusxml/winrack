@@ -239,6 +239,16 @@ public sealed class EnvCheckCommandTests
         Assert.Equal("WinRack", versionEnvelope.Data.Product);
         Assert.False(string.IsNullOrWhiteSpace(versionEnvelope.Data.Version));
 
+        var subcommandHelp = await fixture.RunAsync(["app", "--help"], cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(CliExitCodes.Success, subcommandHelp.ExitCode);
+        Assert.Contains("env-check", subcommandHelp.StandardOutput, StringComparison.Ordinal);
+
+        var subcommandHelpJson = await fixture.RunAsync(["doctor", "--help", "--json"], cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(CliExitCodes.Success, subcommandHelpJson.ExitCode);
+        var subHelpEnvelope = JsonSerializer.Deserialize(subcommandHelpJson.StandardOutput.Trim(), CliJsonContext.Default.CliJsonEnvelopeCliHelpData);
+        Assert.NotNull(subHelpEnvelope?.Data);
+        Assert.True(subHelpEnvelope.Ok);
+
         var badHelp = await fixture.RunAsync(["--help", "extra"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(CliExitCodes.InvalidArguments, badHelp.ExitCode);
 

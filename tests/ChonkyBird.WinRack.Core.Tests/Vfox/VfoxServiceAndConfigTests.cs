@@ -687,6 +687,17 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True(arrayReport.Healthy);
         Assert.Single(arrayReport.Issues);
 
+        // Non-interactive child-process `path.not-activated` warning downgrades to Info so doctor stays healthy.
+        WriteFixture(
+            harness.FixturesDir,
+            "doctor.txt",
+            """{"ok":true,"issues":[{"code":"path.not-activated","severity":"warning","message":"vfox is not activated in this shell"}]}""");
+        var notActivatedDoctor = await service.RunDoctorAsync(ct);
+        Assert.True(notActivatedDoctor.TryGetSuccess(out var notActivatedReport));
+        Assert.True(notActivatedReport.Healthy);
+        var notActivatedIssue = Assert.Single(notActivatedReport.Issues);
+        Assert.Equal(VfoxDoctorSeverity.Info, notActivatedIssue.Severity);
+
         Assert.True((await service.SearchVersionsAsync("-bad", ct)).IsFailure);
         Assert.True((await service.RemovePluginAsync("-bad", cancellationToken: ct)).IsFailure);
         Assert.True((await service.UpdatePluginAsync("-bad", cancellationToken: ct)).IsFailure);

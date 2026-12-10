@@ -457,10 +457,11 @@ public sealed class LocalizationAndAppsViewModelTests
         await installedVm.RefreshCommand.ExecuteAsync(null);
 
         // Installed VM verifies User + Global scoping, NotesExtractor substitution, URL/path guards, and commands.
-        Assert.Equal(3, installedVm.FilteredApps.Count);
-        installedVm.ScopeFilter = ScoopScopeFilter.User;
         Assert.Equal(2, installedVm.FilteredApps.Count);
-        installedVm.SelectedApp = installedVm.FilteredApps.Single(static a => a.Name == "ripgrep");
+        installedVm.ScopeFilter = ScoopScopeFilter.User;
+        var userApp = Assert.Single(installedVm.FilteredApps);
+        Assert.Equal("ripgrep", userApp.Name);
+        installedVm.SelectedApp = userApp;
         Assert.Contains(installedVm.SelectedAppNotes, n => n.Contains("Installed ripgrep v14.1.0 (64bit)", StringComparison.Ordinal));
 
         installedVm.OpenAppDirectoryCommand.Execute(installedVm.SelectedApp);

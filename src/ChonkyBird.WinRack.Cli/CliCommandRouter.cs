@@ -261,6 +261,12 @@ public sealed class CliCommandRouter
             }
 
             var remainingArgs = tokens.Count > 1 ? tokens.GetRange(1, tokens.Count - 1) : [];
+            if (remainingArgs.Count == 1 && IsHelpToken(remainingArgs[0]))
+            {
+                await WriteHelpAsync(jsonOutput, culture, cancellationToken).ConfigureAwait(false);
+                return CliExitCodes.Success;
+            }
+
             var context = new CliCommandContext(
                 command.Name,
                 remainingArgs,

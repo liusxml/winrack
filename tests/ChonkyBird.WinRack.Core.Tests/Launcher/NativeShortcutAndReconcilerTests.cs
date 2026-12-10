@@ -1428,6 +1428,15 @@ public sealed class NativeShortcutAndReconcilerTests
         Assert.True(blockedMany.TryGetFailure(out var blockedManyFail));
         Assert.Equal(WinRackErrorCode.GeneralError, blockedManyFail.Code);
 
+        // Non-production test scopes clean up their lock file on dispose instead of leaking files.
+        var tempLockRoot = Path.Combine(sandbox.RootDirectory, "hkcu-lock-cleanup");
+        var tempLockRes = await HkcuRegistryLock.TryAcquireAsync("software\\winracktest\\temp-scope", TimeSpan.FromSeconds(1), ct, tempLockRoot);
+        Assert.True(tempLockRes.TryGetSuccess(out var tempLease));
+        var tempLockFile = Assert.Single(Directory.EnumerateFiles(tempLockRoot, "hkcu-*.lock"));
+        Assert.True(File.Exists(tempLockFile));
+        await tempLease.DisposeAsync();
+        Assert.Empty(Directory.EnumerateFiles(tempLockRoot, "hkcu-*.lock"));
+
         // 2. no_junction Scoop install verifies matching manifest.json versions, existing target under current/, and malformed surrogate safety.
         var noJuncAppDir = Path.Combine(sandbox.RootDirectory, "scoop", "apps", "njtool");
         var njV1Dir = Path.Combine(noJuncAppDir, "1.0.0");

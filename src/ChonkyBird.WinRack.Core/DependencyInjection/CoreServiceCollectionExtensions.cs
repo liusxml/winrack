@@ -132,7 +132,8 @@ public static class CoreServiceCollectionExtensions
         services.TryAddSingleton<IScoopScanner>(sp => new ScoopScanner(
             sp.GetRequiredService<IScoopPathResolver>(),
             sp.GetRequiredService<CatalogIndexStore>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetService<ILogger<ScoopScanner>>()));
         services.TryAddSingleton(sp => new ScoopWorkspaceStore(
             sp.GetRequiredService<IScoopScanner>()));
         services.TryAddSingleton(sp => new ScoopFileWatcher(
@@ -261,7 +262,8 @@ public static class CoreServiceCollectionExtensions
             sp.GetRequiredService<ICrossProcessLockManager>(),
             sp.GetService<WinRackSettingsStore>(),
             sp.GetService<IAuditLogWriter>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            logger: sp.GetService<ILogger<VfoxCommandRunner>>()));
 
         services.TryAddSingleton<IVfoxService>(sp => new VfoxService(
             sp.GetRequiredService<IVfoxPathResolver>(),

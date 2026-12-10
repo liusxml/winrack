@@ -2,17 +2,19 @@ using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Scoop.Paths;
+using Microsoft.Extensions.Logging;
 
 namespace ChonkyBird.WinRack.Core.Scoop.Scanner;
 
 /// <summary>
 /// Implements read-only Scoop filesystem scanning across User and Global scopes without spawning processes.
 /// </summary>
-public sealed class ScoopScanner : IScoopScanner
+public sealed partial class ScoopScanner : IScoopScanner
 {
     private readonly IScoopPathResolver _pathResolver;
     private readonly CatalogIndexStore _catalogIndexStore;
     private readonly TimeProvider _timeProvider;
+    private readonly ILogger<ScoopScanner>? _logger;
 
     /// <summary>
     /// Initializes a new <see cref="ScoopScanner"/>.
@@ -20,10 +22,12 @@ public sealed class ScoopScanner : IScoopScanner
     /// <param name="pathResolver">Scoop root resolver.</param>
     /// <param name="catalogIndexStore">Binary catalog index store.</param>
     /// <param name="timeProvider">Optional time provider; defaults to <see cref="TimeProvider.System"/>.</param>
+    /// <param name="logger">Optional diagnostic logger.</param>
     public ScoopScanner(
         IScoopPathResolver pathResolver,
         CatalogIndexStore catalogIndexStore,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        ILogger<ScoopScanner>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(pathResolver);
         ArgumentNullException.ThrowIfNull(catalogIndexStore);
@@ -31,6 +35,7 @@ public sealed class ScoopScanner : IScoopScanner
         _pathResolver = pathResolver;
         _catalogIndexStore = catalogIndexStore;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _logger = logger;
     }
 
     /// <inheritdoc />
@@ -78,6 +83,18 @@ public sealed class ScoopScanner : IScoopScanner
         var catalog = await ScanCatalogAsync(roots, forceRefreshCatalog, cancellationToken).ConfigureAwait(false);
         var enrichedApps = EnrichInstalledAppsWithCatalogVersions(installedApps, catalog.Entries);
         var storageMetrics = ScanStorageMetricsCore(roots, cancellationToken);
+
+        if (_logger is not null)
+        {
+            var brokenCount = enrichedApps.Count(static app => app.IsBroken);
+            LogWorkspaceScanned(
+                _logger,
+                enrichedApps.Count,
+                brokenCount,
+                catalog.Buckets.Count,
+                catalog.Entries.Count,
+                catalog.WasRebuiltFromCorruption);
+        }
 
         return new ScoopWorkspaceSnapshot(
             _timeProvider.GetUtcNow(),
@@ -178,6 +195,11 @@ public sealed class ScoopScanner : IScoopScanner
             foreach (var appDir in Directory.EnumerateDirectories(appsDirectory))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (IsScoopCoreDirectory(appDir))
+                {
+                    continue;
+                }
+
                 destination.Add(ScanSingleInstalledApp(appDir, safeRoot, scope));
             }
         }
@@ -186,6 +208,43 @@ public sealed class ScoopScanner : IScoopScanner
             // Return entries gathered before transient directory failure.
         }
     }
+
+    private static bool IsScoopCoreDirectory(string appDir)
+    {
+        var appName = Path.GetFileName(appDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        if (!string.Equals(appName, "scoop", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var currentDir = Path.Combine(appDir, "current");
+        if (!Directory.Exists(currentDir) || !LocalPathGuard.IsSafeLocalDirectoryTarget(currentDir))
+        {
+            return false;
+        }
+
+        // Preserve manifest-backed synthetic or custom packages named "scoop".
+        if (ManifestReader.ResolveInstalledManifestPath(currentDir) is not null)
+        {
+            return false;
+        }
+
+        return File.Exists(Path.Combine(currentDir, "bin", "scoop.ps1")) ||
+               Directory.Exists(Path.Combine(currentDir, "libexec")) ||
+               Directory.Exists(Path.Combine(currentDir, ".git"));
+    }
+
+    [LoggerMessage(
+        EventId = 1001,
+        Level = LogLevel.Information,
+        Message = "Scoop workspace scanned: {AppCount} apps ({BrokenCount} broken), {BucketCount} buckets, {CatalogCount} catalog entries (rebuilt={Rebuilt}).")]
+    private static partial void LogWorkspaceScanned(
+        ILogger logger,
+        int appCount,
+        int brokenCount,
+        int bucketCount,
+        int catalogCount,
+        bool rebuilt);
 
     private static ScoopInstalledApp ScanSingleInstalledApp(string appDir, string safeRoot, ScoopScope scope)
     {
