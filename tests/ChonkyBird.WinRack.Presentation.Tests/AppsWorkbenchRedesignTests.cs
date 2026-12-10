@@ -114,6 +114,10 @@ public sealed class AppsWorkbenchRedesignTests
         await vm.PurgeUninstallAppCommand.ExecuteAsync(vm.SelectedApp);
         Assert.Contains(sandbox.ReadCapturedScoopCommands(), c => c == $"{sandbox.ScoopUserRoot}|uninstall ripgrep --purge");
         Assert.Equal("scoop uninstall ripgrep --purge", drawer.ActiveCommandLine);
+
+        await vm.CheckUpdatesCommand.ExecuteAsync(null);
+        Assert.Contains(sandbox.ReadCapturedScoopCommands(), c => c == $"{sandbox.ScoopUserRoot}|update");
+        Assert.Equal("scoop update", drawer.ActiveCommandLine);
     }
 
     [Fact]

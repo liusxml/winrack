@@ -350,6 +350,30 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     }
 
     [RelayCommand]
+    private async Task CheckUpdatesAsync(CancellationToken cancellationToken = default)
+    {
+        var argsResult = ScoopCommandBuilder.BuildUpdateArgs();
+        var title = _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Task_CheckUpdatesTitle",
+            "Checking Scoop buckets for updates");
+        _ = await ScoopCommandTaskRunner.ExecuteWriteAndRefreshAsync(
+            _taskDrawer,
+            _commandExecutor,
+            _workspaceStore,
+            _settingsStore,
+            _uiDispatcher,
+            _errorCodeLocalizer,
+            title,
+            argsResult,
+            refreshAfterSuccess: true,
+            forceRefreshCatalog: true,
+            () => _disposed,
+            error => ErrorBanner = error,
+            ApplySnapshot,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    [RelayCommand]
     private Task UpdateAppAsync(ScoopInstalledApp? app, CancellationToken cancellationToken = default)
     {
         if (app is null)

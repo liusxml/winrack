@@ -2361,4 +2361,22 @@
   <data name="Settings_Proxy_SelectTargetError" xml:space="preserve">
     <value>Select at least one target engine (Scoop or vfox).</value>
   </data>
+  <data name="AppsInstalledCheckUpdatesButton.Content" xml:space="preserve">
+    <value>Check Updates</value>
+  </data>
+  <data name="AppsInstalled_UpdateAllFormat" xml:space="preserve">
+    <value>Update All ({0})</value>
+  </data>
+  <data name="AppsInstalled_UpdateToFormat" xml:space="preserve">
+    <value>Update to {0}</value>
+  </data>
+  <data name="AppsInstalledDetailUpToDateBadge.Text" xml:space="preserve">
+    <value>Up to date</value>
+  </data>
+  <data name="AppsInstalledMenuForceUpdate.Text" xml:space="preserve">
+    <value>Check / Re-run Update</value>
+  </data>
+  <data name="Task_CheckUpdatesTitle" xml:space="preserve">
+    <value>Checking Scoop buckets for updates</value>
+  </data>
 </root>
