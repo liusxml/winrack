@@ -27,7 +27,7 @@ public sealed partial class SettingsPage : Page, IRefreshablePage, IDeepLinkTarg
 {
     private readonly ThemeService _themeService;
     private readonly ScoopWatcherController _watcherController;
-    private readonly App _app;
+    private readonly INavigationService _navigationService;
     private SettingsNavigationRequest? _pendingRequest;
     private bool _isSyncingSelectors;
     private bool _subscribed;
@@ -37,11 +37,11 @@ public sealed partial class SettingsPage : Page, IRefreshablePage, IDeepLinkTarg
     /// </summary>
     public SettingsPage()
     {
-        _app = App.CurrentInstance;
-        var services = _app.Services;
+        var services = App.CurrentInstance.Services;
         ViewModel = services.GetRequiredService<SettingsViewModel>();
         _themeService = services.GetRequiredService<ThemeService>();
         _watcherController = services.GetRequiredService<ScoopWatcherController>();
+        _navigationService = services.GetRequiredService<INavigationService>();
 
         var localization = services.GetRequiredService<ILocalizationService>();
         LanguageOptions =
@@ -288,7 +288,9 @@ public sealed partial class SettingsPage : Page, IRefreshablePage, IDeepLinkTarg
     }
 
     private void OnRunOnboardingClick(object sender, RoutedEventArgs e)
-        => _app.ShowOnboardingWindow();
+        => _navigationService.NavigateTo(
+            AppPageKey.Onboarding,
+            new OnboardingNavigationRequest(IsFullScreenColdStart: false));
 
     private void SyncClassicContextMenuToggle()
     {

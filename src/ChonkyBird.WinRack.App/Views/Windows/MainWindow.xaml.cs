@@ -46,6 +46,7 @@ public sealed partial class MainWindow : Window
     private bool _isClosingDrainInProgress;
     private bool _isShellInitialized;
     private bool _isDrainingAddLaunchQueue;
+    private bool _wasOnOnboardingPage;
     private bool _allowClose;
     private bool _unhooked;
 
@@ -143,12 +144,21 @@ public sealed partial class MainWindow : Window
     public string ShortcutsHelpLabel { get; }
 
     /// <summary>
-    /// Initializes the shell ViewModel, selects the initial destination, and starts Scoop monitoring.
+    /// Initializes the shell ViewModel, selects the initial destination (including full-screen cold-start onboarding
+    /// when <paramref name="startColdStartOnboarding"/> is <see langword="true"/>), and starts Scoop monitoring.
     /// </summary>
     /// <param name="initialSettingsResult">Optional startup settings result preserving corrupt recovery metadata.</param>
+    /// <param name="startColdStartOnboarding">When <see langword="true"/>, opens the embedded onboarding page in full-screen cold-start mode.</param>
     /// <returns>A task representing asynchronous shell initialization.</returns>
-    public async Task InitializeShellAsync(WinRackResult<SettingsLoadResult>? initialSettingsResult = null)
+    public async Task InitializeShellAsync(
+        WinRackResult<SettingsLoadResult>? initialSettingsResult = null,
+        bool startColdStartOnboarding = false)
     {
+        if (startColdStartOnboarding)
+        {
+            ViewModel.NavigateTo(AppPageKey.Onboarding, new OnboardingNavigationRequest(IsFullScreenColdStart: true));
+        }
+
         await ViewModel.InitializeAsync(initialSettingsResult).ConfigureAwait(true);
         if (_allowClose || _isClosingDrainInProgress)
         {
@@ -164,10 +174,24 @@ public sealed partial class MainWindow : Window
             SyncNavigationSelection(ViewModel.SelectedPage);
         }
 
+        await RefreshScoopWatcherRootAsync(initialSettingsResult).ConfigureAwait(true);
+
+        if (!_allowClose && !_isClosingDrainInProgress)
+        {
+            _isShellInitialized = true;
+            if (_pendingAddLaunchTargets.Count > 0)
+            {
+                await DrainAddLaunchQueueAsync().ConfigureAwait(true);
+            }
+        }
+    }
+
+    private async Task RefreshScoopWatcherRootAsync(WinRackResult<SettingsLoadResult>? preloadedSettingsResult = null)
+    {
         var watcherGen = _watcherController.CaptureGeneration();
         var roots = await Task.Run(async () =>
         {
-            var loaded = initialSettingsResult ?? await _settingsStore.LoadAsync().ConfigureAwait(false);
+            var loaded = preloadedSettingsResult ?? await _settingsStore.LoadAsync().ConfigureAwait(false);
             var settings = loaded.TryGetSuccess(out var result) ? result.Settings : null;
             return _scoopPathResolver.Resolve(settings);
         }).ConfigureAwait(true);
@@ -180,11 +204,6 @@ public sealed partial class MainWindow : Window
                     ? resolved.UserRoot
                     : null;
             _watcherController.ApplyRoot(resolvedUserRoot, expectedGeneration: watcherGen);
-            _isShellInitialized = true;
-            if (_pendingAddLaunchTargets.Count > 0)
-            {
-                await DrainAddLaunchQueueAsync().ConfigureAwait(true);
-            }
         }
     }
 
@@ -489,12 +508,22 @@ public sealed partial class MainWindow : Window
 
     private void OnGlobalSearchShortcutInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (ViewModel.IsOnboardingFullScreen)
+        {
+            return;
+        }
+
         args.Handled = true;
         _ = ShowGlobalSearchDialogAsync();
     }
 
     private void OnConsoleShortcutInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (ViewModel.IsOnboardingFullScreen)
+        {
+            return;
+        }
+
         args.Handled = true;
         ViewModel.ToggleTaskDrawerCommand.Execute(null);
     }
@@ -529,7 +558,15 @@ public sealed partial class MainWindow : Window
 
     private void OnNavigationServiceNavigated(object? sender, AppNavigationEventArgs e)
     {
+        var leftOnboarding = _wasOnOnboardingPage && e.PageKey != AppPageKey.Onboarding;
+        _wasOnOnboardingPage = e.PageKey == AppPageKey.Onboarding;
+
         SyncNavigationSelection(e.PageKey);
+        if (leftOnboarding && _isShellInitialized)
+        {
+            _ = RefreshScoopWatcherRootAsync();
+        }
+
         if (e.PageKey == AppPageKey.Run &&
             _isShellInitialized &&
             !_isDrainingAddLaunchQueue &&
@@ -541,6 +578,11 @@ public sealed partial class MainWindow : Window
 
     private void SyncNavigationSelection(AppPageKey pageKey)
     {
+        if (pageKey == AppPageKey.Onboarding)
+        {
+            return;
+        }
+
         _isSyncingNavigation = true;
         try
         {

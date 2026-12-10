@@ -2829,4 +2829,268 @@
   <data name="Terminal_Profile_RemoveConfirmMessage" xml:space="preserve">
     <value>仅从 {0} 移除 WinRack 托管块，完整保留原有个人脚本并在操作前保存回滚快照，是否继续？</value>
   </data>
+  <data name="OnboardingRerunHeading.Text" xml:space="preserve">
+    <value>重新运行环境初始化向导</value>
+  </data>
+  <data name="OnboardingReturnToWorkbenchButton.Content" xml:space="preserve">
+    <value>返回工作台</value>
+  </data>
+  <data name="OnboardingStep1PillTitle.Text" xml:space="preserve">
+    <value>终端工具</value>
+  </data>
+  <data name="OnboardingStep1PillSub.Text" xml:space="preserve">
+    <value>WT · PowerShell 7</value>
+  </data>
+  <data name="OnboardingStep2PillTitle.Text" xml:space="preserve">
+    <value>Scoop 软件库</value>
+  </data>
+  <data name="OnboardingStep2PillSub.Text" xml:space="preserve">
+    <value>安装位置 · 加速优化</value>
+  </data>
+  <data name="OnboardingStep3PillTitle.Text" xml:space="preserve">
+    <value>vfox 语言环境</value>
+  </data>
+  <data name="OnboardingStep3PillSub.Text" xml:space="preserve">
+    <value>多版本 SDK 目录</value>
+  </data>
+  <data name="OnboardingStep4PillTitle.Text" xml:space="preserve">
+    <value>快速启动与完成</value>
+  </data>
+  <data name="OnboardingStep4PillSub.Text" xml:space="preserve">
+    <value>Win+R · 可选增强</value>
+  </data>
+  <data name="OnboardingStep1InfraHeading.Text" xml:space="preserve">
+    <value>1. 检查基础终端工具（可选 · 非阻断）</value>
+  </data>
+  <data name="OnboardingStep1InfraDesc.Text" xml:space="preserve">
+    <value>建议安装 Microsoft 官方终端与 PowerShell 7 以获得最佳交互体验；此步骤为可选项，可直接继续。</value>
+  </data>
+  <data name="OnboardingStep1RefreshButton.Content" xml:space="preserve">
+    <value>重新检测</value>
+  </data>
+  <data name="OnboardingStep1WtCaption.Text" xml:space="preserve">
+    <value>现代多标签终端应用，推荐通过 Microsoft Store 或官方 WinGet 安装以支持原生默认终端托管与自动更新。</value>
+  </data>
+  <data name="OnboardingStep1WtSnippetButton.Content" xml:space="preserve">
+    <value>查看推荐 settings.json</value>
+  </data>
+  <data name="OnboardingStep1WinGetInstallButton.Content" xml:space="preserve">
+    <value>官方 WinGet 一键安装</value>
+  </data>
+  <data name="OnboardingStep1StoreButton.Content" xml:space="preserve">
+    <value>Microsoft Store</value>
+  </data>
+  <data name="OnboardingStep1CopyCommandButton.Content" xml:space="preserve">
+    <value>复制命令</value>
+  </data>
+  <data name="OnboardingStep1PwshCaption.Text" xml:space="preserve">
+    <value>新一代跨平台命令行引擎，原生支持 UTF-8 编码与现代补全特性，推荐通过 Microsoft Store 或官方 WinGet 安装。</value>
+  </data>
+  <data name="OnboardingSocksProxyWarning.Message" xml:space="preserve">
+    <value>提示：Scoop 与 aria2 原生主要支持 HTTP/HTTPS 代理，建议填写本地代理服务的 HTTP 端口（例如 http://127.0.0.1:7890）。</value>
+  </data>
+  <data name="OnboardingSaveUnifiedProxyCheckBox.Content" xml:space="preserve">
+    <value>同时保存为 WinRack 统一代理，并自动同步至 Scoop 与 vfox（推荐）</value>
+  </data>
+  <data name="OnboardingSaveUnifiedProxyCaption.Text" xml:space="preserve">
+    <value>保存后将自动同步至 Scoop 与 vfox 配置文件；取消勾选则仅在本次初始化期间通过环境变量临时生效。认证凭据经 Windows DPAPI 加密保护，不经由命令行或日志泄露。</value>
+  </data>
+  <data name="OnboardingNextToScoopButton.Content" xml:space="preserve">
+    <value>下一步：配置 Scoop →</value>
+  </data>
+  <data name="OnboardingStep2DirHeading.Text" xml:space="preserve">
+    <value>2. Scoop 安装目录</value>
+  </data>
+  <data name="OnboardingStep2DirDesc.Text" xml:space="preserve">
+    <value>用于存放 Scoop 管理的命令行工具与便携桌面应用；如需使用官方默认路径，清空输入框即可。</value>
+  </data>
+  <data name="OnboardingStep2ScoopDirLabel.Text" xml:space="preserve">
+    <value>Scoop 主目录</value>
+  </data>
+  <data name="OnboardingStep2ScoopDirBox.PlaceholderText" xml:space="preserve">
+    <value>清空走官方默认 (%USERPROFILE%\scoop)</value>
+  </data>
+  <data name="OnboardingStep2ScoopDirDefaultHint.Text" xml:space="preserve">
+    <value>清空走官方默认路径（%USERPROFILE%\scoop），须位于本地 NTFS 磁盘分区。</value>
+  </data>
+  <data name="OnboardingStep2ScoopGlobalDirLabel.Text" xml:space="preserve">
+    <value>Scoop 全局目录（可选）</value>
+  </data>
+  <data name="OnboardingStep2ScoopGlobalDirBox.PlaceholderText" xml:space="preserve">
+    <value>清空走官方默认 (C:\ProgramData\scoop)</value>
+  </data>
+  <data name="OnboardingStep2ScoopGlobalDirDefaultHint.Text" xml:space="preserve">
+    <value>清空走官方默认路径（C:\ProgramData\scoop），仅全用户全局安装时使用。</value>
+  </data>
+  <data name="OnboardingBrowseFolderButton.Content" xml:space="preserve">
+    <value>选择</value>
+  </data>
+  <data name="OnboardingClearFolderButton.Content" xml:space="preserve">
+    <value>清空</value>
+  </data>
+  <data name="OnboardingStep2OptionsHeading.Text" xml:space="preserve">
+    <value>推荐初始化选项（建议保持默认）</value>
+  </data>
+  <data name="OnboardingScoopDownloadBaselinesCheckBox.Content" xml:space="preserve">
+    <value>配置多线程下载（aria2）、常用归档解压工具与 extras 软件源</value>
+  </data>
+  <data name="OnboardingScoopPolishBaselineCheckBox.Content" xml:space="preserve">
+    <value>启用隔离 PATH（SCOOP_PATH）、SQLite 索引缓存并精简更新日志</value>
+  </data>
+  <data name="OnboardingStep2BaselinesNote.Text" xml:space="preserve">
+    <value>说明：所有配置变更前均自动保存快照并支持随时回滚；Windows Defender 目录排除涉及安全权衡，默认不启用。</value>
+  </data>
+  <data name="OnboardingBackToTerminalButton.Content" xml:space="preserve">
+    <value>← 上一步：终端工具</value>
+  </data>
+  <data name="OnboardingNextToVfoxButton.Content" xml:space="preserve">
+    <value>下一步：配置 vfox →</value>
+  </data>
+  <data name="OnboardingStep3VfoxHeading.Text" xml:space="preserve">
+    <value>3. vfox 多版本 SDK 运行时管理（可选）</value>
+  </data>
+  <data name="OnboardingStep3VfoxDesc.Text" xml:space="preserve">
+    <value>统一安装与切换 Node.js、Java、Python、Go 等多版本开发运行时；如无多版本开发需求可关闭跳过。</value>
+  </data>
+  <data name="OnboardingStep3EnableVfoxToggle.OnContent" xml:space="preserve">
+    <value>启用 vfox</value>
+  </data>
+  <data name="OnboardingStep3EnableVfoxToggle.OffContent" xml:space="preserve">
+    <value>跳过 vfox</value>
+  </data>
+  <data name="OnboardingStep3VfoxSdkPathLabel.Text" xml:space="preserve">
+    <value>vfox SDK 存储目录</value>
+  </data>
+  <data name="OnboardingStep3VfoxSdkPathBox.PlaceholderText" xml:space="preserve">
+    <value>清空走官方默认 (%USERPROFILE%\.vfox\sdks)</value>
+  </data>
+  <data name="OnboardingStep3VfoxSdkPathDefaultHint.Text" xml:space="preserve">
+    <value>清空走官方默认路径（%USERPROFILE%\.vfox\sdks）；请与 Scoop 安装目录保持平级，禁止嵌套在 Scoop 目录内。</value>
+  </data>
+  <data name="OnboardingStep3VfoxDefaultsInfo.Message" xml:space="preserve">
+    <value>将自动应用官方推荐配置：启用 baseline 路径策略以优先解析 vfox 托管运行时，并将远程版本缓存设为 24h（进入工作台后可在「SDK · vfox → 配置与迁移」调整）。</value>
+  </data>
+  <data name="OnboardingStep3VfoxAdvancedExpander.Header" xml:space="preserve">
+    <value>高级选项（默认即可 · 需兼容 .nvmrc 等传统版本文件时展开）</value>
+  </data>
+  <data name="OnboardingStep3DisableLegacyCheckBox.Content" xml:space="preserve">
+    <value>仅解析 .vfox.toml（关闭 .nvmrc / .python-version 等传统版本文件扫描，提升目录切换速度）</value>
+  </data>
+  <data name="OnboardingStep3DiagOnUseCheckBox.Content" xml:space="preserve">
+    <value>切换 SDK 版本时自动检测 PATH 遮蔽冲突并提示（diagnostics.onUse）</value>
+  </data>
+  <data name="OnboardingStep3VfoxSkippedHint.Text" xml:space="preserve">
+    <value>已跳过 vfox 初始化。后续如需管理多版本开发运行时，可随时重新运行向导或在工作台启用。</value>
+  </data>
+  <data name="OnboardingBackToScoopButton.Content" xml:space="preserve">
+    <value>← 上一步：Scoop</value>
+  </data>
+  <data name="OnboardingNextToRunButton.Content" xml:space="preserve">
+    <value>下一步：快速启动 →</value>
+  </data>
+  <data name="OnboardingStep4RunHeading.Text" xml:space="preserve">
+    <value>4. Win+R 快速启动设置（无后台常驻）</value>
+  </data>
+  <data name="OnboardingStep4RunDesc.Text" xml:space="preserve">
+    <value>通过 Windows 运行对话框（Win+R）输入短别名即可快速启动常用应用、目录或网址；退出 WinRack 后零后台常驻。</value>
+  </data>
+  <data name="OnboardingStep4RunPathCheckBox.Content" xml:space="preserve">
+    <value>启用 Win+R 短别名启动（推荐）</value>
+  </data>
+  <data name="OnboardingStep4RunPathCaption.Text" xml:space="preserve">
+    <value>将快捷方式托管目录注册至当前用户 PATH（不修改 PATHEXT），配置别名后可通过 Win+R 直接启动。</value>
+  </data>
+  <data name="OnboardingStep4ContextMenuCheckBox.Content" xml:space="preserve">
+    <value>注册经典右键菜单「添加到 WinRack」（无需管理员权限）</value>
+  </data>
+  <data name="OnboardingStep4ContextMenuCaption.Text" xml:space="preserve">
+    <value>在可执行文件、快捷方式或目录的经典右键菜单中添加单选快捷绑定入口；如需保持菜单精简可取消勾选。</value>
+  </data>
+  <data name="OnboardingStep4KitHeading.Text" xml:space="preserve">
+    <value>可选：现代终端效率套装（默认不勾选 · 按需展开）</value>
+  </data>
+  <data name="OnboardingStep4KitDesc.Text" xml:space="preserve">
+    <value>增强终端提示符、智能目录跳转、交互式模糊搜索与编程图标字体。</value>
+  </data>
+  <data name="OnboardingStep4KitSourceCaption.Text" xml:space="preserve">
+    <value>所有组件均来自 Scoop 官方软件源，可按需勾选：</value>
+  </data>
+  <data name="OnboardingStep4KitStarshipCheckBox.Content" xml:space="preserve">
+    <value>Starship — 跨 Shell 提示符，显示 Git 状态与语言版本</value>
+  </data>
+  <data name="OnboardingStep4KitZoxideCheckBox.Content" xml:space="preserve">
+    <value>zoxide — 智能历史目录跳转工具</value>
+  </data>
+  <data name="OnboardingStep4KitFzfCheckBox.Content" xml:space="preserve">
+    <value>fzf — 命令行交互式模糊查找器</value>
+  </data>
+  <data name="OnboardingStep4KitBatCheckBox.Content" xml:space="preserve">
+    <value>bat — 支持代码语法高亮的文件查看工具</value>
+  </data>
+  <data name="OnboardingStep4KitNerdFontCheckBox.Content" xml:space="preserve">
+    <value>JetBrainsMono Nerd Font — 包含终端图标字形的等宽编程字体</value>
+  </data>
+  <data name="OnboardingStep4ProfileHeading.Text" xml:space="preserve">
+    <value>自动配置 PowerShell 终端集成（$PROFILE）</value>
+  </data>
+  <data name="OnboardingStep4AutoWriteProfileCheckBox.Content" xml:space="preserve">
+    <value>自动写入 PowerShell $PROFILE 并配置当前用户脚本执行策略（推荐）</value>
+  </data>
+  <data name="OnboardingStep4AutoWriteProfileCaption.Text" xml:space="preserve">
+    <value>仅设置当前用户作用域 RemoteSigned 执行策略（无需 UAC），并以独立托管围栏块写入 $PROFILE 末尾；不覆盖原有内容，写入前自动备份快照并支持随时移除。取消勾选则改为完成后手动复制。</value>
+  </data>
+  <data name="OnboardingStep4ProfilePreviewExpander.Header" xml:space="preserve">
+    <value>预览将写入的托管块代码（仅含本次勾选组件）</value>
+  </data>
+  <data name="OnboardingBackToVfoxButton.Content" xml:space="preserve">
+    <value>← 上一步：vfox</value>
+  </data>
+  <data name="OnboardingDoneProfileAutoHeading.Text" xml:space="preserve">
+    <value>终端已自动配置就绪（重开 PowerShell 即可生效）</value>
+  </data>
+  <data name="OnboardingDoneProfileAutoDesc.Text" xml:space="preserve">
+    <value>已免管理员开启当前用户脚本权限，并以独立围栏块写入 PowerShell 启动文件；原文件已存入回滚快照，随时可一键撤销。</value>
+  </data>
+  <data name="OnboardingDoneProfileManualHeading.Text" xml:space="preserve">
+    <value>最后一步（可选）：配置终端自动生效</value>
+  </data>
+  <data name="OnboardingDoneProfileManualDesc.Text" xml:space="preserve">
+    <value>您选择了手动配置，可复制片段自行粘贴，或随时改由 WinRack 安全写入（自动备份快照）。</value>
+  </data>
+  <data name="OnboardingDoneWriteProfileButton.Content" xml:space="preserve">
+    <value>一键安全写入 $PROFILE</value>
+  </data>
+  <data name="OnboardingDoneCopyProfileButton.Content" xml:space="preserve">
+    <value>复制代码</value>
+  </data>
+  <data name="OnboardingDoneOpenProfileButton.Content" xml:space="preserve">
+    <value>定位配置文件</value>
+  </data>
+  <data name="OnboardingBackToAdjustButton.Content" xml:space="preserve">
+    <value>← 返回调整选项</value>
+  </data>
+  <data name="Onboarding_Step1_WtInstalledBadge" xml:space="preserve">
+    <value>已安装</value>
+  </data>
+  <data name="Onboarding_Step1_WtMissingBadge" xml:space="preserve">
+    <value>未安装</value>
+  </data>
+  <data name="Onboarding_Step1_PwshInstalledBadge" xml:space="preserve">
+    <value>已安装</value>
+  </data>
+  <data name="Onboarding_Step1_PwshMissingBadge" xml:space="preserve">
+    <value>仅检测到旧版 5.1</value>
+  </data>
+  <data name="Onboarding_Step1_PwshVersionFormat" xml:space="preserve">
+    <value>已安装 v{0}</value>
+  </data>
+  <data name="Onboarding_Step4_KitSelectedCountFormat" xml:space="preserve">
+    <value>已选 {0} / 5 项</value>
+  </data>
+  <data name="Onboarding_Step4_KitSelectAll" xml:space="preserve">
+    <value>全选 5 项</value>
+  </data>
+  <data name="Onboarding_Step4_KitClearAll" xml:space="preserve">
+    <value>取消全选</value>
+  </data>
 </root>

@@ -24,7 +24,7 @@
       x:Name="AppTitleBar"
       Grid.Row="0"
       IsBackButtonVisible="False"
-      IsPaneToggleButtonVisible="True"
+      IsPaneToggleButtonVisible="{x:Bind ViewModel.ShowWorkbenchChrome, Mode=OneWay}"
       PaneToggleRequested="OnTitleBarPaneToggleRequested"
       Title="WinRack">
       <TitleBar.IconSource>
@@ -45,7 +45,8 @@
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           Click="OnGlobalSearchButtonClick"
-          CornerRadius="{ThemeResource ControlCornerRadius}">
+          CornerRadius="{ThemeResource ControlCornerRadius}"
+          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowWorkbenchChrome), Mode=OneWay}">
           <Grid ColumnSpacing="8">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto" />
@@ -90,7 +91,8 @@
           Margin="0,0,8,0"
           Orientation="Horizontal"
           Spacing="6"
-          VerticalAlignment="Center">
+          VerticalAlignment="Center"
+          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowWorkbenchChrome), Mode=OneWay}">
           <Button
             Height="30"
             Padding="10,0"
@@ -272,6 +274,7 @@
       Background="Transparent"
       IsBackButtonVisible="Collapsed"
       IsPaneToggleButtonVisible="False"
+      IsPaneVisible="{x:Bind ViewModel.ShowWorkbenchChrome, Mode=OneWay}"
       IsSettingsVisible="True"
       OpenPaneLength="220"
       PaneDisplayMode="Left"
@@ -337,6 +340,8 @@
       <Frame x:Name="ContentFrame" Background="Transparent" />
     </NavigationView>
 
-    <controls:TaskDrawerControl Grid.Row="3" />
+    <controls:TaskDrawerControl
+      Grid.Row="3"
+      Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowWorkbenchChrome), Mode=OneWay}" />
   </Grid>
 </Window>

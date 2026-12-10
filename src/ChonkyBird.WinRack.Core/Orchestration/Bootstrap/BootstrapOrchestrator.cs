@@ -1,15 +1,21 @@
 using System.Collections.Frozen;
+using System.Net;
+using System.Net.Http;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Execution;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
+using ChonkyBird.WinRack.Core.Launcher.Registry;
 using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
+using ChonkyBird.WinRack.Core.Orchestration.Proxy;
+using ChonkyBird.WinRack.Core.Orchestration.Terminal;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Checkup.Rules;
 using ChonkyBird.WinRack.Core.Scoop.Execution;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Scoop.Paths;
+using ChonkyBird.WinRack.Core.Vfox.Config;
 using ChonkyBird.WinRack.Core.Vfox.Models;
 using ChonkyBird.WinRack.Core.Vfox.Paths;
 
@@ -149,6 +155,77 @@ public sealed record BootstrapOptions
     public bool InstallGitIfMissing { get; init; } = true;
 
     /// <summary>
+    /// Gets an optional custom Scoop user directory passed discretely via <c>-ScoopDir</c> to <c>get.scoop.sh</c>.
+    /// Empty or <see langword="null"/> uses the official Scoop default (<c>%USERPROFILE%\scoop</c>).
+    /// </summary>
+    public string? CustomScoopDir { get; init; }
+
+    /// <summary>
+    /// Gets an optional custom Scoop global directory passed discretely via <c>-ScoopGlobalDir</c> to <c>get.scoop.sh</c>.
+    /// Empty or <see langword="null"/> uses the official Scoop default (<c>C:\ProgramData\scoop</c>).
+    /// </summary>
+    public string? CustomScoopGlobalDir { get; init; }
+
+    /// <summary>
+    /// Gets an optional custom <c>vfox</c> SDK storage directory applied to <c>storage.sdkPath</c> after <c>vfox</c> is ready.
+    /// Empty or <see langword="null"/> uses the official <c>vfox</c> default (<c>%USERPROFILE%\.vfox\sdks</c>).
+    /// </summary>
+    public string? CustomVfoxSdkPath { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether <c>vfox</c> setup is enabled during onboarding.
+    /// When <see langword="false"/>, <c>vfox</c> installation, upgrades, and configuration are skipped without warnings.
+    /// </summary>
+    public bool EnableVfox { get; init; } = true;
+
+    /// <summary>
+    /// Gets a value indicating whether <c>legacyVersionFile.enable</c> should be set to <c>false</c> when initializing <c>vfox</c>.
+    /// </summary>
+    public bool DisableVfoxLegacyVersionFile { get; init; } = true;
+
+    /// <summary>
+    /// Gets a value indicating whether <c>diagnostics.onUse</c> should be enabled when initializing <c>vfox</c>.
+    /// </summary>
+    public bool EnableVfoxDiagnosticsOnUse { get; init; } = true;
+
+    /// <summary>
+    /// Gets a value indicating whether WinRack's <c>run/</c> directory should be added to user <c>PATH</c> during Step 4.
+    /// </summary>
+    public bool RegisterRunPath { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the single-select classic Explorer context menu (<c>AddToWinRack</c>) should be registered.
+    /// </summary>
+    public bool RegisterClassicContextMenu { get; init; }
+
+    /// <summary>
+    /// Gets an optional explicit <c>WinRack.App.exe</c> path used when <see cref="RegisterClassicContextMenu"/> is <see langword="true"/>.
+    /// </summary>
+    public string? AppExecutablePath { get; init; }
+
+    /// <summary>
+    /// Gets an optional localized menu label used when registering the classic Explorer context menu.
+    /// </summary>
+    public string? ContextMenuLabel { get; init; }
+
+    /// <summary>
+    /// Gets optional Scoop package identifiers selected from WinRack's 5-item terminal productivity kit.
+    /// </summary>
+    public IReadOnlyList<string>? OptionalTerminalKitPackages { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether a non-empty <see cref="TransientProxyUrl"/> should also be saved via DPAPI
+    /// as WinRack's unified proxy and synchronized to Scoop and <c>vfox</c>.
+    /// </summary>
+    public bool SaveProxyAsUnified { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether WinRack should write its fenced managed block to PowerShell <c>$PROFILE</c>
+    /// (with non-admin <c>CurrentUser</c> <c>RemoteSigned</c>) for enabled components when running in GUI mode.
+    /// </summary>
+    public bool AutoWriteManagedProfile { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether <c>hasCompletedOnboarding = true</c> is persisted after Step 4 completes.
     /// </summary>
     public bool MarkOnboardingCompleted { get; init; } = true;
@@ -165,6 +242,60 @@ public sealed record BootstrapOptions
 }
 
 /// <summary>
+/// Optional cross-domain collaborators and offline test seams injected into <see cref="BootstrapOrchestrator"/>.
+/// </summary>
+/// <param name="VfoxConfigStore">Optional <c>vfox</c> configuration store for initial <c>config.yaml</c> setup.</param>
+/// <param name="UnifiedProxyService">Optional DPAPI-backed unified proxy service for persistent Scoop + <c>vfox</c> sync.</param>
+/// <param name="UserPathRegistrar">Optional user <c>PATH</c> registrar for WinRack's <c>run/</c> directory.</param>
+/// <param name="ContextMenuRegistrar">Optional single-select classic Explorer context menu registrar.</param>
+/// <param name="TerminalInfraInspector">Optional GUI-only terminal infrastructure inspector installing the 5-item kit.</param>
+/// <param name="ManagedProfileWriter">Optional GUI-only PowerShell <c>$PROFILE</c> fenced-block writer.</param>
+/// <param name="ScoopScriptDownloader">Optional override downloading the Scoop install script to a local temp <c>.ps1</c> path.</param>
+/// <param name="DriveInspector">Optional volume probe returning <c>(IsFixed, DriveFormat)</c> for a drive root.</param>
+/// <param name="TempDirectoryOverride">Optional controlled temp directory override for storing the ephemeral Scoop install script.</param>
+public sealed record BootstrapOrchestratorDependencies(
+    VfoxConfigStore? VfoxConfigStore = null,
+    IUnifiedProxyService? UnifiedProxyService = null,
+    IUserPathRegistrar? UserPathRegistrar = null,
+    IContextMenuRegistrar? ContextMenuRegistrar = null,
+    ITerminalInfraInspector? TerminalInfraInspector = null,
+    IManagedProfileWriter? ManagedProfileWriter = null,
+    Func<string, IReadOnlyDictionary<string, string?>?, CancellationToken, ValueTask<WinRackResult>>? ScoopScriptDownloader = null,
+    Func<string, (bool IsFixed, string? DriveFormat)>? DriveInspector = null,
+    string? TempDirectoryOverride = null);
+
+/// <summary>
+/// Per-field validation outcomes for custom onboarding directories.
+/// </summary>
+/// <param name="ScoopDirError">Validation failure message for <c>CustomScoopDir</c>, if any.</param>
+/// <param name="ScoopGlobalDirError">Validation failure message for <c>CustomScoopGlobalDir</c>, if any.</param>
+/// <param name="VfoxSdkPathError">Validation failure message for <c>CustomVfoxSdkPath</c>, if any.</param>
+/// <param name="NormalizedScoopDir">Validated normalized Scoop user directory, if supplied.</param>
+/// <param name="NormalizedScoopGlobalDir">Validated normalized Scoop global directory, if supplied.</param>
+/// <param name="NormalizedVfoxSdkPath">Validated normalized <c>vfox</c> SDK directory, if supplied.</param>
+public sealed record BootstrapDirectoryValidationResult(
+    string? ScoopDirError,
+    string? ScoopGlobalDirError,
+    string? VfoxSdkPathError,
+    string? NormalizedScoopDir,
+    string? NormalizedScoopGlobalDir,
+    string? NormalizedVfoxSdkPath)
+{
+    /// <summary>
+    /// Gets a value indicating whether all supplied custom onboarding directories are valid.
+    /// </summary>
+    public bool IsValid =>
+        string.IsNullOrEmpty(ScoopDirError) &&
+        string.IsNullOrEmpty(ScoopGlobalDirError) &&
+        string.IsNullOrEmpty(VfoxSdkPathError);
+
+    /// <summary>
+    /// Gets the first non-empty validation error message, if any.
+    /// </summary>
+    public string? FirstError => ScoopDirError ?? ScoopGlobalDirError ?? VfoxSdkPathError;
+}
+
+/// <summary>
 /// Consolidated outcome returned by <see cref="IBootstrapOrchestrator.ExecuteAsync"/>.
 /// </summary>
 /// <param name="Succeeded"><see langword="true"/> when onboarding completed (possibly with graceful degradations).</param>
@@ -175,6 +306,8 @@ public sealed record BootstrapOptions
 /// <param name="UacDenied"><see langword="true"/> when the user declined or cancelled a UAC elevation prompt.</param>
 /// <param name="Steps">Ordered step execution outcomes.</param>
 /// <param name="Warnings">All non-fatal warnings and remediation guidance collected during bootstrap.</param>
+/// <param name="ManagedProfileWritten"><see langword="true"/> when WinRack wrote its fenced managed block to PowerShell <c>$PROFILE</c>.</param>
+/// <param name="UnifiedProxySynced"><see langword="true"/> when unified proxy persistence and sync succeeded.</param>
 public sealed record BootstrapReport(
     bool Succeeded,
     bool CompletedWithDegradations,
@@ -183,7 +316,9 @@ public sealed record BootstrapReport(
     bool VfoxDegraded,
     bool UacDenied,
     IReadOnlyList<BootstrapStepResult> Steps,
-    IReadOnlyList<BootstrapWarning> Warnings);
+    IReadOnlyList<BootstrapWarning> Warnings,
+    bool ManagedProfileWritten = false,
+    bool UnifiedProxySynced = false);
 
 /// <summary>
 /// Orchestrates WinRack's 4-step cold-start onboarding pipeline cleanly and idempotently with graceful degradation
@@ -218,12 +353,16 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
     public const int DefaultMaxScoopInstallAttempts = 3;
 
     /// <summary>
+    /// Official Scoop installation script endpoint downloaded to a controlled ephemeral <c>.ps1</c> file.
+    /// </summary>
+    public static readonly Uri OfficialScoopInstallerUri = new("https://get.scoop.sh");
+
+    /// <summary>
     /// Official <c>versionfox</c> fallback Scoop bucket repository URI surfaced when <c>main/vfox</c> is unavailable.
     /// </summary>
     public static readonly Uri VersionFoxFallbackBucketUri = new("https://github.com/version-fox/scoop-bucket.git");
 
-    private const string ScoopInstallCommand =
-        "$ProgressPreference='SilentlyContinue'; $p=$env:HTTPS_PROXY; if (-not $p) { $p=$env:HTTP_PROXY }; if ($p) { $u=[System.Uri]$p; $wp=[System.Net.WebProxy]::new($u.GetComponents([System.UriComponents]::SchemeAndServer, [UriFormat]::UriEscaped)); if ($u.UserInfo) { $i=$u.UserInfo.IndexOf(':'); if ($i -ge 0) { $a=$u.UserInfo.Substring(0,$i); $b=$u.UserInfo.Substring($i+1) } else { $a=$u.UserInfo; $b='' }; $wp.Credentials=[System.Net.NetworkCredential]::new([System.Uri]::UnescapeDataString($a), [System.Uri]::UnescapeDataString($b)) }; [System.Net.WebRequest]::DefaultWebProxy=$wp }; Invoke-RestMethod -Uri 'https://get.scoop.sh' -TimeoutSec 30 | Invoke-Expression";
+    private const int MaxScoopInstallerScriptBytes = 512 * 1024;
 
     private static readonly string[] DefaultBaselineRuleIds =
     [
@@ -249,6 +388,15 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
     private readonly TimeSpan _retryDelay;
     private readonly ICrossProcessLockManager? _lockManager;
     private readonly Func<string, string?> _environmentReader;
+    private readonly VfoxConfigStore? _vfoxConfigStore;
+    private readonly IUnifiedProxyService? _unifiedProxyService;
+    private readonly IUserPathRegistrar? _userPathRegistrar;
+    private readonly IContextMenuRegistrar? _contextMenuRegistrar;
+    private readonly ITerminalInfraInspector? _terminalInfraInspector;
+    private readonly IManagedProfileWriter? _managedProfileWriter;
+    private readonly Func<string, IReadOnlyDictionary<string, string?>?, CancellationToken, ValueTask<WinRackResult>> _scoopScriptDownloader;
+    private readonly Func<string, (bool IsFixed, string? DriveFormat)> _driveInspector;
+    private readonly string _tempDirectory;
 
     /// <summary>
     /// Initializes a new instance of <see cref="BootstrapOrchestrator"/>.
@@ -266,6 +414,7 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
     /// <param name="retryDelay">Optional delay between failed Scoop bootstrap attempts; defaults to 1 second.</param>
     /// <param name="lockManager">Optional cross-process lock manager guarding Scoop installation mutations.</param>
     /// <param name="environmentReader">Optional environment variable reader seam for testing PATH probing.</param>
+    /// <param name="dependencies">Optional extended onboarding collaborators and offline test seams.</param>
     public BootstrapOrchestrator(
         IScoopPathResolver scoopPathResolver,
         IScoopCommandExecutor scoopCommandExecutor,
@@ -279,7 +428,8 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
         int maxScoopInstallAttempts = DefaultMaxScoopInstallAttempts,
         TimeSpan? retryDelay = null,
         ICrossProcessLockManager? lockManager = null,
-        Func<string, string?>? environmentReader = null)
+        Func<string, string?>? environmentReader = null,
+        BootstrapOrchestratorDependencies? dependencies = null)
     {
         ArgumentNullException.ThrowIfNull(scoopPathResolver);
         ArgumentNullException.ThrowIfNull(scoopCommandExecutor);
@@ -302,6 +452,109 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
         _retryDelay = retryDelay ?? TimeSpan.FromSeconds(1);
         _lockManager = lockManager;
         _environmentReader = environmentReader ?? Environment.GetEnvironmentVariable;
+
+        _vfoxConfigStore = dependencies?.VfoxConfigStore;
+        _unifiedProxyService = dependencies?.UnifiedProxyService;
+        _userPathRegistrar = dependencies?.UserPathRegistrar;
+        _contextMenuRegistrar = dependencies?.ContextMenuRegistrar;
+        _terminalInfraInspector = dependencies?.TerminalInfraInspector;
+        _managedProfileWriter = dependencies?.ManagedProfileWriter;
+        _scoopScriptDownloader = dependencies?.ScoopScriptDownloader ?? DownloadScoopInstallerScriptAsync;
+        _driveInspector = dependencies?.DriveInspector ?? InspectLocalDrive;
+        _tempDirectory = string.IsNullOrWhiteSpace(dependencies?.TempDirectoryOverride)
+            ? Path.GetTempPath()
+            : dependencies.TempDirectoryOverride;
+    }
+
+    /// <summary>
+    /// Validates optional custom Scoop user, Scoop global, and <c>vfox</c> SDK directories against local-drive,
+    /// NTFS filesystem, and non-nesting constraints.
+    /// </summary>
+    /// <param name="customScoopDir">Optional custom Scoop user directory.</param>
+    /// <param name="customScoopGlobalDir">Optional custom Scoop global directory.</param>
+    /// <param name="customVfoxSdkPath">Optional custom <c>vfox</c> SDK directory.</param>
+    /// <param name="enableVfox">Whether <c>vfox</c> initialization is enabled.</param>
+    /// <param name="driveInspector">Optional drive format inspector seam for deterministic testing.</param>
+    /// <returns>Per-field validation outcomes and normalized paths.</returns>
+    public static BootstrapDirectoryValidationResult ValidateDirectorySelections(
+        string? customScoopDir,
+        string? customScoopGlobalDir,
+        string? customVfoxSdkPath,
+        bool enableVfox = true,
+        Func<string, (bool IsFixed, string? DriveFormat)>? driveInspector = null)
+    {
+        var inspectDrive = driveInspector ?? InspectLocalDrive;
+
+        var scoopDirError = ValidateLocalNtfsDirectory(customScoopDir, "Scoop directory", inspectDrive, out var normalizedScoopDir);
+        var scoopGlobalDirError = ValidateLocalNtfsDirectory(customScoopGlobalDir, "Scoop global directory", inspectDrive, out var normalizedScoopGlobalDir);
+        string? vfoxSdkPathError = null;
+        string? normalizedVfoxSdkPath = null;
+
+        if (enableVfox)
+        {
+            vfoxSdkPathError = ValidateLocalNtfsDirectory(customVfoxSdkPath, "vfox SDK directory", inspectDrive, out normalizedVfoxSdkPath);
+        }
+
+        if (scoopDirError is null &&
+            scoopGlobalDirError is null &&
+            normalizedScoopDir is not null &&
+            normalizedScoopGlobalDir is not null &&
+            ArePathsNestedOrEqual(normalizedScoopDir, normalizedScoopGlobalDir))
+        {
+            scoopGlobalDirError = "Scoop global directory must not equal or nest inside the Scoop user directory.";
+        }
+
+        if (enableVfox &&
+            vfoxSdkPathError is null &&
+            normalizedVfoxSdkPath is not null)
+        {
+            if (normalizedScoopDir is not null && ArePathsNestedOrEqual(normalizedScoopDir, normalizedVfoxSdkPath))
+            {
+                vfoxSdkPathError = "vfox SDK directory must not equal or nest inside the Scoop user directory.";
+            }
+            else if (normalizedScoopGlobalDir is not null && ArePathsNestedOrEqual(normalizedScoopGlobalDir, normalizedVfoxSdkPath))
+            {
+                vfoxSdkPathError = "vfox SDK directory must not equal or nest inside the Scoop global directory.";
+            }
+        }
+
+        return new BootstrapDirectoryValidationResult(
+            scoopDirError,
+            scoopGlobalDirError,
+            vfoxSdkPathError,
+            normalizedScoopDir,
+            normalizedScoopGlobalDir,
+            normalizedVfoxSdkPath);
+    }
+
+    /// <summary>
+    /// Determines whether two normalized local paths refer to the same directory or one is nested inside the other.
+    /// </summary>
+    /// <param name="firstPath">First normalized local directory path.</param>
+    /// <param name="secondPath">Second normalized local directory path.</param>
+    /// <returns><see langword="true"/> when equal or nested; otherwise <see langword="false"/>.</returns>
+    public static bool ArePathsNestedOrEqual(string firstPath, string secondPath)
+    {
+        if (string.IsNullOrWhiteSpace(firstPath) || string.IsNullOrWhiteSpace(secondPath))
+        {
+            return false;
+        }
+
+        var a = EnsureTrailingSeparator(Path.GetFullPath(firstPath));
+        var b = EnsureTrailingSeparator(Path.GetFullPath(secondPath));
+        return a.StartsWith(b, StringComparison.OrdinalIgnoreCase) ||
+               b.StartsWith(a, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Probes whether the drive hosting <paramref name="directoryPath"/> is a fixed local NTFS volume.
+    /// </summary>
+    /// <param name="directoryPath">Drive root or full local path.</param>
+    /// <returns><see langword="true"/> when the volume is fixed and formatted as NTFS; otherwise <see langword="false"/>.</returns>
+    public static bool IsFixedNtfsDrive(string directoryPath)
+    {
+        var (isFixed, format) = InspectLocalDrive(directoryPath);
+        return isFixed && string.Equals(format, "NTFS", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <inheritdoc />
@@ -320,10 +573,23 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
         var steps = new List<BootstrapStepResult>(4);
         var warnings = new List<BootstrapWarning>();
 
-        // Step 1: Proxy configuration via process environment variables only.
+        // Step 1: Proxy and custom directory validation before mutating disk or invoking installers.
         if (!TryBuildProxyEnvironment(effectiveOptions.TransientProxyUrl, out var proxyEnv, out var safeProxyDisplay, out var proxyError))
         {
             return WinRackResult.Fail<BootstrapReport>(WinRackErrorCode.ValidationFailed, proxyError);
+        }
+
+        var dirValidation = ValidateDirectorySelections(
+            effectiveOptions.CustomScoopDir,
+            effectiveOptions.CustomScoopGlobalDir,
+            effectiveOptions.CustomVfoxSdkPath,
+            effectiveOptions.EnableVfox,
+            _driveInspector);
+        if (!dirValidation.IsValid)
+        {
+            return WinRackResult.Fail<BootstrapReport>(
+                WinRackErrorCode.ValidationFailed,
+                dirValidation.FirstError ?? "Invalid onboarding directory configuration.");
         }
 
         var proxyStep = proxyEnv is null
@@ -342,11 +608,13 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
                 settingsFailure.Parameters);
         }
 
-        // Step 2: Automated Scoop probe / single-invocation installation.
-        var (scoopStep, scoopReady, cancelledByCaller) = await ExecuteScoopInstallStepAsync(
+        // Step 2: Automated Scoop probe / controlled ephemeral script installation.
+        var (scoopStep, scoopReady, effectiveSettings, cancelledByCaller) = await ExecuteScoopInstallStepAsync(
             effectiveOptions,
             currentSettings,
+            dirValidation,
             proxyEnv,
+            warnings,
             cancellationToken).ConfigureAwait(false);
         if (cancelledByCaller)
         {
@@ -369,10 +637,11 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
                 Warnings: warnings));
         }
 
-        // Step 3: Elevated Windows prerequisites (LongPaths / DeveloperMode) -> idempotent vfox readiness.
+        // Step 3: Elevated Windows prerequisites (LongPaths / DeveloperMode) -> Git & optional vfox readiness + config.
         var step3 = await ExecutePrerequisitesAndVfoxStepAsync(
             effectiveOptions,
-            currentSettings,
+            effectiveSettings,
+            dirValidation.NormalizedVfoxSdkPath,
             scoopReady,
             proxyEnv,
             warnings,
@@ -385,9 +654,11 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
         steps.Add(step3.Result);
         ReportProgress(effectiveOptions.OnProgress, BootstrapStepKind.PrerequisitesAndVfox, step3.Result.Summary);
 
-        // Step 4: Apply selected non-elevated baseline rules and persist completion.
+        // Step 4: Apply selected non-elevated baseline rules, optional unified proxy/launcher/kit/$PROFILE, and persist completion.
         var step4 = await ExecuteApplyBaselinesStepAsync(
             effectiveOptions,
+            scoopReady,
+            step3.VfoxReady,
             proxyEnv,
             warnings,
             cancellationToken).ConfigureAwait(false);
@@ -420,7 +691,9 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
             VfoxDegraded: step3.VfoxDegraded,
             UacDenied: step3.UacDenied,
             Steps: steps,
-            Warnings: warnings));
+            Warnings: warnings,
+            ManagedProfileWritten: step4.ManagedProfileWritten,
+            UnifiedProxySynced: step4.UnifiedProxySynced));
     }
 
     private async ValueTask<WinRackResult<WinRackSettings>> LoadCurrentSettingsAsync(CancellationToken cancellationToken)
@@ -442,10 +715,12 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
     private static bool IsScoopReady(ScoopRootResolution roots)
         => roots.UserRootExists && ScoopCommandBuilder.ResolveScoopScriptPath(roots) is not null;
 
-    private async ValueTask<(BootstrapStepResult Step, bool ScoopReady, bool Cancelled)> ExecuteScoopInstallStepAsync(
+    private async ValueTask<(BootstrapStepResult Step, bool ScoopReady, WinRackSettings EffectiveSettings, bool Cancelled)> ExecuteScoopInstallStepAsync(
         BootstrapOptions options,
         WinRackSettings currentSettings,
+        BootstrapDirectoryValidationResult dirValidation,
         IReadOnlyDictionary<string, string?>? proxyEnv,
+        List<BootstrapWarning> warnings,
         CancellationToken cancellationToken)
     {
         var initialResolve = _scoopPathResolver.Resolve(currentSettings);
@@ -459,6 +734,7 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
                     SanitizeMessage(rootFailure.Detail) ?? "Invalid Scoop root configuration.",
                     rootFailure.Code),
                 false,
+                currentSettings,
                 false);
         }
 
@@ -470,6 +746,7 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
                     BootstrapStepStatus.Skipped,
                     "Scoop installation already detected."),
                 true,
+                currentSettings,
                 false);
         }
 
@@ -481,6 +758,7 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
                     BootstrapStepStatus.Skipped,
                     "Scoop installation skipped by configuration."),
                 false,
+                currentSettings,
                 false);
         }
 
@@ -494,20 +772,57 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
                     "Unable to locate pwsh.exe or powershell.exe for Scoop bootstrap.",
                     WinRackErrorCode.ValidationFailed),
                 false,
+                currentSettings,
                 false);
         }
 
-        return await AcquireLockAndInstallScoopAsync(
+        var (step, scoopReady, installedCustomDir, cancelled) = await AcquireLockAndInstallScoopAsync(
             powerShellExe,
             currentSettings,
+            dirValidation,
             proxyEnv,
             options,
             cancellationToken).ConfigureAwait(false);
+        if (cancelled)
+        {
+            return (step, false, currentSettings, true);
+        }
+
+        if (scoopReady && !string.IsNullOrWhiteSpace(installedCustomDir))
+        {
+            var effectiveSettings = currentSettings with { CustomScoopRoot = installedCustomDir };
+            if (string.IsNullOrWhiteSpace(currentSettings.CustomScoopRoot))
+            {
+                // Persist after LockDomain.Scoop is released so lock order Settings -> Scoop is strictly respected.
+                var saveCustomRoot = await _settingsStore.UpdatePreferencesAsync(
+                    currentSettings.Theme,
+                    currentSettings.Language,
+                    installedCustomDir,
+                    "Record custom Scoop directory from onboarding",
+                    cancellationToken).ConfigureAwait(false);
+                if (saveCustomRoot.TryGetSuccess(out var savedSettings))
+                {
+                    effectiveSettings = savedSettings;
+                }
+                else if (saveCustomRoot.TryGetFailure(out var saveFailure))
+                {
+                    warnings.Add(new BootstrapWarning(
+                        BootstrapStepKind.InstallScoop,
+                        saveFailure.Code,
+                        $"Scoop installed to '{installedCustomDir}', but saving custom Scoop root failed: {SanitizeMessage(saveFailure.Detail)}"));
+                }
+            }
+
+            return (step, true, effectiveSettings, false);
+        }
+
+        return (step, scoopReady, currentSettings, false);
     }
 
-    private async ValueTask<(BootstrapStepResult Step, bool ScoopReady, bool Cancelled)> AcquireLockAndInstallScoopAsync(
+    private async ValueTask<(BootstrapStepResult Step, bool ScoopReady, string? InstalledCustomDir, bool Cancelled)> AcquireLockAndInstallScoopAsync(
         string powerShellExe,
         WinRackSettings currentSettings,
+        BootstrapDirectoryValidationResult dirValidation,
         IReadOnlyDictionary<string, string?>? proxyEnv,
         BootstrapOptions options,
         CancellationToken cancellationToken)
@@ -527,6 +842,7 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
                     return (
                         new BootstrapStepResult(BootstrapStepKind.InstallScoop, BootstrapStepStatus.Failed, "Cancelled.", WinRackErrorCode.Cancelled),
                         false,
+                        null,
                         true);
                 }
 
@@ -537,6 +853,7 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
                         SanitizeMessage(lockFailure.Detail) ?? "Unable to acquire Scoop domain lock.",
                         lockFailure.Code),
                     false,
+                    null,
                     false);
             }
         }
@@ -552,11 +869,14 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
                         BootstrapStepStatus.Skipped,
                         "Scoop installation already detected."),
                     true,
+                    null,
                     false);
             }
 
             var (lastCode, lastError) = await RunScoopInstallRetryLoopAsync(
                 powerShellExe,
+                dirValidation.NormalizedScoopDir,
+                dirValidation.NormalizedScoopGlobalDir,
                 proxyEnv,
                 options,
                 cancellationToken).ConfigureAwait(false);
@@ -566,19 +886,41 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
                 return (
                     new BootstrapStepResult(BootstrapStepKind.InstallScoop, BootstrapStepStatus.Failed, "Cancelled.", WinRackErrorCode.Cancelled),
                     false,
+                    null,
                     true);
             }
 
-            var postResolve = _scoopPathResolver.Resolve(currentSettings);
-            if (lastCode == WinRackErrorCode.None && postResolve.TryGetSuccess(out var postRoots) && IsScoopReady(postRoots))
+            if (lastCode == WinRackErrorCode.None)
             {
-                return (
-                    new BootstrapStepResult(
-                        BootstrapStepKind.InstallScoop,
-                        BootstrapStepStatus.Succeeded,
-                        "Scoop installed successfully."),
-                    true,
-                    false);
+                var postResolve = _scoopPathResolver.Resolve(currentSettings);
+                if (postResolve.TryGetSuccess(out var postRoots) && IsScoopReady(postRoots))
+                {
+                    return (
+                        new BootstrapStepResult(
+                            BootstrapStepKind.InstallScoop,
+                            BootstrapStepStatus.Succeeded,
+                            "Scoop installed successfully."),
+                        true,
+                        null,
+                        false);
+                }
+
+                if (!string.IsNullOrWhiteSpace(dirValidation.NormalizedScoopDir))
+                {
+                    var customCandidateSettings = currentSettings with { CustomScoopRoot = dirValidation.NormalizedScoopDir };
+                    var customResolve = _scoopPathResolver.Resolve(customCandidateSettings);
+                    if (customResolve.TryGetSuccess(out var customRoots) && IsScoopReady(customRoots))
+                    {
+                        return (
+                            new BootstrapStepResult(
+                                BootstrapStepKind.InstallScoop,
+                                BootstrapStepStatus.Succeeded,
+                                $"Scoop installed successfully to {dirValidation.NormalizedScoopDir}."),
+                            true,
+                            dirValidation.NormalizedScoopDir,
+                            false);
+                    }
+                }
             }
 
             var effectiveCode = lastCode == WinRackErrorCode.ProcessTimeout
@@ -593,6 +935,7 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
                     SanitizeMessage(summary)!,
                     effectiveCode),
                 false,
+                null,
                 false);
         }
         finally
@@ -606,6 +949,8 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
 
     private async ValueTask<(WinRackErrorCode LastCode, string? LastError)> RunScoopInstallRetryLoopAsync(
         string powerShellExe,
+        string? normalizedScoopDir,
+        string? normalizedScoopGlobalDir,
         IReadOnlyDictionary<string, string?>? proxyEnv,
         BootstrapOptions options,
         CancellationToken cancellationToken)
@@ -613,81 +958,304 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
         var lastCode = WinRackErrorCode.NetworkError;
         string? lastError = null;
 
-        for (var attempt = 1; attempt <= _maxScoopInstallAttempts; attempt++)
+        Directory.CreateDirectory(_tempDirectory);
+        var tempScriptPath = Path.Combine(_tempDirectory, $"winrack-get.scoop.sh-{Guid.NewGuid():N}.ps1");
+
+        try
         {
-            if (cancellationToken.IsCancellationRequested)
+            for (var attempt = 1; attempt <= _maxScoopInstallAttempts; attempt++)
             {
-                return (WinRackErrorCode.Cancelled, "Cancelled.");
-            }
-
-            ReportProgress(
-                options.OnProgress,
-                BootstrapStepKind.InstallScoop,
-                $"Installing Scoop (attempt {attempt}/{_maxScoopInstallAttempts})...");
-
-            var runResult = await _processRunner.RunAsync(
-                new ProcessExecutionRequest
+                if (cancellationToken.IsCancellationRequested)
                 {
-                    FilePath = powerShellExe,
-                    Arguments =
-                    [
-                        "-NoProfile",
-                        "-NonInteractive",
-                        "-ExecutionPolicy",
-                        "Bypass",
-                        "-Command",
-                        ScoopInstallCommand,
-                    ],
-                    Timeout = _scoopInstallAttemptTimeout,
-                    UseFreshEnvironment = true,
-                    AdditionalEnvironmentVariables = proxyEnv,
-                    StandardInputText = null,
-                    OnOutputLine = options.OnOutputLine,
-                },
-                cancellationToken).ConfigureAwait(false);
-
-            if (runResult.TryGetSuccess(out var execution))
-            {
-                if (execution.ExitCode == 0)
-                {
-                    return (WinRackErrorCode.None, null);
+                    return (WinRackErrorCode.Cancelled, "Cancelled.");
                 }
 
-                lastCode = WinRackErrorCode.NetworkError;
-                lastError = string.IsNullOrWhiteSpace(execution.StandardError)
-                    ? $"get.scoop.sh exited with code {execution.ExitCode}."
-                    : execution.StandardError;
-            }
-            else if (runResult.TryGetFailure(out var failure))
-            {
-                if (failure.Code == WinRackErrorCode.Cancelled && cancellationToken.IsCancellationRequested)
+                ReportProgress(
+                    options.OnProgress,
+                    BootstrapStepKind.InstallScoop,
+                    $"Installing Scoop (attempt {attempt}/{_maxScoopInstallAttempts})...");
+
+                if (!File.Exists(tempScriptPath))
                 {
-                    return (WinRackErrorCode.Cancelled, failure.Detail);
+                    var downloadResult = await _scoopScriptDownloader(tempScriptPath, proxyEnv, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (downloadResult.TryGetFailure(out var downloadFailure))
+                    {
+                        if (downloadFailure.Code == WinRackErrorCode.Cancelled && cancellationToken.IsCancellationRequested)
+                        {
+                            return (WinRackErrorCode.Cancelled, downloadFailure.Detail);
+                        }
+
+                        lastCode = downloadFailure.Code;
+                        lastError = downloadFailure.Detail ?? downloadFailure.Code.ToCodeString();
+
+                        if (await WaitRetryDelayAsync(attempt, cancellationToken).ConfigureAwait(false))
+                        {
+                            return (WinRackErrorCode.Cancelled, "Cancelled.");
+                        }
+
+                        continue;
+                    }
                 }
 
-                lastCode = failure.Code;
-                lastError = failure.Detail ?? failure.Code.ToCodeString();
-            }
+                var args = BuildScoopInstallArguments(tempScriptPath, normalizedScoopDir, normalizedScoopGlobalDir);
+                var runResult = await _processRunner.RunAsync(
+                    new ProcessExecutionRequest
+                    {
+                        FilePath = powerShellExe,
+                        Arguments = args,
+                        Timeout = _scoopInstallAttemptTimeout,
+                        UseFreshEnvironment = true,
+                        AdditionalEnvironmentVariables = proxyEnv,
+                        StandardInputText = null,
+                        OnOutputLine = options.OnOutputLine,
+                    },
+                    cancellationToken).ConfigureAwait(false);
 
-            if (attempt < _maxScoopInstallAttempts && _retryDelay > TimeSpan.Zero)
-            {
-                try
+                if (runResult.TryGetSuccess(out var execution))
                 {
-                    await Task.Delay(_retryDelay, _timeProvider, cancellationToken).ConfigureAwait(false);
+                    if (execution.ExitCode == 0)
+                    {
+                        return (WinRackErrorCode.None, null);
+                    }
+
+                    lastCode = WinRackErrorCode.NetworkError;
+                    lastError = string.IsNullOrWhiteSpace(execution.StandardError)
+                        ? $"get.scoop.sh exited with code {execution.ExitCode}."
+                        : execution.StandardError;
                 }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                else if (runResult.TryGetFailure(out var failure))
+                {
+                    if (failure.Code == WinRackErrorCode.Cancelled && cancellationToken.IsCancellationRequested)
+                    {
+                        return (WinRackErrorCode.Cancelled, failure.Detail);
+                    }
+
+                    lastCode = failure.Code;
+                    lastError = failure.Detail ?? failure.Code.ToCodeString();
+                }
+
+                if (await WaitRetryDelayAsync(attempt, cancellationToken).ConfigureAwait(false))
                 {
                     return (WinRackErrorCode.Cancelled, "Cancelled.");
                 }
             }
+
+            return (lastCode, lastError);
+        }
+        finally
+        {
+            TryDeleteTempScript(tempScriptPath);
+        }
+    }
+
+    private async ValueTask<bool> WaitRetryDelayAsync(int attempt, CancellationToken cancellationToken)
+    {
+        if (attempt >= _maxScoopInstallAttempts || _retryDelay <= TimeSpan.Zero)
+        {
+            return false;
         }
 
-        return (lastCode, lastError);
+        try
+        {
+            await Task.Delay(_retryDelay, _timeProvider, cancellationToken).ConfigureAwait(false);
+            return false;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return true;
+        }
+    }
+
+    private static string[] BuildScoopInstallArguments(
+        string tempScriptPath,
+        string? normalizedScoopDir,
+        string? normalizedScoopGlobalDir)
+    {
+        var args = new List<string>(10)
+        {
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            tempScriptPath,
+        };
+
+        if (!string.IsNullOrWhiteSpace(normalizedScoopDir))
+        {
+            args.Add("-ScoopDir");
+            args.Add(normalizedScoopDir);
+        }
+
+        if (!string.IsNullOrWhiteSpace(normalizedScoopGlobalDir))
+        {
+            args.Add("-ScoopGlobalDir");
+            args.Add(normalizedScoopGlobalDir);
+        }
+
+        return [.. args];
+    }
+
+    private async ValueTask<WinRackResult> DownloadScoopInstallerScriptAsync(
+        string destinationPath,
+        IReadOnlyDictionary<string, string?>? proxyEnv,
+        CancellationToken cancellationToken)
+    {
+        var webProxy = BuildWebProxy(proxyEnv);
+        using var handler = new SocketsHttpHandler
+        {
+            UseProxy = webProxy is not null,
+            Proxy = webProxy,
+            AllowAutoRedirect = true,
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+        };
+
+        return await DownloadScoopInstallerScriptWithHandlerAsync(
+            handler,
+            OfficialScoopInstallerUri,
+            destinationPath,
+            _scoopInstallAttemptTimeout,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async ValueTask<WinRackResult> DownloadScoopInstallerScriptWithHandlerAsync(
+        HttpMessageHandler handler,
+        Uri installerUri,
+        string destinationPath,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        attemptCts.CancelAfter(timeout);
+
+        try
+        {
+            using var httpClient = new HttpClient(handler, disposeHandler: false);
+            using var response = await httpClient.GetAsync(
+                installerUri,
+                HttpCompletionOption.ResponseHeadersRead,
+                attemptCts.Token).ConfigureAwait(false);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return WinRackResult.Fail(
+                    WinRackErrorCode.NetworkError,
+                    $"Failed to download official Scoop installer script (HTTP {(int)response.StatusCode}).");
+            }
+
+            await using var contentStream = await response.Content.ReadAsStreamAsync(attemptCts.Token).ConfigureAwait(false);
+            using var memory = new MemoryStream();
+            var buffer = new byte[8192];
+
+            while (memory.Length <= MaxScoopInstallerScriptBytes)
+            {
+                var remaining = (int)Math.Min(buffer.Length, (MaxScoopInstallerScriptBytes + 1) - memory.Length);
+                var read = await contentStream.ReadAsync(buffer.AsMemory(0, remaining), attemptCts.Token).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                await memory.WriteAsync(buffer.AsMemory(0, read), attemptCts.Token).ConfigureAwait(false);
+            }
+
+            if (memory.Length == 0)
+            {
+                return WinRackResult.Fail(
+                    WinRackErrorCode.NetworkError,
+                    "Downloaded Scoop installer script was empty.");
+            }
+
+            if (memory.Length > MaxScoopInstallerScriptBytes)
+            {
+                return WinRackResult.Fail(
+                    WinRackErrorCode.ValidationFailed,
+                    $"Downloaded Scoop installer script exceeded the {MaxScoopInstallerScriptBytes} byte safety limit.");
+            }
+
+            await AtomicFileWriter.Default.WriteAllBytesAsync(destinationPath, memory.ToArray(), attemptCts.Token)
+                .ConfigureAwait(false);
+            return WinRackResult.Ok();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return WinRackResult.Fail(WinRackErrorCode.Cancelled, "Scoop installer download was cancelled.");
+        }
+        catch (OperationCanceledException)
+        {
+            return WinRackResult.Fail(WinRackErrorCode.ProcessTimeout, "Timed out downloading official Scoop installer script.");
+        }
+        catch (HttpRequestException ex)
+        {
+            return WinRackResult.Fail(WinRackErrorCode.NetworkError, SanitizeMessage(ex.Message) ?? "Failed to download Scoop installer script.");
+        }
+        catch (IOException ex)
+        {
+            return WinRackResult.Fail(WinRackErrorCode.GeneralError, SanitizeMessage(ex.Message) ?? "Failed to save temporary Scoop installer script.");
+        }
+    }
+
+    internal static WebProxy? BuildWebProxy(IReadOnlyDictionary<string, string?>? proxyEnv)
+    {
+        if (proxyEnv is null)
+        {
+            return null;
+        }
+
+        if (!proxyEnv.TryGetValue("HTTPS_PROXY", out var rawProxy) || string.IsNullOrWhiteSpace(rawProxy))
+        {
+            proxyEnv.TryGetValue("HTTP_PROXY", out rawProxy);
+        }
+
+        if (string.IsNullOrWhiteSpace(rawProxy) || !Uri.TryCreate(rawProxy.Trim(), UriKind.Absolute, out var uri))
+        {
+            return null;
+        }
+
+        var serverUri = uri.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped);
+        var proxy = new WebProxy(serverUri);
+        if (!string.IsNullOrEmpty(uri.UserInfo))
+        {
+            var sep = uri.UserInfo.IndexOf(':');
+            if (sep >= 0)
+            {
+                var user = Uri.UnescapeDataString(uri.UserInfo[..sep]);
+                var password = Uri.UnescapeDataString(uri.UserInfo[(sep + 1)..]);
+                proxy.Credentials = new NetworkCredential(user, password);
+            }
+            else
+            {
+                proxy.Credentials = new NetworkCredential(Uri.UnescapeDataString(uri.UserInfo), string.Empty);
+            }
+        }
+
+        return proxy;
+    }
+
+    private static void TryDeleteTempScript(string tempScriptPath)
+    {
+        try
+        {
+            if (File.Exists(tempScriptPath))
+            {
+                File.Delete(tempScriptPath);
+            }
+        }
+        catch (IOException)
+        {
+            // Best-effort cleanup of ephemeral installer script.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Best-effort cleanup of ephemeral installer script.
+        }
     }
 
     private async ValueTask<PrerequisitesOutcome> ExecutePrerequisitesAndVfoxStepAsync(
         BootstrapOptions options,
         WinRackSettings currentSettings,
+        string? normalizedVfoxSdkPath,
         bool scoopReady,
         IReadOnlyDictionary<string, string?>? proxyEnv,
         List<BootstrapWarning> warnings,
@@ -765,23 +1333,52 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
             return PrerequisitesOutcome.CancelledOutcome;
         }
 
-        var (vfoxReady, vfoxDegraded, vfoxCancelled) = await EnsureVfoxReadinessAsync(
-            options,
-            currentSettings,
-            scoopReady,
-            proxyEnv,
-            warnings,
-            cancellationToken).ConfigureAwait(false);
-        if (vfoxCancelled)
+        var vfoxReady = false;
+        var vfoxDegraded = false;
+        if (options.EnableVfox)
         {
-            return PrerequisitesOutcome.CancelledOutcome;
+            bool vfoxCancelled;
+            (vfoxReady, vfoxDegraded, vfoxCancelled) = await EnsureVfoxReadinessAsync(
+                options,
+                currentSettings,
+                scoopReady,
+                proxyEnv,
+                warnings,
+                cancellationToken).ConfigureAwait(false);
+            if (vfoxCancelled)
+            {
+                return PrerequisitesOutcome.CancelledOutcome;
+            }
+
+            if (vfoxReady && _vfoxConfigStore is not null)
+            {
+                var configCancelled = await ApplyInitialVfoxConfigurationAsync(
+                    options,
+                    normalizedVfoxSdkPath,
+                    warnings,
+                    cancellationToken).ConfigureAwait(false);
+                if (configCancelled)
+                {
+                    return PrerequisitesOutcome.CancelledOutcome;
+                }
+            }
         }
 
         var hasStepWarnings = warnings.Count > warningsBeforeStep3;
         var hasDegradation = uacDenied || vfoxDegraded || hasStepWarnings;
-        var summary = hasDegradation
-            ? "Prerequisites and vfox setup completed with non-fatal degradations."
-            : "Prerequisites and vfox >= 1.1.0 verified ready.";
+        string summary;
+        if (hasDegradation)
+        {
+            summary = "Prerequisites and vfox setup completed with non-fatal degradations.";
+        }
+        else if (!options.EnableVfox)
+        {
+            summary = "Prerequisites verified ready (vfox skipped by user selection).";
+        }
+        else
+        {
+            summary = "Prerequisites and vfox >= 1.1.0 verified ready.";
+        }
 
         return new PrerequisitesOutcome(
             Cancelled: false,
@@ -793,6 +1390,55 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
                 hasDegradation ? BootstrapStepStatus.Degraded : BootstrapStepStatus.Succeeded,
                 summary,
                 uacDenied ? WinRackErrorCode.ElevationDenied : WinRackErrorCode.None));
+    }
+
+    private async ValueTask<bool> ApplyInitialVfoxConfigurationAsync(
+        BootstrapOptions options,
+        string? normalizedVfoxSdkPath,
+        List<BootstrapWarning> warnings,
+        CancellationToken cancellationToken)
+    {
+        if (_vfoxConfigStore is null)
+        {
+            return false;
+        }
+
+        ReportProgress(options.OnProgress, BootstrapStepKind.PrerequisitesAndVfox, "Applying recommended vfox configuration...");
+        var pairs = new List<(string Key, string Value)>(5);
+        if (!string.IsNullOrWhiteSpace(normalizedVfoxSdkPath))
+        {
+            pairs.Add(("storage.sdkPath", normalizedVfoxSdkPath));
+        }
+
+        pairs.Add(("path.mode", "baseline"));
+        pairs.Add(("cache.availableHookDuration", "24h"));
+        pairs.Add(("legacyVersionFile.enable", options.DisableVfoxLegacyVersionFile ? "false" : "true"));
+        pairs.Add(("diagnostics.onUse", options.EnableVfoxDiagnosticsOnUse ? "true" : "false"));
+
+        foreach (var (key, value) in pairs)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return true;
+            }
+
+            var setResult = await _vfoxConfigStore.SetValueAsync(key, value, cancellationToken).ConfigureAwait(false);
+            if (setResult.TryGetFailure(out var failure))
+            {
+                if (failure.Code == WinRackErrorCode.Cancelled && cancellationToken.IsCancellationRequested)
+                {
+                    return true;
+                }
+
+                warnings.Add(new BootstrapWarning(
+                    BootstrapStepKind.PrerequisitesAndVfox,
+                    failure.Code,
+                    $"Could not apply initial vfox setting '{key}': {SanitizeMessage(failure.Detail)}",
+                    "You can adjust vfox settings anytime from SDKs -> Configuration & Migration."));
+            }
+        }
+
+        return false;
     }
 
     private async ValueTask<bool> EnsureGitReadinessAsync(
@@ -1149,12 +1795,17 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
         }
     }
 
-    private async ValueTask<(bool Cancelled, BootstrapStepResult Result)> ExecuteApplyBaselinesStepAsync(
+    private async ValueTask<Step4Outcome> ExecuteApplyBaselinesStepAsync(
         BootstrapOptions options,
+        bool scoopReady,
+        bool vfoxReady,
         IReadOnlyDictionary<string, string?>? proxyEnv,
         List<BootstrapWarning> warnings,
         CancellationToken cancellationToken)
     {
+        var warningsBeforeStep4 = warnings.Count;
+        var appliedCount = 0;
+
         var requestedRules = (options.SelectedBaselineRuleIds ?? DefaultBaselineRuleIds)
             .Where(static id =>
                 !string.IsNullOrWhiteSpace(id) &&
@@ -1164,16 +1815,102 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        if (requestedRules.Length == 0)
+        if (requestedRules.Length > 0)
         {
-            return (
-                false,
-                new BootstrapStepResult(
+            var (baselineCancelled, count) = await ApplySelectedBaselinesAsync(
+                requestedRules,
+                options,
+                proxyEnv,
+                warnings,
+                cancellationToken).ConfigureAwait(false);
+            if (baselineCancelled)
+            {
+                return Step4Outcome.CancelledOutcome;
+            }
+
+            appliedCount = count;
+        }
+
+        var (proxyCancelled, unifiedProxySynced) = await ApplyUnifiedProxySyncAsync(
+            options,
+            scoopReady,
+            vfoxReady,
+            warnings,
+            cancellationToken).ConfigureAwait(false);
+        if (proxyCancelled)
+        {
+            return Step4Outcome.CancelledOutcome;
+        }
+
+        var launcherCancelled = await ApplyLauncherIntegrationsAsync(
+            options,
+            warnings,
+            cancellationToken).ConfigureAwait(false);
+        if (launcherCancelled)
+        {
+            return Step4Outcome.CancelledOutcome;
+        }
+
+        var (kitCancelled, installedKitPackages) = await ApplyOptionalTerminalKitAsync(
+            options,
+            scoopReady,
+            warnings,
+            cancellationToken).ConfigureAwait(false);
+        if (kitCancelled)
+        {
+            return Step4Outcome.CancelledOutcome;
+        }
+
+        var (profileCancelled, managedProfileWritten) = await ApplyManagedProfileAsync(
+            options,
+            vfoxReady,
+            installedKitPackages,
+            warnings,
+            cancellationToken).ConfigureAwait(false);
+        if (profileCancelled)
+        {
+            return Step4Outcome.CancelledOutcome;
+        }
+
+        var hadStep4Warnings = warnings.Count > warningsBeforeStep4;
+        var hasExtendedTasks =
+            unifiedProxySynced ||
+            managedProfileWritten ||
+            options.RegisterRunPath ||
+            options.RegisterClassicContextMenu ||
+            (options.OptionalTerminalKitPackages is { Count: > 0 });
+
+        if (requestedRules.Length == 0 && !hasExtendedTasks && !hadStep4Warnings)
+        {
+            return new Step4Outcome(
+                Cancelled: false,
+                ManagedProfileWritten: false,
+                UnifiedProxySynced: false,
+                Result: new BootstrapStepResult(
                     BootstrapStepKind.ApplyBaselines,
                     BootstrapStepStatus.Skipped,
                     "No non-elevated baseline rules selected."));
         }
 
+        var status = hadStep4Warnings ? BootstrapStepStatus.Degraded : BootstrapStepStatus.Succeeded;
+        var summary = hadStep4Warnings
+            ? $"Applied {appliedCount} baseline rule(s) with non-fatal warnings."
+            : $"Applied {appliedCount} baseline optimization rule(s).";
+
+        return new Step4Outcome(
+            Cancelled: false,
+            ManagedProfileWritten: managedProfileWritten,
+            UnifiedProxySynced: unifiedProxySynced,
+            Result: new BootstrapStepResult(BootstrapStepKind.ApplyBaselines, status, summary));
+    }
+
+    private async ValueTask<(bool Cancelled, int AppliedCount)> ApplySelectedBaselinesAsync(
+        string[] requestedRules,
+        BootstrapOptions options,
+        IReadOnlyDictionary<string, string?>? proxyEnv,
+        List<BootstrapWarning> warnings,
+        CancellationToken cancellationToken)
+    {
         WinRackResult<CheckupReport> checkupResult;
         try
         {
@@ -1184,7 +1921,7 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return (true, new BootstrapStepResult(BootstrapStepKind.ApplyBaselines, BootstrapStepStatus.Failed, "Cancelled.", WinRackErrorCode.Cancelled));
+            return (true, 0);
         }
 
         if (!checkupResult.TryGetSuccess(out var report))
@@ -1192,26 +1929,17 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
             checkupResult.TryGetFailure(out var failure);
             if (failure.Code == WinRackErrorCode.Cancelled && cancellationToken.IsCancellationRequested)
             {
-                return (true, new BootstrapStepResult(BootstrapStepKind.ApplyBaselines, BootstrapStepStatus.Failed, "Cancelled.", WinRackErrorCode.Cancelled));
+                return (true, 0);
             }
 
             warnings.Add(new BootstrapWarning(
                 BootstrapStepKind.ApplyBaselines,
                 failure.Code,
                 SanitizeMessage(failure.Detail) ?? "Baseline checkup evaluation failed."));
-
-            return (
-                false,
-                new BootstrapStepResult(
-                    BootstrapStepKind.ApplyBaselines,
-                    BootstrapStepStatus.Degraded,
-                    "Skipped baseline application due to checkup preflight warning.",
-                    failure.Code));
+            return (false, 0);
         }
 
-        var hadRuleWarning = false;
         var appliedCount = 0;
-
         foreach (var ruleId in requestedRules)
         {
             var item = report.Items.FirstOrDefault(r => string.Equals(r.RuleId, ruleId, StringComparison.OrdinalIgnoreCase));
@@ -1231,7 +1959,7 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                return (true, new BootstrapStepResult(BootstrapStepKind.ApplyBaselines, BootstrapStepStatus.Failed, "Cancelled.", WinRackErrorCode.Cancelled));
+                return (true, appliedCount);
             }
 
             if (fixResult.IsSuccess)
@@ -1243,10 +1971,9 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
             fixResult.TryGetFailure(out var fixFailure);
             if (fixFailure.Code == WinRackErrorCode.Cancelled && cancellationToken.IsCancellationRequested)
             {
-                return (true, new BootstrapStepResult(BootstrapStepKind.ApplyBaselines, BootstrapStepStatus.Failed, "Cancelled.", WinRackErrorCode.Cancelled));
+                return (true, appliedCount);
             }
 
-            hadRuleWarning = true;
             warnings.Add(new BootstrapWarning(
                 BootstrapStepKind.ApplyBaselines,
                 fixFailure.Code,
@@ -1254,13 +1981,296 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
                 item.RemediationHint));
         }
 
-        var status = hadRuleWarning ? BootstrapStepStatus.Degraded : BootstrapStepStatus.Succeeded;
-        var summary = hadRuleWarning
-            ? $"Applied {appliedCount} baseline rule(s) with non-fatal warnings."
-            : $"Applied {appliedCount} baseline optimization rule(s).";
-
-        return (false, new BootstrapStepResult(BootstrapStepKind.ApplyBaselines, status, summary));
+        return (false, appliedCount);
     }
+
+    private async ValueTask<(bool Cancelled, bool Synced)> ApplyUnifiedProxySyncAsync(
+        BootstrapOptions options,
+        bool scoopReady,
+        bool vfoxReady,
+        List<BootstrapWarning> warnings,
+        CancellationToken cancellationToken)
+    {
+        if (!options.SaveProxyAsUnified ||
+            string.IsNullOrWhiteSpace(options.TransientProxyUrl) ||
+            _unifiedProxyService is null)
+        {
+            return (false, false);
+        }
+
+        ReportProgress(options.OnProgress, BootstrapStepKind.ApplyBaselines, "Saving and syncing WinRack unified proxy...");
+        var syncResult = await _unifiedProxyService.SaveAndSyncAsync(
+            new UnifiedProxySaveRequest(
+                WinRackProxyMode.Custom,
+                options.TransientProxyUrl.Trim(),
+                SyncToScoop: scoopReady,
+                SyncToVfox: options.EnableVfox && vfoxReady),
+            cancellationToken).ConfigureAwait(false);
+
+        if (syncResult.TryGetFailure(out var failure))
+        {
+            if (failure.Code == WinRackErrorCode.Cancelled && cancellationToken.IsCancellationRequested)
+            {
+                return (true, false);
+            }
+
+            warnings.Add(new BootstrapWarning(
+                BootstrapStepKind.ApplyBaselines,
+                failure.Code,
+                $"Saving unified proxy failed: {SanitizeMessage(failure.Detail)}",
+                "You can configure and sync the unified proxy anytime from Settings."));
+            return (false, false);
+        }
+
+        if (syncResult.TryGetSuccess(out var applied) && !applied.IsFullySucceeded)
+        {
+            warnings.Add(new BootstrapWarning(
+                BootstrapStepKind.ApplyBaselines,
+                WinRackErrorCode.GeneralError,
+                "WinRack unified proxy was saved, but one or more target engines did not finish syncing.",
+                "Open Settings -> Network Proxy to retry syncing Scoop and vfox."));
+            return (false, false);
+        }
+
+        return (false, true);
+    }
+
+    private async ValueTask<bool> ApplyLauncherIntegrationsAsync(
+        BootstrapOptions options,
+        List<BootstrapWarning> warnings,
+        CancellationToken cancellationToken)
+    {
+        if (options.RegisterRunPath && _userPathRegistrar is not null)
+        {
+            ReportProgress(options.OnProgress, BootstrapStepKind.ApplyBaselines, "Registering Win+R run directory on user PATH...");
+            var pathResult = await _userPathRegistrar.EnsureRunDirectoryRegisteredAsync(cancellationToken).ConfigureAwait(false);
+            if (pathResult.TryGetFailure(out var pathFailure))
+            {
+                if (pathFailure.Code == WinRackErrorCode.Cancelled && cancellationToken.IsCancellationRequested)
+                {
+                    return true;
+                }
+
+                warnings.Add(new BootstrapWarning(
+                    BootstrapStepKind.ApplyBaselines,
+                    pathFailure.Code,
+                    $"Could not register WinRack run directory on user PATH: {SanitizeMessage(pathFailure.Detail)}",
+                    "You can register user PATH anytime from the Run launcher page."));
+            }
+        }
+
+        if (options.RegisterClassicContextMenu && _contextMenuRegistrar is not null)
+        {
+            var exePath = !string.IsNullOrWhiteSpace(options.AppExecutablePath)
+                ? options.AppExecutablePath.Trim()
+                : Environment.ProcessPath;
+            if (!string.IsNullOrWhiteSpace(exePath))
+            {
+                ReportProgress(options.OnProgress, BootstrapStepKind.ApplyBaselines, "Registering single-select classic Explorer context menu...");
+                var menuResult = await _contextMenuRegistrar.RegisterAsync(
+                    exePath,
+                    options.ContextMenuLabel,
+                    cancellationToken).ConfigureAwait(false);
+                if (menuResult.TryGetFailure(out var menuFailure))
+                {
+                    if (menuFailure.Code == WinRackErrorCode.Cancelled && cancellationToken.IsCancellationRequested)
+                    {
+                        return true;
+                    }
+
+                    warnings.Add(new BootstrapWarning(
+                        BootstrapStepKind.ApplyBaselines,
+                        menuFailure.Code,
+                        $"Could not register classic Explorer context menu: {SanitizeMessage(menuFailure.Detail)}",
+                        "You can toggle the classic context menu anytime from Settings."));
+                }
+                else
+                {
+                    _ = await _settingsStore.SetClassicContextMenuEnabledAsync(true, cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private async ValueTask<(bool Cancelled, HashSet<string> InstalledPackages)> ApplyOptionalTerminalKitAsync(
+        BootstrapOptions options,
+        bool scoopReady,
+        List<BootstrapWarning> warnings,
+        CancellationToken cancellationToken)
+    {
+        var installed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (options.OptionalTerminalKitPackages is not { Count: > 0 })
+        {
+            return (false, installed);
+        }
+
+        var selected = options.OptionalTerminalKitPackages
+            .Where(static p => !string.IsNullOrWhiteSpace(p))
+            .Select(static p => p.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (selected.Length == 0)
+        {
+            return (false, installed);
+        }
+
+        if (!scoopReady || _terminalInfraInspector is null)
+        {
+            warnings.Add(new BootstrapWarning(
+                BootstrapStepKind.ApplyBaselines,
+                WinRackErrorCode.GeneralError,
+                "Skipped optional terminal kit installation because Scoop or terminal installer is unavailable.",
+                "Install optional terminal tools anytime from the Terminal Tools page."));
+            return (false, installed);
+        }
+
+        ReportProgress(options.OnProgress, BootstrapStepKind.ApplyBaselines, "Installing selected optional terminal productivity kit...");
+        var kitResult = await _terminalInfraInspector.InstallKitPackagesAsync(
+            selected,
+            options.OnOutputLine,
+            cancellationToken).ConfigureAwait(false);
+        if (kitResult.TryGetFailure(out var kitFailure))
+        {
+            if (kitFailure.Code == WinRackErrorCode.Cancelled && cancellationToken.IsCancellationRequested)
+            {
+                return (true, installed);
+            }
+
+            warnings.Add(new BootstrapWarning(
+                BootstrapStepKind.ApplyBaselines,
+                kitFailure.Code,
+                $"Optional terminal kit installation reported an error: {SanitizeMessage(kitFailure.Detail)}",
+                "You can retry installing missing components from the Terminal Tools page."));
+            return (false, installed);
+        }
+
+        foreach (var pkg in selected)
+        {
+            installed.Add(pkg);
+        }
+
+        return (false, installed);
+    }
+
+    private async ValueTask<(bool Cancelled, bool Written)> ApplyManagedProfileAsync(
+        BootstrapOptions options,
+        bool vfoxReady,
+        HashSet<string> installedKitPackages,
+        List<BootstrapWarning> warnings,
+        CancellationToken cancellationToken)
+    {
+        if (!options.AutoWriteManagedProfile || _managedProfileWriter is null)
+        {
+            return (false, false);
+        }
+
+        var includeVfox = options.EnableVfox && vfoxReady;
+        var includeStarship = installedKitPackages.Contains("starship");
+        var includeZoxide = installedKitPackages.Contains("zoxide");
+        if (!includeVfox && !includeStarship && !includeZoxide)
+        {
+            return (false, false);
+        }
+
+        ReportProgress(options.OnProgress, BootstrapStepKind.ApplyBaselines, "Writing WinRack managed block to PowerShell $PROFILE...");
+        var writeResult = await _managedProfileWriter.WriteManagedBlockAsync(
+            new ProfileSnippetSelection(
+                IncludePsReadLine: true,
+                IncludeStarship: includeStarship,
+                IncludeVfox: includeVfox,
+                IncludeZoxide: includeZoxide),
+            ensureExecutionPolicy: true,
+            cancellationToken).ConfigureAwait(false);
+        if (writeResult.TryGetFailure(out var writeFailure))
+        {
+            if (writeFailure.Code == WinRackErrorCode.Cancelled && cancellationToken.IsCancellationRequested)
+            {
+                return (true, false);
+            }
+
+            warnings.Add(new BootstrapWarning(
+                BootstrapStepKind.ApplyBaselines,
+                writeFailure.Code,
+                $"Could not update PowerShell $PROFILE: {SanitizeMessage(writeFailure.Detail)}",
+                "You can configure PowerShell $PROFILE anytime from the Terminal Tools page."));
+            return (false, false);
+        }
+
+        if (writeResult.TryGetSuccess(out var written) && !string.IsNullOrWhiteSpace(written.WarningMessage))
+        {
+            warnings.Add(new BootstrapWarning(
+                BootstrapStepKind.ApplyBaselines,
+                WinRackErrorCode.GeneralError,
+                SanitizeMessage(written.WarningMessage)!,
+                "Review PowerShell execution policy on the Terminal Tools page."));
+        }
+
+        return (false, true);
+    }
+
+    private static string? ValidateLocalNtfsDirectory(
+        string? rawPath,
+        string label,
+        Func<string, (bool IsFixed, string? DriveFormat)> driveInspector,
+        out string? normalizedPath)
+    {
+        normalizedPath = null;
+        if (string.IsNullOrWhiteSpace(rawPath))
+        {
+            return null;
+        }
+
+        if (!LocalPathGuard.TryNormalizeLocalPath(rawPath, out var safePath))
+        {
+            return $"{label} must be a local drive-rooted path (UNC, device, relative, and network paths are not allowed).";
+        }
+
+        var root = Path.GetPathRoot(safePath);
+        if (string.IsNullOrWhiteSpace(root))
+        {
+            return $"{label} must reference a valid local drive root.";
+        }
+
+        var (isFixed, driveFormat) = driveInspector(root);
+        if (!isFixed || !string.Equals(driveFormat, "NTFS", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"{label} must reside on a local fixed NTFS drive (junctions and symbolic links require NTFS).";
+        }
+
+        normalizedPath = safePath;
+        return null;
+    }
+
+    private static (bool IsFixed, string? DriveFormat) InspectLocalDrive(string pathOrRoot)
+    {
+        try
+        {
+            var root = Path.GetPathRoot(pathOrRoot);
+            if (string.IsNullOrWhiteSpace(root))
+            {
+                return (false, null);
+            }
+
+            var drive = new DriveInfo(root);
+            if (!drive.IsReady || drive.DriveType != DriveType.Fixed)
+            {
+                return (false, null);
+            }
+
+            return (true, drive.DriveFormat);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or DriveNotFoundException)
+        {
+            return (false, null);
+        }
+    }
+
+    private static string EnsureTrailingSeparator(string normalizedPath)
+        => normalizedPath.EndsWith(Path.DirectorySeparatorChar)
+            ? normalizedPath
+            : normalizedPath + Path.DirectorySeparatorChar;
 
     private static bool TryBuildProxyEnvironment(
         string? transientProxyUrl,
@@ -1318,6 +2328,19 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
         ElevationDenied = 1,
         OtherWarning = 2,
         Cancelled = 3,
+    }
+
+    private sealed record Step4Outcome(
+        bool Cancelled,
+        bool ManagedProfileWritten,
+        bool UnifiedProxySynced,
+        BootstrapStepResult Result)
+    {
+        public static Step4Outcome CancelledOutcome { get; } = new(
+            Cancelled: true,
+            ManagedProfileWritten: false,
+            UnifiedProxySynced: false,
+            Result: new BootstrapStepResult(BootstrapStepKind.ApplyBaselines, BootstrapStepStatus.Failed, "Cancelled.", WinRackErrorCode.Cancelled));
     }
 
     private sealed record PrerequisitesOutcome(

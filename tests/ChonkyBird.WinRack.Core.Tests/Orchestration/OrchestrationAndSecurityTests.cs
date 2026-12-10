@@ -830,7 +830,14 @@ public sealed class OrchestrationAndSecurityTests
             scoopInstallAttemptTimeout: TimeSpan.FromSeconds(5),
             maxScoopInstallAttempts: 3,
             retryDelay: TimeSpan.Zero,
-            environmentReader: name => envVars.TryGetValue(name, out var val) ? val : null);
+            environmentReader: name => envVars.TryGetValue(name, out var val) ? val : null,
+            dependencies: new BootstrapOrchestratorDependencies(
+                ScoopScriptDownloader: async (dest, _, token) =>
+                {
+                    await File.WriteAllTextAsync(dest, "# mock get.scoop.sh\n", Utf8NoBom, token);
+                    return WinRackResult.Ok();
+                },
+                TempDirectoryOverride: Path.Combine(sandbox.RootDirectory, "bootstrap-temp")));
 
         var progressMessages = new List<BootstrapStepProgress>();
         var result = await orchestrator.ExecuteAsync(
@@ -912,7 +919,14 @@ public sealed class OrchestrationAndSecurityTests
             powerShellResolver: () => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe"),
             maxScoopInstallAttempts: 2,
             retryDelay: TimeSpan.Zero,
-            environmentReader: name => envVars.TryGetValue(name, out var val) ? val : null);
+            environmentReader: name => envVars.TryGetValue(name, out var val) ? val : null,
+            dependencies: new BootstrapOrchestratorDependencies(
+                ScoopScriptDownloader: async (dest, _, token) =>
+                {
+                    await File.WriteAllTextAsync(dest, "# mock get.scoop.sh\n", Utf8NoBom, token);
+                    return WinRackResult.Ok();
+                },
+                TempDirectoryOverride: Path.Combine(sandbox.RootDirectory, "bootstrap-temp")));
 
         // When Scoop install fails after retries, report Succeeded=false with ProcessTimeout and onboarding NOT marked complete.
         var failResult = await orchestrator.ExecuteAsync(cancellationToken: ct);
@@ -1749,11 +1763,12 @@ public sealed class OrchestrationAndSecurityTests
                 if (request.Arguments.Any(static a => a.Contains("get.scoop.sh", StringComparison.Ordinal)))
                 {
                     bootstrapAttempts++;
-                    var cmdText = request.Arguments[^1];
-                    Assert.Contains("[System.Net.WebRequest]::DefaultWebProxy", cmdText, StringComparison.Ordinal);
-                    Assert.Contains("SchemeAndServer", cmdText, StringComparison.Ordinal);
-                    Assert.Contains("UserInfo", cmdText, StringComparison.Ordinal);
-                    Assert.DoesNotContain("s3cr3tpw", cmdText, StringComparison.Ordinal);
+                    Assert.Contains("-File", request.Arguments);
+                    var scriptPath = request.Arguments[^1];
+                    Assert.True(File.Exists(scriptPath));
+                    Assert.DoesNotContain(request.Arguments, static arg => arg.Contains("s3cr3tpw", StringComparison.Ordinal));
+                    Assert.NotNull(request.AdditionalEnvironmentVariables);
+                    Assert.Equal("http://alice:s3cr3tpw@proxy.local:8888", request.AdditionalEnvironmentVariables!["HTTPS_PROXY"]);
                     return ValueTask.FromResult(WinRackResult.Ok(new ProcessExecutionResult(0, string.Empty, string.Empty, TimeSpan.FromMilliseconds(5))));
                 }
 
@@ -1785,7 +1800,14 @@ public sealed class OrchestrationAndSecurityTests
             maxScoopInstallAttempts: 1,
             retryDelay: TimeSpan.Zero,
             lockManager: lockManager,
-            environmentReader: name => envVars.TryGetValue(name, out var val) ? val : null);
+            environmentReader: name => envVars.TryGetValue(name, out var val) ? val : null,
+            dependencies: new BootstrapOrchestratorDependencies(
+                ScoopScriptDownloader: async (dest, _, token) =>
+                {
+                    await File.WriteAllTextAsync(dest, "# mock get.scoop.sh\n", Utf8NoBom, token);
+                    return WinRackResult.Ok();
+                },
+                TempDirectoryOverride: Path.Combine(sandbox.RootDirectory, "bootstrap-temp")));
 
         // 1. UnsupportedSchemaVersion stops immediately before running Scoop bootstrap and preserves disk file.
         Directory.CreateDirectory(Path.GetDirectoryName(pathProvider.SettingsFilePath)!);
