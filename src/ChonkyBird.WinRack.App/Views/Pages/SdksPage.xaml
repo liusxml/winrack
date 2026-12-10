@@ -306,7 +306,7 @@
                     BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="4"
-                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(PluginsViewModel.SelectedInstalledSdk.ActiveGlobalVersion), Mode=OneWay}">
+                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(PluginsViewModel.SelectedInstalledSdk.ActiveGlobalVersion), Mode=OneWay, FallbackValue=Collapsed}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <TextBlock x:Uid="SdksGlobalActiveTag" Style="{ThemeResource CaptionTextBlockStyle}" />
                       <TextBlock
@@ -334,7 +334,7 @@
                         <MenuFlyoutItem
                           x:Uid="SdksClearGlobalMenuItem"
                           Click="OnSelectedClearGlobalClick"
-                          IsEnabled="{x:Bind views:ViewBindHelpers.HasText(PluginsViewModel.SelectedInstalledSdk.ActiveGlobalVersion), Mode=OneWay}" />
+                          IsEnabled="{x:Bind views:ViewBindHelpers.HasText(PluginsViewModel.SelectedInstalledSdk.ActiveGlobalVersion), Mode=OneWay, FallbackValue=False}" />
                         <MenuFlyoutSeparator />
                         <MenuFlyoutItem
                           x:Uid="SdksPluginRemoveMenuItem"
@@ -366,7 +366,7 @@
                       <Border
                         Margin="0,3"
                         Padding="12,10"
-                        Background="{ThemeResource WinRackSecondaryCardBackgroundBrush}"
+                        Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                         BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                         BorderThickness="1"
                         CornerRadius="6">
@@ -559,7 +559,7 @@
                         <Border
                           Margin="0,3"
                           Padding="12,8"
-                          Background="{ThemeResource WinRackSecondaryCardBackgroundBrush}"
+                          Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                           BorderThickness="1"
                           CornerRadius="6">
@@ -633,7 +633,7 @@
                       <DataTemplate x:DataType="vfoxModels:VfoxLinkCandidate">
                         <Border
                           Padding="10"
-                          Background="{ThemeResource WinRackSecondaryCardBackgroundBrush}"
+                          Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                           BorderThickness="1"
                           CornerRadius="6">
@@ -660,7 +660,7 @@
 
                   <Border
                     Padding="12"
-                    Background="{ThemeResource WinRackSecondaryCardBackgroundBrush}"
+                    Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                     BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="6">
@@ -941,7 +941,7 @@
                         <DataTemplate x:DataType="diagModels:PathExecutableCandidate">
                           <Border
                             Padding="8,6"
-                            Background="{ThemeResource WinRackSecondaryCardBackgroundBrush}"
+                            Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                             CornerRadius="4">
                             <Grid ColumnSpacing="8">
                               <Grid.ColumnDefinitions>
@@ -1191,7 +1191,7 @@
                 <DataTemplate x:DataType="vfoxModels:ShellHookSnippet">
                   <Border
                     Padding="12"
-                    Background="{ThemeResource WinRackSecondaryCardBackgroundBrush}"
+                    Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                     BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="6">

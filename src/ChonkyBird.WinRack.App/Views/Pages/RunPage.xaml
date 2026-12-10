@@ -321,7 +321,7 @@
                     BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="4"
-                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.SelectedShortcut.IsHealthy), Mode=OneWay}">
+                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.SelectedShortcut.IsHealthy), Mode=OneWay, FallbackValue=Collapsed}">
                     <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.SelectedShortcut.HealthDisplay, Mode=OneWay, FallbackValue=''}" />
                   </Border>
                   <Border
@@ -331,7 +331,7 @@
                     BorderBrush="{ThemeResource WinRackDangerTintBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="4"
-                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.SelectedShortcut.IsBroken), Mode=OneWay}">
+                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.SelectedShortcut.IsBroken), Mode=OneWay, FallbackValue=Collapsed}">
                     <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.SelectedShortcut.HealthDisplay, Mode=OneWay, FallbackValue=''}" />
                   </Border>
                 </StackPanel>
@@ -378,7 +378,7 @@
                 <!-- Copyable CLI Command Card -->
                 <Border
                   Padding="10"
-                  Background="{ThemeResource WinRackSecondaryCardBackgroundBrush}"
+                  Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                   BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                   BorderThickness="1"
                   CornerRadius="6">
@@ -412,7 +412,7 @@
                   BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
                   BorderThickness="1"
                   CornerRadius="6"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.HealthDetail), Mode=OneWay}">
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.HealthDetail), Mode=OneWay, FallbackValue=Collapsed}">
                   <TextBlock
                     Style="{ThemeResource CaptionTextBlockStyle}"
                     Text="{x:Bind ViewModel.SelectedShortcut.HealthDetail, Mode=OneWay, FallbackValue=''}"
@@ -427,14 +427,14 @@
 
                 <StackPanel
                   Spacing="2"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.Arguments), Mode=OneWay}">
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.Arguments), Mode=OneWay, FallbackValue=Collapsed}">
                   <TextBlock x:Uid="RunDetailArgsLabel" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                   <TextBlock FontFamily="Cascadia Mono, Consolas" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.SelectedShortcut.Arguments, Mode=OneWay, FallbackValue=''}" TextWrapping="WrapWholeWords" />
                 </StackPanel>
 
                 <StackPanel
                   Spacing="2"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.WorkingDirectory), Mode=OneWay}">
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.WorkingDirectory), Mode=OneWay, FallbackValue=Collapsed}">
                   <TextBlock x:Uid="RunDetailWorkingDirLabel" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                   <TextBlock IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.SelectedShortcut.WorkingDirectory, Mode=OneWay, FallbackValue=''}" TextWrapping="WrapWholeWords" />
                 </StackPanel>
@@ -446,7 +446,7 @@
 
                 <StackPanel
                   Spacing="2"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.ScoopSourceDisplay), Mode=OneWay}">
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.ScoopSourceDisplay), Mode=OneWay, FallbackValue=Collapsed}">
                   <TextBlock x:Uid="RunDetailScoopSourceLabel" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                   <TextBlock Text="{x:Bind ViewModel.SelectedShortcut.ScoopSourceDisplay, Mode=OneWay, FallbackValue=''}" />
                 </StackPanel>
@@ -455,7 +455,7 @@
               <Border
                 Margin="0,6,0,0"
                 Padding="10"
-                Background="{ThemeResource WinRackSecondaryCardBackgroundBrush}"
+                Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="6">

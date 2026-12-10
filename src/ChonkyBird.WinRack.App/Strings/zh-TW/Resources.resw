@@ -1779,21 +1779,6 @@
   <data name="OverviewHealthAllPassBadge.Text" xml:space="preserve">
     <value>全部檢查通過</value>
   </data>
-  <data name="OverviewQuickActionsHeading.Text" xml:space="preserve">
-    <value>快速操作</value>
-  </data>
-  <data name="OverviewQuickExploreButton.Content" xml:space="preserve">
-    <value>探索軟體目錄</value>
-  </data>
-  <data name="OverviewQuickSdksButton.Content" xml:space="preserve">
-    <value>SDK 工作台</value>
-  </data>
-  <data name="OverviewQuickProxyButton.Content" xml:space="preserve">
-    <value>統一代理設定</value>
-  </data>
-  <data name="OverviewQuickAiCliButton.Content" xml:space="preserve">
-    <value>AI 與 CLI</value>
-  </data>
   <data name="OverviewAttentionHeading.Text" xml:space="preserve">
     <value>待處理提醒與建議</value>
   </data>

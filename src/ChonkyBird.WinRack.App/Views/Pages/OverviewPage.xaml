@@ -290,59 +290,6 @@
         </Button>
       </Grid>
 
-      <!-- Quick Actions Bar -->
-      <Border
-        Padding="16,12"
-        Background="{ThemeResource WinRackCardBackgroundBrush}"
-        BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-        BorderThickness="1"
-        CornerRadius="{ThemeResource OverlayCornerRadius}">
-        <Grid ColumnSpacing="12">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
-          </Grid.ColumnDefinitions>
-          <TextBlock
-            x:Uid="OverviewQuickActionsHeading"
-            Grid.Column="0"
-            VerticalAlignment="Center"
-            Style="{ThemeResource BodyStrongTextBlockStyle}"
-            Text="Quick Actions" />
-          <StackPanel
-            Grid.Column="1"
-            Orientation="Horizontal"
-            Spacing="8">
-            <Button
-              AutomationProperties.AutomationId="OverviewQuickUpdatesButton"
-              Command="{x:Bind ViewModel.OpenAppsUpdatesCommand}"
-              Style="{ThemeResource AccentButtonStyle}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.UpdatableAppsCount), Mode=OneWay}">
-              <TextBlock Text="{x:Bind views:ViewBindHelpers.FormatUpdatesBadge(ViewModel.UpdatableAppsCount), Mode=OneWay}" />
-            </Button>
-            <Button
-              x:Uid="OverviewQuickExploreButton"
-              AutomationProperties.AutomationId="OverviewQuickExploreButton"
-              Command="{x:Bind ViewModel.OpenAppsExploreCommand}"
-              Content="Explore Catalog" />
-            <Button
-              x:Uid="OverviewQuickSdksButton"
-              AutomationProperties.AutomationId="OverviewQuickSdksButton"
-              Command="{x:Bind ViewModel.OpenSdksCommand}"
-              Content="SDK Workbench" />
-            <Button
-              x:Uid="OverviewQuickProxyButton"
-              AutomationProperties.AutomationId="OverviewQuickProxyButton"
-              Command="{x:Bind ViewModel.OpenProxySettingsCommand}"
-              Content="Unified Proxy" />
-            <Button
-              x:Uid="OverviewQuickAiCliButton"
-              AutomationProperties.AutomationId="OverviewQuickAiCliButton"
-              Command="{x:Bind ViewModel.OpenAiCliCommand}"
-              Content="AI &amp; CLI" />
-          </StackPanel>
-        </Grid>
-      </Border>
-
       <!-- Lower 2-Column Content -->
       <Grid ColumnSpacing="16">
         <Grid.ColumnDefinitions>

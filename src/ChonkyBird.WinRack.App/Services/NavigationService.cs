@@ -1,5 +1,7 @@
 using ChonkyBird.WinRack.App.Views.Pages;
+using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Presentation.Services;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml.Controls;
 
 namespace ChonkyBird.WinRack.App.Services;
@@ -8,9 +10,24 @@ namespace ChonkyBird.WinRack.App.Services;
 /// Maps domain-level <see cref="AppPageKey"/> routes onto WinUI 3 <see cref="Frame"/> pages
 /// and forwards typed deep-link navigation parameters.
 /// </summary>
-public sealed class NavigationService : INavigationService
+public sealed partial class NavigationService : INavigationService
 {
+    private readonly ILogger<NavigationService>? _logger;
+    private readonly GlobalExceptionRecorder? _exceptionRecorder;
     private Frame? _frame;
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="NavigationService"/>.
+    /// </summary>
+    /// <param name="logger">Optional diagnostic logger for navigation telemetry.</param>
+    /// <param name="exceptionRecorder">Optional recorder capturing unexpected page activation failures.</param>
+    public NavigationService(
+        ILogger<NavigationService>? logger = null,
+        GlobalExceptionRecorder? exceptionRecorder = null)
+    {
+        _logger = logger;
+        _exceptionRecorder = exceptionRecorder;
+    }
 
     /// <inheritdoc />
     public AppPageKey CurrentPage { get; private set; } = AppPageKey.Overview;
@@ -53,7 +70,27 @@ public sealed class NavigationService : INavigationService
             return true;
         }
 
-        var navigated = _frame.Navigate(pageType, effectiveParameter);
+        if (_logger is not null)
+        {
+            LogNavigating(_logger, pageKey, pageType.Name);
+        }
+
+        bool navigated;
+        try
+        {
+            navigated = _frame.Navigate(pageType, effectiveParameter);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not AccessViolationException)
+        {
+            if (_logger is not null)
+            {
+                LogNavigationFailed(_logger, pageKey, pageType.Name, ex);
+            }
+
+            _exceptionRecorder?.RecordException(ex, $"NavigationService.NavigateTo({pageKey})");
+            return false;
+        }
+
         if (!navigated)
         {
             return false;
@@ -64,6 +101,18 @@ public sealed class NavigationService : INavigationService
         Navigated?.Invoke(this, new AppNavigationEventArgs(pageKey, effectiveParameter));
         return true;
     }
+
+    [LoggerMessage(
+        EventId = 3001,
+        Level = LogLevel.Information,
+        Message = "Navigating to page {PageKey} ({PageTypeName}).")]
+    private static partial void LogNavigating(ILogger logger, AppPageKey pageKey, string pageTypeName);
+
+    [LoggerMessage(
+        EventId = 3002,
+        Level = LogLevel.Error,
+        Message = "Failed to navigate to page {PageKey} ({PageTypeName}).")]
+    private static partial void LogNavigationFailed(ILogger logger, AppPageKey pageKey, string pageTypeName, Exception exception);
 
     private static (Type PageType, object? EffectiveParameter) ResolveDestination(AppPageKey pageKey, object? parameter)
         => pageKey switch

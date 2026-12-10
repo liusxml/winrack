@@ -27,6 +27,9 @@ public sealed partial class LocalizationResourceParityTests
     [GeneratedRegex(@"x:Uid=""(?<uid>[A-Za-z0-9_]+)""", RegexOptions.CultureInvariant)]
     private static partial Regex XamlUidRegex();
 
+    [GeneratedRegex(@"\{(?:ThemeResource|StaticResource)\s+(?<key>WinRack[A-Za-z0-9_]+)\}", RegexOptions.CultureInvariant)]
+    private static partial Regex WinRackThemeResourceRegex();
+
     [GeneratedRegex(@"(?:GetStringOrFallback|FormatOrFallback|GetString|Format)\s*\(\s*""(?<key>[A-Za-z0-9_]+)""", RegexOptions.CultureInvariant)]
     private static partial Regex ResourceLookupRegex();
 
@@ -136,6 +139,63 @@ public sealed partial class LocalizationResourceParityTests
         }
     }
 
+    [Fact]
+    public void AppXamlThemeResourcesShouldAllExistInThemeDictionaries()
+    {
+        var repoRoot = FindRepositoryRoot();
+        var appRoot = Path.Combine(repoRoot, "src", "ChonkyBird.WinRack.App");
+        var themeResourcesPath = Path.Combine(appRoot, "Styles", "ThemeResources.xaml");
+        Assert.True(File.Exists(themeResourcesPath), $"ThemeResources.xaml not found at '{themeResourcesPath}'.");
+
+        XNamespace xamlNs = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var doc = XDocument.Load(themeResourcesPath);
+        var themeDictionaries = doc.Descendants()
+            .Where(e => e.Name.LocalName == "ResourceDictionary" && e.Attribute(xamlNs + "Key") is not null)
+            .ToDictionary(
+                e => e.Attribute(xamlNs + "Key")!.Value,
+                e => e.Elements()
+                    .Select(child => child.Attribute(xamlNs + "Key")?.Value)
+                    .Where(static k => !string.IsNullOrWhiteSpace(k))
+                    .Select(static k => k!)
+                    .ToHashSet(StringComparer.Ordinal),
+                StringComparer.Ordinal);
+
+        string[] requiredThemes = ["Light", "Dark", "HighContrast"];
+        foreach (var theme in requiredThemes)
+        {
+            Assert.True(themeDictionaries.ContainsKey(theme), $"Missing '{theme}' theme dictionary in ThemeResources.xaml.");
+        }
+
+        var lightKeys = themeDictionaries["Light"];
+        Assert.NotEmpty(lightKeys);
+        foreach (var theme in requiredThemes.Skip(1))
+        {
+            Assert.Equal(
+                lightKeys.OrderBy(static k => k, StringComparer.Ordinal),
+                themeDictionaries[theme].OrderBy(static k => k, StringComparer.Ordinal));
+        }
+
+        var binSegment = $"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}";
+        var objSegment = $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}";
+        foreach (var xamlFile in Directory.EnumerateFiles(appRoot, "*.xaml", SearchOption.AllDirectories))
+        {
+            if (xamlFile.Contains(binSegment, StringComparison.OrdinalIgnoreCase) ||
+                xamlFile.Contains(objSegment, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var content = File.ReadAllText(xamlFile);
+            foreach (Match match in WinRackThemeResourceRegex().Matches(content))
+            {
+                var key = match.Groups["key"].Value;
+                Assert.True(
+                    lightKeys.Contains(key),
+                    $"Missing WinRack ThemeResource '{key}' in ThemeResources.xaml (referenced by '{Path.GetFileName(xamlFile)}').");
+            }
+        }
+    }
+
     private static Dictionary<string, string> LoadResourceEntries(string filePath)
     {
         Assert.True(File.Exists(filePath), $"Resource file not found: '{filePath}'.");
@@ -151,7 +211,7 @@ public sealed partial class LocalizationResourceParityTests
             }
 
             var value = element.Element("value")?.Value ?? string.Empty;
-            entries[name] = value;
+            Assert.True(entries.TryAdd(name, value), $"Duplicate resource key '{name}' found in '{Path.GetFileName(filePath)}'.");
         }
 
         return entries;

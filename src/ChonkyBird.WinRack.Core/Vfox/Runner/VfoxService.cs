@@ -1498,6 +1498,12 @@ public sealed partial class VfoxService : IVfoxService
                     var detailText = ExtractDoctorDetail(item.Detail);
                     var message = FirstNonEmpty(item.Message, item.Summary, detailText) ?? code;
                     var severity = ClassifyDoctorSeverity(message, FirstNonEmpty(item.Severity, item.Status, item.Level));
+                    if (string.Equals(code, "path.not-activated", StringComparison.OrdinalIgnoreCase) &&
+                        severity == VfoxDoctorSeverity.Warning)
+                    {
+                        // WinRack runs `vfox doctor --json` inside a non-interactive child process without loading shell profiles.
+                        severity = VfoxDoctorSeverity.Info;
+                    }
                     var sdkName = FirstNonEmpty(item.SdkName, item.Sdk, item.Tool);
                     var fixText = ExtractDoctorFix(item.Fix);
                     var hintsText = item.Hints is { Count: > 0 }

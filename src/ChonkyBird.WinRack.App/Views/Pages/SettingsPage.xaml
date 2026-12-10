@@ -156,7 +156,7 @@
             <Border
               Grid.Column="0"
               Padding="10,8"
-              Background="{ThemeResource WinRackSecondaryCardBackgroundBrush}"
+              Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackCardBorderBrush}"
               BorderThickness="1"
               CornerRadius="6">
@@ -173,7 +173,7 @@
             <Border
               Grid.Column="1"
               Padding="10,8"
-              Background="{ThemeResource WinRackSecondaryCardBackgroundBrush}"
+              Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackCardBorderBrush}"
               BorderThickness="1"
               CornerRadius="6">
@@ -368,7 +368,7 @@
                   <DataTemplate x:DataType="persistence:ChangeSnapshotEntry">
                     <Border
                       Padding="8,6"
-                      Background="{ThemeResource WinRackSecondaryCardBackgroundBrush}"
+                      Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                       CornerRadius="4">
                       <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>

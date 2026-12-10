@@ -7,6 +7,7 @@ using ChonkyBird.WinRack.Core.Foundation.Execution;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Vfox.Models;
 using ChonkyBird.WinRack.Core.Vfox.Paths;
+using Microsoft.Extensions.Logging;
 
 namespace ChonkyBird.WinRack.Core.Vfox.Runner;
 
@@ -14,7 +15,7 @@ namespace ChonkyBird.WinRack.Core.Vfox.Runner;
 /// Executes validated <c>vfox</c> CLI invocations with closed <c>stdin</c>, ANSI scrubbing, Developer Mode
 /// failure detection, cross-process <see cref="LockDomain.Vfox"/> coordination, and redacted audit logging.
 /// </summary>
-public sealed class VfoxCommandRunner
+public sealed partial class VfoxCommandRunner
 {
     private static readonly SearchValues<char> ForbiddenTokenChars = SearchValues.Create("\"\'\r\n\0");
 
@@ -25,6 +26,7 @@ public sealed class VfoxCommandRunner
     private readonly IAuditLogWriter? _auditLogWriter;
     private readonly TimeProvider _timeProvider;
     private readonly bool _useFreshEnvironment;
+    private readonly ILogger<VfoxCommandRunner>? _logger;
 
     /// <summary>
     /// Initializes a new instance of <see cref="VfoxCommandRunner"/>.
@@ -36,6 +38,7 @@ public sealed class VfoxCommandRunner
     /// <param name="auditLogWriter">Optional operational audit writer.</param>
     /// <param name="timeProvider">Optional injectable time provider; defaults to <see cref="TimeProvider.System"/>.</param>
     /// <param name="useFreshEnvironment">Whether child processes rebuild a fresh Windows environment block.</param>
+    /// <param name="logger">Optional diagnostic logger.</param>
     public VfoxCommandRunner(
         IVfoxPathResolver pathResolver,
         IProcessRunner processRunner,
@@ -43,7 +46,8 @@ public sealed class VfoxCommandRunner
         WinRackSettingsStore? settingsStore = null,
         IAuditLogWriter? auditLogWriter = null,
         TimeProvider? timeProvider = null,
-        bool useFreshEnvironment = true)
+        bool useFreshEnvironment = true,
+        ILogger<VfoxCommandRunner>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(pathResolver);
         ArgumentNullException.ThrowIfNull(processRunner);
@@ -56,6 +60,7 @@ public sealed class VfoxCommandRunner
         _auditLogWriter = auditLogWriter;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _useFreshEnvironment = useFreshEnvironment;
+        _logger = logger;
     }
 
     /// <summary>
@@ -340,6 +345,21 @@ public sealed class VfoxCommandRunner
         return new WinRackFailure(errorCode, redactedDetail);
     }
 
+    private static string GetRedactedVerb(IReadOnlyList<string> arguments)
+        => arguments.Count > 0 ? SensitiveDataRedactor.Redact(arguments[0]) : "<empty>";
+
+    [LoggerMessage(
+        EventId = 2001,
+        Level = LogLevel.Warning,
+        Message = "vfox command '{Verb}' process execution failed with error code {ErrorCode}.")]
+    private static partial void LogVfoxProcessFailure(ILogger logger, string verb, WinRackErrorCode errorCode);
+
+    [LoggerMessage(
+        EventId = 2002,
+        Level = LogLevel.Warning,
+        Message = "vfox command '{Verb}' exited with code {ExitCode} mapped to {ErrorCode}.")]
+    private static partial void LogVfoxNonZeroExit(ILogger logger, string verb, int exitCode, WinRackErrorCode errorCode);
+
     private async ValueTask<WinRackResult<WinRackSettings?>> LoadSettingsAsync(CancellationToken cancellationToken)
     {
         if (_settingsStore is null)
@@ -413,6 +433,11 @@ public sealed class VfoxCommandRunner
         if (!processResult.TryGetSuccess(out var execOutput))
         {
             processResult.TryGetFailure(out var processFailure);
+            if (_logger is not null && processFailure.Code != WinRackErrorCode.Cancelled)
+            {
+                LogVfoxProcessFailure(_logger, GetRedactedVerb(arguments), processFailure.Code);
+            }
+
             return WinRackResult.Fail<VfoxCommandResult>(
                 processFailure.Code,
                 processFailure.Detail,
@@ -424,6 +449,11 @@ public sealed class VfoxCommandRunner
         if (execOutput.ExitCode != 0 && !allowNonZeroExit)
         {
             var failure = MapNonZeroExitFailure(execOutput.ExitCode, cleanedOut, cleanedErr);
+            if (_logger is not null)
+            {
+                LogVfoxNonZeroExit(_logger, GetRedactedVerb(arguments), execOutput.ExitCode, failure.Code);
+            }
+
             return WinRackResult.Fail<VfoxCommandResult>(failure.Code, failure.Detail, failure.Parameters);
         }
 

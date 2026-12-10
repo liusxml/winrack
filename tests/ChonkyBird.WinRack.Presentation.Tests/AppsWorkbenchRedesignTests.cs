@@ -71,6 +71,9 @@ public sealed class AppsWorkbenchRedesignTests
             sandbox.ShortcutCatalogService,
             navigation);
 
+        // Create a genuinely broken user app directory; Scoop's own core `apps\scoop` repo is excluded cleanly.
+        Directory.CreateDirectory(Path.Combine(sandbox.ScoopUserRoot, "apps", "broken-demo"));
+
         await vm.RefreshCommand.ExecuteAsync(null);
 
         Assert.Equal(3, vm.TotalAppsCount);
@@ -89,7 +92,7 @@ public sealed class AppsWorkbenchRedesignTests
 
         vm.StatusFilter = AppsInstalledStatusFilter.Broken;
         var broken = Assert.Single(vm.FilteredApps);
-        Assert.Equal("scoop", broken.Name);
+        Assert.Equal("broken-demo", broken.Name);
 
         vm.ApplyNavigationRequest(new AppsNavigationRequest(
             AppsSubTab.Installed,
@@ -215,6 +218,9 @@ public sealed class AppsWorkbenchRedesignTests
             dialog,
             localizer,
             dispatcher);
+
+        // Create a genuinely broken user app directory; Scoop's own core `apps\scoop` repo is excluded cleanly.
+        Directory.CreateDirectory(Path.Combine(sandbox.ScoopUserRoot, "apps", "broken-demo"));
 
         await vm.RefreshCommand.ExecuteAsync(null);
 

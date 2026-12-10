@@ -15,6 +15,7 @@ internal static class HkcuRegistryLock
     private const int HResultSharingViolation = unchecked((int)0x80070020);
     private const int HResultLockViolation = unchecked((int)0x80070021);
     private static readonly TimeSpan RetryPollInterval = TimeSpan.FromMilliseconds(15);
+    private static readonly TimeSpan DeletePendingRetryBudget = TimeSpan.FromMilliseconds(250);
     private static readonly string[] ContextMenuSuffixes =
     [
         @"\*\shell\addtowinrack\command",
@@ -60,6 +61,9 @@ internal static class HkcuRegistryLock
         {
             Directory.CreateDirectory(effectiveRoot);
 
+            var isCustomScope = !IsStandardProductionScope(scopeToken);
+            var deletePendingDeadline = timeout < DeletePendingRetryBudget ? timeout : DeletePendingRetryBudget;
+
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -73,7 +77,8 @@ internal static class HkcuRegistryLock
                         FileShare.None,
                         bufferSize: 1,
                         FileOptions.None);
-                    return WinRackResult.Ok<IAsyncDisposable>(new ScopeLease(stream));
+                    var cleanupPath = isCustomScope ? lockPath : null;
+                    return WinRackResult.Ok<IAsyncDisposable>(new ScopeLease(stream, cleanupPath));
                 }
                 catch (IOException ex) when (ex.HResult == HResultSharingViolation || ex.HResult == HResultLockViolation)
                 {
@@ -84,6 +89,11 @@ internal static class HkcuRegistryLock
                             $"Another WinRack instance holds the HKCU lock for scope '{scopeToken}'.");
                     }
 
+                    await Task.Delay(RetryPollInterval, cancellationToken).ConfigureAwait(false);
+                }
+                catch (UnauthorizedAccessException) when (isCustomScope && Stopwatch.GetElapsedTime(startTimestamp) < deletePendingDeadline)
+                {
+                    // NTFS returns ERROR_ACCESS_DENIED briefly while a contender's File.Delete is still STATUS_DELETE_PENDING.
                     await Task.Delay(RetryPollInterval, cancellationToken).ConfigureAwait(false);
                 }
             }
@@ -146,6 +156,10 @@ internal static class HkcuRegistryLock
         }
     }
 
+    private static bool IsStandardProductionScope(string scopeToken)
+        => string.Equals(scopeToken, "environment", StringComparison.Ordinal) ||
+           string.Equals(scopeToken, @"software\classes", StringComparison.Ordinal);
+
     private static string ResolveLockRootDirectory()
     {
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -155,9 +169,23 @@ internal static class HkcuRegistryLock
         return Path.Combine(baseDir, "WinRack", "locks");
     }
 
-    private sealed class ScopeLease(FileStream stream) : IAsyncDisposable
+    private sealed class ScopeLease(FileStream stream, string? cleanupLockPath) : IAsyncDisposable
     {
-        public ValueTask DisposeAsync() => stream.DisposeAsync();
+        public async ValueTask DisposeAsync()
+        {
+            await stream.DisposeAsync().ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(cleanupLockPath))
+            {
+                try
+                {
+                    File.Delete(cleanupLockPath);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Another contender already reopened the lock file; leave it in place.
+                }
+            }
+        }
     }
 
     private sealed class CompositeLease(List<IAsyncDisposable> leases) : IAsyncDisposable

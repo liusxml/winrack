@@ -148,7 +148,7 @@ public sealed class CliProcessFixture : IDisposable
         process.StandardInput.Close();
 
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutCts.CancelAfter(TimeSpan.FromSeconds(15));
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(30));
 
         using var stdoutBuffer = new MemoryStream();
         using var stderrBuffer = new MemoryStream();

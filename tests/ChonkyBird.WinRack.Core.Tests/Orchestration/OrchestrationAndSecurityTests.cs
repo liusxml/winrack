@@ -268,22 +268,28 @@ public sealed class OrchestrationAndSecurityTests
         var scoopShimsDir = Path.Combine(scoopRoot, "shims");
         var vfoxHomeDir = Path.Combine(sandbox.RootDirectory, "vfox-home");
         var vfoxSdkBinDir = Path.Combine(vfoxHomeDir, "sdks", "nodejs", "current");
+        var vfoxPythonDir = Path.Combine(vfoxHomeDir, "sdks", "python");
+        var windowsAppsDir = Path.Combine(sandbox.RootDirectory, "WindowsApps");
         var runDir = pathProvider.RunDirectory;
 
         Directory.CreateDirectory(sysToolsDir);
         Directory.CreateDirectory(scoopCurrent);
         Directory.CreateDirectory(scoopShimsDir);
         Directory.CreateDirectory(vfoxSdkBinDir);
+        Directory.CreateDirectory(vfoxPythonDir);
+        Directory.CreateDirectory(windowsAppsDir);
         Directory.CreateDirectory(runDir);
 
         await File.WriteAllTextAsync(Path.Combine(sysToolsDir, "node.exe"), "sys-node", Utf8NoBom, ct);
         await File.WriteAllTextAsync(Path.Combine(vfoxSdkBinDir, "node.exe"), "vfox-node", Utf8NoBom, ct);
+        await File.WriteAllTextAsync(Path.Combine(vfoxPythonDir, "python.exe"), "vfox-python", Utf8NoBom, ct);
+        await File.WriteAllTextAsync(Path.Combine(windowsAppsDir, "python.exe"), "store-stub", Utf8NoBom, ct);
         await File.WriteAllTextAsync(Path.Combine(scoopShimsDir, "rg.cmd"), "scoop-rg", Utf8NoBom, ct);
         await File.WriteAllTextAsync(Path.Combine(runDir, "rg.lnk"), "winrack-rg", Utf8NoBom, ct);
 
         var envVars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["PATH"] = $"{sysToolsDir};{vfoxSdkBinDir};{scoopShimsDir};{runDir}",
+            ["PATH"] = $"{sysToolsDir};{vfoxSdkBinDir};{vfoxPythonDir};{scoopShimsDir};{runDir};{windowsAppsDir}",
             ["PATHEXT"] = ".EXE;.CMD;.BAT;.LNK",
             ["SCOOP"] = scoopRoot,
             ["VFOX_HOME"] = vfoxHomeDir,
@@ -327,11 +333,16 @@ public sealed class OrchestrationAndSecurityTests
 
         var analyzeResult = await analyzer.AnalyzeAsync(["rg"], ct);
         Assert.True(analyzeResult.TryGetSuccess(out var report));
-        Assert.Equal(4, report.EffectivePathEntries.Count);
+        Assert.Equal(6, report.EffectivePathEntries.Count);
         Assert.Equal(PathEntryOrigin.SystemOrUser, report.EffectivePathEntries[0].Origin);
         Assert.Equal(PathEntryOrigin.VfoxManaged, report.EffectivePathEntries[1].Origin);
-        Assert.Equal(PathEntryOrigin.ScoopShims, report.EffectivePathEntries[2].Origin);
-        Assert.Equal(PathEntryOrigin.WinRackRun, report.EffectivePathEntries[3].Origin);
+        Assert.Equal(PathEntryOrigin.VfoxManaged, report.EffectivePathEntries[2].Origin);
+        Assert.Equal(PathEntryOrigin.ScoopShims, report.EffectivePathEntries[3].Origin);
+        Assert.Equal(PathEntryOrigin.WinRackRun, report.EffectivePathEntries[4].Origin);
+        Assert.Equal(PathEntryOrigin.SystemOrUser, report.EffectivePathEntries[5].Origin);
+
+        // Managed vfox python winning ahead of WindowsApps stub is healthy, not a shadow conflict.
+        Assert.DoesNotContain(report.Conflicts, static c => string.Equals(c.CommandName, "python", StringComparison.OrdinalIgnoreCase));
 
         var nodeConflict = Assert.Single(report.Conflicts, c => string.Equals(c.CommandName, "node", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(PathEntryOrigin.SystemOrUser, nodeConflict.WinningEntry.Origin);

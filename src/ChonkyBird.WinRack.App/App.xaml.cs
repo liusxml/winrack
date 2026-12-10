@@ -10,6 +10,7 @@ using ChonkyBird.WinRack.App.Services;
 using ChonkyBird.WinRack.App.Views.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using XamlUnhandledExceptionEventArgs = Microsoft.UI.Xaml.UnhandledExceptionEventArgs;
@@ -24,6 +25,7 @@ public sealed partial class App : Application
 {
     private readonly ServiceProvider _services;
     private readonly GlobalExceptionRecorder _exceptionRecorder;
+    private readonly ILogger<App> _logger;
     private OnboardingWindow? _onboardingWindow;
     private bool _disposed;
 
@@ -38,6 +40,7 @@ public sealed partial class App : Application
         ConfigureServices(serviceCollection);
         _services = serviceCollection.BuildServiceProvider();
         _exceptionRecorder = _services.GetRequiredService<GlobalExceptionRecorder>();
+        _logger = _services.GetRequiredService<ILogger<App>>();
 
         UnhandledException += OnXamlUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
@@ -82,6 +85,7 @@ public sealed partial class App : Application
             ? loaded.Settings.Theme
             : WinRackTheme.System;
         themeService.ApplyTheme(initialTheme);
+        LogAppLaunched(_logger, initialTheme, initialSettingsResult.IsSuccess);
 
         window.Closed += OnMainWindowClosed;
         window.Activate();
@@ -246,6 +250,7 @@ public sealed partial class App : Application
         }
 
         _disposed = true;
+        LogAppClosing(_logger);
         if (_onboardingWindow is { } onboarding)
         {
             onboarding.Closed -= OnOnboardingWindowClosed;
@@ -273,4 +278,16 @@ public sealed partial class App : Application
 
     private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
         => _exceptionRecorder.RecordException(e.Exception, "TaskScheduler.UnobservedTaskException");
+
+    [LoggerMessage(
+        EventId = 3101,
+        Level = LogLevel.Information,
+        Message = "WinRack GUI launched (theme={Theme}, settingsLoaded={SettingsLoaded}).")]
+    private static partial void LogAppLaunched(ILogger logger, WinRackTheme theme, bool settingsLoaded);
+
+    [LoggerMessage(
+        EventId = 3102,
+        Level = LogLevel.Information,
+        Message = "WinRack main window closing; disposing host services.")]
+    private static partial void LogAppClosing(ILogger logger);
 }
