@@ -5,6 +5,7 @@ using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Foundation.Updates;
 using ChonkyBird.WinRack.Core.Orchestration.Bootstrap;
 using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
+using ChonkyBird.WinRack.Core.Orchestration.Security;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Vfox.Models;
@@ -615,4 +616,73 @@ public static class ViewBindHelpers
     /// <returns>Corresponding XAML visibility value.</returns>
     public static Visibility VisibleWhenHealthyReport(bool hasReport, int issueCount)
         => hasReport && issueCount == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Formats a <see cref="ChangeSnapshotEntry"/> target path or registry key for expandable rollback inspection.
+    /// </summary>
+    /// <param name="kind">Snapshot target kind.</param>
+    /// <param name="targetPath">Captured file path, if file-backed.</param>
+    /// <param name="registryKey">Captured registry key, if registry-backed.</param>
+    /// <param name="valueName">Captured registry value name, if registry-backed.</param>
+    /// <returns>Concise display string for the mutated target.</returns>
+    public static string FormatSnapshotEntryTarget(
+        SnapshotTargetKind kind,
+        string? targetPath,
+        string? registryKey,
+        string? valueName)
+    {
+        if (kind == SnapshotTargetKind.RegistryValue)
+        {
+            return string.IsNullOrWhiteSpace(valueName)
+                ? registryKey ?? string.Empty
+                : $"{registryKey} [{valueName}]";
+        }
+
+        return targetPath ?? string.Empty;
+    }
+
+    /// <summary>
+    /// Formats a compact badge label for a <see cref="SnapshotTargetKind"/>.
+    /// </summary>
+    /// <param name="kind">Snapshot target storage kind.</param>
+    /// <returns>Short badge text (<c>JSON</c>, <c>YAML</c>, or <c>Registry</c>).</returns>
+    public static string FormatSnapshotEntryKind(SnapshotTargetKind kind) => kind switch
+    {
+        SnapshotTargetKind.JsonFile => "JSON",
+        SnapshotTargetKind.YamlFile => "YAML",
+        SnapshotTargetKind.RegistryValue => "HKCU/HKLM",
+        _ => kind.ToString(),
+    };
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when <paramref name="level"/> equals <see cref="HeadlessRiskLevel.L0ReadOnly"/>.
+    /// </summary>
+    /// <param name="level">Headless security tier.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenTierL0(HeadlessRiskLevel level)
+        => level == HeadlessRiskLevel.L0ReadOnly ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when <paramref name="level"/> equals <see cref="HeadlessRiskLevel.L1SafeLaunch"/>.
+    /// </summary>
+    /// <param name="level">Headless security tier.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenTierL1(HeadlessRiskLevel level)
+        => level == HeadlessRiskLevel.L1SafeLaunch ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when <paramref name="level"/> equals <see cref="HeadlessRiskLevel.L2GuardedWrite"/>.
+    /// </summary>
+    /// <param name="level">Headless security tier.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenTierL2(HeadlessRiskLevel level)
+        => level == HeadlessRiskLevel.L2GuardedWrite ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when <paramref name="level"/> equals <see cref="HeadlessRiskLevel.L3InteractiveOnly"/>.
+    /// </summary>
+    /// <param name="level">Headless security tier.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenTierL3(HeadlessRiskLevel level)
+        => level == HeadlessRiskLevel.L3InteractiveOnly ? Visibility.Visible : Visibility.Collapsed;
 }

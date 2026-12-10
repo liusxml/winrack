@@ -3,19 +3,14 @@ using ChonkyBird.WinRack.App.Services;
 using ChonkyBird.WinRack.Core.Foundation.Localization;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Presentation.Localization;
+using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace ChonkyBird.WinRack.App.Views.Pages;
-
-/// <summary>
-/// Display option pairing a <see cref="WinRackTheme"/> preference with its localized label.
-/// </summary>
-/// <param name="Value">Theme enum value.</param>
-/// <param name="Label">Localized theme label.</param>
-public sealed record ThemeOption(WinRackTheme Value, string Label);
 
 /// <summary>
 /// Display option pairing a <see cref="WinRackLanguage"/> preference with its localized label.
@@ -25,13 +20,15 @@ public sealed record ThemeOption(WinRackTheme Value, string Label);
 public sealed record LanguageOption(WinRackLanguage Value, string Label);
 
 /// <summary>
-/// Manages theme, language, Scoop root overrides, diagnostic paths, manual updates, and rollback snapshots.
+/// Manages theme, language, Scoop root overrides, unified Scoop + <c>vfox</c> network proxy configuration,
+/// diagnostic paths, manual updates, and expandable <see cref="IChangeJournal"/> rollback snapshots.
 /// </summary>
-public sealed partial class SettingsPage : Page, IRefreshablePage
+public sealed partial class SettingsPage : Page, IRefreshablePage, IDeepLinkTarget
 {
     private readonly ThemeService _themeService;
     private readonly ScoopWatcherController _watcherController;
     private readonly App _app;
+    private SettingsNavigationRequest? _pendingRequest;
     private bool _isSyncingSelectors;
     private bool _subscribed;
 
@@ -47,13 +44,6 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
         _watcherController = services.GetRequiredService<ScoopWatcherController>();
 
         var localization = services.GetRequiredService<ILocalizationService>();
-        ThemeOptions =
-        [
-            new ThemeOption(WinRackTheme.System, localization.GetStringOrFallback("Settings_Theme_System", "Follow Windows")),
-            new ThemeOption(WinRackTheme.Light, localization.GetStringOrFallback("Settings_Theme_Light", "Light")),
-            new ThemeOption(WinRackTheme.Dark, localization.GetStringOrFallback("Settings_Theme_Dark", "Dark")),
-        ];
-
         LanguageOptions =
         [
             new LanguageOption(WinRackLanguage.System, localization.GetStringOrFallback("Settings_Language_System", "Follow System")),
@@ -71,14 +61,9 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
     }
 
     /// <summary>
-    /// Gets the singleton Settings ViewModel backing this page.
+    /// Gets the transient Settings ViewModel backing this page.
     /// </summary>
     public SettingsViewModel ViewModel { get; }
-
-    /// <summary>
-    /// Gets the localized theme selector options.
-    /// </summary>
-    public IReadOnlyList<ThemeOption> ThemeOptions { get; }
 
     /// <summary>
     /// Gets the localized language selector options.
@@ -91,6 +76,45 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
             ? ViewModel.LoadCommand.ExecuteAsync(null)
             : Task.CompletedTask;
 
+    /// <inheritdoc />
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        if (e.Parameter is SettingsNavigationRequest request)
+        {
+            _pendingRequest = request;
+            if (IsLoaded)
+            {
+                ApplyNavigationParameter(request);
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public void ApplyNavigationParameter(object? parameter)
+    {
+        if (parameter is not SettingsNavigationRequest request || string.IsNullOrWhiteSpace(request.FocusSection))
+        {
+            return;
+        }
+
+        _pendingRequest = null;
+        var section = request.FocusSection.Trim();
+        if (string.Equals(section, "proxy", StringComparison.OrdinalIgnoreCase))
+        {
+            UnifiedProxyCard.StartBringIntoView();
+            UnifiedProxyUrlBox.Focus(FocusState.Programmatic);
+        }
+        else if (string.Equals(section, "rollback", StringComparison.OrdinalIgnoreCase))
+        {
+            SnapshotsSectionHeading.StartBringIntoView();
+        }
+        else if (string.Equals(section, "scoop-root", StringComparison.OrdinalIgnoreCase))
+        {
+            ScoopRootCard.StartBringIntoView();
+        }
+    }
+
     private void OnPageLoaded(object sender, RoutedEventArgs e)
     {
         if (!_subscribed)
@@ -102,6 +126,11 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
         if (ViewModel.LoadCommand.CanExecute(null))
         {
             _ = ViewModel.LoadCommand.ExecuteAsync(null);
+        }
+
+        if (_pendingRequest is { } pending)
+        {
+            ApplyNavigationParameter(pending);
         }
     }
 
@@ -146,10 +175,21 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
 
     private void SyncThemeSelection()
     {
+        if (ThemeSelectorBar is null)
+        {
+            return;
+        }
+
         _isSyncingSelectors = true;
         try
         {
-            ThemeComboBox.SelectedItem = ThemeOptions.FirstOrDefault(o => o.Value == ViewModel.SelectedTheme) ?? ThemeOptions[0];
+            var tag = ViewModel.SelectedTheme.ToString();
+            var match = ThemeSelectorBar.Items
+                .FirstOrDefault(item => string.Equals(item.Tag as string, tag, StringComparison.Ordinal));
+            if (match is not null)
+            {
+                ThemeSelectorBar.SelectedItem = match;
+            }
         }
         finally
         {
@@ -170,15 +210,18 @@ public sealed partial class SettingsPage : Page, IRefreshablePage
         }
     }
 
-    private void OnThemeSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OnThemeSelectorBarSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        if (_isSyncingSelectors || !ViewModel.HasLoaded || ThemeComboBox.SelectedItem is not ThemeOption option)
+        if (_isSyncingSelectors || !ViewModel.HasLoaded || sender.SelectedItem?.Tag is not string tag)
         {
             return;
         }
 
-        ViewModel.SelectedTheme = option.Value;
-        _themeService.ApplyTheme(option.Value);
+        if (Enum.TryParse<WinRackTheme>(tag, out var theme) && ViewModel.SelectedTheme != theme)
+        {
+            ViewModel.SelectedTheme = theme;
+            _themeService.ApplyTheme(theme);
+        }
     }
 
     private void OnLanguageSelectionChanged(object sender, SelectionChangedEventArgs e)

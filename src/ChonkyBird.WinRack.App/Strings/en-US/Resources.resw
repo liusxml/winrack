@@ -2232,4 +2232,133 @@
   <data name="Sdks_Conflict_ActionPathSettings" xml:space="preserve">
     <value>PATH Settings</value>
   </data>
+  <data name="Run_Uipi_InfoTooltip" xml:space="preserve">
+    <value>Elevation &amp; Win+R guidance</value>
+  </data>
+  <data name="Run_MoreActions_Tooltip" xml:space="preserve">
+    <value>More shortcut actions</value>
+  </data>
+  <data name="RunUipiFlyoutTitle.Text" xml:space="preserve">
+    <value>Win+R Elevation &amp; Drag-and-Drop</value>
+  </data>
+  <data name="RunMenuImportDesktop.Text" xml:space="preserve">
+    <value>Import from Desktop...</value>
+  </data>
+  <data name="RunMenuReconcile.Text" xml:space="preserve">
+    <value>Reconcile Dead Scoop Links</value>
+  </data>
+  <data name="RunMenuOpenFolder.Text" xml:space="preserve">
+    <value>Open run/ Folder</value>
+  </data>
+  <data name="RunMenuRefresh.Text" xml:space="preserve">
+    <value>Refresh Shortcuts</value>
+  </data>
+  <data name="Run_Filter_Broken" xml:space="preserve">
+    <value>Broken</value>
+  </data>
+  <data name="RunRowLaunchButton.Content" xml:space="preserve">
+    <value>Launch</value>
+  </data>
+  <data name="RunDetailLaunchButton.Content" xml:space="preserve">
+    <value>Launch</value>
+  </data>
+  <data name="RunDetailCliHeading.Text" xml:space="preserve">
+    <value>Headless CLI Command</value>
+  </data>
+  <data name="RunDetailCopyCliButton.Content" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="RunDropOverlayTitle.Text" xml:space="preserve">
+    <value>Drop executables, folders, or shortcuts to bind Win+R aliases</value>
+  </data>
+  <data name="Run_Status_CliCopied" xml:space="preserve">
+    <value>Copied '{0}' to clipboard.</value>
+  </data>
+  <data name="Run_Status_Launched" xml:space="preserve">
+    <value>Launched '{0}' with fresh Registry environment.</value>
+  </data>
+  <data name="AiCliTabReference.Text" xml:space="preserve">
+    <value>CLI &amp; SKILL.md</value>
+  </data>
+  <data name="AiCliTabAuditLog.Text" xml:space="preserve">
+    <value>Cross-Role Audit Log</value>
+  </data>
+  <data name="AiCliOnPathBadge.Text" xml:space="preserve">
+    <value>On PATH</value>
+  </data>
+  <data name="AiCliRolePillAll.Text" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="AiCliRolePillGui.Text" xml:space="preserve">
+    <value>GUI</value>
+  </data>
+  <data name="AiCliRolePillCli.Text" xml:space="preserve">
+    <value>CLI</value>
+  </data>
+  <data name="AiCliRolePillUac.Text" xml:space="preserve">
+    <value>UAC</value>
+  </data>
+  <data name="SettingsThemeOptionSystem.Text" xml:space="preserve">
+    <value>Follow Windows</value>
+  </data>
+  <data name="SettingsThemeOptionLight.Text" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="SettingsThemeOptionDark.Text" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="SettingsProxySectionHeading.Text" xml:space="preserve">
+    <value>Unified Network Proxy</value>
+  </data>
+  <data name="SettingsProxyCardTitle.Text" xml:space="preserve">
+    <value>Scoop &amp; vfox Proxy Control Center</value>
+  </data>
+  <data name="SettingsProxyCardSubtitle.Text" xml:space="preserve">
+    <value>Configure one proxy endpoint for both Scoop (config.json) and vfox (config.yaml) with automatic format conversion and rollback snapshots.</value>
+  </data>
+  <data name="SettingsProxyScoopStatusLabel.Text" xml:space="preserve">
+    <value>Scoop (config.json)</value>
+  </data>
+  <data name="SettingsProxyVfoxStatusLabel.Text" xml:space="preserve">
+    <value>vfox (config.yaml)</value>
+  </data>
+  <data name="SettingsProxyEnableToggle.Header" xml:space="preserve">
+    <value>Enable proxy for selected engines</value>
+  </data>
+  <data name="SettingsProxyUrlInputBox.Header" xml:space="preserve">
+    <value>Proxy endpoint URL</value>
+  </data>
+  <data name="SettingsProxyUrlInputBox.PlaceholderText" xml:space="preserve">
+    <value>http://127.0.0.1:7890 or socks5://127.0.0.1:1080 (leave blank to keep saved URL)</value>
+  </data>
+  <data name="SettingsProxySecretHint.Text" xml:space="preserve">
+    <value>Credentials are written directly to local config files with atomic locks—never passed via CLI arguments or stored in logs. The input field clears automatically after saving.</value>
+  </data>
+  <data name="SettingsProxyTargetScoopCheck.Content" xml:space="preserve">
+    <value>Apply to Scoop (config.json)</value>
+  </data>
+  <data name="SettingsProxyTargetVfoxCheck.Content" xml:space="preserve">
+    <value>Apply to vfox (config.yaml)</value>
+  </data>
+  <data name="SettingsProxyApplyButton.Content" xml:space="preserve">
+    <value>Apply Proxy</value>
+  </data>
+  <data name="SettingsProxyClearButton.Content" xml:space="preserve">
+    <value>Disable &amp; Clear Saved URL</value>
+  </data>
+  <data name="Settings_Proxy_OffBadge" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Settings_Proxy_NotDetected" xml:space="preserve">
+    <value>Not detected</value>
+  </data>
+  <data name="Settings_Proxy_Applied" xml:space="preserve">
+    <value>Applied unified network proxy settings cleanly without CLI credential exposure.</value>
+  </data>
+  <data name="Settings_Proxy_Cleared" xml:space="preserve">
+    <value>Disabled proxy and cleared saved proxy endpoint.</value>
+  </data>
+  <data name="Settings_Proxy_SelectTargetError" xml:space="preserve">
+    <value>Select at least one target engine (Scoop or vfox).</value>
+  </data>
 </root>

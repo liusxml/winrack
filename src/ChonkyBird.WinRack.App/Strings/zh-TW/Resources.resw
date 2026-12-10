@@ -2232,4 +2232,133 @@
   <data name="Sdks_Conflict_ActionPathSettings" xml:space="preserve">
     <value>檢視 PATH 策略</value>
   </data>
+  <data name="Run_Uipi_InfoTooltip" xml:space="preserve">
+    <value>權限與 Win+R 說明</value>
+  </data>
+  <data name="Run_MoreActions_Tooltip" xml:space="preserve">
+    <value>更多捷徑動作</value>
+  </data>
+  <data name="RunUipiFlyoutTitle.Text" xml:space="preserve">
+    <value>Win+R 權限與拖放說明</value>
+  </data>
+  <data name="RunMenuImportDesktop.Text" xml:space="preserve">
+    <value>從桌面批次匯入...</value>
+  </data>
+  <data name="RunMenuReconcile.Text" xml:space="preserve">
+    <value>清理失效的 Scoop 連結</value>
+  </data>
+  <data name="RunMenuOpenFolder.Text" xml:space="preserve">
+    <value>開啟 run/ 目錄</value>
+  </data>
+  <data name="RunMenuRefresh.Text" xml:space="preserve">
+    <value>重新整理捷徑</value>
+  </data>
+  <data name="Run_Filter_Broken" xml:space="preserve">
+    <value>失效</value>
+  </data>
+  <data name="RunRowLaunchButton.Content" xml:space="preserve">
+    <value>啟動</value>
+  </data>
+  <data name="RunDetailLaunchButton.Content" xml:space="preserve">
+    <value>啟動</value>
+  </data>
+  <data name="RunDetailCliHeading.Text" xml:space="preserve">
+    <value>無頭 CLI 啟動命令</value>
+  </data>
+  <data name="RunDetailCopyCliButton.Content" xml:space="preserve">
+    <value>複製</value>
+  </data>
+  <data name="RunDropOverlayTitle.Text" xml:space="preserve">
+    <value>放開滑鼠以將程式、目錄或捷徑繫結為 Win+R 別名</value>
+  </data>
+  <data name="Run_Status_CliCopied" xml:space="preserve">
+    <value>已複製命令「{0}」至剪貼簿。</value>
+  </data>
+  <data name="Run_Status_Launched" xml:space="preserve">
+    <value>已使用最新登錄環境變數啟動「{0}」。</value>
+  </data>
+  <data name="AiCliTabReference.Text" xml:space="preserve">
+    <value>CLI 與 SKILL.md</value>
+  </data>
+  <data name="AiCliTabAuditLog.Text" xml:space="preserve">
+    <value>跨角色稽核日誌</value>
+  </data>
+  <data name="AiCliOnPathBadge.Text" xml:space="preserve">
+    <value>已加入 PATH</value>
+  </data>
+  <data name="AiCliRolePillAll.Text" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="AiCliRolePillGui.Text" xml:space="preserve">
+    <value>GUI</value>
+  </data>
+  <data name="AiCliRolePillCli.Text" xml:space="preserve">
+    <value>CLI</value>
+  </data>
+  <data name="AiCliRolePillUac.Text" xml:space="preserve">
+    <value>UAC</value>
+  </data>
+  <data name="SettingsThemeOptionSystem.Text" xml:space="preserve">
+    <value>跟隨 Windows</value>
+  </data>
+  <data name="SettingsThemeOptionLight.Text" xml:space="preserve">
+    <value>淺色</value>
+  </data>
+  <data name="SettingsThemeOptionDark.Text" xml:space="preserve">
+    <value>深色</value>
+  </data>
+  <data name="SettingsProxySectionHeading.Text" xml:space="preserve">
+    <value>統一網路 Proxy</value>
+  </data>
+  <data name="SettingsProxyCardTitle.Text" xml:space="preserve">
+    <value>Scoop 與 vfox Proxy 控制中心</value>
+  </data>
+  <data name="SettingsProxyCardSubtitle.Text" xml:space="preserve">
+    <value>集中為 Scoop（config.json）與 vfox（config.yaml）設定統一 Proxy 位址，自動處理格式轉換並建立回溯快照。</value>
+  </data>
+  <data name="SettingsProxyScoopStatusLabel.Text" xml:space="preserve">
+    <value>Scoop (config.json)</value>
+  </data>
+  <data name="SettingsProxyVfoxStatusLabel.Text" xml:space="preserve">
+    <value>vfox (config.yaml)</value>
+  </data>
+  <data name="SettingsProxyEnableToggle.Header" xml:space="preserve">
+    <value>為勾選的引擎啟用 Proxy</value>
+  </data>
+  <data name="SettingsProxyUrlInputBox.Header" xml:space="preserve">
+    <value>Proxy 伺服器位址</value>
+  </data>
+  <data name="SettingsProxyUrlInputBox.PlaceholderText" xml:space="preserve">
+    <value>http://127.0.0.1:7890 或 socks5://127.0.0.1:1080（留空則沿用已儲存位址）</value>
+  </data>
+  <data name="SettingsProxySecretHint.Text" xml:space="preserve">
+    <value>Proxy 憑證僅透過鎖定原子寫入本機設定檔，絕不經由命令列引數傳遞或記錄至日誌；儲存後輸入欄會自動清空。</value>
+  </data>
+  <data name="SettingsProxyTargetScoopCheck.Content" xml:space="preserve">
+    <value>同步至 Scoop (config.json)</value>
+  </data>
+  <data name="SettingsProxyTargetVfoxCheck.Content" xml:space="preserve">
+    <value>同步至 vfox (config.yaml)</value>
+  </data>
+  <data name="SettingsProxyApplyButton.Content" xml:space="preserve">
+    <value>套用 Proxy 設定</value>
+  </data>
+  <data name="SettingsProxyClearButton.Content" xml:space="preserve">
+    <value>停用並清除已儲存位址</value>
+  </data>
+  <data name="Settings_Proxy_OffBadge" xml:space="preserve">
+    <value>未開啟</value>
+  </data>
+  <data name="Settings_Proxy_NotDetected" xml:space="preserve">
+    <value>未偵測到</value>
+  </data>
+  <data name="Settings_Proxy_Applied" xml:space="preserve">
+    <value>已安全套用統一網路 Proxy 設定（未於命令列暴露任何憑證）。</value>
+  </data>
+  <data name="Settings_Proxy_Cleared" xml:space="preserve">
+    <value>已停用 Proxy 並清除已儲存的 Proxy 位址。</value>
+  </data>
+  <data name="Settings_Proxy_SelectTargetError" xml:space="preserve">
+    <value>請至少勾選一個目標引擎（Scoop 或 vfox）。</value>
+  </data>
 </root>

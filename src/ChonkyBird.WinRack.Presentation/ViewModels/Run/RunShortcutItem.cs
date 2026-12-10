@@ -22,6 +22,11 @@ public enum RunOwnerFilter
     /// Display only shortcuts managed by Scoop package integration.
     /// </summary>
     ScoopManaged = 2,
+
+    /// <summary>
+    /// Display only broken shortcuts whose target or link file needs repair.
+    /// </summary>
+    Broken = 3,
 }
 
 /// <summary>
@@ -204,4 +209,9 @@ public sealed class RunShortcutItem
     public string ScoopSourceDisplay => string.IsNullOrWhiteSpace(Entry.ScoopAppName)
         ? string.Empty
         : $"{Entry.ScoopAppName} ({Entry.ScoopScope ?? ShortcutScoopScope.User})";
+
+    /// <summary>
+    /// Gets the copyable headless CLI invocation command for launching this alias.
+    /// </summary>
+    public string CliLaunchCommand => $"winrack launch {AliasId}";
 }
