@@ -273,6 +273,7 @@ internal static class ScoopCommandTaskRunner
         CancellationToken cancellationToken)
         => taskDrawer.RunTaskAsync(
             title,
+            FormatCommandSummary(commandSequence),
             async (onLine, ct) =>
             {
                 var settingsResult = await LoadActiveSettingsAsync(settingsStore, ct).ConfigureAwait(false);
@@ -323,6 +324,18 @@ internal static class ScoopCommandTaskRunner
                 return WinRackResult.Ok();
             },
             cancellationToken);
+
+    private static string? FormatCommandSummary(IReadOnlyList<IReadOnlyList<string>> commandSequence)
+    {
+        if (commandSequence.Count == 0)
+        {
+            return null;
+        }
+
+        return string.Join(
+            " && ",
+            commandSequence.Select(static args => $"scoop {string.Join(' ', args)}"));
+    }
 
     private static bool TryValidateExpectedRoot(
         ScoopRootExpectation? rootExpectation,

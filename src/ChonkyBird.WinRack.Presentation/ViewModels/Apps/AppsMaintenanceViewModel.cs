@@ -3,11 +3,16 @@ using ChonkyBird.WinRack.Core.Foundation.Elevation;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
+using ChonkyBird.WinRack.Core.Orchestration.Proxy;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
+using ChonkyBird.WinRack.Core.Scoop.Config;
 using ChonkyBird.WinRack.Core.Scoop.Execution;
+using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Scoop.Paths;
+using ChonkyBird.WinRack.Core.Scoop.Scanner;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
+using ChonkyBird.WinRack.Presentation.ViewModels.Overview;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -16,7 +21,8 @@ namespace ChonkyBird.WinRack.Presentation.ViewModels.Apps;
 
 /// <summary>
 /// ViewModel driving Scoop environment diagnostics (<see cref="ICheckupEngine"/>),
-/// baseline dismissals, Scoop cache cleanup, and the standalone manual Windows Defender exclusion button.
+/// Scoop core configuration (<c>aria2</c>, <c>use_lessmsi</c>, <c>use_external_7zip</c>),
+/// disk/cache cleanup metrics, read-only unified proxy status, and the standalone manual Windows Defender exclusion button.
 /// </summary>
 public sealed partial class AppsMaintenanceViewModel : ObservableObject
 {
@@ -29,6 +35,10 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
     private readonly IDialogService _dialogService;
     private readonly ErrorCodeLocalizer _errorCodeLocalizer;
     private readonly IUiDispatcher _uiDispatcher;
+    private readonly ScoopWorkspaceStore? _workspaceStore;
+    private readonly ScoopConfigStore? _scoopConfigStore;
+    private readonly IUnifiedProxyService? _unifiedProxyService;
+    private readonly INavigationService? _navigationService;
 
     /// <summary>
     /// Initializes a new <see cref="AppsMaintenanceViewModel"/>.
@@ -42,6 +52,10 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
     /// <param name="dialogService">Confirmation dialog abstraction.</param>
     /// <param name="errorCodeLocalizer">Error and localized resource helper.</param>
     /// <param name="uiDispatcher">UI thread dispatcher.</param>
+    /// <param name="workspaceStore">Optional Scoop workspace store providing disk/cache storage metrics.</param>
+    /// <param name="scoopConfigStore">Optional Scoop <c>config.json</c> store for core download/extraction settings.</param>
+    /// <param name="unifiedProxyService">Optional unified proxy service for read-only proxy status summary.</param>
+    /// <param name="navigationService">Optional navigation service for jumping to unified proxy settings.</param>
     public AppsMaintenanceViewModel(
         ICheckupEngine checkupEngine,
         IScoopCommandExecutor commandExecutor,
@@ -51,7 +65,11 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
         TaskDrawerViewModel taskDrawer,
         IDialogService dialogService,
         ErrorCodeLocalizer errorCodeLocalizer,
-        IUiDispatcher uiDispatcher)
+        IUiDispatcher uiDispatcher,
+        ScoopWorkspaceStore? workspaceStore = null,
+        ScoopConfigStore? scoopConfigStore = null,
+        IUnifiedProxyService? unifiedProxyService = null,
+        INavigationService? navigationService = null)
     {
         ArgumentNullException.ThrowIfNull(checkupEngine);
         ArgumentNullException.ThrowIfNull(commandExecutor);
@@ -72,6 +90,10 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
         _dialogService = dialogService;
         _errorCodeLocalizer = errorCodeLocalizer;
         _uiDispatcher = uiDispatcher;
+        _workspaceStore = workspaceStore;
+        _scoopConfigStore = scoopConfigStore;
+        _unifiedProxyService = unifiedProxyService;
+        _navigationService = navigationService;
 
         IsRunningCheckup = false;
         IncludeExternalScoopCheckup = false;
@@ -79,6 +101,16 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
         WarningCount = 0;
         ErrorCount = 0;
         DismissedCount = 0;
+        CacheSizeDisplay = OverviewViewModel.FormatByteSize(0);
+        CacheFileCount = 0;
+        OldVersionDirectoryCount = 0;
+        AppsWithOldVersionsCount = 0;
+        Aria2Enabled = false;
+        UseLessMsi = false;
+        UseExternal7Zip = false;
+        IsSavingScoopConfig = false;
+        ProxyStatusSummary = _errorCodeLocalizer.Localization.GetStringOrFallback("Overview_Proxy_Disabled", "Direct connection (proxy off)");
+        ProxyEndpointDisplay = null;
         StatusMessage = null;
         ErrorBanner = null;
     }
@@ -135,6 +167,66 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
     public partial int DismissedCount { get; set; }
 
     /// <summary>
+    /// Gets the formatted total download cache size across local Scoop roots.
+    /// </summary>
+    [ObservableProperty]
+    public partial string CacheSizeDisplay { get; set; }
+
+    /// <summary>
+    /// Gets the number of files currently stored in local Scoop cache directories.
+    /// </summary>
+    [ObservableProperty]
+    public partial int CacheFileCount { get; set; }
+
+    /// <summary>
+    /// Gets the number of non-active old version directories across Scoop apps.
+    /// </summary>
+    [ObservableProperty]
+    public partial int OldVersionDirectoryCount { get; set; }
+
+    /// <summary>
+    /// Gets the count of distinct installed Scoop apps retaining at least one old version directory.
+    /// </summary>
+    [ObservableProperty]
+    public partial int AppsWithOldVersionsCount { get; set; }
+
+    /// <summary>
+    /// Gets or sets Scoop's <c>aria2-enabled</c> configuration toggle.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool Aria2Enabled { get; set; }
+
+    /// <summary>
+    /// Gets or sets Scoop's <c>use_lessmsi</c> configuration toggle.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool UseLessMsi { get; set; }
+
+    /// <summary>
+    /// Gets or sets Scoop's <c>use_external_7zip</c> configuration toggle.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool UseExternal7Zip { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether Scoop <c>config.json</c> toggles are currently saving.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsSavingScoopConfig { get; set; }
+
+    /// <summary>
+    /// Gets the read-only localized summary of the unified Scoop + <c>vfox</c> proxy state.
+    /// </summary>
+    [ObservableProperty]
+    public partial string ProxyStatusSummary { get; set; }
+
+    /// <summary>
+    /// Gets the read-only secret-redacted proxy endpoint summary, if configured.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? ProxyEndpointDisplay { get; set; }
+
+    /// <summary>
     /// Gets the status confirmation text from the latest maintenance action.
     /// </summary>
     [ObservableProperty]
@@ -163,6 +255,14 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
                 () => _checkupEngine.RunAsync(includeExternal, cancellationToken).AsTask(),
                 cancellationToken).ConfigureAwait(false);
 
+            var storageMetrics = await LoadStorageMetricsBestEffortAsync(forceRefresh: false, cancellationToken).ConfigureAwait(false);
+            var scoopConfig = _scoopConfigStore is not null
+                ? await Task.Run(() => _scoopConfigStore.ReadConfig(), cancellationToken).ConfigureAwait(false)
+                : (WinRackResult<ScoopConfigSnapshot>?)null;
+            var proxyState = _unifiedProxyService is not null
+                ? await _unifiedProxyService.ReadStateAsync(cancellationToken).ConfigureAwait(false)
+                : (WinRackResult<UnifiedProxySnapshot>?)null;
+
             await _uiDispatcher.EnqueueAsync(() =>
             {
                 if (result.TryGetSuccess(out var report))
@@ -172,6 +272,19 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
                 else if (result.TryGetFailure(out var failure))
                 {
                     ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+                }
+
+                ApplyStorageMetrics(storageMetrics);
+                if (scoopConfig is { } cfgResult && cfgResult.TryGetSuccess(out var cfg))
+                {
+                    Aria2Enabled = cfg.Aria2Enabled == true;
+                    UseLessMsi = cfg.UseLessMsi == true;
+                    UseExternal7Zip = cfg.UseExternal7Zip == true;
+                }
+
+                if (proxyState is { } prxResult && prxResult.TryGetSuccess(out var prx))
+                {
+                    ApplyProxySummary(prx);
                 }
             }).ConfigureAwait(false);
         }
@@ -184,6 +297,57 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
             await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsRunningCheckup = false).ConfigureAwait(false);
         }
     }
+
+    [RelayCommand]
+    private async Task SaveScoopConfigAsync(CancellationToken cancellationToken = default)
+    {
+        if (_scoopConfigStore is null)
+        {
+            return;
+        }
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            IsSavingScoopConfig = true;
+            ErrorBanner = null;
+            StatusMessage = null;
+        }).ConfigureAwait(false);
+
+        try
+        {
+            var updates = new Dictionary<string, ScoopConfigValue>(StringComparer.Ordinal)
+            {
+                ["aria2-enabled"] = ScoopConfigValue.FromBoolean(Aria2Enabled),
+                ["use_lessmsi"] = ScoopConfigValue.FromBoolean(UseLessMsi),
+                ["use_external_7zip"] = ScoopConfigValue.FromBoolean(UseExternal7Zip),
+            };
+
+            var result = await _scoopConfigStore
+                .UpdateValuesAsync(updates, "Update Scoop download and extraction settings", cancellationToken)
+                .ConfigureAwait(false);
+
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                if (result.TryGetFailure(out var failure))
+                {
+                    ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+                    return;
+                }
+
+                StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                    "Maintenance_ScoopConfigSaved",
+                    "Saved Scoop core settings to config.json.");
+            }).ConfigureAwait(false);
+        }
+        finally
+        {
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsSavingScoopConfig = false).ConfigureAwait(false);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenProxySettings()
+        => _navigationService?.NavigateTo(AppPageKey.Settings, new SettingsNavigationRequest("proxy"));
 
     [RelayCommand]
     private async Task ApplyRuleFixAsync(CheckupItemResult? item, CancellationToken cancellationToken = default)
@@ -285,6 +449,8 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
             return;
         }
 
+        var updatedMetrics = await LoadStorageMetricsBestEffortAsync(forceRefresh: true, cancellationToken).ConfigureAwait(false);
+        await _uiDispatcher.EnqueueAsync(() => ApplyStorageMetrics(updatedMetrics)).ConfigureAwait(false);
         await RunCheckupAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -347,11 +513,13 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
             elevationResult.TryGetSuccess(out var response);
             if (response is null || !response.Success)
             {
-                var failure = new WinRackFailure(
-                    response?.ErrorCode == WinRackErrorCode.None
-                        ? WinRackErrorCode.GeneralError
-                        : response?.ErrorCode ?? WinRackErrorCode.GeneralError,
-                    response?.Detail);
+                var failureCode = WinRackErrorCode.GeneralError;
+                if (response is not null && response.ErrorCode != WinRackErrorCode.None)
+                {
+                    failureCode = response.ErrorCode;
+                }
+
+                var failure = new WinRackFailure(failureCode, response?.Detail);
                 ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
                 return;
             }
@@ -362,6 +530,59 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
                 $"Added Windows Defender exclusion for '{safeRoot}'.",
                 safeRoot);
         }).ConfigureAwait(false);
+    }
+
+    private async Task<ScoopStorageMetrics?> LoadStorageMetricsBestEffortAsync(
+        bool forceRefresh,
+        CancellationToken cancellationToken)
+    {
+        if (_workspaceStore is null)
+        {
+            return null;
+        }
+
+        if (!forceRefresh && _workspaceStore.CurrentSnapshot?.StorageMetrics is { } cached)
+        {
+            return cached;
+        }
+
+        var refreshResult = await ScoopCommandTaskRunner.RefreshWorkspaceWithSettingsAsync(
+            _workspaceStore,
+            _settingsStore,
+            forceRefreshCatalog: false,
+            cancellationToken).ConfigureAwait(false);
+        return refreshResult.TryGetSuccess(out var snapshot)
+            ? snapshot.StorageMetrics
+            : _workspaceStore.CurrentSnapshot?.StorageMetrics;
+    }
+
+    private void ApplyStorageMetrics(ScoopStorageMetrics? metrics)
+    {
+        var effective = metrics ?? ScoopStorageMetrics.Empty;
+        CacheSizeDisplay = OverviewViewModel.FormatByteSize(effective.CacheBytes);
+        CacheFileCount = effective.CacheFileCount;
+        OldVersionDirectoryCount = effective.OldVersionDirectoryCount;
+        AppsWithOldVersionsCount = effective.AppsWithOldVersionsCount;
+    }
+
+    private void ApplyProxySummary(UnifiedProxySnapshot proxy)
+    {
+        var loc = _errorCodeLocalizer.Localization;
+        var enabled = proxy.ScoopProxyEnabled || proxy.VfoxProxyEnabled;
+        if (!enabled)
+        {
+            ProxyStatusSummary = loc.GetStringOrFallback("Overview_Proxy_Disabled", "Direct connection (proxy off)");
+        }
+        else if (!proxy.IsAligned)
+        {
+            ProxyStatusSummary = loc.GetStringOrFallback("Overview_Proxy_OutOfSync", "Scoop & vfox proxy out of sync");
+        }
+        else
+        {
+            ProxyStatusSummary = loc.GetStringOrFallback("Overview_Proxy_Aligned", "Unified proxy active & aligned");
+        }
+
+        ProxyEndpointDisplay = proxy.EffectiveEndpointDisplay;
     }
 
     private void ApplyReport(CheckupReport report)

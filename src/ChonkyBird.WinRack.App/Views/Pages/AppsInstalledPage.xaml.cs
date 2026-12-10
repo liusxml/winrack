@@ -1,10 +1,12 @@
 using ChonkyBird.WinRack.App.Services;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Presentation.Localization;
+using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.Apps;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace ChonkyBird.WinRack.App.Views.Pages;
 
@@ -16,12 +18,14 @@ namespace ChonkyBird.WinRack.App.Views.Pages;
 public sealed record ScopeFilterOption(ScoopScopeFilter Value, string Label);
 
 /// <summary>
-/// Displays installed Scoop applications, scope/search filters, package actions, and manifest notes.
+/// Displays installed Scoop applications with status/scope filter pills, Master-Detail inspector,
+/// overflow lifecycle menu, Win+R shortcut linkage, and manifest notes.
 /// </summary>
-public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefreshablePage
+public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefreshablePage, IDeepLinkTarget
 {
     private readonly IServiceScope _serviceScope;
     private bool _isSyncingScope;
+    private bool _isSyncingStatus;
     private bool _disposed;
 
     /// <summary>
@@ -34,6 +38,7 @@ public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefresha
         ViewModel = services.GetRequiredService<AppsInstalledViewModel>();
 
         var localization = services.GetRequiredService<ILocalizationService>();
+        MoreActionsLabel = localization.GetStringOrFallback("AppsInstalled_MoreActions_Tooltip", "More package actions");
         ScopeOptions =
         [
             new ScopeFilterOption(ScoopScopeFilter.All, localization.GetStringOrFallback("AppsInstalled_Scope_All", "All Scopes")),
@@ -43,6 +48,7 @@ public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefresha
 
         InitializeComponent();
         SyncScopeSelection();
+        SyncStatusSelection();
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
     }
@@ -51,6 +57,11 @@ public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefresha
     /// Gets the transient ViewModel backing this page.
     /// </summary>
     public AppsInstalledViewModel ViewModel { get; }
+
+    /// <summary>
+    /// Gets the localized tooltip and accessibility label for the detail overflow menu button.
+    /// </summary>
+    public string MoreActionsLabel { get; }
 
     /// <summary>
     /// Gets the localized scope filter options shown in the scope selector.
@@ -66,9 +77,31 @@ public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefresha
             ? ViewModel.RefreshCommand.ExecuteAsync(null)
             : Task.CompletedTask;
 
+    /// <inheritdoc />
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        if (e.Parameter is AppsNavigationRequest request)
+        {
+            ApplyNavigationParameter(request);
+        }
+    }
+
+    /// <inheritdoc />
+    public void ApplyNavigationParameter(object? parameter)
+    {
+        if (parameter is not AppsNavigationRequest request)
+        {
+            return;
+        }
+
+        ViewModel.ApplyNavigationRequest(request);
+        SyncStatusSelection();
+    }
+
     private void OnPageLoaded(object sender, RoutedEventArgs e)
     {
-        if (!_disposed && ViewModel.FilteredApps.Count == 0 && ViewModel.RefreshCommand.CanExecute(null))
+        if (!_disposed && ViewModel.RefreshCommand.CanExecute(null))
         {
             _ = ViewModel.RefreshCommand.ExecuteAsync(null);
         }
@@ -99,6 +132,25 @@ public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefresha
         }
     }
 
+    private void SyncStatusSelection()
+    {
+        _isSyncingStatus = true;
+        try
+        {
+            var expectedTag = ViewModel.StatusFilter.ToString();
+            var match = StatusFilterBar.Items
+                .FirstOrDefault(item => string.Equals(item.Tag as string, expectedTag, StringComparison.Ordinal));
+            if (match is not null)
+            {
+                StatusFilterBar.SelectedItem = match;
+            }
+        }
+        finally
+        {
+            _isSyncingStatus = false;
+        }
+    }
+
     private void OnScopeSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isSyncingScope || ScopeComboBox.SelectedItem is not ScopeFilterOption option)
@@ -107,6 +159,23 @@ public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefresha
         }
 
         ViewModel.ScopeFilter = option.Value;
+    }
+
+    private void OnStatusFilterSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (_isSyncingStatus)
+        {
+            return;
+        }
+
+        var tag = sender.SelectedItem?.Tag as string;
+        ViewModel.StatusFilter = tag switch
+        {
+            "Updates" => AppsInstalledStatusFilter.Updates,
+            "Held" => AppsInstalledStatusFilter.Held,
+            "Broken" => AppsInstalledStatusFilter.Broken,
+            _ => AppsInstalledStatusFilter.All,
+        };
     }
 
     private void OnRowUpdateClick(object sender, RoutedEventArgs e)

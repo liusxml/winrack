@@ -7,7 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 namespace ChonkyBird.WinRack.App.Views.Pages;
 
 /// <summary>
-/// Manages local Scoop buckets including known quick-add buckets, custom Git remotes, and bucket removal.
+/// Manages local Scoop buckets including official known-bucket cards, custom Git remotes, and bucket removal.
 /// </summary>
 public sealed partial class AppsBucketsPage : Page, IRefreshablePage
 {
@@ -54,6 +54,15 @@ public sealed partial class AppsBucketsPage : Page, IRefreshablePage
             _disposed = true;
             ViewModel.RefreshCommand.Cancel();
             _serviceScope.Dispose();
+        }
+    }
+
+    private void OnAddKnownBucketClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string bucketName } &&
+            ViewModel.AddKnownBucketCommand.CanExecute(bucketName))
+        {
+            _ = ViewModel.AddKnownBucketCommand.ExecuteAsync(bucketName);
         }
     }
 

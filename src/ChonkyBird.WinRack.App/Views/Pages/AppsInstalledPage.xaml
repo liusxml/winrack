@@ -7,14 +7,16 @@
   xmlns:models="using:ChonkyBird.WinRack.Core.Scoop.Models"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
-  <Grid RowSpacing="12" Background="Transparent">
+  <Grid RowSpacing="10" Background="Transparent">
     <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
 
+    <!-- Primary Toolbar -->
     <Grid Grid.Row="0" ColumnSpacing="8">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
@@ -27,12 +29,14 @@
         x:Name="SearchBox"
         x:Uid="AppsInstalledSearchBox"
         Grid.Column="0"
+        AutomationProperties.AutomationId="AppsInstalledSearchBox"
         Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
       <ComboBox
         x:Name="ScopeComboBox"
         Grid.Column="1"
         MinWidth="140"
+        AutomationProperties.AutomationId="AppsInstalledScopeCombo"
         ItemsSource="{x:Bind ScopeOptions}"
         SelectionChanged="OnScopeSelectionChanged">
         <ComboBox.ItemTemplate>
@@ -45,28 +49,55 @@
       <Button
         x:Uid="AppsInstalledRefreshButton"
         Grid.Column="2"
+        AutomationProperties.AutomationId="AppsInstalledRefreshButton"
         Command="{x:Bind ViewModel.RefreshCommand}" />
 
       <Button
         x:Uid="AppsInstalledUpdateAllButton"
         Grid.Column="3"
+        AutomationProperties.AutomationId="AppsInstalledUpdateAllButton"
         Command="{x:Bind ViewModel.UpdateAllAppsCommand}"
         Style="{ThemeResource AccentButtonStyle}" />
     </Grid>
 
-    <ProgressBar
+    <!-- Status Filter Pills -->
+    <SelectorBar
+      x:Name="StatusFilterBar"
       Grid.Row="1"
+      AutomationProperties.AutomationId="AppsInstalledStatusFilterBar"
+      SelectionChanged="OnStatusFilterSelectionChanged">
+      <SelectorBarItem
+        x:Name="FilterAllItem"
+        Tag="All"
+        Text="{x:Bind views:ViewBindHelpers.FormatFilterCount('AppsInstalled_Filter_All', 'All', ViewModel.TotalAppsCount), Mode=OneWay}" />
+      <SelectorBarItem
+        x:Name="FilterUpdatesItem"
+        Tag="Updates"
+        Text="{x:Bind views:ViewBindHelpers.FormatFilterCount('AppsInstalled_Filter_Updates', 'Updates', ViewModel.UpdatableAppsCount), Mode=OneWay}" />
+      <SelectorBarItem
+        x:Name="FilterHeldItem"
+        Tag="Held"
+        Text="{x:Bind views:ViewBindHelpers.FormatFilterCount('AppsInstalled_Filter_Held', 'Held', ViewModel.HeldAppsCount), Mode=OneWay}" />
+      <SelectorBarItem
+        x:Name="FilterBrokenItem"
+        Tag="Broken"
+        Text="{x:Bind views:ViewBindHelpers.FormatFilterCount('AppsInstalled_Filter_Broken', 'Broken', ViewModel.BrokenAppsCount), Mode=OneWay}" />
+    </SelectorBar>
+
+    <ProgressBar
+      Grid.Row="2"
       IsIndeterminate="True"
       Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsLoading), Mode=OneWay}" />
 
     <InfoBar
-      Grid.Row="2"
+      Grid.Row="3"
       IsClosable="False"
       IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
       Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
       Severity="Error" />
 
-    <Grid Grid.Row="3" ColumnSpacing="16">
+    <!-- Master-Detail Workbench -->
+    <Grid Grid.Row="4" ColumnSpacing="16">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="Auto" />
@@ -74,6 +105,7 @@
 
       <ListView
         Grid.Column="0"
+        AutomationProperties.AutomationId="AppsInstalledListView"
         ItemsSource="{x:Bind ViewModel.FilteredApps, Mode=OneWay}"
         SelectedItem="{x:Bind ViewModel.SelectedApp, Mode=TwoWay}"
         SelectionMode="Single">
@@ -86,20 +118,63 @@
               </Grid.ColumnDefinitions>
 
               <StackPanel Grid.Column="0" Spacing="4">
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="6">
                   <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" />
                   <TextBlock
+                    FontFamily="Cascadia Mono, Consolas"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    VerticalAlignment="Center"
                     Text="{x:Bind Version}" />
                   <Border
                     Padding="6,1"
+                    Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
+                    BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource ControlCornerRadius}"
+                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(HasUpdate)}">
+                    <TextBlock
+                      FontFamily="Cascadia Mono, Consolas"
+                      Foreground="{ThemeResource WinRackAccentTextBrush}"
+                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Text="{x:Bind views:ViewBindHelpers.FormatUpdateArrow(LatestVersion)}" />
+                  </Border>
+                  <Border
+                    Padding="6,1"
+                    Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
+                    BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource ControlCornerRadius}"
+                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsHeld)}">
+                    <TextBlock
+                      x:Uid="AppsInstalledBadgeHeld"
+                      Foreground="{ThemeResource WinRackWarningTextBrush}"
+                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Text="Held" />
+                  </Border>
+                  <Border
+                    Padding="6,1"
+                    Background="{ThemeResource WinRackDangerTintBackgroundBrush}"
+                    BorderBrush="{ThemeResource WinRackDangerTintBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource ControlCornerRadius}"
+                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsBroken)}">
+                    <TextBlock
+                      x:Uid="AppsInstalledBadgeBroken"
+                      Foreground="{ThemeResource WinRackDangerTextBrush}"
+                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Text="Broken" />
+                  </Border>
+                  <Border
+                    Padding="6,1"
                     Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                    CornerRadius="4">
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
                     <TextBlock
                       Style="{ThemeResource CaptionTextBlockStyle}"
                       Text="{x:Bind views:ViewBindHelpers.FormatScopeTag(Scope)}" />
                   </Border>
                   <TextBlock
+                    VerticalAlignment="Center"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{ThemeResource CaptionTextBlockStyle}"
                     Text="{x:Bind Bucket}"
@@ -132,106 +207,238 @@
         </ListView.ItemTemplate>
       </ListView>
 
+      <!-- Detail Inspector -->
       <Border
         Grid.Column="1"
-        Width="340"
-        Padding="16"
+        Width="372"
+        Padding="18"
         Background="{ThemeResource WinRackCardBackgroundBrush}"
         BorderBrush="{ThemeResource WinRackCardBorderBrush}"
         BorderThickness="1"
-        CornerRadius="8"
+        CornerRadius="{ThemeResource OverlayCornerRadius}"
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNotNull(ViewModel.SelectedApp), Mode=OneWay}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-          <StackPanel Spacing="12">
-            <TextBlock
-              Style="{ThemeResource SubtitleTextBlockStyle}"
-              Text="{x:Bind ViewModel.SelectedApp.Name, Mode=OneWay}" />
+          <StackPanel Spacing="14">
+            <!-- Header & Badges -->
+            <StackPanel Spacing="6">
+              <TextBlock
+                Style="{ThemeResource SubtitleTextBlockStyle}"
+                Text="{x:Bind ViewModel.SelectedApp.Name, Mode=OneWay, FallbackValue=''}" />
 
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="{x:Bind ViewModel.SelectedApp.Version, Mode=OneWay}" />
-              <TextBlock
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="{x:Bind ViewModel.SelectedApp.Bucket, Mode=OneWay}" />
-              <TextBlock
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="{x:Bind ViewModel.SelectedApp.Architecture, Mode=OneWay}" />
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Border
+                  Padding="8,2"
+                  Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                  CornerRadius="{ThemeResource ControlCornerRadius}">
+                  <TextBlock
+                    FontFamily="Cascadia Mono, Consolas"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModel.SelectedApp.Version, Mode=OneWay, FallbackValue=''}" />
+                </Border>
+                <Border
+                  Padding="8,2"
+                  Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
+                  BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{ThemeResource ControlCornerRadius}"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.SelectedApp.HasUpdate), Mode=OneWay, FallbackValue=Collapsed}">
+                  <TextBlock
+                    FontFamily="Cascadia Mono, Consolas"
+                    Foreground="{ThemeResource WinRackAccentTextBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind views:ViewBindHelpers.FormatUpdateArrow(ViewModel.SelectedApp.LatestVersion), Mode=OneWay, FallbackValue=''}" />
+                </Border>
+                <Border
+                  Padding="8,2"
+                  Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
+                  BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{ThemeResource ControlCornerRadius}"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.SelectedApp.IsHeld), Mode=OneWay, FallbackValue=Collapsed}">
+                  <TextBlock
+                    x:Uid="AppsInstalledDetailHeldBadge"
+                    Foreground="{ThemeResource WinRackWarningTextBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="Held" />
+                </Border>
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="{x:Bind ViewModel.SelectedApp.Bucket, Mode=OneWay, FallbackValue=''}" />
+                <TextBlock
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="{x:Bind ViewModel.SelectedApp.Architecture, Mode=OneWay, FallbackValue=''}" />
+                <TextBlock
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="{x:Bind ViewModel.SelectedApp.License, Mode=OneWay, FallbackValue=''}" />
+              </StackPanel>
             </StackPanel>
 
             <TextBlock
               Style="{ThemeResource BodyTextBlockStyle}"
-              Text="{x:Bind ViewModel.SelectedApp.Description, Mode=OneWay}"
+              Text="{x:Bind ViewModel.SelectedApp.Description, Mode=OneWay, FallbackValue=''}"
               TextWrapping="WrapWholeWords"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedApp.Description), Mode=OneWay}" />
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedApp.Description), Mode=OneWay, FallbackValue=Collapsed}" />
 
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <TextBlock x:Uid="AppsInstalledLicenseLabel" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-              <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.SelectedApp.License, Mode=OneWay}" />
-            </StackPanel>
-
-            <Grid ColumnSpacing="8" RowSpacing="8">
+            <!-- Primary Actions + Overflow MenuFlyout -->
+            <Grid ColumnSpacing="8">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
               </Grid.ColumnDefinitions>
-              <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-              </Grid.RowDefinitions>
 
               <Button
                 x:Uid="AppsInstalledDetailUpdateButton"
-                Grid.Row="0"
                 Grid.Column="0"
                 HorizontalAlignment="Stretch"
+                AutomationProperties.AutomationId="AppsInstalledDetailUpdateButton"
                 Command="{x:Bind ViewModel.UpdateAppCommand}"
                 CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
                 Style="{ThemeResource AccentButtonStyle}" />
 
               <Button
-                x:Uid="AppsInstalledDetailUninstallButton"
-                Grid.Row="0"
-                Grid.Column="1"
-                HorizontalAlignment="Stretch"
-                Command="{x:Bind ViewModel.UninstallAppCommand}"
-                CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}" />
-
-              <Button
                 x:Uid="AppsInstalledDetailHoldButton"
-                Grid.Row="1"
-                Grid.Column="0"
-                HorizontalAlignment="Stretch"
+                Grid.Column="1"
+                AutomationProperties.AutomationId="AppsInstalledDetailHoldButton"
                 Command="{x:Bind ViewModel.HoldAppCommand}"
-                CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}" />
+                CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
+                Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.SelectedApp.IsHeld), Mode=OneWay, FallbackValue=Visible}" />
 
               <Button
                 x:Uid="AppsInstalledDetailUnholdButton"
-                Grid.Row="1"
                 Grid.Column="1"
-                HorizontalAlignment="Stretch"
+                AutomationProperties.AutomationId="AppsInstalledDetailUnholdButton"
                 Command="{x:Bind ViewModel.UnholdAppCommand}"
-                CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}" />
-
-              <Button
-                x:Uid="AppsInstalledDetailOpenFolderButton"
-                Grid.Row="2"
-                Grid.Column="0"
-                HorizontalAlignment="Stretch"
-                Command="{x:Bind ViewModel.OpenAppDirectoryCommand}"
-                CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}" />
-
-              <Button
-                x:Uid="AppsInstalledDetailHomepageButton"
-                Grid.Row="2"
-                Grid.Column="1"
-                HorizontalAlignment="Stretch"
-                Command="{x:Bind ViewModel.OpenHomepageCommand}"
                 CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
-                IsEnabled="{x:Bind views:ViewBindHelpers.HasText(ViewModel.SelectedApp.Homepage), Mode=OneWay}" />
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.SelectedApp.IsHeld), Mode=OneWay, FallbackValue=Collapsed}" />
+
+              <Button
+                Grid.Column="2"
+                AutomationProperties.AutomationId="AppsInstalledMoreActionsButton"
+                AutomationProperties.Name="{x:Bind MoreActionsLabel}"
+                ToolTipService.ToolTip="{x:Bind MoreActionsLabel}">
+                <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE712;" />
+                <Button.Flyout>
+                  <MenuFlyout Placement="BottomEdgeAlignedRight">
+                    <MenuFlyoutItem
+                      x:Uid="AppsInstalledMenuOpenFolder"
+                      Command="{x:Bind ViewModel.OpenAppDirectoryCommand}"
+                      CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
+                      Text="Open App Folder">
+                      <MenuFlyoutItem.Icon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE8B7;" />
+                      </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem
+                      x:Uid="AppsInstalledMenuOpenPersist"
+                      Command="{x:Bind ViewModel.OpenAppPersistDirectoryCommand}"
+                      CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
+                      Text="Open Persist Data Folder">
+                      <MenuFlyoutItem.Icon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xED25;" />
+                      </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem
+                      x:Uid="AppsInstalledMenuHomepage"
+                      Command="{x:Bind ViewModel.OpenHomepageCommand}"
+                      CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
+                      IsEnabled="{x:Bind views:ViewBindHelpers.HasText(ViewModel.SelectedApp.Homepage), Mode=OneWay, FallbackValue=False}"
+                      Text="Open Homepage">
+                      <MenuFlyoutItem.Icon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE774;" />
+                      </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem
+                      x:Uid="AppsInstalledMenuUninstall"
+                      Command="{x:Bind ViewModel.UninstallAppCommand}"
+                      CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
+                      Text="Uninstall">
+                      <MenuFlyoutItem.Icon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE74D;" />
+                      </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem
+                      x:Uid="AppsInstalledMenuPurgeUninstall"
+                      Command="{x:Bind ViewModel.PurgeUninstallAppCommand}"
+                      CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
+                      Text="Uninstall &amp; Purge Data">
+                      <MenuFlyoutItem.Icon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE7BA;" />
+                      </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                  </MenuFlyout>
+                </Button.Flyout>
+              </Button>
             </Grid>
 
+            <!-- Win+R Shortcut Binding Card -->
+            <Border
+              Padding="12"
+              Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="{ThemeResource ControlCornerRadius}">
+              <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                  <TextBlock
+                    x:Uid="AppsInstalledShortcutCardHeading"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="Win+R Quick Launch" />
+                  <TextBlock
+                    FontFamily="Cascadia Mono, Consolas"
+                    Foreground="{ThemeResource WinRackAccentTextBrush}"
+                    Style="{ThemeResource BodyStrongTextBlockStyle}"
+                    Text="{x:Bind ViewModel.SelectedAppShortcutAlias, Mode=OneWay}"
+                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasSelectedAppShortcut), Mode=OneWay}" />
+                  <TextBlock
+                    x:Uid="AppsInstalledShortcutUnboundText"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="Not bound to a Win+R alias yet"
+                    Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.HasSelectedAppShortcut), Mode=OneWay}" />
+                </StackPanel>
+
+                <Button
+                  x:Uid="AppsInstalledManageShortcutButton"
+                  Grid.Column="1"
+                  VerticalAlignment="Center"
+                  AutomationProperties.AutomationId="AppsInstalledManageShortcutButton"
+                  Command="{x:Bind ViewModel.ManageShortcutCommand}"
+                  CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
+                  Content="Configure" />
+              </Grid>
+            </Border>
+
+            <!-- Install Path & Metadata -->
+            <StackPanel Spacing="4">
+              <TextBlock
+                x:Uid="AppsInstalledPathHeading"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="Install Location" />
+              <TextBlock
+                FontFamily="Cascadia Mono, Consolas"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                IsTextSelectionEnabled="True"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.SelectedApp.AppDirectory, Mode=OneWay, FallbackValue=''}"
+                TextWrapping="WrapWholeWords" />
+            </StackPanel>
+
+            <!-- Expanded Install Notes -->
             <StackPanel
               Spacing="6"
               Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.SelectedAppNotes.Count), Mode=OneWay}">

@@ -1920,4 +1920,178 @@
   <data name="Overview_Badge_Findings" xml:space="preserve">
     <value>{0} 項提醒</value>
   </data>
+  <data name="AppsInstalled_MoreActions_Tooltip" xml:space="preserve">
+    <value>更多套件操作</value>
+  </data>
+  <data name="AppsInstalled_Filter_All" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="AppsInstalled_Filter_Updates" xml:space="preserve">
+    <value>可更新</value>
+  </data>
+  <data name="AppsInstalled_Filter_Held" xml:space="preserve">
+    <value>已鎖定</value>
+  </data>
+  <data name="AppsInstalled_Filter_Broken" xml:space="preserve">
+    <value>異常</value>
+  </data>
+  <data name="AppsInstalledBadgeHeld.Text" xml:space="preserve">
+    <value>已鎖定</value>
+  </data>
+  <data name="AppsInstalledBadgeBroken.Text" xml:space="preserve">
+    <value>異常</value>
+  </data>
+  <data name="AppsInstalledDetailHeldBadge.Text" xml:space="preserve">
+    <value>已鎖定</value>
+  </data>
+  <data name="AppsInstalledMenuOpenFolder.Text" xml:space="preserve">
+    <value>開啟安裝目錄</value>
+  </data>
+  <data name="AppsInstalledMenuOpenPersist.Text" xml:space="preserve">
+    <value>開啟持久化資料目錄</value>
+  </data>
+  <data name="AppsInstalledMenuHomepage.Text" xml:space="preserve">
+    <value>開啟專案首頁</value>
+  </data>
+  <data name="AppsInstalledMenuUninstall.Text" xml:space="preserve">
+    <value>解除安裝</value>
+  </data>
+  <data name="AppsInstalledMenuPurgeUninstall.Text" xml:space="preserve">
+    <value>解除安裝並清除資料 (--purge)</value>
+  </data>
+  <data name="AppsInstalledShortcutCardHeading.Text" xml:space="preserve">
+    <value>Win+R 快速啟動</value>
+  </data>
+  <data name="AppsInstalledShortcutUnboundText.Text" xml:space="preserve">
+    <value>尚未綁定 Win+R 啟動別名</value>
+  </data>
+  <data name="AppsInstalledManageShortcutButton.Content" xml:space="preserve">
+    <value>前往設定</value>
+  </data>
+  <data name="AppsInstalledPathHeading.Text" xml:space="preserve">
+    <value>安裝位置</value>
+  </data>
+  <data name="Dialog_PurgeUninstallConfirm_Title" xml:space="preserve">
+    <value>解除安裝並徹底清除持久化資料</value>
+  </data>
+  <data name="Dialog_PurgeUninstallConfirm_Message" xml:space="preserve">
+    <value>確定要解除安裝「{0}」並永久刪除其 persist 使用者資料目錄嗎？</value>
+  </data>
+  <data name="AppsExplore_Arch_Auto" xml:space="preserve">
+    <value>自動偵測（預設）</value>
+  </data>
+  <data name="AppsExplore_ResultsCount" xml:space="preserve">
+    <value>{0} 個套件</value>
+  </data>
+  <data name="AppsExplore_PostInstallPrompt" xml:space="preserve">
+    <value>已安裝「{0}」。是否前往 Win+R 為其綁定快捷啟動別名？</value>
+  </data>
+  <data name="AppsExploreBindRunButton.Content" xml:space="preserve">
+    <value>前往 Win+R</value>
+  </data>
+  <data name="AppsExploreDetailInstalledBadge.Text" xml:space="preserve">
+    <value>已安裝</value>
+  </data>
+  <data name="AppsExploreRuntimeHintBar.Message" xml:space="preserve">
+    <value>此套件屬於語言執行階段，建議優先透過 vfox SDK 管理多版本。</value>
+  </data>
+  <data name="AppsExploreOpenSdksButton.Content" xml:space="preserve">
+    <value>前往 SDKs</value>
+  </data>
+  <data name="AppsExploreDetailInstallButton.Content" xml:space="preserve">
+    <value>安裝</value>
+  </data>
+  <data name="AppsExploreAdvancedExpander.Header" xml:space="preserve">
+    <value>進階安裝選項</value>
+  </data>
+  <data name="AppsExploreGlobalFlagToggle.Header" xml:space="preserve">
+    <value>全域安裝 (--global)</value>
+  </data>
+  <data name="AppsExploreArchLabel.Text" xml:space="preserve">
+    <value>目標架構 (--arch)</value>
+  </data>
+  <data name="AppsExploreSkipHashToggle.Header" xml:space="preserve">
+    <value>略過雜湊驗證 (--skip)</value>
+  </data>
+  <data name="AppsBucketsCustomExpander.Header" xml:space="preserve">
+    <value>新增自訂軟體來源 (Git 存放庫)</value>
+  </data>
+  <data name="AppsBucketsKnownHeading.Text" xml:space="preserve">
+    <value>官方推薦軟體來源</value>
+  </data>
+  <data name="AppsBucketsKnownAddedBadge.Text" xml:space="preserve">
+    <value>已新增</value>
+  </data>
+  <data name="AppsBucketsKnownAddButton.Content" xml:space="preserve">
+    <value>新增</value>
+  </data>
+  <data name="AppsBucketsInstalledHeading.Text" xml:space="preserve">
+    <value>已新增的本機軟體來源</value>
+  </data>
+  <data name="AppsBuckets_Known_Main" xml:space="preserve">
+    <value>核心命令列工具與 Scoop 基礎套件</value>
+  </data>
+  <data name="AppsBuckets_Known_Extras" xml:space="preserve">
+    <value>常用桌面 GUI 應用與開發者公用程式</value>
+  </data>
+  <data name="AppsBuckets_Known_Versions" xml:space="preserve">
+    <value>套件的歷史版本與替代分支</value>
+  </data>
+  <data name="AppsBuckets_Known_NerdFonts" xml:space="preserve">
+    <value>附帶圖示字形的開發者等寬字型集合</value>
+  </data>
+  <data name="AppsBuckets_Known_Java" xml:space="preserve">
+    <value>JDK 發行版與 JVM 工具（執行階段建議優先用 vfox）</value>
+  </data>
+  <data name="AppsBuckets_Known_NonPortable" xml:space="preserve">
+    <value>需要系統管理員權限的安裝程式類軟體</value>
+  </data>
+  <data name="AppsBuckets_Known_Games" xml:space="preserve">
+    <value>開源與免費 PC 遊戲及工具</value>
+  </data>
+  <data name="AppsBuckets_Known_Php" xml:space="preserve">
+    <value>PHP 建置版本與擴充套件（執行階段建議優先用 vfox）</value>
+  </data>
+  <data name="AppsMaintenanceStorageHeading.Text" xml:space="preserve">
+    <value>磁碟與快取清理</value>
+  </data>
+  <data name="AppsMaintenance_CacheFilesFormat" xml:space="preserve">
+    <value>{0} 個快取檔案</value>
+  </data>
+  <data name="AppsMaintenance_OldVersionsFormat" xml:space="preserve">
+    <value>{1} 個應用保留了 {0} 個舊版本目錄</value>
+  </data>
+  <data name="AppsMaintenanceConfigHeading.Text" xml:space="preserve">
+    <value>Scoop 核心設定</value>
+  </data>
+  <data name="AppsMaintenanceAria2Toggle.Header" xml:space="preserve">
+    <value>aria2 多執行緒下載</value>
+  </data>
+  <data name="AppsMaintenanceLessMsiToggle.Header" xml:space="preserve">
+    <value>使用 lessmsi 解壓 (use_lessmsi)</value>
+  </data>
+  <data name="AppsMaintenance7ZipToggle.Header" xml:space="preserve">
+    <value>使用外部 7-Zip (use_external_7zip)</value>
+  </data>
+  <data name="AppsMaintenanceSaveConfigButton.Content" xml:space="preserve">
+    <value>儲存 Scoop 設定</value>
+  </data>
+  <data name="Maintenance_ScoopConfigSaved" xml:space="preserve">
+    <value>已儲存 Scoop 核心設定至 config.json。</value>
+  </data>
+  <data name="AppsMaintenanceProxyHeading.Text" xml:space="preserve">
+    <value>統一網路代理</value>
+  </data>
+  <data name="AppsMaintenanceProxyUnifiedHint.Text" xml:space="preserve">
+    <value>Scoop 與 vfox 的代理設定已統一收斂至「設定」頁管理。</value>
+  </data>
+  <data name="AppsMaintenanceOpenProxySettingsButton.Content" xml:space="preserve">
+    <value>前往設定中管理</value>
+  </data>
+  <data name="AppsMaintenanceDefenderExpander.Header" xml:space="preserve">
+    <value>Windows Defender 排除項目（選用 / 需系統管理員）</value>
+  </data>
+  <data name="AppsMaintenanceDefenderWarningText.Text" xml:space="preserve">
+    <value>將 Scoop 目錄加入 Defender 排除項目可加快套件解壓速度，但即時防毒掃描將略過 Scoop 目錄內解壓的可執行檔。僅在您瞭解安全權衡時手動執行。</value>
+  </data>
 </root>

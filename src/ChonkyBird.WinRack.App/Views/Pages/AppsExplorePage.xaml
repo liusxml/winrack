@@ -3,17 +3,20 @@
   x:Class="ChonkyBird.WinRack.App.Views.Pages.AppsExplorePage"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:local="using:ChonkyBird.WinRack.App.Views.Pages"
   xmlns:models="using:ChonkyBird.WinRack.Core.Scoop.Models"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
-  <Grid RowSpacing="12" Background="Transparent">
+  <Grid RowSpacing="10" Background="Transparent">
     <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
 
+    <!-- Search & Bucket Filter Toolbar -->
     <Grid Grid.Row="0" ColumnSpacing="8">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
@@ -27,6 +30,7 @@
         x:Name="SearchBox"
         x:Uid="AppsExploreSearchBox"
         Grid.Column="0"
+        AutomationProperties.AutomationId="AppsExploreSearchBox"
         Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
       <ComboBox
@@ -34,23 +38,33 @@
         x:Uid="AppsExploreBucketCombo"
         Grid.Column="1"
         MinWidth="150"
+        AutomationProperties.AutomationId="AppsExploreBucketCombo"
         ItemsSource="{x:Bind ViewModel.AvailableBuckets, Mode=OneWay}"
         SelectedItem="{x:Bind ViewModel.SelectedBucketFilter, Mode=TwoWay}" />
 
       <Button
         x:Uid="AppsExploreClearBucketButton"
         Grid.Column="2"
+        AutomationProperties.AutomationId="AppsExploreClearBucketButton"
         Click="OnClearBucketFilterClick"
         IsEnabled="{x:Bind views:ViewBindHelpers.HasText(ViewModel.SelectedBucketFilter), Mode=OneWay}" />
 
-      <ToggleSwitch
-        x:Uid="AppsExploreRuntimeOverrideToggle"
+      <Border
         Grid.Column="3"
-        IsOn="{x:Bind ViewModel.AllowRuntimePackageOverride, Mode=TwoWay}" />
+        Padding="10,6"
+        VerticalAlignment="Center"
+        Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+        CornerRadius="{ThemeResource ControlCornerRadius}">
+        <TextBlock
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          Style="{ThemeResource CaptionTextBlockStyle}"
+          Text="{x:Bind views:ViewBindHelpers.FormatCatalogResultsCount(ViewModel.ResultCount), Mode=OneWay}" />
+      </Border>
 
       <Button
         x:Uid="AppsExploreRefreshButton"
         Grid.Column="4"
+        AutomationProperties.AutomationId="AppsExploreRefreshButton"
         Command="{x:Bind ViewModel.RefreshCatalogCommand}"
         Style="{ThemeResource AccentButtonStyle}" />
     </Grid>
@@ -60,70 +74,256 @@
       IsIndeterminate="True"
       Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsLoading), Mode=OneWay}" />
 
+    <!-- Post-Install Win+R Binding Prompt -->
     <InfoBar
       Grid.Row="2"
+      CloseButtonCommand="{x:Bind ViewModel.DismissPostInstallPromptCommand}"
+      IsClosable="True"
+      IsOpen="{x:Bind ViewModel.HasPostInstallPrompt, Mode=OneWay}"
+      Message="{x:Bind views:ViewBindHelpers.FormatPostInstallPrompt(ViewModel.LastInstalledPackageName), Mode=OneWay}"
+      Severity="Success">
+      <InfoBar.ActionButton>
+        <Button
+          x:Uid="AppsExploreBindRunButton"
+          AutomationProperties.AutomationId="AppsExploreBindRunButton"
+          Command="{x:Bind ViewModel.BindLastInstalledToRunCommand}"
+          Content="Open Win+R" />
+      </InfoBar.ActionButton>
+    </InfoBar>
+
+    <InfoBar
+      Grid.Row="3"
       IsClosable="False"
       IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
       Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
       Severity="Error" />
 
-    <ListView
-      Grid.Row="3"
-      ItemsSource="{x:Bind ViewModel.SearchResults, Mode=OneWay}"
-      SelectionMode="None">
-      <ListView.ItemTemplate>
-        <DataTemplate x:DataType="models:ScoopCatalogEntry">
-          <Grid Padding="8,10" ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+    <!-- Master-Detail Catalog Browser -->
+    <Grid Grid.Row="4" ColumnSpacing="16">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0" Spacing="4">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind PackageName}" />
-                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind Version}" />
-                <Border
-                  Padding="6,1"
-                  Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                  CornerRadius="4">
-                  <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind BucketName}" />
-                </Border>
+      <ListView
+        Grid.Column="0"
+        AutomationProperties.AutomationId="AppsExploreListView"
+        ItemsSource="{x:Bind ViewModel.SearchResults, Mode=OneWay}"
+        SelectedItem="{x:Bind ViewModel.SelectedEntry, Mode=TwoWay}"
+        SelectionMode="Single">
+        <ListView.ItemTemplate>
+          <DataTemplate x:DataType="models:ScoopCatalogEntry">
+            <Grid Padding="8,10" ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+
+              <StackPanel Grid.Column="0" Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind PackageName}" />
+                  <TextBlock
+                    FontFamily="Cascadia Mono, Consolas"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    VerticalAlignment="Center"
+                    Text="{x:Bind Version}" />
+                  <Border
+                    Padding="6,1"
+                    Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
+                    <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind BucketName}" />
+                  </Border>
+                  <TextBlock
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind License}"
+                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(License)}" />
+                </StackPanel>
+
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  MaxLines="2"
                   Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind License}"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(License)}" />
+                  Text="{x:Bind Description}"
+                  TextTrimming="CharacterEllipsis"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Description)}" />
               </StackPanel>
 
-              <TextBlock
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                MaxLines="2"
-                Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="{x:Bind Description}"
-                TextTrimming="CharacterEllipsis"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Description)}" />
-            </StackPanel>
-
-            <StackPanel
-              Grid.Column="1"
-              Orientation="Horizontal"
-              Spacing="8"
-              VerticalAlignment="Center">
-              <Button
-                x:Uid="AppsExploreRowHomepageButton"
-                Click="OnHomepageClick"
-                IsEnabled="{x:Bind views:ViewBindHelpers.HasText(Homepage)}"
-                Tag="{x:Bind}" />
               <Button
                 x:Uid="AppsExploreRowInstallButton"
+                Grid.Column="1"
                 Click="OnInstallClick"
                 Style="{ThemeResource AccentButtonStyle}"
-                Tag="{x:Bind}" />
+                Tag="{x:Bind}"
+                VerticalAlignment="Center" />
+            </Grid>
+          </DataTemplate>
+        </ListView.ItemTemplate>
+      </ListView>
+
+      <!-- Package Inspector & Advanced Install Options -->
+      <Border
+        Grid.Column="1"
+        Width="372"
+        Padding="18"
+        Background="{ThemeResource WinRackCardBackgroundBrush}"
+        BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="{ThemeResource OverlayCornerRadius}"
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNotNull(ViewModel.SelectedEntry), Mode=OneWay}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock
+                  Style="{ThemeResource SubtitleTextBlockStyle}"
+                  Text="{x:Bind ViewModel.SelectedEntry.PackageName, Mode=OneWay, FallbackValue=''}" />
+                <Border
+                  Padding="8,2"
+                  VerticalAlignment="Center"
+                  Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+                  BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{ThemeResource ControlCornerRadius}"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsSelectedEntryInstalled), Mode=OneWay}">
+                  <TextBlock
+                    x:Uid="AppsExploreDetailInstalledBadge"
+                    Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="Installed" />
+                </Border>
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Border
+                  Padding="8,2"
+                  Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                  CornerRadius="{ThemeResource ControlCornerRadius}">
+                  <TextBlock
+                    FontFamily="Cascadia Mono, Consolas"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModel.SelectedEntry.Version, Mode=OneWay, FallbackValue=''}" />
+                </Border>
+                <Border
+                  Padding="8,2"
+                  Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                  CornerRadius="{ThemeResource ControlCornerRadius}">
+                  <TextBlock
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModel.SelectedEntry.BucketName, Mode=OneWay, FallbackValue=''}" />
+                </Border>
+                <TextBlock
+                  VerticalAlignment="Center"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="{x:Bind ViewModel.SelectedEntry.Architecture, Mode=OneWay, FallbackValue=''}" />
+              </StackPanel>
             </StackPanel>
-          </Grid>
-        </DataTemplate>
-      </ListView.ItemTemplate>
-    </ListView>
+
+            <TextBlock
+              Style="{ThemeResource BodyTextBlockStyle}"
+              Text="{x:Bind ViewModel.SelectedEntry.Description, Mode=OneWay, FallbackValue=''}"
+              TextWrapping="WrapWholeWords"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedEntry.Description), Mode=OneWay, FallbackValue=Collapsed}" />
+
+            <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedEntry.License), Mode=OneWay, FallbackValue=Collapsed}">
+              <TextBlock x:Uid="AppsInstalledLicenseLabel" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+              <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.SelectedEntry.License, Mode=OneWay, FallbackValue=''}" />
+            </StackPanel>
+
+            <!-- Orthogonal Runtime Boundary Guidance -->
+            <InfoBar
+              x:Uid="AppsExploreRuntimeHintBar"
+              IsClosable="False"
+              IsOpen="{x:Bind ViewModel.IsSelectedEntryRuntime, Mode=OneWay}"
+              Message="This package is a language runtime recommended for vfox multi-version management."
+              Severity="Informational">
+              <InfoBar.ActionButton>
+                <Button
+                  x:Uid="AppsExploreOpenSdksButton"
+                  AutomationProperties.AutomationId="AppsExploreOpenSdksButton"
+                  Command="{x:Bind ViewModel.OpenSdksForRuntimeCommand}"
+                  Content="Open SDKs" />
+              </InfoBar.ActionButton>
+            </InfoBar>
+
+            <!-- Primary Install & Homepage Buttons -->
+            <Grid ColumnSpacing="8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+
+              <Button
+                x:Uid="AppsExploreDetailInstallButton"
+                Grid.Column="0"
+                HorizontalAlignment="Stretch"
+                AutomationProperties.AutomationId="AppsExploreDetailInstallButton"
+                Command="{x:Bind ViewModel.InstallPackageCommand}"
+                CommandParameter="{x:Bind ViewModel.SelectedEntry, Mode=OneWay}"
+                Content="Install"
+                Style="{ThemeResource AccentButtonStyle}" />
+
+              <Button
+                x:Uid="AppsExploreRowHomepageButton"
+                Grid.Column="1"
+                AutomationProperties.AutomationId="AppsExploreDetailHomepageButton"
+                Command="{x:Bind ViewModel.OpenHomepageCommand}"
+                CommandParameter="{x:Bind ViewModel.SelectedEntry, Mode=OneWay}"
+                IsEnabled="{x:Bind views:ViewBindHelpers.HasText(ViewModel.SelectedEntry.Homepage), Mode=OneWay, FallbackValue=False}" />
+            </Grid>
+
+            <!-- Collapsible Advanced Install Flags -->
+            <Expander
+              x:Uid="AppsExploreAdvancedExpander"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch"
+              AutomationProperties.AutomationId="AppsExploreAdvancedExpander"
+              Header="Advanced Install Options"
+              IsExpanded="False">
+              <StackPanel Spacing="10">
+                <ToggleSwitch
+                  x:Uid="AppsExploreGlobalFlagToggle"
+                  AutomationProperties.AutomationId="AppsExploreGlobalFlagToggle"
+                  Header="Install globally (--global)"
+                  IsOn="{x:Bind ViewModel.InstallGlobal, Mode=TwoWay}" />
+
+                <StackPanel Spacing="4">
+                  <TextBlock
+                    x:Uid="AppsExploreArchLabel"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="Architecture (--arch)" />
+                  <ComboBox
+                    x:Name="ArchitectureComboBox"
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.AutomationId="AppsExploreArchCombo"
+                    ItemsSource="{x:Bind ArchitectureOptions}"
+                    SelectionChanged="OnArchitectureSelectionChanged">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="local:ArchitectureOption">
+                        <TextBlock Text="{x:Bind Label}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+
+                <ToggleSwitch
+                  x:Uid="AppsExploreSkipHashToggle"
+                  AutomationProperties.AutomationId="AppsExploreSkipHashToggle"
+                  Header="Skip hash verification (--skip)"
+                  IsOn="{x:Bind ViewModel.InstallSkipHashCheck, Mode=TwoWay}" />
+
+                <ToggleSwitch
+                  x:Uid="AppsExploreRuntimeOverrideToggle"
+                  AutomationProperties.AutomationId="AppsExploreRuntimeOverrideToggle"
+                  IsOn="{x:Bind ViewModel.AllowRuntimePackageOverride, Mode=TwoWay}" />
+              </StackPanel>
+            </Expander>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
   </Grid>
 </Page>
