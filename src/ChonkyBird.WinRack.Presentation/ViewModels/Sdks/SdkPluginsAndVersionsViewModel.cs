@@ -391,6 +391,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             {
                 IsFetchingCatalog = true;
                 ErrorBanner = null;
+                StatusMessage = null;
             }
         }).ConfigureAwait(false);
 
@@ -611,6 +612,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             {
                 IsSearchingVersions = true;
                 ErrorBanner = null;
+                StatusMessage = null;
             }
         }).ConfigureAwait(false);
 
@@ -919,6 +921,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             {
                 IsDetectingExternal = true;
                 ErrorBanner = null;
+                StatusMessage = null;
             }
         }).ConfigureAwait(false);
 

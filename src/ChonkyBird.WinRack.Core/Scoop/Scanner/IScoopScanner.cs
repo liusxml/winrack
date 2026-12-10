@@ -35,6 +35,13 @@ public interface IScoopScanner
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Scans local Scoop <c>cache</c> and non-active version directories across User and Global roots without spawning processes.
+    /// </summary>
+    /// <param name="roots">Resolved Scoop roots.</param>
+    /// <returns>Reclaimable cache and old-version metrics.</returns>
+    ScoopStorageMetrics ScanStorageMetrics(ScoopRootResolution roots);
+
+    /// <summary>
     /// Resolves Scoop roots and scans installed apps and catalog buckets into a unified <see cref="ScoopWorkspaceSnapshot"/>.
     /// </summary>
     /// <param name="settings">Optional WinRack settings containing <c>customScoopRoot</c>.</param>
