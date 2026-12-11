@@ -371,7 +371,8 @@
                           Style="{ThemeResource CaptionTextBlockStyle}"
                           Text="{x:Bind Description}"
                           TextTrimming="CharacterEllipsis"
-                          TextWrapping="WrapWholeWords" />
+                          TextWrapping="WrapWholeWords"
+                          ToolTipService.ToolTip="{x:Bind Description}" />
                       </StackPanel>
 
                       <StackPanel

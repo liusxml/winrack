@@ -89,16 +89,19 @@
 
               <Border
                 Grid.Column="2"
+                MaxWidth="140"
                 Padding="8,2"
                 VerticalAlignment="Center"
                 Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
+                ToolTipService.ToolTip="{x:Bind BadgeText}"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(BadgeText)}">
                 <TextBlock
                   FontFamily="Cascadia Mono, Consolas"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind BadgeText}" />
+                  Text="{x:Bind BadgeText}"
+                  TextTrimming="CharacterEllipsis" />
               </Border>
             </Grid>
           </DataTemplate>
