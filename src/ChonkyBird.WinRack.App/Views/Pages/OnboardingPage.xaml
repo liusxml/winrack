@@ -1304,7 +1304,7 @@
                   Style="{ThemeResource CaptionTextBlockStyle}"
                   TextWrapping="WrapWholeWords" />
                 <Expander
-                  x:Uid="OnboardingStep4ProfilePreviewExpander"
+                  x:Uid="OnboardingDoneAutoProfilePreviewExpander"
                   HorizontalAlignment="Stretch"
                   HorizontalContentAlignment="Stretch"
                   AutomationProperties.AutomationId="OnboardingDoneProfileAutoPreviewExpander"
@@ -1327,7 +1327,7 @@
                         FontFamily="Cascadia Mono, Consolas"
                         FontSize="12"
                         IsTextSelectionEnabled="True"
-                        Text="{x:Bind ViewModel.ManagedProfilePreviewSnippet, Mode=OneWay}"
+                        Text="{x:Bind ViewModel.CompletedProfilePreviewSnippet, Mode=OneWay}"
                         TextWrapping="WrapWholeWords" />
                     </Border>
                   </StackPanel>
@@ -1361,7 +1361,7 @@
                   Style="{ThemeResource CaptionTextBlockStyle}"
                   TextWrapping="WrapWholeWords" />
                 <Expander
-                  x:Uid="OnboardingStep4ProfilePreviewExpander"
+                  x:Uid="OnboardingDoneManualProfilePreviewExpander"
                   HorizontalAlignment="Stretch"
                   HorizontalContentAlignment="Stretch"
                   AutomationProperties.AutomationId="OnboardingDoneProfileManualPreviewExpander"

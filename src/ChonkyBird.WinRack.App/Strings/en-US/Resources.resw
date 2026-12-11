@@ -3045,6 +3045,12 @@
   <data name="OnboardingStep4ProfilePreviewExpander.Header" xml:space="preserve">
     <value>Preview Managed Block Snippet (Selected Components Only)</value>
   </data>
+  <data name="OnboardingDoneAutoProfilePreviewExpander.Header" xml:space="preserve">
+    <value>View Applied $PROFILE Managed Block</value>
+  </data>
+  <data name="OnboardingDoneManualProfilePreviewExpander.Header" xml:space="preserve">
+    <value>Preview Snippet for Manual Setup</value>
+  </data>
   <data name="OnboardingBackToVfoxButton.Content" xml:space="preserve">
     <value>← Back: vfox</value>
   </data>

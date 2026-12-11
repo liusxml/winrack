@@ -303,6 +303,11 @@ public sealed class OverviewAndGlobalSearchViewModelTests
         vm.ExecuteResultCommand.Execute(shortcutMatch);
         Assert.Equal(AppPageKey.Run, navigation.CurrentPage);
 
+        // Search "Terminal" prioritizes Terminal Tools ahead of onboarding description matches.
+        vm.Query = "Terminal";
+        Assert.NotEmpty(vm.Results);
+        Assert.Equal(AppPageKey.Terminal, vm.Results[0].TargetPage);
+
         // Execute Onboarding quick command -> navigates in non-full-screen rerun mode.
         vm.Query = "Setup";
         var onboardingCmd = Assert.Single(vm.Results, static r => r.Category == GlobalSearchCategory.Command && r.TargetPage == AppPageKey.Onboarding);

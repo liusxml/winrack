@@ -119,6 +119,7 @@ public sealed class TerminalProfileAndUpdateCoordinatorTests
         Assert.True(initialStatus.ProfilePathResolved);
         Assert.False(initialStatus.FileExists);
         Assert.False(initialStatus.HasManagedBlock);
+        Assert.Null(initialStatus.ManagedBlockContent);
 
         // Write new profile -> creates file, updates CurrentUser execution policy, records TextFile snapshot (ExistedBefore=false).
         var firstWrite = await writer.WriteManagedBlockAsync(
@@ -157,6 +158,15 @@ public sealed class TerminalProfileAndUpdateCoordinatorTests
         var writtenText = await File.ReadAllTextAsync(profilePath, ct);
         Assert.Contains("# My custom profile", writtenText, StringComparison.Ordinal);
         Assert.Contains("starship init powershell", writtenText, StringComparison.Ordinal);
+
+        // Re-inspecting extracts only WinRack's actual fenced block (omitting deduplicated external vfox hook).
+        var inspectAfterWrite = await writer.InspectAsync(ct);
+        Assert.True(inspectAfterWrite.TryGetSuccess(out var postWriteStatus));
+        Assert.True(postWriteStatus.HasManagedBlock);
+        Assert.NotNull(postWriteStatus.ManagedBlockContent);
+        Assert.StartsWith(CompositeProfileSnippetGenerator.ManagedBlockStartMarker, postWriteStatus.ManagedBlockContent, StringComparison.Ordinal);
+        Assert.Contains("starship init powershell", postWriteStatus.ManagedBlockContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("vfox activate pwsh", postWriteStatus.ManagedBlockContent, StringComparison.Ordinal);
 
         // Remove managed block -> keeps user lines intact, records snapshot, rollback restores managed block.
         var removeRes = await writer.RemoveManagedBlockAsync(ct);

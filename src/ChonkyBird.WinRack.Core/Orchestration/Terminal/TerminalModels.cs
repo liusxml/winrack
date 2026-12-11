@@ -126,6 +126,7 @@ public sealed record ProfileSnippetSelection(
 /// <param name="DetectedExternalComponents">Component tokens (<c>psreadline</c>, <c>starship</c>, <c>vfox</c>, <c>zoxide</c>) already configured outside WinRack's fence.</param>
 /// <param name="ExecutionPolicyStatus">Current PowerShell execution policy readiness status.</param>
 /// <param name="RawExecutionPolicySummary">Optional concise scope summary from <c>Get-ExecutionPolicy -List</c>.</param>
+/// <param name="ManagedBlockContent">Exact WinRack fenced block text currently present in <c>$PROFILE</c>, if any.</param>
 public sealed record ManagedProfileStatus(
     bool ProfilePathResolved,
     string? ProfilePath,
@@ -133,7 +134,8 @@ public sealed record ManagedProfileStatus(
     bool HasManagedBlock,
     IReadOnlyList<string> DetectedExternalComponents,
     PowerShellExecutionPolicyStatus ExecutionPolicyStatus,
-    string? RawExecutionPolicySummary = null);
+    string? RawExecutionPolicySummary = null,
+    string? ManagedBlockContent = null);
 
 /// <summary>
 /// Captures the outcome of writing WinRack's fenced managed block into PowerShell <c>$PROFILE</c>.

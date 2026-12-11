@@ -3045,6 +3045,12 @@
   <data name="OnboardingStep4ProfilePreviewExpander.Header" xml:space="preserve">
     <value>預覽將寫入的受管區塊程式碼（僅含本次勾選元件）</value>
   </data>
+  <data name="OnboardingDoneAutoProfilePreviewExpander.Header" xml:space="preserve">
+    <value>檢視已寫入的 $PROFILE 受管設定區塊</value>
+  </data>
+  <data name="OnboardingDoneManualProfilePreviewExpander.Header" xml:space="preserve">
+    <value>預覽可手動複製的 $PROFILE 設定片段</value>
+  </data>
   <data name="OnboardingBackToVfoxButton.Content" xml:space="preserve">
     <value>← 上一步：vfox</value>
   </data>

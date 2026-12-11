@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
@@ -193,6 +194,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
         WinGetAvailable = false;
         ProfilePath = null;
         ProfileManagedBlockExists = false;
+        AppliedManagedProfileBlock = null;
         _isInitializing = false;
     }
 
@@ -371,6 +373,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowManagedProfileCard))]
     [NotifyPropertyChangedFor(nameof(ManagedProfilePreviewSnippet))]
+    [NotifyPropertyChangedFor(nameof(CompletedProfilePreviewSnippet))]
     [NotifyPropertyChangedFor(nameof(ManagedProfileComponentsSummary))]
     public partial bool EnableVfox { get; set; }
 
@@ -424,6 +427,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(AreAllKitItemsSelected))]
     [NotifyPropertyChangedFor(nameof(ShowManagedProfileCard))]
     [NotifyPropertyChangedFor(nameof(ManagedProfilePreviewSnippet))]
+    [NotifyPropertyChangedFor(nameof(CompletedProfilePreviewSnippet))]
     [NotifyPropertyChangedFor(nameof(ManagedProfileComponentsSummary))]
     public partial bool InstallKitStarship { get; set; }
 
@@ -435,6 +439,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(AreAllKitItemsSelected))]
     [NotifyPropertyChangedFor(nameof(ShowManagedProfileCard))]
     [NotifyPropertyChangedFor(nameof(ManagedProfilePreviewSnippet))]
+    [NotifyPropertyChangedFor(nameof(CompletedProfilePreviewSnippet))]
     [NotifyPropertyChangedFor(nameof(ManagedProfileComponentsSummary))]
     public partial bool InstallKitZoxide { get; set; }
 
@@ -483,6 +488,13 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(ShowPostCompletionProfileAutoCard))]
     [NotifyPropertyChangedFor(nameof(ShowPostCompletionProfileManualCard))]
     public partial bool ProfileManagedBlockExists { get; set; }
+
+    /// <summary>
+    /// Gets or sets the exact fenced managed block currently present in <c>$PROFILE</c> after inspection or write.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompletedProfilePreviewSnippet))]
+    public partial string? AppliedManagedProfileBlock { get; set; }
 
     /// <summary>
     /// Gets or sets the live directory validation error for <see cref="CustomScoopDir"/>.
@@ -719,6 +731,15 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
             : string.Empty;
 
     /// <summary>
+    /// Gets the post-completion PowerShell <c>$PROFILE</c> managed block text, preferring the actual block inspected
+    /// or written on disk and falling back to <see cref="ManagedProfilePreviewSnippet"/> when unavailable.
+    /// </summary>
+    public string CompletedProfilePreviewSnippet
+        => !string.IsNullOrWhiteSpace(AppliedManagedProfileBlock)
+            ? AppliedManagedProfileBlock
+            : ManagedProfilePreviewSnippet;
+
+    /// <summary>
     /// Gets a concise label listing the selected components included in <see cref="ManagedProfilePreviewSnippet"/>.
     /// </summary>
     public string ManagedProfileComponentsSummary
@@ -911,6 +932,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
             {
                 ProfilePath = profileStatus.ProfilePath;
                 ProfileManagedBlockExists = profileStatus.HasManagedBlock;
+                AppliedManagedProfileBlock = profileStatus.ManagedBlockContent;
                 _detectedExternalProfileComponents = profileStatus.DetectedExternalComponents;
                 _profileExecutionPolicyStatus = profileStatus.ExecutionPolicyStatus;
             }
@@ -1097,9 +1119,12 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void CopyProfileSnippet()
     {
-        if (!string.IsNullOrWhiteSpace(ManagedProfilePreviewSnippet))
+        var snippet = ShowPostCompletionProfileAutoCard
+            ? CompletedProfilePreviewSnippet
+            : ManagedProfilePreviewSnippet;
+        if (!string.IsNullOrWhiteSpace(snippet))
         {
-            _clipboardService?.SetText(ManagedProfilePreviewSnippet);
+            _clipboardService?.SetText(snippet);
         }
     }
 
@@ -1115,12 +1140,20 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanEditOptions))]
     private async Task WriteManagedProfileNowAsync(CancellationToken cancellationToken = default)
     {
-        if (_managedProfileWriter is null || !ShowManagedProfileCard)
+        if (_disposed || _managedProfileWriter is null || !ShowManagedProfileCard)
         {
             return;
         }
 
+        // Snapshot the selected components, preview snippet, and summary together so they cannot drift across awaits.
         var selection = BuildProfileSnippetSelection();
+        var previewSnippet = CompositeProfileSnippetGenerator.GenerateManagedBlock(selection);
+        var componentsSummary = ManagedProfileComponentsSummary;
+        if (string.IsNullOrWhiteSpace(previewSnippet))
+        {
+            return;
+        }
+
         var profilePath = ProfilePath ?? "$PROFILE";
         var externalComponents = _detectedExternalProfileComponents;
         var executionPolicy = _profileExecutionPolicyStatus;
@@ -1129,6 +1162,11 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
         var latestProfileStatus = await Task.Run(
             async () => await _managedProfileWriter.InspectAsync(cancellationToken).ConfigureAwait(false),
             cancellationToken).ConfigureAwait(false);
+        if (_disposed)
+        {
+            return;
+        }
+
         if (latestProfileStatus.TryGetSuccess(out var inspectedProfile))
         {
             profilePath = inspectedProfile.ProfilePath ?? profilePath;
@@ -1145,9 +1183,15 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
 
                 ProfilePath = inspectedProfile.ProfilePath;
                 ProfileManagedBlockExists = inspectedProfile.HasManagedBlock;
+                AppliedManagedProfileBlock = inspectedProfile.ManagedBlockContent;
                 _detectedExternalProfileComponents = inspectedProfile.DetectedExternalComponents;
                 _profileExecutionPolicyStatus = inspectedProfile.ExecutionPolicyStatus;
             }).ConfigureAwait(false);
+        }
+
+        if (_disposed)
+        {
+            return;
         }
 
         if (_dialogService is not null)
@@ -1155,22 +1199,48 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
             var confirmVm = new ProfileWriteConfirmDialogViewModel(
                 profilePath,
                 selection,
-                ManagedProfilePreviewSnippet,
-                ManagedProfileComponentsSummary,
+                previewSnippet,
+                componentsSummary,
                 externalComponents,
                 executionPolicy,
                 hasManagedBlock);
             var confirmed = await _dialogService.ShowCustomDialogAsync<bool>(confirmVm, cancellationToken)
                 .ConfigureAwait(false);
-            if (!confirmed)
+            if (!confirmed || _disposed)
             {
                 return;
             }
         }
 
         var result = await Task.Run(
-            () => _managedProfileWriter.WriteManagedBlockAsync(selection, ensureExecutionPolicy: true, cancellationToken).AsTask(),
+            async () => await _managedProfileWriter.WriteManagedBlockAsync(selection, ensureExecutionPolicy: true, cancellationToken).ConfigureAwait(false),
             cancellationToken).ConfigureAwait(false);
+        if (_disposed)
+        {
+            return;
+        }
+
+        string? postWriteBlock = null;
+        if (result.TryGetSuccess(out var writtenPreview))
+        {
+            var postInspect = await Task.Run(
+                async () => await _managedProfileWriter.InspectAsync(cancellationToken).ConfigureAwait(false),
+                cancellationToken).ConfigureAwait(false);
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (postInspect.TryGetSuccess(out var refreshedProfile) && !string.IsNullOrWhiteSpace(refreshedProfile.ManagedBlockContent))
+            {
+                postWriteBlock = refreshedProfile.ManagedBlockContent;
+            }
+            else
+            {
+                var skippedSet = writtenPreview.SkippedDuplicateComponents.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+                postWriteBlock = CompositeProfileSnippetGenerator.GenerateManagedBlock(selection, skippedSet);
+            }
+        }
 
         await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
         {
@@ -1184,6 +1254,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
                 ProfilePath = written.ProfilePath;
                 ManagedProfileWritten = true;
                 ProfileManagedBlockExists = true;
+                AppliedManagedProfileBlock = string.IsNullOrWhiteSpace(postWriteBlock) ? null : postWriteBlock;
                 ErrorBanner = null;
             }
             else if (result.TryGetFailure(out var failure))
@@ -1280,8 +1351,25 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
             };
 
             var result = await Task.Run(
-                () => _bootstrapOrchestrator.ExecuteAsync(options, runToken).AsTask(),
+                async () => await _bootstrapOrchestrator.ExecuteAsync(options, runToken).ConfigureAwait(false),
                 CancellationToken.None).ConfigureAwait(false);
+
+            if (_disposed)
+            {
+                return;
+            }
+
+            ManagedProfileStatus? postBootstrapProfile = null;
+            if (_managedProfileWriter is not null && result.TryGetSuccess(out var completedReport) && completedReport.Succeeded)
+            {
+                var refreshed = await Task.Run(
+                    async () => await _managedProfileWriter.InspectAsync(CancellationToken.None).ConfigureAwait(false),
+                    CancellationToken.None).ConfigureAwait(false);
+                if (refreshed.TryGetSuccess(out var profileStatus))
+                {
+                    postBootstrapProfile = profileStatus;
+                }
+            }
 
             if (_disposed)
             {
@@ -1293,6 +1381,19 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
                 if (_disposed)
                 {
                     return;
+                }
+
+                if (postBootstrapProfile is not null)
+                {
+                    if (!string.IsNullOrWhiteSpace(postBootstrapProfile.ProfilePath))
+                    {
+                        ProfilePath = postBootstrapProfile.ProfilePath;
+                    }
+
+                    ProfileManagedBlockExists = postBootstrapProfile.HasManagedBlock;
+                    AppliedManagedProfileBlock = postBootstrapProfile.ManagedBlockContent;
+                    _detectedExternalProfileComponents = postBootstrapProfile.DetectedExternalComponents;
+                    _profileExecutionPolicyStatus = postBootstrapProfile.ExecutionPolicyStatus;
                 }
 
                 ApplyBootstrapResult(result);
