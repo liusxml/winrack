@@ -172,9 +172,7 @@
                   x:Uid="TerminalWtViewSnippetButton"
                   AutomationProperties.AutomationId="TerminalWtSnippetButton"
                   Command="{x:Bind ViewModel.OpenWtSnippetDialogCommand}"
-                  Content="View settings.json Snippet"
-                  Style="{ThemeResource AccentButtonStyle}"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.WindowsTerminalInstalled), Mode=OneWay}" />
+                  Content="View settings.json Snippet" />
                 <Button
                   x:Uid="TerminalOpenStoreButton"
                   AutomationProperties.AutomationId="TerminalWtStoreButton"

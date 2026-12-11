@@ -559,9 +559,16 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                     ApplyUnifiedProxySummary(prxSnapshot);
                 }
 
-                if (profileStatusResult is { } profOutcome && profOutcome.TryGetSuccess(out var profStatus))
+                if (profileStatusResult is { } profOutcome)
                 {
-                    ApplyProfileStatus(profStatus);
+                    if (profOutcome.TryGetSuccess(out var profStatus))
+                    {
+                        ApplyProfileStatus(profStatus);
+                    }
+                    else if (profOutcome.TryGetFailure(out var profFailure))
+                    {
+                        ResetProfileStatusOnFailure(profFailure);
+                    }
                 }
 
                 RefreshShellSnippetPreview();
@@ -1168,6 +1175,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             }
         }
 
+        VfoxTaskExecutionHelper.CancelOperation(_syncLock, ref _loadCts, ref _loadVersion);
+
         await _uiDispatcher.EnqueueAsync(() =>
         {
             IsSaving = true;
@@ -1254,6 +1263,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                 return;
             }
         }
+
+        VfoxTaskExecutionHelper.CancelOperation(_syncLock, ref _loadCts, ref _loadVersion);
 
         await _uiDispatcher.EnqueueAsync(() =>
         {
@@ -1357,6 +1368,20 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             PowerShellExecutionPolicyStatus.LockedByGroupPolicy => loc.GetStringOrFallback("Terminal_ExecPolicy_GpoLocked", "Execution policy: Restricted by Group Policy"),
             _ => loc.GetStringOrFallback("Terminal_ExecPolicy_Pending", "Execution policy: RemoteSigned (CurrentUser, no admin required)"),
         };
+    }
+
+    private void ResetProfileStatusOnFailure(WinRackFailure failure)
+    {
+        var loc = _errorCodeLocalizer.Localization;
+        ProfilePathResolved = false;
+        ProfilePathDisplay = loc.GetStringOrFallback("Terminal_Profile_PathUnavailable", "Unable to resolve local PowerShell $PROFILE path");
+        _detectedExternalComponents = [];
+        _existingManagedSelection = new ProfileSnippetSelection(IncludePsReadLine: false);
+        HasVfoxManagedHook = false;
+        ExecutionPolicyStatus = PowerShellExecutionPolicyStatus.Unknown;
+        VfoxProfileBadgeText = loc.GetStringOrFallback("Sdks_Profile_VfoxAbsent", "vfox hook not written");
+        ExecutionPolicyBadgeText = loc.GetStringOrFallback("Terminal_ExecPolicy_Pending", "Execution policy: RemoteSigned (CurrentUser, no admin required)");
+        ErrorBanner ??= _errorCodeLocalizer.FormatFailure(failure);
     }
 
     private void RefreshShellSnippetPreview()

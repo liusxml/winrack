@@ -329,14 +329,14 @@
         </NavigationViewItem>
         <NavigationViewItem
           AutomationProperties.AutomationId="NavAiCliItem"
-          AutomationProperties.Name="WinRackMcp Beta"
+          AutomationProperties.Name="{x:Bind NavAiCliAccessibleName}"
           Tag="AiCli">
           <NavigationViewItem.Icon>
             <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE99A;" />
           </NavigationViewItem.Icon>
           <NavigationViewItem.Content>
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <TextBlock VerticalAlignment="Center" Text="WinRackMcp" />
+              <TextBlock VerticalAlignment="Center" Text="{x:Bind NavAiCliLabel}" />
               <Border
                 Padding="5,1"
                 VerticalAlignment="Center"
@@ -348,7 +348,7 @@
                   FontSize="10"
                   FontWeight="SemiBold"
                   Foreground="{ThemeResource WinRackAccentTextBrush}"
-                  Text="Beta" />
+                  Text="{x:Bind NavAiCliBetaLabel}" />
               </Border>
             </StackPanel>
           </NavigationViewItem.Content>

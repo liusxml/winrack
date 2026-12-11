@@ -2830,10 +2830,10 @@
     <value>将使用 Starship 官方预设“{1}”覆写 {0}。WinRack 将在写入前自动保存回滚快照，是否继续？</value>
   </data>
   <data name="Terminal_Profile_RemoveConfirmTitle" xml:space="preserve">
-    <value>移除 WinRack 托管区块</value>
+    <value>移除终端启动配置</value>
   </data>
   <data name="Terminal_Profile_RemoveConfirmMessage" xml:space="preserve">
-    <value>确定仅从“{0}”中移除 WinRack 托管区块吗？您自己的配置内容将完整保留，移除前会自动保存回滚快照。</value>
+    <value>确定从“{0}”移除 WinRack 终端启动配置吗？您自己的配置内容（以及 vfox SDK 激活配置）将完整保留，移除前会自动保存回滚快照。</value>
   </data>
   <data name="OnboardingRerunHeading.Text" xml:space="preserve">
     <value>重新运行环境初始化向导</value>
@@ -3294,8 +3294,14 @@
   <data name="AppsMaintenanceRulePassBadge.Text" xml:space="preserve">
     <value>已就绪</value>
   </data>
+  <data name="AiCliBetaBadge.Text" xml:space="preserve">
+    <value>Beta</value>
+  </data>
   <data name="CheckupSummary_Aria2_Attention" xml:space="preserve">
     <value>尚未安装 aria2 或未在 Scoop config.json 中启用多线程加速。</value>
+  </data>
+  <data name="CheckupSummary_Aria2_ParamsAttention" xml:space="preserve">
+    <value>aria2 下载参数未对齐 WinRack 推荐基线（建议 8 线程、1M 分段）。</value>
   </data>
   <data name="CheckupSummary_Aria2_Pass" xml:space="preserve">
     <value>aria2 多线程下载已安装并启用。</value>
@@ -3317,6 +3323,15 @@
   </data>
   <data name="CheckupSummary_ExtractTools_ConfigAttention" xml:space="preserve">
     <value>Scoop 解压配置待优化（建议启用 use_lessmsi 并关闭 use_external_7zip）。</value>
+  </data>
+  <data name="CheckupSummary_ExtractTools_External7ZipOverride" xml:space="preserve">
+    <value>已开启 use_external_7zip，覆盖了 Scoop 托管的 7zip。</value>
+  </data>
+  <data name="CheckupSummary_ExtractTools_UseLessMsiDisabled" xml:space="preserve">
+    <value>尚未开启 use_lessmsi。</value>
+  </data>
+  <data name="Terminal_Status_ProfileTerminalHooksRemoved" xml:space="preserve">
+    <value>已从 PowerShell $PROFILE 移除终端工具启动配置（其他 WinRack 配置已保留）。</value>
   </data>
   <data name="CheckupSummary_ExtractTools_Pass" xml:space="preserve">
     <value>归档与 MSI 解压工具已就绪，且已启用 lessmsi 解包。</value>

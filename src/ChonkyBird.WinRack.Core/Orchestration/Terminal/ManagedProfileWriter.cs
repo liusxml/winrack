@@ -15,7 +15,7 @@ namespace ChonkyBird.WinRack.Core.Orchestration.Terminal;
 /// <see cref="LocalPathGuard"/> path validation, non-admin <c>CurrentUser</c> execution policy readiness,
 /// external hook deduplication, and pre-change <see cref="SnapshotTargetKind.TextFile"/> snapshots.
 /// </summary>
-public sealed class ManagedProfileWriter : IManagedProfileWriter
+public sealed class ManagedProfileWriter : IManagedProfileWriter, IDisposable
 {
     private const int MaxProfileBytes = 1024 * 1024;
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
@@ -23,6 +23,7 @@ public sealed class ManagedProfileWriter : IManagedProfileWriter
     private static readonly FrozenSet<string> ScriptAllowingPolicies =
         FrozenSet.ToFrozenSet(["RemoteSigned", "Unrestricted", "Bypass"], StringComparer.OrdinalIgnoreCase);
 
+    private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly IProcessRunner _processRunner;
     private readonly AtomicFileWriter _atomicFileWriter;
     private readonly IChangeJournal? _changeJournal;
@@ -145,6 +146,27 @@ public sealed class ManagedProfileWriter : IManagedProfileWriter
     }
 
     private async ValueTask<WinRackResult<ManagedProfileWriteResult>> WriteResolvedSelectionAsync(
+        Func<string, ProfileSnippetSelection> selectionResolver,
+        bool ensureExecutionPolicy,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await WriteResolvedSelectionLockedAsync(
+                selectionResolver,
+                ensureExecutionPolicy,
+                cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
+    }
+
+    private async ValueTask<WinRackResult<ManagedProfileWriteResult>> WriteResolvedSelectionLockedAsync(
         Func<string, ProfileSnippetSelection> selectionResolver,
         bool ensureExecutionPolicy,
         CancellationToken cancellationToken)
@@ -303,6 +325,25 @@ public sealed class ManagedProfileWriter : IManagedProfileWriter
     /// <inheritdoc />
     public async ValueTask<WinRackResult<ManagedProfileRemoveResult>> RemoveManagedBlockAsync(
         CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await RemoveManagedBlockLockedAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => _writeGate.Dispose();
+
+    private async ValueTask<WinRackResult<ManagedProfileRemoveResult>> RemoveManagedBlockLockedAsync(
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 

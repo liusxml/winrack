@@ -37,6 +37,7 @@
           BorderThickness="1"
           CornerRadius="4">
           <TextBlock
+            x:Uid="AiCliBetaBadge"
             FontSize="11"
             FontWeight="SemiBold"
             Foreground="{ThemeResource WinRackAccentTextBrush}"

@@ -936,10 +936,10 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
 
         var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback(
             "Terminal_Profile_RemoveConfirmTitle",
-            "Remove WinRack managed block");
+            "Remove Terminal Startup Hooks");
         var confirmMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Terminal_Profile_RemoveConfirmMessage",
-            $"Remove only the WinRack managed block from {ProfilePathDisplay}? Your own profile lines remain untouched and a ChangeJournal snapshot is recorded first.",
+            $"Remove WinRack's terminal startup hooks from {ProfilePathDisplay}? Your own profile lines (and any vfox SDK activation) remain intact, and a rollback snapshot is saved first.",
             ProfilePathDisplay);
 
         var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
@@ -961,45 +961,21 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
             using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             using var writeScope = _taskDrawer.TrackWriteOperation(writeCts);
 
-            bool removedAny;
-            if (_hasManagedVfox)
+            var patchResult = await _profileWriter.UpdateManagedComponentsAsync(
+                new ProfileSnippetPatch(IncludePsReadLine: false, IncludeStarship: false, IncludeZoxide: false),
+                ensureExecutionPolicy: false,
+                writeCts.Token).ConfigureAwait(false);
+            if (!patchResult.TryGetSuccess(out var patched))
             {
-                var patchResult = await _profileWriter.UpdateManagedComponentsAsync(
-                    new ProfileSnippetPatch(IncludePsReadLine: false, IncludeStarship: false, IncludeZoxide: false),
-                    ensureExecutionPolicy: false,
-                    writeCts.Token).ConfigureAwait(false);
-                if (!patchResult.TryGetSuccess(out var patched))
+                patchResult.TryGetFailure(out var patchFailure);
+                await _uiDispatcher.EnqueueAsync(() =>
                 {
-                    patchResult.TryGetFailure(out var patchFailure);
-                    await _uiDispatcher.EnqueueAsync(() =>
+                    if (!_disposed)
                     {
-                        if (!_disposed)
-                        {
-                            ErrorBanner = _errorCodeLocalizer.FormatFailure(patchFailure);
-                        }
-                    }).ConfigureAwait(false);
-                    return;
-                }
-
-                removedAny = patched.BlockUpdated || patched.BlockRemoved;
-            }
-            else
-            {
-                var removeResult = await _profileWriter.RemoveManagedBlockAsync(writeCts.Token).ConfigureAwait(false);
-                if (!removeResult.TryGetSuccess(out var removed))
-                {
-                    removeResult.TryGetFailure(out var failure);
-                    await _uiDispatcher.EnqueueAsync(() =>
-                    {
-                        if (!_disposed)
-                        {
-                            ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
-                        }
-                    }).ConfigureAwait(false);
-                    return;
-                }
-
-                removedAny = removed.BlockRemoved;
+                        ErrorBanner = _errorCodeLocalizer.FormatFailure(patchFailure);
+                    }
+                }).ConfigureAwait(false);
+                return;
             }
 
             await RefreshCoreAsync(cancellationToken).ConfigureAwait(false);
@@ -1011,13 +987,24 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
                     return;
                 }
 
-                StatusMessage = removedAny
-                    ? _errorCodeLocalizer.Localization.GetStringOrFallback(
+                if (patched.BlockRemoved)
+                {
+                    StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
                         "Terminal_Status_ProfileRemoved",
-                        "Removed WinRack's managed block from PowerShell $PROFILE.")
-                    : _errorCodeLocalizer.Localization.GetStringOrFallback(
+                        "Removed WinRack's managed block from PowerShell $PROFILE.");
+                }
+                else if (patched.BlockUpdated)
+                {
+                    StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                        "Terminal_Status_ProfileTerminalHooksRemoved",
+                        "Removed terminal tool hooks from PowerShell $PROFILE (other WinRack hooks preserved).");
+                }
+                else
+                {
+                    StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
                         "Terminal_Status_ProfileBlockNotFound",
                         "No WinRack managed block was present in PowerShell $PROFILE.");
+                }
             }).ConfigureAwait(false);
         }
         catch (OperationCanceledException)

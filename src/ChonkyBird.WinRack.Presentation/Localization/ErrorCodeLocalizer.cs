@@ -169,23 +169,19 @@ public sealed class ErrorCodeLocalizer
             return Localization.FormatOrFallback("CheckupSummary_ScoopPolish_AttentionFormat", fallbackSummary, keys);
         }
 
-        if (fallbackSummary.StartsWith("Missing tools: ", StringComparison.Ordinal) &&
-            string.Equals(ruleId, "baseline.extract-tools", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(ruleId, "baseline.extract-tools", StringComparison.OrdinalIgnoreCase))
         {
-            var detail = ExtractBeforeFirstPeriod(fallbackSummary["Missing tools: ".Length..]);
-            return Localization.FormatOrFallback("CheckupSummary_ExtractTools_AttentionFormat", fallbackSummary, detail);
+            return LocalizeExtractToolsNonPassSummary(fallbackSummary);
         }
 
         return ruleId.ToLowerInvariant() switch
         {
             "baseline.aria2" when fallbackSummary.Contains("unavailable", StringComparison.OrdinalIgnoreCase)
                 => Localization.GetStringOrFallback("CheckupSummary_ScoopUnavailable", fallbackSummary),
+            "baseline.aria2" when fallbackSummary.Contains("parameters differ", StringComparison.OrdinalIgnoreCase)
+                => Localization.GetStringOrFallback("CheckupSummary_Aria2_ParamsAttention", fallbackSummary),
             "baseline.aria2" when !fallbackSummary.Contains("could not be parsed", StringComparison.OrdinalIgnoreCase)
                 => Localization.GetStringOrFallback("CheckupSummary_Aria2_Attention", fallbackSummary),
-            "baseline.extract-tools" when fallbackSummary.Contains("unavailable", StringComparison.OrdinalIgnoreCase)
-                => Localization.GetStringOrFallback("CheckupSummary_ScoopUnavailable", fallbackSummary),
-            "baseline.extract-tools" when !fallbackSummary.Contains("could not be parsed", StringComparison.OrdinalIgnoreCase)
-                => Localization.GetStringOrFallback("CheckupSummary_ExtractTools_ConfigAttention", fallbackSummary),
             "baseline.extras-bucket" when fallbackSummary.Contains("not added yet", StringComparison.OrdinalIgnoreCase)
                 => Localization.GetStringOrFallback("CheckupSummary_ExtrasBucket_Missing", fallbackSummary),
             "baseline.long-paths" when fallbackSummary.Contains("disabled", StringComparison.OrdinalIgnoreCase)
@@ -198,6 +194,47 @@ public sealed class ErrorCodeLocalizer
                 => Localization.GetStringOrFallback("CheckupSummary_WindowsTerminal_NotDefault", fallbackSummary),
             _ => fallbackSummary,
         };
+    }
+
+    private string LocalizeExtractToolsNonPassSummary(string fallbackSummary)
+    {
+        if (fallbackSummary.Contains("unavailable", StringComparison.OrdinalIgnoreCase))
+        {
+            return Localization.GetStringOrFallback("CheckupSummary_ScoopUnavailable", fallbackSummary);
+        }
+
+        if (fallbackSummary.Contains("could not be parsed", StringComparison.OrdinalIgnoreCase))
+        {
+            return fallbackSummary;
+        }
+
+        var parts = new List<string>(3);
+        if (fallbackSummary.StartsWith("Missing tools: ", StringComparison.Ordinal))
+        {
+            var detail = ExtractBeforeFirstPeriod(fallbackSummary["Missing tools: ".Length..]);
+            parts.Add(Localization.FormatOrFallback(
+                "CheckupSummary_ExtractTools_AttentionFormat",
+                $"Uninstalled extractors: {detail}.",
+                detail));
+        }
+
+        if (fallbackSummary.Contains("use_lessmsi is not enabled", StringComparison.OrdinalIgnoreCase))
+        {
+            parts.Add(Localization.GetStringOrFallback(
+                "CheckupSummary_ExtractTools_UseLessMsiDisabled",
+                "use_lessmsi is not enabled."));
+        }
+
+        if (fallbackSummary.Contains("use_external_7zip=true", StringComparison.OrdinalIgnoreCase))
+        {
+            parts.Add(Localization.GetStringOrFallback(
+                "CheckupSummary_ExtractTools_External7ZipOverride",
+                "use_external_7zip=true overrides Scoop-managed 7zip."));
+        }
+
+        return parts.Count > 0
+            ? string.Join(" ", parts)
+            : Localization.GetStringOrFallback("CheckupSummary_ExtractTools_ConfigAttention", fallbackSummary);
     }
 
     private static string ExtractBeforeFirstPeriod(string text)

@@ -493,10 +493,24 @@ public sealed class SdksWorkbenchRedesignTests
         };
         await edgeVm.LoadCommand.ExecuteAsync(null);
         Assert.Contains("no admin", edgeVm.ExecutionPolicyBadgeText, StringComparison.OrdinalIgnoreCase);
+
+        // Profile inspection failure surfaces ErrorBanner and invalidates stale capabilities, then recovers on next load.
+        stubProfileWriter.NextInspectFailure = new WinRackFailure(WinRackErrorCode.ValidationFailed, "profile exceeds 1 MiB");
+        await edgeVm.LoadCommand.ExecuteAsync(null);
+        Assert.True(edgeVm.HasErrorBanner);
+        Assert.False(edgeVm.ProfilePathResolved);
+        Assert.False(edgeVm.HasVfoxManagedHook);
+
+        stubProfileWriter.NextInspectFailure = null;
+        await edgeVm.LoadCommand.ExecuteAsync(null);
+        Assert.True(edgeVm.ProfilePathResolved);
+        Assert.True(edgeVm.HasVfoxManagedHook);
     }
 
     private sealed class StubVfoxProfileWriter(string profilePath) : IManagedProfileWriter
     {
+        public WinRackFailure? NextInspectFailure { get; set; }
+
         public ManagedProfileStatus NextStatus { get; set; } = new(
             ProfilePathResolved: true,
             ProfilePath: profilePath,
@@ -517,7 +531,9 @@ public sealed class SdksWorkbenchRedesignTests
                 SnapshotId: "snap-1"));
 
         public ValueTask<WinRackResult<ManagedProfileStatus>> InspectAsync(CancellationToken cancellationToken = default)
-            => ValueTask.FromResult(WinRackResult.Ok(NextStatus));
+            => ValueTask.FromResult(NextInspectFailure is { } fail
+                ? WinRackResult.Fail<ManagedProfileStatus>(fail.Code, fail.Detail, fail.Parameters)
+                : WinRackResult.Ok(NextStatus));
 
         public ValueTask<WinRackResult<ManagedProfileWriteResult>> WriteManagedBlockAsync(
             ProfileSnippetSelection selection,

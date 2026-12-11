@@ -105,7 +105,7 @@ public sealed class TerminalProfileAndUpdateCoordinatorTests
             return new ProcessExecutionResult(0, profilePath, string.Empty, TimeSpan.FromMilliseconds(5));
         });
 
-        var writer = new ManagedProfileWriter(
+        using var writer = new ManagedProfileWriter(
             runner,
             AtomicFileWriter.Default,
             journal,
@@ -223,7 +223,7 @@ public sealed class TerminalProfileAndUpdateCoordinatorTests
             string.Empty,
             TimeSpan.FromMilliseconds(5)));
 
-        var writer = new ManagedProfileWriter(
+        using var writer = new ManagedProfileWriter(
             runner,
             AtomicFileWriter.Default,
             journal,
@@ -294,10 +294,66 @@ public sealed class TerminalProfileAndUpdateCoordinatorTests
         Assert.True(clearAll.TryGetSuccess(out var clearAllOutcome));
         Assert.True(clearAllOutcome.BlockRemoved);
         Assert.NotNull(clearAllOutcome.SnapshotId);
-        Assert.DoesNotContain(
-            CompositeProfileSnippetGenerator.ManagedBlockStartMarker,
-            await File.ReadAllTextAsync(profilePath, ct),
-            StringComparison.Ordinal);
+        // 6. Overlapping concurrent updates serialize via _writeGate and preserve both Starship and vfox hooks.
+        var firstPolicyStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirstPolicy = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var callCount = 0;
+        var gatedRunner = new AsyncDelegateProcessRunner(async (_, token) =>
+        {
+            if (Interlocked.Increment(ref callCount) == 1)
+            {
+                firstPolicyStarted.TrySetResult();
+                await releaseFirstPolicy.Task.WaitAsync(token);
+            }
+
+            return new ProcessExecutionResult(
+                0,
+                "MachinePolicy=Undefined\nUserPolicy=Undefined\nCurrentUser=RemoteSigned\n",
+                string.Empty,
+                TimeSpan.FromMilliseconds(5));
+        });
+
+        using var concurrentWriter = new ManagedProfileWriter(
+            gatedRunner,
+            AtomicFileWriter.Default,
+            journal,
+            audit,
+            sandbox.TimeProvider,
+            profilePathResolverOverride: _ => ValueTask.FromResult(WinRackResult.Ok(profilePath)));
+
+        var firstWrite = Task.Run(
+            async () => await concurrentWriter.UpdateManagedComponentsAsync(
+                new ProfileSnippetPatch(IncludeStarship: true),
+                ensureExecutionPolicy: true,
+                cancellationToken: ct),
+            ct);
+        await firstPolicyStarted.Task.WaitAsync(ct);
+
+        var secondWrite = Task.Run(
+            async () => await concurrentWriter.UpdateManagedComponentsAsync(
+                new ProfileSnippetPatch(IncludeVfox: true),
+                ensureExecutionPolicy: true,
+                cancellationToken: ct),
+            ct);
+        releaseFirstPolicy.TrySetResult();
+
+        var firstResult = await firstWrite;
+        var secondResult = await secondWrite;
+        Assert.True(firstResult.IsSuccess);
+        Assert.True(secondResult.IsSuccess);
+
+        var mergedText = await File.ReadAllTextAsync(profilePath, ct);
+        Assert.Contains("starship init powershell", mergedText, StringComparison.Ordinal);
+        Assert.Contains("vfox activate pwsh", mergedText, StringComparison.Ordinal);
+    }
+
+    private sealed class AsyncDelegateProcessRunner(
+        Func<ProcessExecutionRequest, CancellationToken, Task<ProcessExecutionResult>> handler) : IProcessRunner
+    {
+        public async ValueTask<WinRackResult<ProcessExecutionResult>> RunAsync(
+            ProcessExecutionRequest request,
+            CancellationToken cancellationToken = default)
+            => WinRackResult.Ok(await handler(request, cancellationToken).ConfigureAwait(false));
     }
 
     [Fact]

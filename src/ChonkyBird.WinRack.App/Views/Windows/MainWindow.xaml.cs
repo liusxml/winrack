@@ -98,6 +98,13 @@ public sealed partial class MainWindow : Window
         ShortcutsHelpLabel = _localizationService.GetStringOrFallback(
             "TitleBar_Shortcuts_Tooltip",
             "Keyboard shortcuts");
+        NavAiCliLabel = _localizationService.GetStringOrFallback(
+            "NavAiCliItem.Content",
+            "WinRackMcp");
+        NavAiCliBetaLabel = _localizationService.GetStringOrFallback(
+            "AiCliBetaBadge.Text",
+            "Beta");
+        NavAiCliAccessibleName = $"{NavAiCliLabel} {NavAiCliBetaLabel}";
 
         InitializeComponent();
         var consoleAccelerator = new KeyboardAccelerator
@@ -142,6 +149,21 @@ public sealed partial class MainWindow : Window
     /// Gets the localized tooltip and accessibility name for the keyboard shortcuts help button.
     /// </summary>
     public string ShortcutsHelpLabel { get; }
+
+    /// <summary>
+    /// Gets the localized sidebar label for the WinRackMcp navigation item.
+    /// </summary>
+    public string NavAiCliLabel { get; }
+
+    /// <summary>
+    /// Gets the localized Beta badge text displayed beside the WinRackMcp navigation label.
+    /// </summary>
+    public string NavAiCliBetaLabel { get; }
+
+    /// <summary>
+    /// Gets the localized accessibility name for the WinRackMcp navigation item.
+    /// </summary>
+    public string NavAiCliAccessibleName { get; }
 
     /// <summary>
     /// Initializes the shell ViewModel, selects the initial destination (including full-screen cold-start onboarding

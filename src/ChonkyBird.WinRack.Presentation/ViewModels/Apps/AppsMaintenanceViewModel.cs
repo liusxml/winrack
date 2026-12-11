@@ -323,6 +323,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
     private async Task RunCheckupAsync(CancellationToken cancellationToken = default)
     {
         CancellationTokenSource runCts;
+        CancellationToken token;
         long generation;
         lock (_checkupSync)
         {
@@ -331,9 +332,14 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
                 return;
             }
 
-            _checkupCts?.Cancel();
-            _checkupCts?.Dispose();
+            if (_checkupCts is { } previousCts)
+            {
+                _checkupCts = null;
+                previousCts.Cancel();
+            }
+
             runCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            token = runCts.Token;
             _checkupCts = runCts;
             generation = Interlocked.Increment(ref _checkupGeneration);
         }
@@ -351,7 +357,6 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
 
         try
         {
-            var token = runCts.Token;
             var checkupTask = Task.Run(
                 () => _checkupEngine.RunAsync(includeExternal, token).AsTask(),
                 token);
@@ -419,9 +424,10 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
                 {
                     _checkupCts = null;
                 }
+
+                runCts.Dispose();
             }
 
-            runCts.Dispose();
             await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
             {
                 if (generation == Volatile.Read(ref _checkupGeneration))
@@ -868,7 +874,6 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
     /// <inheritdoc />
     public void Dispose()
     {
-        CancellationTokenSource? cts;
         lock (_checkupSync)
         {
             if (_disposed)
@@ -878,14 +883,11 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
 
             _disposed = true;
             Interlocked.Increment(ref _checkupGeneration);
-            cts = _checkupCts;
-            _checkupCts = null;
-        }
-
-        if (cts is not null)
-        {
-            cts.Cancel();
-            cts.Dispose();
+            if (_checkupCts is { } activeCts)
+            {
+                _checkupCts = null;
+                activeCts.Cancel();
+            }
         }
     }
 }

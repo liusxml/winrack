@@ -677,12 +677,9 @@ public sealed class TerminalToolsAndProxyViewModelTests
         vm.CopyPowerShell7PathCommand.Execute(null);
         Assert.Equal(pwshPath, clipboard.LastCopiedText);
 
-        // Removing terminal hooks when vfox is also present in the managed block uses partial merge and handles failures.
-        var stubWriter = new StubManagedProfileWriter(profilePath)
-        {
-            HasManagedBlock = true,
-            ManagedComponents = [CompositeProfileSnippetGenerator.ComponentPsReadLine, CompositeProfileSnippetGenerator.ComponentVfox],
-        };
+        // Removing terminal hooks when vfox is also present uses partial merge, preserves vfox, never calls RemoveManagedBlockAsync, and uses terminal-hook wording.
+        var stubWriter = new StubManagedProfileWriter(profilePath);
+        stubWriter.SeedManagedComponents([CompositeProfileSnippetGenerator.ComponentPsReadLine, CompositeProfileSnippetGenerator.ComponentVfox]);
         var partialClipboard = new FakeClipboardService();
         using var partialVm = new TerminalToolsViewModel(
             new StubTerminalInfraInspector(snapshot with { WindowsTerminalPath = null, PowerShell7Path = null }),
@@ -699,16 +696,29 @@ public sealed class TerminalToolsAndProxyViewModelTests
         await partialVm.LoadCommand.ExecuteAsync(null);
         Assert.Null(partialVm.WindowsTerminalPath);
         Assert.Null(partialVm.PowerShell7Path);
+        Assert.True(partialVm.HasManagedBlock);
         partialVm.CopyWindowsTerminalPathCommand.Execute(null);
         partialVm.CopyPowerShell7PathCommand.Execute(null);
         Assert.Null(partialClipboard.LastCopiedText);
 
         dialog.NextConfirmationResult = true;
         await partialVm.RemoveManagedProfileCommand.ExecuteAsync(null);
-        Assert.NotNull(partialVm.StatusMessage);
+        Assert.False(stubWriter.RemoveManagedBlockCalled);
+        Assert.Equal([CompositeProfileSnippetGenerator.ComponentVfox], stubWriter.ManagedComponents);
+        Assert.False(partialVm.HasManagedBlock);
+        Assert.Contains("terminal tool hooks", partialVm.StatusMessage, StringComparison.OrdinalIgnoreCase);
 
-        stubWriter.HasManagedBlock = true;
-        stubWriter.ManagedComponents = [CompositeProfileSnippetGenerator.ComponentStarship, CompositeProfileSnippetGenerator.ComponentVfox];
+        // Removing terminal hooks when NO vfox is present clears the whole block via partial merge and reports whole-block removal.
+        stubWriter.SeedManagedComponents([CompositeProfileSnippetGenerator.ComponentStarship]);
+        await partialVm.LoadCommand.ExecuteAsync(null);
+        await partialVm.RemoveManagedProfileCommand.ExecuteAsync(null);
+        Assert.False(stubWriter.RemoveManagedBlockCalled);
+        Assert.Empty(stubWriter.ManagedComponents);
+        Assert.False(partialVm.HasManagedBlock);
+        Assert.Contains("managed block", partialVm.StatusMessage, StringComparison.OrdinalIgnoreCase);
+
+        // Failure path surfaces ErrorBanner.
+        stubWriter.SeedManagedComponents([CompositeProfileSnippetGenerator.ComponentStarship, CompositeProfileSnippetGenerator.ComponentVfox]);
         await partialVm.LoadCommand.ExecuteAsync(null);
         stubWriter.ShouldFail = true;
         await partialVm.RemoveManagedProfileCommand.ExecuteAsync(null);
@@ -729,8 +739,11 @@ public sealed class TerminalToolsAndProxyViewModelTests
         localization.SetResource("CheckupSummary_WindowsTerminal_Pass", "wt pass");
         localization.SetResource("CheckupSummary_ScoopUnavailable", "scoop unavailable");
         localization.SetResource("CheckupSummary_Aria2_Attention", "aria2 attention");
+        localization.SetResource("CheckupSummary_Aria2_ParamsAttention", "aria2 params attention");
         localization.SetResource("CheckupSummary_ExtractTools_ConfigAttention", "extract config attention");
         localization.SetResource("CheckupSummary_ExtractTools_AttentionFormat", "extract missing: {0}");
+        localization.SetResource("CheckupSummary_ExtractTools_UseLessMsiDisabled", "lessmsi disabled");
+        localization.SetResource("CheckupSummary_ExtractTools_External7ZipOverride", "external 7zip override");
         localization.SetResource("CheckupSummary_ScoopPolish_AttentionFormat", "polish attention: {0}");
         localization.SetResource("CheckupSummary_ExtrasBucket_Missing", "extras missing");
         localization.SetResource("CheckupSummary_LongPaths_Disabled", "longpaths disabled");
@@ -761,13 +774,16 @@ public sealed class TerminalToolsAndProxyViewModelTests
         Assert.Equal("devmode locked", localizer.GetCheckupRuleSummary("baseline.developer-mode", Core.Scoop.Checkup.CheckupSeverity.PolicyLocked, "locked"));
         Assert.Equal("missing tools: lessmsi, dark", localizer.GetCheckupRuleSummary("health.core-tools", warn, "Missing core tools: lessmsi, dark."));
         Assert.Equal("polish attention: show_update_log=false", localizer.GetCheckupRuleSummary("baseline.scoop-polish", warn, "Scoop usability polish keys need attention: show_update_log=false."));
-        Assert.Equal("extract missing: lessmsi", localizer.GetCheckupRuleSummary("baseline.extract-tools", warn, "Missing tools: lessmsi. use_lessmsi is not enabled."));
+        Assert.Equal(
+            "extract missing: lessmsi lessmsi disabled external 7zip override",
+            localizer.GetCheckupRuleSummary("baseline.extract-tools", warn, "Missing tools: lessmsi. use_lessmsi is not enabled. use_external_7zip=true overrides Scoop-managed 7zip."));
         Assert.Equal("extract missing: dark", localizer.GetCheckupRuleSummary("baseline.extract-tools", warn, "Missing tools: dark"));
         Assert.Equal("scoop unavailable", localizer.GetCheckupRuleSummary("baseline.aria2", warn, "Scoop is unavailable."));
-        Assert.Equal("aria2 attention", localizer.GetCheckupRuleSummary("baseline.aria2", warn, "aria2 is not installed."));
+        Assert.Equal("aria2 attention", localizer.GetCheckupRuleSummary("baseline.aria2", warn, "aria2 is not installed; downloads run single-threaded."));
+        Assert.Equal("aria2 params attention", localizer.GetCheckupRuleSummary("baseline.aria2", warn, "aria2 download parameters differ from WinRack's recommended 8-connection 1M split baseline."));
         Assert.Equal("config could not be parsed", localizer.GetCheckupRuleSummary("baseline.aria2", warn, "config could not be parsed"));
         Assert.Equal("scoop unavailable", localizer.GetCheckupRuleSummary("baseline.extract-tools", warn, "Scoop is unavailable."));
-        Assert.Equal("extract config attention", localizer.GetCheckupRuleSummary("baseline.extract-tools", warn, "use_lessmsi is disabled."));
+        Assert.Equal("extract config attention", localizer.GetCheckupRuleSummary("baseline.extract-tools", warn, "extractor baseline mismatch."));
         Assert.Equal("config could not be parsed", localizer.GetCheckupRuleSummary("baseline.extract-tools", warn, "config could not be parsed"));
         Assert.Equal("extras missing", localizer.GetCheckupRuleSummary("baseline.extras-bucket", warn, "extras bucket is not added yet."));
         Assert.Equal("longpaths disabled", localizer.GetCheckupRuleSummary("baseline.long-paths", warn, "NTFS LongPathsEnabled is disabled."));
@@ -841,9 +857,13 @@ public sealed class TerminalToolsAndProxyViewModelTests
 
     private sealed class StubManagedProfileWriter(string profilePath) : IManagedProfileWriter
     {
+        private ProfileSnippetSelection _managedSelection = new(IncludePsReadLine: false);
+
         public bool HasManagedBlock { get; set; }
 
-        public IReadOnlyList<string>? ManagedComponents { get; set; }
+        public List<string> ManagedComponents { get; private set; } = [];
+
+        public bool RemoveManagedBlockCalled { get; private set; }
 
         public bool ShouldFail { get; set; }
 
@@ -854,6 +874,17 @@ public sealed class TerminalToolsAndProxyViewModelTests
         public IReadOnlyList<string> NextSkippedDuplicates { get; set; } = [];
 
         public string? NextWarningMessage { get; set; }
+
+        public void SeedManagedComponents(IReadOnlyList<string> components)
+        {
+            _managedSelection = new ProfileSnippetSelection(
+                IncludePsReadLine: components.Contains(CompositeProfileSnippetGenerator.ComponentPsReadLine, StringComparer.OrdinalIgnoreCase),
+                IncludeStarship: components.Contains(CompositeProfileSnippetGenerator.ComponentStarship, StringComparer.OrdinalIgnoreCase),
+                IncludeVfox: components.Contains(CompositeProfileSnippetGenerator.ComponentVfox, StringComparer.OrdinalIgnoreCase),
+                IncludeZoxide: components.Contains(CompositeProfileSnippetGenerator.ComponentZoxide, StringComparer.OrdinalIgnoreCase));
+            ManagedComponents = BuildComponentList(_managedSelection);
+            HasManagedBlock = ManagedComponents.Count > 0;
+        }
 
         public ValueTask<WinRackResult<ManagedProfileStatus>> InspectAsync(CancellationToken cancellationToken = default)
             => ValueTask.FromResult(ShouldFail
@@ -877,34 +908,52 @@ public sealed class TerminalToolsAndProxyViewModelTests
                 return ValueTask.FromResult(WinRackResult.Fail<ManagedProfileWriteResult>(WinRackErrorCode.GeneralError, "profile write failed"));
             }
 
-            var wasUpdate = HasManagedBlock;
-            HasManagedBlock = true;
+            var hadBlock = HasManagedBlock;
+            _managedSelection = selection;
+            ManagedComponents = BuildComponentList(selection);
+            var hasAny = ManagedComponents.Count > 0;
+            if (!hasAny && !hadBlock)
+            {
+                return ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileWriteResult(
+                    profilePath,
+                    FileCreated: false,
+                    BlockInserted: false,
+                    BlockUpdated: false,
+                    SkippedDuplicateComponents: NextSkippedDuplicates,
+                    ExecutionPolicyStatus: PowerShellExecutionPolicyStatus.UpdatedCurrentUser,
+                    SnapshotId: null,
+                    WarningMessage: NextWarningMessage,
+                    BlockRemoved: false)));
+            }
+
+            var blockRemoved = !hasAny && hadBlock && !ForceBlockNotFoundOnRemove;
+            HasManagedBlock = hasAny;
+            var blockUpdated = !ForceBlockNotFoundOnRemove && hadBlock;
+            var blockInserted = !hadBlock && hasAny;
             return ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileWriteResult(
                 profilePath,
                 FileCreated: false,
-                BlockInserted: !wasUpdate,
-                BlockUpdated: wasUpdate,
+                BlockInserted: blockInserted,
+                BlockUpdated: blockUpdated,
                 SkippedDuplicateComponents: NextSkippedDuplicates,
                 ExecutionPolicyStatus: PowerShellExecutionPolicyStatus.UpdatedCurrentUser,
                 SnapshotId: "snap-1",
-                WarningMessage: NextWarningMessage)));
+                WarningMessage: NextWarningMessage,
+                BlockRemoved: blockRemoved)));
         }
 
         public ValueTask<WinRackResult<ManagedProfileWriteResult>> UpdateManagedComponentsAsync(
             ProfileSnippetPatch patch,
             bool ensureExecutionPolicy = true,
             CancellationToken cancellationToken = default)
-            => WriteManagedBlockAsync(
-                new ProfileSnippetSelection(
-                    IncludePsReadLine: patch.IncludePsReadLine ?? false,
-                    IncludeStarship: patch.IncludeStarship ?? false,
-                    IncludeVfox: patch.IncludeVfox ?? false,
-                    IncludeZoxide: patch.IncludeZoxide ?? false),
-                ensureExecutionPolicy,
-                cancellationToken);
+        {
+            var merged = CompositeProfileSnippetGenerator.MergeSelection(_managedSelection, patch);
+            return WriteManagedBlockAsync(merged, ensureExecutionPolicy, cancellationToken);
+        }
 
         public ValueTask<WinRackResult<ManagedProfileRemoveResult>> RemoveManagedBlockAsync(CancellationToken cancellationToken = default)
         {
+            RemoveManagedBlockCalled = true;
             if (ShouldFail)
             {
                 return ValueTask.FromResult(WinRackResult.Fail<ManagedProfileRemoveResult>(WinRackErrorCode.GeneralError, "profile remove failed"));
@@ -912,7 +961,35 @@ public sealed class TerminalToolsAndProxyViewModelTests
 
             var removed = !ForceBlockNotFoundOnRemove && HasManagedBlock;
             HasManagedBlock = false;
+            _managedSelection = new ProfileSnippetSelection(IncludePsReadLine: false);
+            ManagedComponents = [];
             return ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileRemoveResult(profilePath, removed, "snap-2")));
+        }
+
+        private static List<string> BuildComponentList(ProfileSnippetSelection selection)
+        {
+            var list = new List<string>(4);
+            if (selection.IncludePsReadLine)
+            {
+                list.Add(CompositeProfileSnippetGenerator.ComponentPsReadLine);
+            }
+
+            if (selection.IncludeStarship)
+            {
+                list.Add(CompositeProfileSnippetGenerator.ComponentStarship);
+            }
+
+            if (selection.IncludeVfox)
+            {
+                list.Add(CompositeProfileSnippetGenerator.ComponentVfox);
+            }
+
+            if (selection.IncludeZoxide)
+            {
+                list.Add(CompositeProfileSnippetGenerator.ComponentZoxide);
+            }
+
+            return list;
         }
     }
 

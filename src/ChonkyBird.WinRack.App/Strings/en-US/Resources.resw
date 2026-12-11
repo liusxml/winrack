@@ -2830,10 +2830,10 @@
     <value>Overwrite {0} with the official Starship '{1}' preset? WinRack saves a rollback snapshot before writing.</value>
   </data>
   <data name="Terminal_Profile_RemoveConfirmTitle" xml:space="preserve">
-    <value>Remove WinRack Managed Block</value>
+    <value>Remove Terminal Startup Hooks</value>
   </data>
   <data name="Terminal_Profile_RemoveConfirmMessage" xml:space="preserve">
-    <value>Remove only WinRack's managed block from "{0}"? All other lines remain untouched, and a rollback snapshot is saved first.</value>
+    <value>Remove WinRack's terminal startup hooks from "{0}"? Your own profile lines (and any vfox SDK activation) remain untouched, and a rollback snapshot is saved first.</value>
   </data>
   <data name="OnboardingRerunHeading.Text" xml:space="preserve">
     <value>Re-run Environment Setup Wizard</value>
@@ -3294,8 +3294,14 @@
   <data name="AppsMaintenanceRulePassBadge.Text" xml:space="preserve">
     <value>Ready</value>
   </data>
+  <data name="AiCliBetaBadge.Text" xml:space="preserve">
+    <value>Beta</value>
+  </data>
   <data name="CheckupSummary_Aria2_Attention" xml:space="preserve">
     <value>aria2 is not installed or not enabled in Scoop config.json.</value>
+  </data>
+  <data name="CheckupSummary_Aria2_ParamsAttention" xml:space="preserve">
+    <value>aria2 download parameters differ from WinRack's recommended 8-connection 1M split baseline.</value>
   </data>
   <data name="CheckupSummary_Aria2_Pass" xml:space="preserve">
     <value>aria2 multi-connection download is installed and active.</value>
@@ -3317,6 +3323,15 @@
   </data>
   <data name="CheckupSummary_ExtractTools_ConfigAttention" xml:space="preserve">
     <value>Scoop extractor settings need attention (enable use_lessmsi and disable use_external_7zip).</value>
+  </data>
+  <data name="CheckupSummary_ExtractTools_External7ZipOverride" xml:space="preserve">
+    <value>use_external_7zip=true overrides Scoop-managed 7zip.</value>
+  </data>
+  <data name="CheckupSummary_ExtractTools_UseLessMsiDisabled" xml:space="preserve">
+    <value>use_lessmsi is not enabled.</value>
+  </data>
+  <data name="Terminal_Status_ProfileTerminalHooksRemoved" xml:space="preserve">
+    <value>Removed terminal tool hooks from PowerShell $PROFILE (other WinRack hooks preserved).</value>
   </data>
   <data name="CheckupSummary_ExtractTools_Pass" xml:space="preserve">
     <value>All archive extractors are installed and use_lessmsi is active.</value>
