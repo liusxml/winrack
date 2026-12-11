@@ -2376,6 +2376,12 @@
   <data name="NavTerminalItem.Content" xml:space="preserve">
     <value>基础终端工具</value>
   </data>
+  <data name="GlobalSearch_Cmd_Onboarding" xml:space="preserve">
+    <value>打开 4 步环境初始化向导</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Onboarding_Desc" xml:space="preserve">
+    <value>按软件分步配置终端基础、Scoop、vfox、Win+R 快速启动与 $PROFILE</value>
+  </data>
   <data name="GlobalSearch_Cmd_Terminal" xml:space="preserve">
     <value>基础终端工具与 PowerShell $PROFILE</value>
   </data>
@@ -2925,9 +2931,6 @@
   <data name="OnboardingBrowseFolderButton.Content" xml:space="preserve">
     <value>选择</value>
   </data>
-  <data name="OnboardingClearFolderButton.Content" xml:space="preserve">
-    <value>清空</value>
-  </data>
   <data name="OnboardingStep2OptionsHeading.Text" xml:space="preserve">
     <value>推荐初始化选项（建议保持默认）</value>
   </data>
@@ -3041,6 +3044,12 @@
   </data>
   <data name="OnboardingStep4ProfilePreviewExpander.Header" xml:space="preserve">
     <value>预览将写入的托管块代码（仅含本次勾选组件）</value>
+  </data>
+  <data name="OnboardingDoneAutoProfilePreviewExpander.Header" xml:space="preserve">
+    <value>查看已写入的 $PROFILE 托管配置块</value>
+  </data>
+  <data name="OnboardingDoneManualProfilePreviewExpander.Header" xml:space="preserve">
+    <value>预览可手动复制的 $PROFILE 配置片段</value>
   </data>
   <data name="OnboardingBackToVfoxButton.Content" xml:space="preserve">
     <value>← 上一步：vfox</value>

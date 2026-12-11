@@ -418,11 +418,11 @@
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                   <ComboBox
+                    x:Name="StarshipPresetCombo"
                     MinWidth="190"
                     AutomationProperties.AutomationId="TerminalStarshipPresetCombo"
                     IsEnabled="{x:Bind ViewModel.StarshipInstalled, Mode=OneWay}"
                     ItemsSource="{x:Bind ViewModel.AvailableStarshipPresets}"
-                    SelectedItem="{x:Bind ViewModel.SelectedStarshipPreset, Mode=OneWay}"
                     SelectionChanged="OnStarshipPresetSelectionChanged" />
                   <Button
                     x:Uid="TerminalStarshipApplyButton"
@@ -523,28 +523,44 @@
               </Grid>
             </Border>
 
-            <StackPanel Orientation="Horizontal" Spacing="16">
+            <Grid ColumnSpacing="16" RowSpacing="4">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
               <CheckBox
                 x:Uid="TerminalProfileOptPsReadLine"
+                Grid.Row="0"
+                Grid.Column="0"
                 AutomationProperties.AutomationId="TerminalProfileOptPsReadLine"
                 Content="1. PSReadLine Prediction"
                 IsChecked="{x:Bind ViewModel.IncludePsReadLine, Mode=TwoWay}" />
               <CheckBox
                 x:Uid="TerminalProfileOptStarship"
+                Grid.Row="0"
+                Grid.Column="1"
                 AutomationProperties.AutomationId="TerminalProfileOptStarship"
                 Content="2. Starship Prompt"
                 IsChecked="{x:Bind ViewModel.IncludeStarship, Mode=TwoWay}" />
               <CheckBox
                 x:Uid="TerminalProfileOptVfox"
+                Grid.Row="1"
+                Grid.Column="0"
                 AutomationProperties.AutomationId="TerminalProfileOptVfox"
                 Content="3. vfox activate pwsh"
                 IsChecked="{x:Bind ViewModel.IncludeVfox, Mode=TwoWay}" />
               <CheckBox
                 x:Uid="TerminalProfileOptZoxide"
+                Grid.Row="1"
+                Grid.Column="1"
                 AutomationProperties.AutomationId="TerminalProfileOptZoxide"
                 Content="4. zoxide init (last)"
                 IsChecked="{x:Bind ViewModel.IncludeZoxide, Mode=TwoWay}" />
-            </StackPanel>
+            </Grid>
           </StackPanel>
 
           <!-- Live Code Preview -->
@@ -563,21 +579,14 @@
           </Border>
 
           <!-- Footer Notes + Actions -->
-          <Grid ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
+          <StackPanel Spacing="10">
             <TextBlock
-              Grid.Column="0"
-              VerticalAlignment="Center"
               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
               Style="{ThemeResource CaptionTextBlockStyle}"
               Text="{x:Bind ViewModel.ActiveShellNotes, Mode=OneWay}"
               TextWrapping="WrapWholeWords" />
 
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="8">
               <Button
                 x:Uid="TerminalProfileWriteButton"
                 AutomationProperties.AutomationId="TerminalProfileWriteButton"
@@ -603,7 +612,7 @@
                 Content="Reveal File"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
             </StackPanel>
-          </Grid>
+          </StackPanel>
         </StackPanel>
       </Border>
     </StackPanel>

@@ -96,7 +96,8 @@ public sealed class ManagedProfileWriter : IManagedProfileWriter
             existingText = DecodeProfileBytes(bytes);
         }
 
-        var hasBlock = CompositeProfileSnippetGenerator.ContainsManagedBlock(existingText);
+        var managedBlockContent = CompositeProfileSnippetGenerator.ExtractManagedBlock(existingText);
+        var hasBlock = managedBlockContent is not null;
         var externalComponents = CompositeProfileSnippetGenerator.DetectExternalComponents(existingText);
         var (policyStatus, rawSummary) = await InspectExecutionPolicyAsync(cancellationToken).ConfigureAwait(false);
 
@@ -107,7 +108,8 @@ public sealed class ManagedProfileWriter : IManagedProfileWriter
             HasManagedBlock: hasBlock,
             DetectedExternalComponents: externalComponents,
             ExecutionPolicyStatus: policyStatus,
-            RawExecutionPolicySummary: rawSummary));
+            RawExecutionPolicySummary: rawSummary,
+            ManagedBlockContent: managedBlockContent));
     }
 
     /// <inheritdoc />

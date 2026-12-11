@@ -13,7 +13,7 @@
         Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
         BorderBrush="{ThemeResource WinRackCardBorderBrush}"
         BorderThickness="1"
-        CornerRadius="6">
+        CornerRadius="{ThemeResource ControlCornerRadius}">
         <StackPanel Spacing="4">
           <TextBlock
             Style="{ThemeResource BodyStrongTextBlockStyle}"
@@ -30,6 +30,7 @@
 
       <InfoBar
         x:Uid="SelfUpdateBlockingTasksInfoBar"
+        AutomationProperties.AutomationId="SelfUpdateBlockingTasksInfoBar"
         IsClosable="False"
         IsOpen="{x:Bind ViewModel.HasActiveBlockingTasks}"
         Severity="Warning" />
@@ -40,7 +41,7 @@
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
-          CornerRadius="6">
+          CornerRadius="{ThemeResource ControlCornerRadius}">
           <TextBlock
             x:Uid="SelfUpdateStepClose"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -53,7 +54,7 @@
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
-          CornerRadius="6">
+          CornerRadius="{ThemeResource ControlCornerRadius}">
           <TextBlock
             x:Uid="SelfUpdateStepScoop"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -66,7 +67,7 @@
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
-          CornerRadius="6">
+          CornerRadius="{ThemeResource ControlCornerRadius}">
           <TextBlock
             x:Uid="SelfUpdateStepRelaunch"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -78,6 +79,7 @@
 
       <CheckBox
         x:Uid="SelfUpdateRelaunchCheckBox"
+        AutomationProperties.AutomationId="SelfUpdateRelaunchCheckBox"
         IsChecked="{x:Bind ViewModel.RelaunchAfterUpdate, Mode=TwoWay}"
         IsEnabled="{x:Bind ViewModel.CanConfirmSelfUpdate}" />
     </StackPanel>

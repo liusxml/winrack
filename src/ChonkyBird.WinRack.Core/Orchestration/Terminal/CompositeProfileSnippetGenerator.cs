@@ -118,6 +118,20 @@ public static class CompositeProfileSnippetGenerator
         => TryFindManagedBlockLineRange(SplitLines(profileContent), out _, out _);
 
     /// <summary>
+    /// Extracts WinRack's fenced managed block (<see cref="ManagedBlockStartMarker"/> through
+    /// <see cref="ManagedBlockEndMarker"/>) from <paramref name="profileContent"/>, if present.
+    /// </summary>
+    /// <param name="profileContent">Existing PowerShell <c>$PROFILE</c> content.</param>
+    /// <returns>Extracted managed block separated by LF newlines, or <see langword="null"/> when absent.</returns>
+    public static string? ExtractManagedBlock(string? profileContent)
+    {
+        var lines = SplitLines(profileContent);
+        return TryFindManagedBlockLineRange(lines, out var startIdx, out var endIdx)
+            ? string.Join('\n', lines.GetRange(startIdx, endIdx - startIdx + 1))
+            : null;
+    }
+
+    /// <summary>
     /// Scans lines outside WinRack's fenced block in <paramref name="profileContent"/> and reports component tokens
     /// already configured manually by the user so WinRack avoids duplicate activation hooks.
     /// </summary>

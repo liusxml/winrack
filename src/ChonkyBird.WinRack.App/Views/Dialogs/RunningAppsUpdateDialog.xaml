@@ -34,7 +34,9 @@
         Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
         Severity="Error" />
 
-      <ItemsRepeater ItemsSource="{x:Bind ViewModel.Items}">
+      <ItemsRepeater
+        AutomationProperties.AutomationId="RunningAppsUpdateItemsRepeater"
+        ItemsSource="{x:Bind ViewModel.Items}">
         <ItemsRepeater.Layout>
           <StackLayout Spacing="10" />
         </ItemsRepeater.Layout>
@@ -45,7 +47,7 @@
               Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackCardBorderBrush}"
               BorderThickness="1"
-              CornerRadius="6">
+              CornerRadius="{ThemeResource OverlayCornerRadius}">
               <StackPanel Spacing="8">
                 <Grid ColumnSpacing="8">
                   <Grid.ColumnDefinitions>
@@ -113,30 +115,34 @@
 
                 <CheckBox
                   x:Uid="RunningAppsUpdateRelaunchCheckBox"
+                  AutomationProperties.AutomationId="RunningAppsUpdateRelaunchCheckBox"
                   IsChecked="{x:Bind RelaunchAfterUpdate, Mode=TwoWay}"
-                  IsEnabled="{x:Bind views:ViewBindHelpers.Negate(IsWorking), Mode=OneWay}"
+                  IsEnabled="{x:Bind IsRelaunchOptionEnabled, Mode=OneWay}"
                   Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenOccupiedCanConfigureRelaunch(CanAutoClose, Stage), Mode=OneWay}" />
 
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Button
                     x:Uid="RunningAppsUpdateCloseAndUpdateButton"
+                    AutomationProperties.AutomationId="RunningAppsUpdateCloseAndUpdateButton"
                     Click="OnGracefulCloseAndUpdateClick"
-                    IsEnabled="{x:Bind CanStartGracefulUpdate, Mode=OneWay}"
+                    IsEnabled="{x:Bind IsGracefulUpdateActionEnabled, Mode=OneWay}"
                     Style="{ThemeResource AccentButtonStyle}"
                     Tag="{x:Bind}"
                     Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(CanStartGracefulUpdate), Mode=OneWay}" />
 
                   <Button
                     x:Uid="RunningAppsUpdateForceTerminateButton"
+                    AutomationProperties.AutomationId="RunningAppsUpdateForceTerminateButton"
                     Click="OnForceTerminateAndUpdateClick"
-                    IsEnabled="{x:Bind CanConfirmForceKill, Mode=OneWay}"
+                    IsEnabled="{x:Bind IsForceKillActionEnabled, Mode=OneWay}"
                     Tag="{x:Bind}"
                     Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(CanConfirmForceKill), Mode=OneWay}" />
 
                   <Button
                     x:Uid="RunningAppsUpdateSkipButton"
+                    AutomationProperties.AutomationId="RunningAppsUpdateSkipButton"
                     Click="OnSkipItemClick"
-                    IsEnabled="{x:Bind CanSkip, Mode=OneWay}"
+                    IsEnabled="{x:Bind IsSkipActionEnabled, Mode=OneWay}"
                     Tag="{x:Bind}"
                     Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(CanSkip), Mode=OneWay}" />
                 </StackPanel>

@@ -596,14 +596,15 @@ public sealed partial class MainWindow : Window
 
     private void SyncNavigationSelection(AppPageKey pageKey)
     {
-        if (pageKey == AppPageKey.Onboarding)
-        {
-            return;
-        }
-
         _isSyncingNavigation = true;
         try
         {
+            if (pageKey == AppPageKey.Onboarding)
+            {
+                ShellNavigationView.SelectedItem = null;
+                return;
+            }
+
             if (pageKey == AppPageKey.Settings)
             {
                 ShellNavigationView.SelectedItem = ShellNavigationView.SettingsItem;
