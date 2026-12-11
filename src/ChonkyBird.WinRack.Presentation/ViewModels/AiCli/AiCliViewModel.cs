@@ -547,8 +547,13 @@ public sealed partial class AiCliViewModel : ObservableObject
             }
 
             var exitDetail = execResult.ExitCode == 0
-                ? "invalid JSON response"
-                : string.Format(CultureInfo.InvariantCulture, "exit code {0}", execResult.ExitCode);
+                ? _errorCodeLocalizer.Localization.GetStringOrFallback(
+                    "AiCli_CliStatus_InvalidJson",
+                    "invalid JSON response")
+                : _errorCodeLocalizer.Localization.FormatOrFallback(
+                    "AiCli_CliStatus_ExitCodeFormat",
+                    string.Format(CultureInfo.InvariantCulture, "exit code {0}", execResult.ExitCode),
+                    execResult.ExitCode);
             var exitSummary = _errorCodeLocalizer.Localization.FormatOrFallback(
                 "AiCli_CliStatus_ProbeFailed",
                 string.Format(CultureInfo.CurrentCulture, "Found winrack.exe, but env-check --json failed ({0}).", exitDetail),

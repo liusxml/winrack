@@ -12,7 +12,7 @@
       x:Uid="WtSettingsSnippetDialogIntro"
       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
       Style="{ThemeResource BodyTextBlockStyle}"
-      Text="WinRack never overwrites Windows Terminal settings.json automatically. Hold Shift and click Settings in Windows Terminal to open settings.json and merge the fields you want:"
+      Text="WinRack never modifies Windows Terminal settings.json automatically. Hold Shift and click Settings in Windows Terminal to open settings.json and merge the fields you want:"
       TextWrapping="WrapWholeWords" />
 
     <Border
@@ -20,7 +20,7 @@
       Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
       BorderBrush="{ThemeResource WinRackCardBorderBrush}"
       BorderThickness="1"
-      CornerRadius="6">
+      CornerRadius="{ThemeResource ControlCornerRadius}">
       <TextBlock
         FontFamily="Cascadia Mono, Consolas"
         IsTextSelectionEnabled="True"

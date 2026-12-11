@@ -27,11 +27,11 @@ public sealed partial class TaskDrawerControl : UserControl
         _logBatchDispatcher = services.GetRequiredService<LogBatchDispatcher>();
 
         var localization = services.GetRequiredService<ILocalizationService>();
-        CancelButtonLabel = localization.GetStringOrFallback("TaskDrawer_Action_Cancel", "Cancel");
+        CancelButtonLabel = localization.GetStringOrFallback("TaskDrawer_Action_Cancel", "Cancel task");
         CopyLogsButtonLabel = localization.GetStringOrFallback("TaskDrawer_Action_CopyLogs", "Copy logs");
         ClearLogsButtonLabel = localization.GetStringOrFallback("TaskDrawer_Action_ClearLogs", "Clear logs");
-        ToggleDrawerButtonLabel = localization.GetStringOrFallback("TaskDrawer_Action_ToggleDrawer", "Toggle log drawer");
-        CloseDrawerButtonLabel = localization.GetStringOrFallback("TaskDrawer_Action_CloseDrawer", "Dismiss drawer");
+        ToggleDrawerButtonLabel = localization.GetStringOrFallback("TaskDrawer_Action_ToggleDrawer", "Expand or collapse task logs");
+        CloseDrawerButtonLabel = localization.GetStringOrFallback("TaskDrawer_Action_CloseDrawer", "Dismiss task drawer");
 
         InitializeComponent();
         Loaded += OnControlLoaded;

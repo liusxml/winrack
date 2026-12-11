@@ -23,6 +23,21 @@ public sealed partial class LocalizationResourceParityTests
         "CheckupRule_WindowsTerminal_Title",
     ];
 
+    private static readonly string[] ExpectedCheckupRuleHintKeys =
+    [
+        "CheckupRule_Aria2_Hint",
+        "CheckupRule_CoreTools_Hint",
+        "CheckupRule_DeveloperMode_Hint",
+        "CheckupRule_DiskHealth_Hint",
+        "CheckupRule_ExtractTools_Hint",
+        "CheckupRule_ExtrasBucket_Hint",
+        "CheckupRule_LongPaths_Hint",
+        "CheckupRule_PolicyLocked_Hint",
+        "CheckupRule_PowerShellVersion_Hint",
+        "CheckupRule_ScoopPolish_Hint",
+        "CheckupRule_WindowsTerminal_Hint",
+    ];
+
     private static readonly string[] ExpectedPlaceholderDomains = ["AiCli", "Run", "Sdks"];
     private static readonly int[] ExpectedPlaceholderPhases = [2, 3, 4];
 
@@ -127,6 +142,11 @@ public sealed partial class LocalizationResourceParityTests
         foreach (var ruleTitleKey in ExpectedCheckupRuleTitleKeys)
         {
             Assert.True(baseline.ContainsKey(ruleTitleKey), $"Missing Checkup rule title key '{ruleTitleKey}'.");
+        }
+
+        foreach (var ruleHintKey in ExpectedCheckupRuleHintKeys)
+        {
+            Assert.True(baseline.ContainsKey(ruleHintKey), $"Missing Checkup rule hint key '{ruleHintKey}'.");
         }
 
         foreach (var domain in ExpectedPlaceholderDomains)

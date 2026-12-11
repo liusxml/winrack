@@ -22,7 +22,7 @@
     <value>Command-line arguments are invalid or incomplete.</value>
   </data>
   <data name="Error_InvalidAlias" xml:space="preserve">
-    <value>The shortcut alias format is invalid.</value>
+    <value>The Win+R alias format is invalid.</value>
   </data>
   <data name="Error_AmbiguousExecutableCandidate" xml:space="preserve">
     <value>Multiple executable candidates were found; specify one explicitly.</value>
@@ -31,7 +31,7 @@
     <value>This operation requires the interactive WinRack desktop application.</value>
   </data>
   <data name="Error_ElevationDenied" xml:space="preserve">
-    <value>Administrator elevation was cancelled or denied.</value>
+    <value>Administrator privileges (UAC) were cancelled or denied.</value>
   </data>
   <data name="Error_SdkManagedByVfox" xml:space="preserve">
     <value>This runtime SDK is managed through vfox instead of Scoop.</value>
@@ -64,7 +64,7 @@
     <value>The external process timed out before completing.</value>
   </data>
   <data name="Error_UnsupportedSchemaVersion" xml:space="preserve">
-    <value>The configuration file uses a newer schema version than this WinRack build supports.</value>
+    <value>The configuration file uses a newer format version than this WinRack build supports.</value>
   </data>
   <data name="Error_ConfigCorrupted" xml:space="preserve">
     <value>The configuration file was corrupted and backed up for recovery.</value>
@@ -85,7 +85,19 @@
     <value>WinRack CLI - Synchronous developer environment &amp; launcher interface</value>
   </data>
   <data name="CliUsageCommands" xml:space="preserve">
-    <value>Usage: winrack &lt;command&gt; [--json]&#10;Commands:&#10;  env-check [--json]                              Inspect data root, lock directory, and environment status&#10;  summary [--json]                                Show bounded workspace, SDK, and shortcut summary&#10;  find &lt;query&gt; [--scope ...] [--limit 15]         Search Scoop catalog, installed apps, and run aliases&#10;  doctor [--no-cache] [--export [&lt;zipPath&gt;]]      Run read-only diagnostics and optional support export&#10;  launch &lt;aliasId&gt; [--json]                       Launch a registered launcher shortcut in a fresh env&#10;  app &lt;install|update|uninstall&gt; &lt;name&gt;           Manage official Scoop apps safely in headless mode&#10;  sdk &lt;list|current|link-detect|install|...&gt;      Query and manage vfox SDKs and .vfox.toml export&#10;  run &lt;list|add|remove|reconcile|cleanup-host&gt;    Manage ScoopManaged shortcuts and clean host state&#10;  journal list [--limit 20] [--json]              Inspect change journal snapshots (rollback is GUI-only)&#10;  --version                                       Show CLI version&#10;  --help                                          Show this help message</value>
+    <value>Usage: winrack &lt;command&gt; [--json]
+Commands:
+  env-check [--json]                              Inspect data root, lock directory, and environment status
+  summary [--json]                                Show bounded workspace, SDK, and shortcut summary
+  find &lt;query&gt; [--scope ...] [--limit 15]         Search Scoop index, installed apps, and Win+R aliases
+  doctor [--no-cache] [--export [&lt;zipPath&gt;]]      Run read-only diagnostics and optional support bundle export
+  launch &lt;aliasId&gt; [--json]                       Launch a registered Win+R alias in a fresh env
+  app &lt;install|update|uninstall&gt; &lt;name&gt;           Manage official Scoop apps safely in CLI mode
+  sdk &lt;list|current|link-detect|install|...&gt;      Query and manage vfox SDKs and .vfox.toml export
+  run &lt;list|add|remove|reconcile|cleanup-host&gt;    Manage Scoop-managed shortcuts, reconcile health, and clean host
+  journal list [--limit 20] [--json]              Inspect configuration snapshots (rollback is GUI-only)
+  --version                                       Show CLI version
+  --help                                          Show this help message</value>
   </data>
   <data name="CliEnvCheckTitle" xml:space="preserve">
     <value>WinRack Environment Check</value>
@@ -121,7 +133,7 @@
     <value>Unknown command or invalid arguments: {0}</value>
   </data>
   <data name="CliLockHeldBy" xml:space="preserve">
-    <value>Lock held by {0} (PID {1}) for operation '{2}'</value>
+    <value>Lock held by {0} (PID {1}) for operation "{2}"</value>
   </data>
   <data name="CliYes" xml:space="preserve">
     <value>Yes</value>
@@ -145,6 +157,6 @@
     <value>Place in %LOCALAPPDATA%\clink\clink_vfox.lua to activate vfox inside CMD with Clink (vfox v1.1.1+).</value>
   </data>
   <data name="Vfox_ShellHook_Cmd_Notes" xml:space="preserve">
-    <value>cmd.exe has no native shell hook; rely on global mode (vfox use -g) and open a new CMD session after WM_SETTINGCHANGE.</value>
+    <value>cmd.exe has no native shell hook; use global mode (vfox use -g) and open a new CMD window after environment variables refresh.</value>
   </data>
 </root>

@@ -19,16 +19,16 @@
     <value>目前設定的自訂 Scoop 根目錄未包含有效的 Scoop 安裝。請在設定中修正或清除。</value>
   </data>
   <data name="AppsBucketsAddButton.Content" xml:space="preserve">
-    <value>新增軟體庫</value>
+    <value>新增軟體來源</value>
   </data>
   <data name="AppsBucketsManifestCountLabel.Text" xml:space="preserve">
     <value>個清單</value>
   </data>
   <data name="AppsBucketsNameInput.PlaceholderText" xml:space="preserve">
-    <value>軟體庫名稱</value>
+    <value>軟體來源名稱</value>
   </data>
   <data name="AppsBucketsQuickAddLabel.Text" xml:space="preserve">
-    <value>常用官方庫：</value>
+    <value>官方推薦來源：</value>
   </data>
   <data name="AppsBucketsRefreshButton.Content" xml:space="preserve">
     <value>重新整理</value>
@@ -40,13 +40,13 @@
     <value>移除</value>
   </data>
   <data name="AppsExploreBucketCombo.PlaceholderText" xml:space="preserve">
-    <value>全部軟體庫</value>
+    <value>全部軟體來源</value>
   </data>
   <data name="AppsExploreClearBucketButton.Content" xml:space="preserve">
     <value>清除篩選</value>
   </data>
   <data name="AppsExploreRefreshButton.Content" xml:space="preserve">
-    <value>重新索引</value>
+    <value>重新整理索引</value>
   </data>
   <data name="AppsExploreRowHomepageButton.Content" xml:space="preserve">
     <value>首頁</value>
@@ -55,13 +55,13 @@
     <value>安裝</value>
   </data>
   <data name="AppsExploreRuntimeOverrideToggle.OffContent" xml:space="preserve">
-    <value>優先以 vfox 管理執行時期</value>
+    <value>優先以 vfox 管理執行階段</value>
   </data>
   <data name="AppsExploreRuntimeOverrideToggle.OnContent" xml:space="preserve">
-    <value>允許透過 Scoop 安裝執行時期</value>
+    <value>允許透過 Scoop 安裝執行階段</value>
   </data>
   <data name="AppsExploreSearchBox.PlaceholderText" xml:space="preserve">
-    <value>搜尋本機索引套件名稱、描述或軟體庫 (Ctrl+F)...</value>
+    <value>搜尋套件名稱、軟體來源或描述... (Ctrl+F)</value>
   </data>
   <data name="AppsInstalled_Scope_All" xml:space="preserve">
     <value>全部範圍</value>
@@ -79,7 +79,7 @@
     <value>開啟首頁</value>
   </data>
   <data name="AppsInstalledDetailOpenFolderButton.Content" xml:space="preserve">
-    <value>開啟資料夾</value>
+    <value>開啟安裝資料夾</value>
   </data>
   <data name="AppsInstalledDetailUnholdButton.Content" xml:space="preserve">
     <value>解除鎖定</value>
@@ -103,7 +103,7 @@
     <value>更新</value>
   </data>
   <data name="AppsInstalledSearchBox.PlaceholderText" xml:space="preserve">
-    <value>依名稱、軟體庫或描述篩選已安裝應用 (Ctrl+F)...</value>
+    <value>篩選已安裝應用程式名稱或軟體來源... (Ctrl+F)</value>
   </data>
   <data name="AppsInstalledUpdateAllButton.Content" xml:space="preserve">
     <value>全部更新</value>
@@ -145,7 +145,7 @@
     <value>修復</value>
   </data>
   <data name="AppsMaintenanceRunCheckupButton.Content" xml:space="preserve">
-    <value>執行健康檢查</value>
+    <value>執行健檢</value>
   </data>
   <data name="AppsMaintenanceSystemHealthHeading.Text" xml:space="preserve">
     <value>系統環境檢查</value>
@@ -154,7 +154,7 @@
     <value>警告：</value>
   </data>
   <data name="AppsTabBuckets.Text" xml:space="preserve">
-    <value>軟體庫</value>
+    <value>軟體來源</value>
   </data>
   <data name="AppsTabExplore.Text" xml:space="preserve">
     <value>探索安裝</value>
@@ -163,7 +163,7 @@
     <value>已安裝</value>
   </data>
   <data name="AppsTabMaintenance.Text" xml:space="preserve">
-    <value>維護與體檢</value>
+    <value>維護與健檢</value>
   </data>
   <data name="CheckupRule_Aria2_Title" xml:space="preserve">
     <value>aria2 多連線下載加速</value>
@@ -181,13 +181,13 @@
     <value>封裝解壓縮工具（lessmsi 與 innounp）</value>
   </data>
   <data name="CheckupRule_ExtrasBucket_Title" xml:space="preserve">
-    <value>Scoop extras 軟體庫</value>
+    <value>Scoop extras 軟體來源</value>
   </data>
   <data name="CheckupRule_LongPaths_Title" xml:space="preserve">
     <value>Windows 長路徑支援</value>
   </data>
   <data name="CheckupRule_PowerShellVersion_Title" xml:space="preserve">
-    <value>PowerShell 執行時期版本</value>
+    <value>PowerShell 執行階段版本</value>
   </data>
   <data name="CheckupRule_ScoopPolish_Title" xml:space="preserve">
     <value>Scoop 官方推薦體驗最佳化</value>
@@ -208,7 +208,7 @@
     <value>需要系統管理員權限</value>
   </data>
   <data name="Dialog_CloseActiveTask_Message" xml:space="preserve">
-    <value>仍有安裝、解除安裝或持鎖寫入工作正在執行。確定要取消工作並關閉 WinRack 嗎？</value>
+    <value>目前有設定寫入工作正在執行。請等待其完成，或選擇取消目前工作並關閉 WinRack？</value>
   </data>
   <data name="Dialog_CloseActiveTask_Title" xml:space="preserve">
     <value>工作正在進行</value>
@@ -220,10 +220,10 @@
     <value>確認新增 Defender 排除項目</value>
   </data>
   <data name="Dialog_RemoveBucketConfirm_Message" xml:space="preserve">
-    <value>確認要從 Scoop 移除軟體庫「{0}」嗎？</value>
+    <value>確認要從 Scoop 移除軟體來源「{0}」嗎？</value>
   </data>
   <data name="Dialog_RemoveBucketConfirm_Title" xml:space="preserve">
-    <value>移除 Scoop 軟體庫</value>
+    <value>移除 Scoop 軟體來源</value>
   </data>
   <data name="Dialog_RollbackConfirm_Message" xml:space="preserve">
     <value>確定要還原在「{0}」（{1}）之前擷取的組態狀態嗎？</value>
@@ -238,10 +238,10 @@
     <value>偵測到外部修改衝突</value>
   </data>
   <data name="Dialog_RuntimeRecommend_Message" xml:space="preserve">
-    <value>「{0}」屬於語言執行時期，建議改由 vfox 統一管理。仍要透過 Scoop 安裝嗎？</value>
+    <value>「{0}」屬於語言執行階段，建議改由 vfox 統一管理。仍要透過 Scoop 安裝嗎？</value>
   </data>
   <data name="Dialog_RuntimeRecommend_Title" xml:space="preserve">
-    <value>執行時期套件提示</value>
+    <value>執行階段套件提示</value>
   </data>
   <data name="Dialog_UninstallConfirm_Message" xml:space="preserve">
     <value>確認要從 Scoop 解除安裝「{0}」嗎？</value>
@@ -250,7 +250,7 @@
     <value>確認解除安裝</value>
   </data>
   <data name="Dialog_UpdateAllUserOnly_Message" xml:space="preserve">
-    <value>全域套件需在提權環境下更新。要立即更新所有使用者層級的套件嗎？</value>
+    <value>全域範圍的應用程式需要系統管理員權限才能更新。是否先更新全部目前使用者範圍的應用程式？</value>
   </data>
   <data name="Dialog_UpdateAllUserOnly_Title" xml:space="preserve">
     <value>更新使用者層級套件</value>
@@ -271,7 +271,7 @@
     <value>應用程式</value>
   </data>
   <data name="NavRunItem.Content" xml:space="preserve">
-    <value>執行</value>
+    <value>快速啟動</value>
   </data>
   <data name="NavSdksItem.Content" xml:space="preserve">
     <value>SDK</value>
@@ -298,10 +298,10 @@
     <value>Win+R 快速啟動捷徑管理、圖示擷取與傳統檔案總管右鍵選單功能將於第 2 階段推出。</value>
   </data>
   <data name="Placeholder_Run_Title" xml:space="preserve">
-    <value>Win+R 快速啟動管理</value>
+    <value>Win+R 快速啟動</value>
   </data>
   <data name="Placeholder_Sdks_Description" xml:space="preserve">
-    <value>基於 vfox 的程式語言 SDK 安裝、全域切換與專案版本鎖定功能將於第 3 階段推出。</value>
+    <value>透過 vfox 統一管理多版本語言執行階段、全域預設版本與專案級 .vfox.toml。</value>
   </data>
   <data name="Placeholder_Sdks_Title" xml:space="preserve">
     <value>程式語言 SDK 管理</value>
@@ -334,7 +334,7 @@
     <value>跟隨系統</value>
   </data>
   <data name="Settings_Trigger_CheckupBaseline" xml:space="preserve">
-    <value>基線體檢修復</value>
+    <value>環境健檢修復</value>
   </data>
   <data name="Settings_Trigger_LauncherRegistry" xml:space="preserve">
     <value>啟動器登錄檔</value>
@@ -367,7 +367,7 @@
     <value>資料與診斷</value>
   </data>
   <data name="SettingsLanguageCard.Description" xml:space="preserve">
-    <value>選擇介面顯示語言（儲存並重新啟動應用程式後生效）</value>
+    <value>選擇介面顯示語言（儲存設定並重新啟動 WinRack 後生效）</value>
   </data>
   <data name="SettingsLanguageCard.Header" xml:space="preserve">
     <value>顯示語言</value>
@@ -418,13 +418,13 @@
     <value>目前安裝版本</value>
   </data>
   <data name="SettingsUpdatesSectionHeading.Text" xml:space="preserve">
-    <value>檢查更新</value>
+    <value>版本更新</value>
   </data>
   <data name="Shell_CorruptSettingsRecovered" xml:space="preserve">
     <value>偵測到設定檔損毀，已備份至 {0} 並重設為預設值。</value>
   </data>
   <data name="Task_AddBucketTitle" xml:space="preserve">
-    <value>正在新增軟體庫 {0}</value>
+    <value>正在新增軟體來源 {0}</value>
   </data>
   <data name="Task_CheckupFixTitle" xml:space="preserve">
     <value>正在修復 {0}</value>
@@ -442,7 +442,7 @@
     <value>正在安裝 {0}</value>
   </data>
   <data name="Task_RemoveBucketTitle" xml:space="preserve">
-    <value>正在移除軟體庫 {0}</value>
+    <value>正在移除軟體來源 {0}</value>
   </data>
   <data name="Task_UnholdAppTitle" xml:space="preserve">
     <value>正在解除鎖定 {0}</value>
@@ -463,7 +463,7 @@
     <value>清除記錄</value>
   </data>
   <data name="TaskDrawer_Action_CloseDrawer" xml:space="preserve">
-    <value>關閉工作抽屜</value>
+    <value>關閉工作輸出面板</value>
   </data>
   <data name="TaskDrawer_Action_CopyLogs" xml:space="preserve">
     <value>複製記錄</value>
@@ -493,28 +493,28 @@
     <value>已選取 {0} 項（{1} 項不支援）</value>
   </data>
   <data name="Run_Dialog_AddTitle" xml:space="preserve">
-    <value>新增捷徑別名</value>
+    <value>新增 Win+R 啟動別名</value>
   </data>
   <data name="Run_Dialog_DeleteMessage" xml:space="preserve">
     <value>確定要移除 Win+R 別名「{0}」並刪除其捷徑檔案嗎？</value>
   </data>
   <data name="Run_Dialog_DeleteTitle" xml:space="preserve">
-    <value>刪除捷徑別名</value>
+    <value>刪除 Win+R 啟動別名</value>
   </data>
   <data name="Run_Dialog_EditTitle" xml:space="preserve">
-    <value>編輯捷徑別名</value>
+    <value>編輯 Win+R 啟動別名</value>
   </data>
   <data name="Run_Dialog_ResetCatalogMessage" xml:space="preserve">
-    <value>確定要重建空白的 shortcuts.json 目錄以恢復寫入嗎？原損毀檔案的備份已保留於資料目錄。</value>
+    <value>確定將已損毀的 shortcuts.json 清單重設為空清單嗎？原檔案已自動保留備份。</value>
   </data>
   <data name="Run_Dialog_ResetCatalogTitle" xml:space="preserve">
-    <value>重設損毀的捷徑目錄</value>
+    <value>重設已損毀的捷徑清單</value>
   </data>
   <data name="Run_Drop_Caption" xml:space="preserve">
     <value>新增至 WinRack 啟動器</value>
   </data>
   <data name="Run_Error_ReadOnlyDegraded" xml:space="preserve">
-    <value>捷徑目錄處於唯讀降級恢復模式。儲存變更前請先重設已損毀的目錄。</value>
+    <value>shortcuts.json 捷徑清單目前處於唯讀復原狀態。儲存變更前請先重設已損毀的清單。</value>
   </data>
   <data name="Run_Filter_All" xml:space="preserve">
     <value>全部來源</value>
@@ -553,10 +553,10 @@
     <value>網頁連結</value>
   </data>
   <data name="Run_Notice_ScoopCurrentNormalized" xml:space="preserve">
-    <value>已自動將 Scoop 版本路徑正規化為穩定的 current 聯接路徑。</value>
+    <value>已自動改用 Scoop 的固定入口目錄（current），避免應用程式更新版本號後捷徑失效。</value>
   </data>
   <data name="Run_Notice_ShortcutAndScoopNormalized" xml:space="preserve">
-    <value>已解析捷徑檔案並正規化 Scoop 的 current 聯接路徑。</value>
+    <value>已解析捷徑目標並自動改用 Scoop 固定入口目錄（current），避免應用程式更新後失效。</value>
   </data>
   <data name="Run_Notice_ShortcutParsed" xml:space="preserve">
     <value>已從捷徑檔案自動擷取目標、參數與工作目錄資訊。</value>
@@ -571,13 +571,13 @@
     <value>已成功新增 {0} 個捷徑。</value>
   </data>
   <data name="Run_Status_CatalogReset" xml:space="preserve">
-    <value>已初始化新的捷徑目錄。</value>
+    <value>已重設 shortcuts.json 捷徑清單。</value>
   </data>
   <data name="Run_Status_DeletedShortcut" xml:space="preserve">
     <value>已刪除 Win+R 別名「{0}」。</value>
   </data>
   <data name="Run_Status_PathRegistered" xml:space="preserve">
-    <value>已將 WinRack run/ 目錄登錄至使用者 PATH。</value>
+    <value>已將 WinRack run/ 目錄註冊至使用者 PATH。</value>
   </data>
   <data name="Run_Status_Reconciled" xml:space="preserve">
     <value>校驗完成：已清除 {0} 個失效 Scoop 捷徑，保留 {1} 個失效的使用者自訂項目。</value>
@@ -601,16 +601,16 @@
     <value>別名須為 1–32 個 ASCII 字母、數字、「.」、「_」或「-」，且須以字母或數字開頭、不以「.」結尾。</value>
   </data>
   <data name="Run_Validation_InvalidIconPath" xml:space="preserve">
-    <value>圖示路徑必須是有效的本機磁碟機根路徑。</value>
+    <value>圖示路徑必須是有效的本機磁碟絕對路徑（例如 D:\Icons\app.ico）。</value>
   </data>
   <data name="Run_Validation_InvalidTarget" xml:space="preserve">
-    <value>目標必須是有效的本機磁碟機根路徑或 http(s) 網址。</value>
+    <value>請輸入有效的本機磁碟絕對路徑（例如 D:\Tools\app.exe）或 http/https 網址。</value>
   </data>
   <data name="Run_Validation_InvalidUrl" xml:space="preserve">
     <value>請輸入有效的 http:// 或 https:// 網址。</value>
   </data>
   <data name="Run_Validation_InvalidWorkingDirectory" xml:space="preserve">
-    <value>工作目錄必須是有效的本機磁碟機根路徑。</value>
+    <value>工作目錄必須是有效的本機磁碟絕對路徑（例如 D:\Workspace）。</value>
   </data>
   <data name="Run_Validation_ReservedCommand" xml:space="preserve">
     <value>「{0}」與 Windows 系統保留命令衝突。</value>
@@ -622,7 +622,7 @@
     <value>請輸入執行檔路徑、資料夾路徑或 HTTP(S) 網址。</value>
   </data>
   <data name="Run_Validation_UnsupportedTarget" xml:space="preserve">
-    <value>不支援 UWP 應用程式（shell:AppsFolder）及 Windows Installer 宣傳捷徑。</value>
+    <value>暫不支援 Microsoft Store (UWP) 應用程式及 Windows Installer 隨選安裝型捷徑。</value>
   </data>
   <data name="RunAddAliasTextBox.Header" xml:space="preserve">
     <value>Win+R 別名</value>
@@ -664,7 +664,7 @@
     <value>仍要覆蓋系統 PATH 中已存在的同名命令</value>
   </data>
   <data name="RunAddShortcutButton.Content" xml:space="preserve">
-    <value>新增捷徑</value>
+    <value>新增啟動別名...</value>
   </data>
   <data name="RunAddTargetTextBox.Header" xml:space="preserve">
     <value>目標路徑或網址</value>
@@ -703,10 +703,10 @@
     <value>刪除別名</value>
   </data>
   <data name="RunDetailEditButton.Content" xml:space="preserve">
-    <value>編輯</value>
+    <value>編輯...</value>
   </data>
   <data name="RunDetailEmptyPrompt.Text" xml:space="preserve">
-    <value>在左側選取一個捷徑別名，即可檢視其目標、捷徑路徑與健康診斷狀態。</value>
+    <value>於左側選取一個 Win+R 啟動別名，即可檢視目標路徑、命令列指令與狀態詳情。</value>
   </data>
   <data name="RunDetailOpenTargetButton.Content" xml:space="preserve">
     <value>開啟目標</value>
@@ -727,19 +727,19 @@
     <value>提示：可將 .exe、.lnk、.url 檔案或資料夾直接拖放至此頁面，快速建立 Win+R 別名。</value>
   </data>
   <data name="RunEmptyStateSubtitle.Text" xml:space="preserve">
-    <value>點擊「新增捷徑」、「匯入桌面」，或直接拖放檔案與資料夾至此頁面即可新增 Win+R 命令。</value>
+    <value>點選「新增啟動別名...」或「從桌面匯入...」，或將檔案/資料夾拖放至此處，即可建立 Win+R 啟動別名。</value>
   </data>
   <data name="RunEmptyStateTitle.Text" xml:space="preserve">
-    <value>尚無符合的 Win+R 別名</value>
+    <value>尚未新增 Win+R 啟動別名</value>
   </data>
   <data name="RunImportDesktopButton.Content" xml:space="preserve">
-    <value>匯入桌面</value>
+    <value>從桌面匯入...</value>
   </data>
   <data name="RunMissingPathInfoBar.Message" xml:space="preserve">
     <value>WinRack 的 run/ 目錄尚未加入使用者 PATH，登錄後即可在 Win+R 中直接輸入別名啟動。</value>
   </data>
   <data name="RunMissingPathInfoBar.Title" xml:space="preserve">
-    <value>使用者 PATH 尚未登錄</value>
+    <value>使用者 PATH 尚未註冊</value>
   </data>
   <data name="RunOpenFolderButton.Content" xml:space="preserve">
     <value>開啟 run/</value>
@@ -748,7 +748,7 @@
     <value>依來源篩選</value>
   </data>
   <data name="RunPageTitle.Text" xml:space="preserve">
-    <value>Win+R 捷徑啟動管理</value>
+    <value>Win+R 快速啟動</value>
   </data>
   <data name="RunReconcileButton.Content" xml:space="preserve">
     <value>清理失效死鏈</value>
@@ -766,10 +766,10 @@
     <value>刪除</value>
   </data>
   <data name="RunRowEditButton.Content" xml:space="preserve">
-    <value>編輯</value>
+    <value>編輯...</value>
   </data>
   <data name="RunSearchBox.PlaceholderText" xml:space="preserve">
-    <value>搜尋別名、目標路徑、參數或 Scoop 套件名... (Ctrl+F)</value>
+    <value>搜尋別名、目標路徑或 Scoop 應用程式... (Ctrl+F)</value>
   </data>
   <data name="RunUipiGuidanceInfoBar.Title" xml:space="preserve">
     <value>Win+R 啟動權限說明</value>
@@ -784,16 +784,16 @@
     <value>已註銷傳統檔案總管右鍵選單項目。</value>
   </data>
   <data name="Settings_HostIntegration_ContextMenuEnabled" xml:space="preserve">
-    <value>已登錄傳統檔案總管右鍵選單項目。</value>
+    <value>已註冊傳統檔案總管右鍵選單項目。</value>
   </data>
   <data name="Settings_HostIntegration_ContextMenuNotRegistered" xml:space="preserve">
-    <value>尚未於目前使用者 HKCU 檔案總管右鍵選單中登錄。</value>
+    <value>尚未註冊。開啟後將為目前使用者於傳統右鍵選單中新增「新增至 WinRack」入口。</value>
   </data>
   <data name="Settings_HostIntegration_ContextMenuRegistered" xml:space="preserve">
-    <value>已為檔案、資料夾與目錄背景登錄 HKCU 右鍵選單。</value>
+    <value>已為目前使用者註冊檔案、資料夾與目錄背景的傳統右鍵選單（不需系統管理員）。</value>
   </data>
   <data name="Settings_HostIntegration_MissingAppPath" xml:space="preserve">
-    <value>無法取得 WinRack.App.exe 路徑，無法登錄右鍵選單。</value>
+    <value>無法取得 WinRack.App.exe 路徑，無法註冊右鍵選單。</value>
   </data>
   <data name="Settings_HostIntegration_RunPathNotRegistered" xml:space="preserve">
     <value>WinRack run/ 目錄目前未在使用者 PATH 中。</value>
@@ -823,10 +823,10 @@
     <value>取消</value>
   </data>
   <data name="SdksAdoptReceiptsButton.Content" xml:space="preserve">
-    <value>補建回執</value>
+    <value>補登歷史安裝紀錄</value>
   </data>
   <data name="SdksAliasNameBox.PlaceholderText" xml:space="preserve">
-    <value>別名 (如 lts)</value>
+    <value>別名（如 lts）</value>
   </data>
   <data name="SdksAliasVersionBox.PlaceholderText" xml:space="preserve">
     <value>目標版本</value>
@@ -835,10 +835,10 @@
     <value>版本別名</value>
   </data>
   <data name="SdksAvailablePluginsHeading.Text" xml:space="preserve">
-    <value>可用外掛程式目錄</value>
+    <value>官方外掛程式清單</value>
   </data>
   <data name="SdksClearGlobalButton.Content" xml:space="preserve">
-    <value>取消全域啟用</value>
+    <value>取消全域預設</value>
   </data>
   <data name="SdksCustomPluginHeading.Text" xml:space="preserve">
     <value>新增自訂外掛程式</value>
@@ -853,13 +853,13 @@
     <value>偵測本機外部 SDK</value>
   </data>
   <data name="SdksDoctorEmptyHint.Text" xml:space="preserve">
-    <value>點擊「執行診斷」檢查 PATH 排序、回執漂移與同名遮蔽程式。</value>
+    <value>點選「執行診斷」檢查 vfox 外掛程式狀態、PATH 衝突與 SDK 安裝追蹤紀錄完整性。</value>
   </data>
   <data name="SdksDoctorHeading.Text" xml:space="preserve">
     <value>vfox 環境診斷</value>
   </data>
   <data name="SdksDoctorReinstallButton.Content" xml:space="preserve">
-    <value>重裝修復</value>
+    <value>重新安裝</value>
   </data>
   <data name="SdksDualHomeInfoBar.Title" xml:space="preserve">
     <value>偵測到多個 vfox 主目錄</value>
@@ -868,7 +868,7 @@
     <value>同時存在 .vfox 與舊版 .version-fox 目錄。WinRack 優先讀取 .vfox 且不會擅自搬移現有檔案。</value>
   </data>
   <data name="SdksExportBrowseButton.Content" xml:space="preserve">
-    <value>瀏覽</value>
+    <value>瀏覽...</value>
   </data>
   <data name="SdksExportDialog.Title" xml:space="preserve">
     <value>匯出 .vfox.toml</value>
@@ -895,19 +895,19 @@
     <value>目標專案目錄</value>
   </data>
   <data name="SdksExportSdksHeading.Text" xml:space="preserve">
-    <value>選擇要匯出的 SDK 版本或別名（別名將反解為精確 SemVer）</value>
+    <value>選取要匯出的 SDK 版本（別名將自動解析為具體版本號）</value>
   </data>
   <data name="SdksExportTomlButton.Content" xml:space="preserve">
-    <value>匯出 .vfox.toml</value>
+    <value>匯出 .vfox.toml...</value>
   </data>
   <data name="SdksExportWriteModeLabel.Text" xml:space="preserve">
     <value>寫入模式</value>
   </data>
   <data name="SdksExternalLinkHeading.Text" xml:space="preserve">
-    <value>納管本機外部 SDK</value>
+    <value>連結外部已安裝 SDK</value>
   </data>
   <data name="SdksFetchPluginsButton.Content" xml:space="preserve">
-    <value>取得可用外掛程式目錄</value>
+    <value>載入官方外掛程式清單</value>
   </data>
   <data name="SdksGlobalActiveTag.Text" xml:space="preserve">
     <value>全域</value>
@@ -922,22 +922,22 @@
     <value>外部 SDK 目錄路徑...</value>
   </data>
   <data name="SdksLinkExternalButton.Content" xml:space="preserve">
-    <value>連結納管</value>
+    <value>連結外部目錄</value>
   </data>
   <data name="SdksLinkVersionLabelBox.PlaceholderText" xml:space="preserve">
     <value>版本標籤</value>
   </data>
   <data name="SdksLinkedExternalTag.Text" xml:space="preserve">
-    <value>外部連結</value>
+    <value>已連結外部目錄</value>
   </data>
   <data name="SdksManualVersionBox.PlaceholderText" xml:space="preserve">
-    <value>或輸入版本號 (如 20.11.0)</value>
+    <value>精確版本號（如 20.11.0）</value>
   </data>
   <data name="SdksOverviewEmptyText.Text" xml:space="preserve">
     <value>找不到相符的已安裝 vfox SDK。</value>
   </data>
   <data name="SdksOverviewSearchBox.PlaceholderText" xml:space="preserve">
-    <value>篩選已安裝的 SDK 或版本 (Ctrl+F)...</value>
+    <value>篩選已安裝 SDK 或版本號... (Ctrl+F)</value>
   </data>
   <data name="SdksPageTitle.Text" xml:space="preserve">
     <value>SDKs 執行階段管理</value>
@@ -952,7 +952,7 @@
     <value>更新</value>
   </data>
   <data name="SdksPluginsSearchBox.PlaceholderText" xml:space="preserve">
-    <value>篩選可用外掛程式 (Ctrl+F)...</value>
+    <value>篩選已安裝 SDK 外掛程式... (Ctrl+F)</value>
   </data>
   <data name="SdksRefreshButton.Content" xml:space="preserve">
     <value>重新整理</value>
@@ -970,13 +970,13 @@
     <value>設定別名</value>
   </data>
   <data name="SdksSettingsCopySnippetButton.Content" xml:space="preserve">
-    <value>複製片段</value>
+    <value>複製程式碼片段</value>
   </data>
   <data name="SdksSettingsCustomHomeHeading.Text" xml:space="preserve">
     <value>自訂 vfox 主目錄 (settings.json)</value>
   </data>
   <data name="SdksSettingsDiagnosticsIgnoreBox.Header" xml:space="preserve">
-    <value>忽略診斷規則 (逗號分隔)</value>
+    <value>診斷忽略規則（逗號分隔）</value>
   </data>
   <data name="SdksSettingsDiagnosticsIgnoreBox.PlaceholderText" xml:space="preserve">
     <value>如 path.shadowed:python</value>
@@ -1048,10 +1048,10 @@
     <value>概覽與全域切換</value>
   </data>
   <data name="SdksTabPlugins.Text" xml:space="preserve">
-    <value>外掛程式、版本與納管</value>
+    <value>外掛程式與版本管理</value>
   </data>
   <data name="SdksTabSettings.Text" xml:space="preserve">
-    <value>組態與 Shell 片段</value>
+    <value>設定與 Shell 片段</value>
   </data>
   <data name="SdksUninstallVersionButton.Content" xml:space="preserve">
     <value>解除安裝</value>
@@ -1066,7 +1066,7 @@
     <value>填入</value>
   </data>
   <data name="SdksUseGlobalButton.Content" xml:space="preserve">
-    <value>設為全域</value>
+    <value>設為全域預設</value>
   </data>
   <data name="SdksVersionsHeading.Text" xml:space="preserve">
     <value>已安裝與遠端版本</value>
@@ -1075,7 +1075,7 @@
     <value>未偵測到 vfox CLI</value>
   </data>
   <data name="SdksVfoxMissingInfoBar.Message" xml:space="preserve">
-    <value>請透過 Scoop (main/vfox) 安裝 vfox &gt;= 1.1.0，或設定自訂目錄與 PATH 後重新整理。</value>
+    <value>未於系統 PATH 或自訂目錄中偵測到 vfox (v1.1.0+)。可透過 Scoop 安裝 vfox，或於 SDK 設定頁指定自訂目錄。</value>
   </data>
   <data name="SdksVfoxTooOldInfoBar.Title" xml:space="preserve">
     <value>vfox CLI 版本過舊</value>
@@ -1084,16 +1084,16 @@
     <value>WinRack 需要 vfox &gt;= 1.1.0 以支援 baseline PATH 模式與 doctor 診斷，請升級後重新整理。</value>
   </data>
   <data name="Sdks_Confirm_AdoptMessage" xml:space="preserve">
-    <value>是否透過 vfox doctor --adopt 為先前已安裝的 SDK 補建基準回執？</value>
+    <value>為先前手動安裝的既有 SDK 補建追蹤紀錄，以便 vfox 診斷偵測版本完整性？</value>
   </data>
   <data name="Sdks_Confirm_AdoptTitle" xml:space="preserve">
-    <value>確認補建 SDK 回執</value>
+    <value>補登歷史 SDK 安裝紀錄</value>
   </data>
   <data name="Sdks_Confirm_ReinstallMessage" xml:space="preserve">
-    <value>是否透過 vfox install --reinstall 重裝 {0}@{1} 以恢復回執一致性？</value>
+    <value>確定重新安裝 {0}@{1} 以修復安裝追蹤紀錄不一致（漂移）問題嗎？</value>
   </data>
   <data name="Sdks_Confirm_ReinstallTitle" xml:space="preserve">
-    <value>確認重裝漂移 SDK</value>
+    <value>重新安裝 SDK 版本</value>
   </data>
   <data name="Sdks_Confirm_RemovePluginMessage" xml:space="preserve">
     <value>確認透過 vfox remove --yes 移除外掛程式「{0}」及其版本？</value>
@@ -1108,10 +1108,10 @@
     <value>確認解除安裝 SDK 版本</value>
   </data>
   <data name="Sdks_Confirm_UnsetAliasMessage" xml:space="preserve">
-    <value>確認移除別名「{0}@{1}」？</value>
+    <value>確定移除 {0} 的版本別名「{1}」嗎？</value>
   </data>
   <data name="Sdks_Confirm_UnsetAliasTitle" xml:space="preserve">
-    <value>確認移除 SDK 別名</value>
+    <value>移除 SDK 版本別名</value>
   </data>
   <data name="Sdks_Confirm_UnuseMessage" xml:space="preserve">
     <value>確認透過 vfox unuse -g 取消「{0}」的全域啟用狀態？</value>
@@ -1132,7 +1132,7 @@
     <value>請填寫別名名稱與目標版本。</value>
   </data>
   <data name="Sdks_Error_InvalidDriftTarget" xml:space="preserve">
-    <value>無法識別要重裝的目標 SDK 與版本號。</value>
+    <value>此診斷項目未包含有效的 SDK 名稱與版本號，無法執行重新安裝。</value>
   </data>
   <data name="Sdks_Error_LinkFieldsRequired" xml:space="preserve">
     <value>請同時填寫版本標籤與本機 SDK 目錄路徑。</value>
@@ -1159,10 +1159,10 @@
     <value>增量合併 [tools]（保留註解與 [env] 等其他區段）</value>
   </data>
   <data name="Sdks_Export_PreviewAliasResolved" xml:space="preserve">
-    <value>別名 '{0}' 將寫入為精確版本 {1}</value>
+    <value>別名「{0}」將寫入為精確版本 {1}。</value>
   </data>
   <data name="Sdks_Export_PreviewExact" xml:space="preserve">
-    <value>精確版本: {0}</value>
+    <value>精確版本：{0}</value>
   </data>
   <data name="Sdks_Export_WriteMode_Label" xml:space="preserve">
     <value>寫入模式</value>
@@ -1174,16 +1174,16 @@
     <value>遠端可用版本</value>
   </data>
   <data name="Sdks_Settings_CommitPendingSnapshot" xml:space="preserve">
-    <value>組態已寫入磁碟，但回復快照「{0}」未能完成最終固化。</value>
+    <value>組態已寫入磁碟，但還原快照「{0}」未能完成最終固化。</value>
   </data>
   <data name="Sdks_Settings_CommitReloadWarning" xml:space="preserve">
-    <value>組態已寫入磁碟，但重新載入檢查失敗: {0}</value>
+    <value>重新載入檢查失敗：{0}</value>
   </data>
   <data name="Sdks_Settings_CustomHomeCleared" xml:space="preserve">
     <value>已清除自訂 vfox 主目錄。</value>
   </data>
   <data name="Sdks_Settings_CustomHomeInvalid" xml:space="preserve">
-    <value>自訂 vfox 主目錄必須是有效的本機磁碟機根路徑。</value>
+    <value>自訂 vfox 主目錄必須是有效的本機磁碟絕對路徑（例如 D:\DevEnv\.vfox）。</value>
   </data>
   <data name="Sdks_Settings_CustomHomeSaved" xml:space="preserve">
     <value>已儲存自訂 vfox 主目錄。</value>
@@ -1198,7 +1198,7 @@
     <value>最新可用版本 (latest_available)</value>
   </data>
   <data name="Sdks_Settings_Legacy_LatestInstalled" xml:space="preserve">
-    <value>已裝最高版本 (latest_installed)</value>
+    <value>已安裝最高版本 (latest_installed)</value>
   </data>
   <data name="Sdks_Settings_Legacy_Specified" xml:space="preserve">
     <value>精確比對 (specified)</value>
@@ -1207,13 +1207,13 @@
     <value>PATH 模式</value>
   </data>
   <data name="Sdks_Settings_PathMode_Aggressive" xml:space="preserve">
-    <value>Aggressive（vfox 強制置頂）</value>
+    <value>Aggressive（始終將 vfox 置頂）</value>
   </data>
   <data name="Sdks_Settings_PathMode_Baseline" xml:space="preserve">
-    <value>Baseline（v1.1.0 預設，保留工作階段 venv）</value>
+    <value>Baseline（建議 · 保留工作階段 venv）</value>
   </data>
   <data name="Sdks_Settings_PathMode_Legacy" xml:space="preserve">
-    <value>Legacy（保留先序系統 PATH）</value>
+    <value>Legacy（保留現有系統 PATH 順序）</value>
   </data>
   <data name="Sdks_Settings_PathSaved" xml:space="preserve">
     <value>已儲存 PATH 策略組態。</value>
@@ -1252,25 +1252,25 @@
     <value>已儲存別名 {0}@{1} -&gt; {2}。</value>
   </data>
   <data name="Sdks_Status_AliasUnset" xml:space="preserve">
-    <value>已移除別名 {0}@{1}。</value>
+    <value>已移除 {0} 的版本別名「{1}」。</value>
   </data>
   <data name="Sdks_Status_AllPluginsUpdated" xml:space="preserve">
     <value>已完成全部已安裝外掛程式更新。</value>
   </data>
   <data name="Sdks_Status_DriftReinstalled" xml:space="preserve">
-    <value>已重裝修復 {0}@{1}。</value>
+    <value>已重新安裝 {0}@{1} 並修復追蹤紀錄不一致問題。</value>
   </data>
   <data name="Sdks_Status_ExternalLinked" xml:space="preserve">
-    <value>已連結納管 {0}@{1} -&gt; {2}。</value>
+    <value>已成功連結外部目錄 {0}@{1}。</value>
   </data>
   <data name="Sdks_Status_GlobalActivated" xml:space="preserve">
-    <value>已全域切換 {0}@{1} 並廣播 WM_SETTINGCHANGE；新開終端機即可生效。</value>
+    <value>已將 {0}@{1} 設為全域預設版本並通知系統重新整理環境變數，新開終端機即可生效。</value>
   </data>
   <data name="Sdks_Status_GlobalCleared" xml:space="preserve">
     <value>已取消 {0} 的全域版本啟用。</value>
   </data>
   <data name="Sdks_Status_GlobalRestartNotice" xml:space="preserve">
-    <value>已全域切換 {0}@{1}；請重啟現有終端機工作階段（含 CMD）以載入新環境。</value>
+    <value>已全域切換 {0}@{1}；請重新啟動現有終端機工作階段（含 CMD）以載入新環境。</value>
   </data>
   <data name="Sdks_Status_PluginAdded" xml:space="preserve">
     <value>已新增外掛程式「{0}」。</value>
@@ -1282,7 +1282,7 @@
     <value>已更新外掛程式「{0}」。</value>
   </data>
   <data name="Sdks_Status_ReceiptsAdopted" xml:space="preserve">
-    <value>已完成歷史 SDK 回執補建。</value>
+    <value>已為既有 SDK 補建安裝追蹤紀錄。</value>
   </data>
   <data name="Sdks_Status_TomlExported" xml:space="preserve">
     <value>已匯出 {0} 項精確 SDK 版本至 {1}。</value>
@@ -1297,16 +1297,16 @@
     <value>新增 vfox 外掛程式 {0}</value>
   </data>
   <data name="Sdks_Task_AdoptReceipts" xml:space="preserve">
-    <value>補建 vfox SDK 回執</value>
+    <value>正在補登歷史 SDK 安裝紀錄</value>
   </data>
   <data name="Sdks_Task_InstallVersion" xml:space="preserve">
     <value>安裝 {0}@{1}</value>
   </data>
   <data name="Sdks_Task_LinkExternal" xml:space="preserve">
-    <value>納管外部 {0}@{1}</value>
+    <value>正在連結外部目錄 {0}@{1}</value>
   </data>
   <data name="Sdks_Task_ReinstallDrift" xml:space="preserve">
-    <value>重裝修復 {0}@{1}</value>
+    <value>正在重新安裝 {0}@{1}</value>
   </data>
   <data name="Sdks_Task_RemovePlugin" xml:space="preserve">
     <value>移除 vfox 外掛程式 {0}</value>
@@ -1318,7 +1318,7 @@
     <value>解除安裝 {0}@{1}</value>
   </data>
   <data name="Sdks_Task_UnsetAlias" xml:space="preserve">
-    <value>移除別名 {0}@{1}</value>
+    <value>正在移除版本別名 {0}/{1}</value>
   </data>
   <data name="Sdks_Task_UnuseGlobal" xml:space="preserve">
     <value>取消全域 {0}</value>
@@ -1330,7 +1330,7 @@
     <value>更新 vfox 外掛程式 {0}</value>
   </data>
   <data name="Sdks_Task_UseGlobal" xml:space="preserve">
-    <value>啟用全域 {0}@{1}</value>
+    <value>正在將 {0}@{1} 設為全域預設</value>
   </data>
   <data name="SdksResetRegistryButton.Content" xml:space="preserve">
     <value>重設鏡像來源</value>
@@ -1348,13 +1348,13 @@
     <value>已設定（憑證已隱藏）</value>
   </data>
   <data name="Sdks_Settings_RegistryReset" xml:space="preserve">
-    <value>已將倉庫鏡像覆寫重設為 vfox 預設值。</value>
+    <value>已將存放庫鏡像覆寫重設為 vfox 預設值。</value>
   </data>
   <data name="Onboarding_WindowTitle" xml:space="preserve">
-    <value>WinRack 環境初始化精靈</value>
+    <value>WinRack - 環境初始化精靈</value>
   </data>
   <data name="OnboardingTitleBarText.Text" xml:space="preserve">
-    <value>WinRack · 環境初始化</value>
+    <value>WinRack 環境初始化精靈</value>
   </data>
   <data name="OnboardingHeading.Text" xml:space="preserve">
     <value>歡迎使用 WinRack</value>
@@ -1372,7 +1372,7 @@
     <value>例如 http://127.0.0.1:7890</value>
   </data>
   <data name="OnboardingProxyPrivacyCaption.Text" xml:space="preserve">
-    <value>僅於初始化期間透過子處理序環境變數傳遞，絕不寫入日誌、命令列引數或永久設定檔。</value>
+    <value>僅於初始化期間透過子處理程序環境變數傳遞，絕不寫入記錄、命令列引數或永久設定檔。</value>
   </data>
   <data name="OnboardingCoreToolsSectionTitle.Text" xml:space="preserve">
     <value>步驟 2 與 3 · 核心工具與 Windows 系統前提</value>
@@ -1399,10 +1399,10 @@
     <value>步驟 4 · Scoop 建議最佳化基線</value>
   </data>
   <data name="OnboardingAria2BaselineCheckBox.Content" xml:space="preserve">
-    <value>啟用 aria2 多執行緒加速下載（aria2-split=5）</value>
+    <value>啟用 aria2 多連線加速下載（aria2-split=5）</value>
   </data>
   <data name="OnboardingExtractToolsBaselineCheckBox.Content" xml:space="preserve">
-    <value>安裝封存與 MSI 解壓工具（7zip、lessmsi、innounp、dark）</value>
+    <value>安裝封存與 MSI 解壓縮工具（7zip、lessmsi、innounp、dark）</value>
   </data>
   <data name="OnboardingExtrasBucketBaselineCheckBox.Content" xml:space="preserve">
     <value>加入官方 extras 軟體來源</value>
@@ -1414,7 +1414,7 @@
     <value>降級通知與手動修復指引</value>
   </data>
   <data name="OnboardingOutputExpander.Header" xml:space="preserve">
-    <value>安裝輸出日誌</value>
+    <value>安裝輸出記錄</value>
   </data>
   <data name="OnboardingSkipButton.Content" xml:space="preserve">
     <value>略過引導</value>
@@ -1432,10 +1432,10 @@
     <value>正在準備 WinRack 環境初始化...</value>
   </data>
   <data name="Onboarding_Cancelled" xml:space="preserve">
-    <value>冷啟動初始化已取消，您可調整選項後重試，或直接略過進入 WinRack。</value>
+    <value>環境初始化已取消。您可以調整選項後重試，或直接略過進入工作台。</value>
   </data>
   <data name="Onboarding_CompletedClean" xml:space="preserve">
-    <value>WinRack 環境初始化已全部完成，現在可以進入工作台。</value>
+    <value>環境初始化已順利完成，現在可以進入 WinRack 工作台。</value>
   </data>
   <data name="Onboarding_CompletedDegraded" xml:space="preserve">
     <value>WinRack 初始化已完成，但包含 {0} 項注意事項。可先檢視下方提示，或直接進入 WinRack。</value>
@@ -1480,7 +1480,7 @@
     <value>無頭命令列安全分級（L0–L3）</value>
   </data>
   <data name="AiCliAuditHeading.Text" xml:space="preserve">
-    <value>跨角色操作稽核日誌</value>
+    <value>跨角色操作稽核記錄</value>
   </data>
   <data name="AiCliOpenAuditFolderButton.Content" xml:space="preserve">
     <value>開啟稽核目錄</value>
@@ -1489,13 +1489,13 @@
     <value>搜尋操作名稱、目標、詳情或錯誤碼...</value>
   </data>
   <data name="AiCliAuditRoleFilterCombo.PlaceholderText" xml:space="preserve">
-    <value>依處理序角色篩選</value>
+    <value>依處理程序角色篩選</value>
   </data>
   <data name="AiCliClearFiltersButton.Content" xml:space="preserve">
     <value>清除篩選</value>
   </data>
   <data name="AiCliAuditEmptyState.Text" xml:space="preserve">
-    <value>找不到符合條件的稽核日誌記錄。</value>
+    <value>找不到符合條件的稽核記錄項目。</value>
   </data>
   <data name="AiCli_CliStatus_Checking" xml:space="preserve">
     <value>正在檢測 winrack.exe 可用性...</value>
@@ -1513,10 +1513,10 @@
     <value>已找到 winrack.exe，但執行 env-check --json 失敗（{0}）。</value>
   </data>
   <data name="AiCli_SkillSource_Builtin" xml:space="preserve">
-    <value>目前使用內建 SKILL.md 參考規範</value>
+    <value>目前使用內建 SKILL.md 指南。</value>
   </data>
   <data name="AiCli_SkillSource_Packaged" xml:space="preserve">
-    <value>已載入隨附資源：{0}</value>
+    <value>已載入隨程式封裝的 SKILL.md 指南。</value>
   </data>
   <data name="AiCli_Skill_Copied" xml:space="preserve">
     <value>已複製 SKILL.md 指引內容至剪貼簿。</value>
@@ -1537,13 +1537,13 @@
     <value>無頭命令列 (CLI)</value>
   </data>
   <data name="AiCli_AuditRole_Uac" xml:space="preserve">
-    <value>提權工作處理序 (UAC)</value>
+    <value>系統管理員工作處理程序 (UAC)</value>
   </data>
   <data name="AiCli_Policy_L0_Title" xml:space="preserve">
     <value>唯讀查詢與環境診斷</value>
   </data>
   <data name="AiCli_Policy_L0_Description" xml:space="preserve">
-    <value>無鎖讀取已裝軟體、本機 Scoop 索引、vfox SDK、稽核日誌與系統健康狀態。</value>
+    <value>無鎖讀取已安裝軟體、本機 Scoop 索引、vfox SDK、稽核記錄與系統健康狀態。</value>
   </data>
   <data name="AiCli_Policy_L1_Title" xml:space="preserve">
     <value>白名單捷徑啟動</value>
@@ -1555,7 +1555,7 @@
     <value>受保護的無頭變更操作</value>
   </data>
   <data name="AiCli_Policy_L2_Description" xml:space="preserve">
-    <value>受跨處理序寫鎖約束並核驗 ScoopInstaller 官方來源 .git/config 遠端位址；攔截 Scoop 安裝執行階段並導向 sdk install。</value>
+    <value>受跨處理程序寫入鎖定約束並核驗 ScoopInstaller 官方來源 .git/config 遠端位址；攔截 Scoop 安裝執行階段並導向 sdk install。</value>
   </data>
   <data name="AiCli_Policy_L3_Title" xml:space="preserve">
     <value>僅限互動式桌面端（CLI 拒絕執行）</value>
@@ -1564,7 +1564,7 @@
     <value>命令列固定傳回 REQUIRES_INTERACTIVE_GUI（結束代碼 3），須回到桌面端經使用者明確確認。</value>
   </data>
   <data name="Dialog_SupportBundle_Title" xml:space="preserve">
-    <value>匯出遮罩診斷支援包</value>
+    <value>匯出診斷支援封裝</value>
   </data>
   <data name="Dialog_SupportBundle_Message" xml:space="preserve">
     <value>WinRack 會自動遮罩已知憑證與使用者主目錄路徑，不包含完整環境變數、捷徑私有目標與原始稽核詳情，且全程無鎖唯讀。公開上傳或分享前仍請先檢視 ZIP 內容。</value>
@@ -1573,22 +1573,22 @@
     <value>ZIP 壓縮檔</value>
   </data>
   <data name="Settings_SupportBundle_Exported" xml:space="preserve">
-    <value>已匯出遮罩支援包至 {0}。</value>
+    <value>已匯出診斷支援封裝（已遮罩敏感資料）至 {0}。</value>
   </data>
   <data name="Settings_SupportBundle_ExportedTruncated" xml:space="preserve">
-    <value>已匯出遮罩支援包至 {0}（為遵守 10 MB 上限已截斷較早日誌）。</value>
+    <value>已匯出診斷支援封裝（已遮罩敏感資料）至 {0}（部分較早記錄已依大小上限裁剪）。</value>
   </data>
   <data name="SettingsSupportBundleCard.Header" xml:space="preserve">
-    <value>診斷支援包</value>
+    <value>診斷支援封裝</value>
   </data>
   <data name="SettingsSupportBundleCard.Description" xml:space="preserve">
-    <value>無鎖匯出經雙重遮罩的診斷壓縮檔，包含環境概覽、檢查結論、遮罩設定與近期有限日誌，不含捷徑目標明細與原始稽核列。</value>
+    <value>無鎖匯出經雙重遮罩的診斷壓縮檔，包含環境概覽、檢查結論、遮罩設定與近期有限記錄，不含捷徑目標明細與原始稽核列。</value>
   </data>
   <data name="SettingsExportSupportBundleButton.Content" xml:space="preserve">
-    <value>匯出支援包...</value>
+    <value>匯出診斷支援封裝...</value>
   </data>
   <data name="SettingsOnboardingWizardCard.Header" xml:space="preserve">
-    <value>冷啟動初始化精靈</value>
+    <value>環境初始化精靈</value>
   </data>
   <data name="SettingsOnboardingWizardCard.Description" xml:space="preserve">
     <value>隨時重新開啟四步初始化精靈，補全 Scoop、長路徑、開發人員模式、vfox 與建議基線最佳化。</value>
@@ -1597,10 +1597,10 @@
     <value>開啟初始化精靈</value>
   </data>
   <data name="AiCli_AuditSearch_AutomationName" xml:space="preserve">
-    <value>篩選稽核日誌項目</value>
+    <value>篩選稽核記錄項目</value>
   </data>
   <data name="AiCli_AuditRoleFilter_AutomationName" xml:space="preserve">
-    <value>依處理序角色篩選稽核日誌</value>
+    <value>依處理程序角色篩選稽核記錄</value>
   </data>
   <data name="AiCli_AuditOutcome_Success" xml:space="preserve">
     <value>成功</value>
@@ -1654,7 +1654,7 @@
     <value>最近工作：</value>
   </data>
   <data name="TaskDrawerIdleEmptyText.Text" xml:space="preserve">
-    <value>尚無命令輸出。Scoop 與 vfox 工作的即時日誌將顯示於此。</value>
+    <value>尚無命令輸出。Scoop 與 vfox 工作的即時記錄將顯示於此。</value>
   </data>
   <data name="GlobalSearchDialog.Title" xml:space="preserve">
     <value>全域搜尋與快速跳轉</value>
@@ -1663,7 +1663,7 @@
     <value>關閉</value>
   </data>
   <data name="GlobalSearchInputBox.PlaceholderText" xml:space="preserve">
-    <value>搜尋已裝應用、SDK、Win+R 捷徑或命令...</value>
+    <value>搜尋已安裝應用、SDK、Win+R 捷徑或命令...</value>
   </data>
   <data name="GlobalSearchEmptyText.Text" xml:space="preserve">
     <value>找不到相符的應用程式、SDK、捷徑或命令。</value>
@@ -1702,46 +1702,46 @@
     <value>管理、更新、鎖定或解除安裝 Scoop 套件</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsExplore" xml:space="preserve">
-    <value>探索本機軟體目錄</value>
+    <value>探索本機軟體索引</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsExplore_Desc" xml:space="preserve">
-    <value>離線搜尋本機 Bucket 索引並安裝軟體</value>
+    <value>離線搜尋本機軟體來源索引並安裝應用程式</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsBuckets" xml:space="preserve">
     <value>管理 Scoop 軟體來源 (Buckets)</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsBuckets_Desc" xml:space="preserve">
-    <value>新增官方建議或自訂 Scoop Bucket</value>
+    <value>管理官方或自訂 Scoop 軟體來源</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsMaintenance" xml:space="preserve">
     <value>Scoop 維護與基線健檢</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsMaintenance_Desc" xml:space="preserve">
-    <value>清理快取/舊版本並執行 CheckupEngine 健檢</value>
+    <value>清理快取與舊版本，並執行環境健檢</value>
   </data>
   <data name="GlobalSearch_Cmd_Sdks" xml:space="preserve">
     <value>SDK 執行階段工作台 (vfox)</value>
   </data>
   <data name="GlobalSearch_Cmd_Sdks_Desc" xml:space="preserve">
-    <value>安裝 SDK 版本、管理外掛、別名與外部目錄納管</value>
+    <value>安裝 SDK 版本、管理外掛程式、版本別名與外部目錄連結</value>
   </data>
   <data name="GlobalSearch_Cmd_SdksDiagnostics" xml:space="preserve">
-    <value>SDK 健檢與 PATH 衝突</value>
+    <value>SDK 診斷與 PATH 衝突</value>
   </data>
   <data name="GlobalSearch_Cmd_SdksDiagnostics_Desc" xml:space="preserve">
     <value>檢查 vfox doctor 結果與 PATH 同名遮蔽衝突</value>
   </data>
   <data name="GlobalSearch_Cmd_Run" xml:space="preserve">
-    <value>Win+R 快速啟動管理</value>
+    <value>Win+R 快速啟動</value>
   </data>
   <data name="GlobalSearch_Cmd_Run_Desc" xml:space="preserve">
     <value>維護 run/ 捷徑別名、健康修復與 Scoop 應用綁定</value>
   </data>
   <data name="GlobalSearch_Cmd_AiCli" xml:space="preserve">
-    <value>AI 與 CLI 參考 / 稽核日誌</value>
+    <value>AI 與 CLI 參考 / 稽核記錄</value>
   </data>
   <data name="GlobalSearch_Cmd_AiCli_Desc" xml:space="preserve">
-    <value>檢視 CLI 安全分級、SKILL.md、支援包與跨角色稽核日誌</value>
+    <value>檢視 CLI 安全層級、SKILL.md、診斷支援封裝與稽核記錄</value>
   </data>
   <data name="GlobalSearch_Cmd_UnifiedProxy" xml:space="preserve">
     <value>統一網路代理設定</value>
@@ -1753,13 +1753,13 @@
     <value>設定與還原快照</value>
   </data>
   <data name="GlobalSearch_Cmd_Settings_Desc" xml:space="preserve">
-    <value>切換主題、語言、Scoop 路徑與 ChangeJournal 變更還原</value>
+    <value>主題、顯示語言、Scoop 根目錄與組態快照還原</value>
   </data>
   <data name="GlobalSearch_Cmd_ToggleConsole" xml:space="preserve">
     <value>切換工作輸出主控台</value>
   </data>
   <data name="GlobalSearch_Cmd_ToggleConsole_Desc" xml:space="preserve">
-    <value>展開或隱藏即時命令日誌與最近工作歷史</value>
+    <value>展開或隱藏即時命令記錄與最近工作歷史</value>
   </data>
   <data name="OverviewTitleText.Text" xml:space="preserve">
     <value>工作站概覽</value>
@@ -1798,7 +1798,7 @@
     <value>統一網路代理</value>
   </data>
   <data name="OverviewProxyConfigureButton.Content" xml:space="preserve">
-    <value>前往設定中設定</value>
+    <value>於設定中管理</value>
   </data>
   <data name="OverviewRuntimesHeading.Text" xml:space="preserve">
     <value>已安裝 SDK 執行階段</value>
@@ -1807,7 +1807,7 @@
     <value>開啟 SDK 管理</value>
   </data>
   <data name="OverviewRuntimesEmptyText.Text" xml:space="preserve">
-    <value>尚未安裝任何 vfox SDK 外掛。</value>
+    <value>尚未安裝任何 vfox SDK 外掛程式。</value>
   </data>
   <data name="OverviewStorageHeading.Text" xml:space="preserve">
     <value>Scoop 環境與磁碟佔用</value>
@@ -1822,7 +1822,7 @@
     <value>已安裝</value>
   </data>
   <data name="Overview_Runtime_NoGlobal" xml:space="preserve">
-    <value>未指定全域</value>
+    <value>未設全域預設</value>
   </data>
   <data name="Overview_Storage_Clean" xml:space="preserve">
     <value>快取與舊版本目錄整潔</value>
@@ -1843,7 +1843,7 @@
     <value>代理設定不同步</value>
   </data>
   <data name="Overview_Alert_ProxyMismatch_Subtitle" xml:space="preserve">
-    <value>Scoop 與 vfox 目前使用不同的代理設定，建議於設定頁一鍵對齊。</value>
+    <value>Scoop 與 vfox 的代理設定不一致，建議前往設定頁同步對齊。</value>
   </data>
   <data name="Overview_Alert_Checkup_Title" xml:space="preserve">
     <value>{0} 項環境健檢提醒</value>
@@ -1864,10 +1864,10 @@
     <value>部分受管捷徑指向的目標已缺失或需要修復同步。</value>
   </data>
   <data name="Overview_Alert_Updates_Title" xml:space="preserve">
-    <value>{0} 個 Scoop 軟體可更新</value>
+    <value>{0} 個 Scoop 應用程式有可用更新</value>
   </data>
   <data name="Overview_Alert_Updates_Subtitle" xml:space="preserve">
-    <value>本機 Scoop Bucket 索引中偵測到更新的軟體版本。</value>
+    <value>本機 Scoop 軟體來源索引中偵測到新版本。</value>
   </data>
   <data name="Overview_Alert_Storage_Title" xml:space="preserve">
     <value>可回收 Scoop 磁碟空間</value>
@@ -1876,7 +1876,7 @@
     <value>目前有 {0} 下載快取與 {1} 個舊版本目錄可供清理。</value>
   </data>
   <data name="Overview_Alert_Action_Configure" xml:space="preserve">
-    <value>去設定</value>
+    <value>前往設定</value>
   </data>
   <data name="Overview_Alert_Action_Review" xml:space="preserve">
     <value>去檢查</value>
@@ -1897,7 +1897,7 @@
     <value>{0} 個可更新</value>
   </data>
   <data name="Overview_Badge_Buckets" xml:space="preserve">
-    <value>{0} 個來源</value>
+    <value>{0} 個軟體來源</value>
   </data>
   <data name="Overview_Badge_Versions" xml:space="preserve">
     <value>{0} 個版本</value>
@@ -1936,7 +1936,7 @@
     <value>已鎖定</value>
   </data>
   <data name="AppsInstalledMenuOpenFolder.Text" xml:space="preserve">
-    <value>開啟安裝目錄</value>
+    <value>開啟安裝資料夾</value>
   </data>
   <data name="AppsInstalledMenuOpenPersist.Text" xml:space="preserve">
     <value>開啟持久化資料目錄</value>
@@ -1951,7 +1951,7 @@
     <value>解除安裝並清除資料 (--purge)</value>
   </data>
   <data name="AppsInstalledShortcutCardHeading.Text" xml:space="preserve">
-    <value>Win+R 快速啟動</value>
+    <value>Win+R 快速啟動別名</value>
   </data>
   <data name="AppsInstalledShortcutUnboundText.Text" xml:space="preserve">
     <value>尚未綁定 Win+R 啟動別名</value>
@@ -1978,7 +1978,7 @@
     <value>已安裝「{0}」。是否前往 Win+R 為其綁定快捷啟動別名？</value>
   </data>
   <data name="AppsExploreBindRunButton.Content" xml:space="preserve">
-    <value>前往 Win+R</value>
+    <value>前往綁定別名</value>
   </data>
   <data name="AppsExploreDetailInstalledBadge.Text" xml:space="preserve">
     <value>已安裝</value>
@@ -1987,7 +1987,7 @@
     <value>此套件屬於語言執行階段，建議優先透過 vfox SDK 管理多版本。</value>
   </data>
   <data name="AppsExploreOpenSdksButton.Content" xml:space="preserve">
-    <value>前往 SDKs</value>
+    <value>前往 SDK</value>
   </data>
   <data name="AppsExploreDetailInstallButton.Content" xml:space="preserve">
     <value>安裝</value>
@@ -2056,13 +2056,13 @@
     <value>Scoop 核心設定</value>
   </data>
   <data name="AppsMaintenanceAria2Toggle.Header" xml:space="preserve">
-    <value>aria2 多執行緒下載</value>
+    <value>多連線下載加速 (aria2)</value>
   </data>
   <data name="AppsMaintenanceLessMsiToggle.Header" xml:space="preserve">
-    <value>使用 lessmsi 解壓 (use_lessmsi)</value>
+    <value>使用 lessmsi 解壓縮 MSI (use_lessmsi)</value>
   </data>
   <data name="AppsMaintenance7ZipToggle.Header" xml:space="preserve">
-    <value>使用外部 7-Zip (use_external_7zip)</value>
+    <value>使用外部 7-Zip 解壓縮 (use_external_7zip)</value>
   </data>
   <data name="AppsMaintenanceSaveConfigButton.Content" xml:space="preserve">
     <value>儲存 Scoop 設定</value>
@@ -2077,13 +2077,13 @@
     <value>Scoop 與 vfox 的代理設定已統一收斂至「設定」頁管理。</value>
   </data>
   <data name="AppsMaintenanceOpenProxySettingsButton.Content" xml:space="preserve">
-    <value>前往設定中管理</value>
+    <value>於設定中管理</value>
   </data>
   <data name="AppsMaintenanceDefenderExpander.Header" xml:space="preserve">
     <value>Windows Defender 排除項目（選用 / 需系統管理員）</value>
   </data>
   <data name="AppsMaintenanceDefenderWarningText.Text" xml:space="preserve">
-    <value>將 Scoop 目錄加入 Defender 排除項目可加快套件解壓速度，但即時防毒掃描將略過 Scoop 目錄內解壓的可執行檔。僅在您瞭解安全權衡時手動執行。</value>
+    <value>將 Scoop 目錄加入 Defender 排除項目可加快套件解壓縮速度，但即時防毒掃描將略過 Scoop 目錄內解壓縮的可執行檔。僅在您瞭解安全權衡時手動執行。</value>
   </data>
   <data name="Sdks_MoreActions_Tooltip" xml:space="preserve">
     <value>更多動作</value>
@@ -2095,10 +2095,10 @@
     <value>診斷與 PATH 衝突</value>
   </data>
   <data name="SdksWorkbenchAddPluginButton.Content" xml:space="preserve">
-    <value>+ 新增外掛</value>
+    <value>+ 新增外掛程式...</value>
   </data>
   <data name="SdksUpdateAllPluginsMenuItem.Text" xml:space="preserve">
-    <value>更新全部外掛</value>
+    <value>更新全部外掛程式</value>
   </data>
   <data name="SdksExportTomlMenuItem.Text" xml:space="preserve">
     <value>匯出 .vfox.toml...</value>
@@ -2107,16 +2107,16 @@
     <value>重新整理清單</value>
   </data>
   <data name="SdksWorkbenchSelectPrompt.Text" xml:space="preserve">
-    <value>請在左側選取已安裝的 SDK，或點擊「+ 新增外掛」開始管理執行階段。</value>
+    <value>請在左側選取已安裝的 SDK，或點選「+ 新增外掛程式...」開始管理執行階段。</value>
   </data>
   <data name="SdksPluginUpdateMenuItem.Text" xml:space="preserve">
-    <value>更新外掛</value>
+    <value>更新外掛程式</value>
   </data>
   <data name="SdksClearGlobalMenuItem.Text" xml:space="preserve">
-    <value>清除全域啟用版本</value>
+    <value>取消全域預設版本</value>
   </data>
   <data name="SdksPluginRemoveMenuItem.Text" xml:space="preserve">
-    <value>移除外掛</value>
+    <value>移除外掛程式</value>
   </data>
   <data name="SdksCockpitTabInstalled.Text" xml:space="preserve">
     <value>已安裝版本</value>
@@ -2128,46 +2128,46 @@
     <value>版本別名</value>
   </data>
   <data name="SdksCockpitTabExternal.Text" xml:space="preserve">
-    <value>納管外部 SDK</value>
+    <value>外部目錄連結</value>
   </data>
   <data name="SdksQuickAliasButton.Content" xml:space="preserve">
     <value>設為別名</value>
   </data>
   <data name="SdksCockpitNoVersionsHint.Text" xml:space="preserve">
-    <value>目前尚未安裝任何版本。請切換至「安裝新版本」或「納管外部 SDK」進行新增。</value>
+    <value>此 SDK 尚未安裝任何版本。可於上方安裝新版本，或前往「外部目錄連結」連結本機既有目錄。</value>
   </data>
   <data name="SdksVersionFilterBox.PlaceholderText" xml:space="preserve">
     <value>篩選遠端版本（例如 20、lts、3.12）...</value>
   </data>
   <data name="SdksCockpitSearchHint.Text" xml:space="preserve">
-    <value>點擊「查詢遠端版本」按需擷取可用版本清單，或直接在上方輸入版本號安裝。</value>
+    <value>點選「查詢遠端版本」依需求擷取可用版本清單，或直接在上方輸入版本號安裝。</value>
   </data>
   <data name="SdksCockpitNoAliasesHint.Text" xml:space="preserve">
     <value>尚未為此 SDK 設定版本別名。</value>
   </data>
   <data name="SdksExternalManualHeading.Text" xml:space="preserve">
-    <value>手動納管本機目錄</value>
+    <value>手動連結外部 SDK 目錄</value>
   </data>
   <data name="SdksAddPluginDialog.Title" xml:space="preserve">
-    <value>新增 SDK 外掛</value>
+    <value>新增 SDK 外掛程式</value>
   </data>
   <data name="SdksAddPluginDialog.CloseButtonText" xml:space="preserve">
     <value>關閉</value>
   </data>
   <data name="SdksAddPluginTabRegistry.Text" xml:space="preserve">
-    <value>官方外掛目錄</value>
+    <value>官方外掛程式目錄</value>
   </data>
   <data name="SdksAddPluginTabCustom.Text" xml:space="preserve">
     <value>自訂 Git / 封存檔</value>
   </data>
   <data name="SdksAddPluginRegistryHint.Text" xml:space="preserve">
-    <value>點擊「擷取可用外掛目錄」按需載入上游 vfox 官方外掛清單。</value>
+    <value>點選「擷取可用外掛程式目錄」依需求載入上游 vfox 官方外掛程式清單。</value>
   </data>
   <data name="SdksPluginAddedBadge.Text" xml:space="preserve">
     <value>已新增</value>
   </data>
   <data name="SdksAddPluginCustomHint.Text" xml:space="preserve">
-    <value>透過 Git 存放庫網址或本機外掛檔案（.lua / .zip）安裝自訂 vfox 外掛。</value>
+    <value>透過 Git 存放庫網址或本機外掛程式檔案（.lua / .zip）安裝自訂 vfox 外掛程式。</value>
   </data>
   <data name="SdksDiagnosticsBannerTitle.Text" xml:space="preserve">
     <value>SDK 完整性與 PATH 遮蔽衝突診斷</value>
@@ -2194,13 +2194,13 @@
     <value>被遮蔽的後續項目</value>
   </data>
   <data name="SdksSettingsUnifiedProxyHeading.Text" xml:space="preserve">
-    <value>統一網路 Proxy（Scoop 與 vfox）</value>
+    <value>統一網路代理（Scoop 與 vfox）</value>
   </data>
   <data name="SdksSettingsUnifiedProxyHint.Text" xml:space="preserve">
-    <value>Scoop 與 vfox 的 Proxy 設定、憑證遮罩與狀態對齊均已在「設定」頁面集中管理。</value>
+    <value>Scoop 與 vfox 的 代理設定、憑證遮罩與狀態對齊均已在「設定」頁面集中管理。</value>
   </data>
   <data name="SdksSettingsConfigureProxyButton.Content" xml:space="preserve">
-    <value>前往設定管理</value>
+    <value>於設定中管理</value>
   </data>
   <data name="Sdks_PathOrigin_WinRackRun" xml:space="preserve">
     <value>WinRack Run</value>
@@ -2230,7 +2230,7 @@
     <value>更多捷徑動作</value>
   </data>
   <data name="RunUipiFlyoutTitle.Text" xml:space="preserve">
-    <value>Win+R 權限與拖放說明</value>
+    <value>Win+R 啟動權限說明</value>
   </data>
   <data name="RunMenuImportDesktop.Text" xml:space="preserve">
     <value>從桌面批次匯入...</value>
@@ -2254,7 +2254,7 @@
     <value>啟動</value>
   </data>
   <data name="RunDetailCliHeading.Text" xml:space="preserve">
-    <value>無頭 CLI 啟動命令</value>
+    <value>命令列啟動指令</value>
   </data>
   <data name="RunDetailCopyCliButton.Content" xml:space="preserve">
     <value>複製</value>
@@ -2272,7 +2272,7 @@
     <value>CLI 與 SKILL.md</value>
   </data>
   <data name="AiCliTabAuditLog.Text" xml:space="preserve">
-    <value>跨角色稽核日誌</value>
+    <value>跨角色稽核記錄</value>
   </data>
   <data name="AiCliOnPathBadge.Text" xml:space="preserve">
     <value>已加入 PATH</value>
@@ -2299,13 +2299,13 @@
     <value>深色</value>
   </data>
   <data name="SettingsProxySectionHeading.Text" xml:space="preserve">
-    <value>統一網路 Proxy</value>
+    <value>統一網路代理</value>
   </data>
   <data name="SettingsProxyCardTitle.Text" xml:space="preserve">
-    <value>Scoop 與 vfox Proxy 控制中心</value>
+    <value>Scoop 與 vfox 代理 控制中心</value>
   </data>
   <data name="SettingsProxyCardSubtitle.Text" xml:space="preserve">
-    <value>集中為 Scoop（config.json）與 vfox（config.yaml）設定統一 Proxy 位址，自動處理格式轉換並建立回溯快照。</value>
+    <value>集中為 Scoop（config.json）與 vfox（config.yaml）設定統一代理 位址，自動處理格式轉換並建立還原快照。</value>
   </data>
   <data name="SettingsProxyScoopStatusLabel.Text" xml:space="preserve">
     <value>Scoop (config.json)</value>
@@ -2314,16 +2314,16 @@
     <value>vfox (config.yaml)</value>
   </data>
   <data name="SettingsProxyEnableToggle.Header" xml:space="preserve">
-    <value>為勾選的引擎啟用 Proxy</value>
+    <value>為勾選的引擎啟用 代理</value>
   </data>
   <data name="SettingsProxyUrlInputBox.Header" xml:space="preserve">
-    <value>Proxy 伺服器位址</value>
+    <value>代理 伺服器位址</value>
   </data>
   <data name="SettingsProxyUrlInputBox.PlaceholderText" xml:space="preserve">
     <value>http://127.0.0.1:7890 或 socks5://127.0.0.1:1080（留空則沿用已儲存位址）</value>
   </data>
   <data name="SettingsProxySecretHint.Text" xml:space="preserve">
-    <value>Proxy 憑證僅透過鎖定原子寫入本機設定檔，絕不經由命令列引數傳遞或記錄至日誌；儲存後輸入欄會自動清空。</value>
+    <value>代理憑證僅透過鎖定原子寫入本機設定檔，絕不經由命令列引數傳遞或記錄至記錄；儲存後輸入欄會自動清空。</value>
   </data>
   <data name="SettingsProxyTargetScoopCheck.Content" xml:space="preserve">
     <value>同步至 Scoop (config.json)</value>
@@ -2332,7 +2332,7 @@
     <value>同步至 vfox (config.yaml)</value>
   </data>
   <data name="SettingsProxyApplyButton.Content" xml:space="preserve">
-    <value>套用 Proxy 設定</value>
+    <value>套用 代理設定</value>
   </data>
   <data name="SettingsProxyClearButton.Content" xml:space="preserve">
     <value>停用並清除已儲存位址</value>
@@ -2344,10 +2344,10 @@
     <value>未偵測到</value>
   </data>
   <data name="Settings_Proxy_Applied" xml:space="preserve">
-    <value>已安全套用統一網路 Proxy 設定（未於命令列暴露任何憑證）。</value>
+    <value>已安全套用統一網路代理 設定（未於命令列暴露任何憑證）。</value>
   </data>
   <data name="Settings_Proxy_Cleared" xml:space="preserve">
-    <value>已停用 Proxy 並清除已儲存的 Proxy 位址。</value>
+    <value>已停用 代理 並清除已儲存的 代理位址。</value>
   </data>
   <data name="Settings_Proxy_SelectTargetError" xml:space="preserve">
     <value>請至少勾選一個目標引擎（Scoop 或 vfox）。</value>
@@ -2368,31 +2368,31 @@
     <value>檢查 / 強制更新</value>
   </data>
   <data name="Task_CheckUpdatesTitle" xml:space="preserve">
-    <value>正在同步套件來源並檢查更新</value>
+    <value>正在更新 Scoop 與軟體來源索引</value>
   </data>
   <data name="Common_Close" xml:space="preserve">
     <value>關閉</value>
   </data>
   <data name="NavTerminalItem.Content" xml:space="preserve">
-    <value>基礎終端工具</value>
+    <value>基礎終端機工具</value>
   </data>
   <data name="GlobalSearch_Cmd_Onboarding" xml:space="preserve">
     <value>開啟 4 步環境初始化精靈</value>
   </data>
   <data name="GlobalSearch_Cmd_Onboarding_Desc" xml:space="preserve">
-    <value>依軟體分步設定終端基礎、Scoop、vfox、Win+R 快速啟動與 $PROFILE</value>
+    <value>分步驟設定終端機工具、Scoop、vfox、Win+R 快速啟動與 $PROFILE</value>
   </data>
   <data name="GlobalSearch_Cmd_Terminal" xml:space="preserve">
-    <value>基礎終端工具與 PowerShell $PROFILE</value>
+    <value>基礎終端機工具與 PowerShell $PROFILE</value>
   </data>
   <data name="GlobalSearch_Cmd_Terminal_Desc" xml:space="preserve">
-    <value>Windows Terminal、PowerShell 7、終端效率套裝與受管 $PROFILE 圍欄區塊</value>
+    <value>Windows Terminal、PowerShell 7、終端機工具組與 $PROFILE 受管區塊</value>
   </data>
   <data name="OverviewTerminalHeading.Text" xml:space="preserve">
-    <value>基礎終端工具</value>
+    <value>基礎終端機工具</value>
   </data>
   <data name="OverviewTerminalManageButton.Content" xml:space="preserve">
-    <value>管理基礎終端工具</value>
+    <value>管理終端機工具</value>
   </data>
   <data name="Overview_Terminal_WtReady" xml:space="preserve">
     <value>Windows Terminal 已就緒</value>
@@ -2407,25 +2407,25 @@
     <value>未偵測到 PowerShell 7</value>
   </data>
   <data name="Overview_Terminal_SummaryFormat" xml:space="preserve">
-    <value>{0} · {1} · 終端套裝 {2}/{3}</value>
+    <value>{0} · {1} · 工具組 {2}/{3}</value>
   </data>
   <data name="Overview_Alert_TerminalInfra_Title" xml:space="preserve">
-    <value>系統基礎終端工具尚未完整安裝</value>
+    <value>系統基礎終端機工具尚未完整安裝</value>
   </data>
   <data name="Overview_Alert_TerminalInfra_Subtitle" xml:space="preserve">
-    <value>建議在「基礎終端工具」透過 Microsoft Store 或官方 WinGet 安裝 Windows Terminal 與 PowerShell 7。</value>
+    <value>建議在「基礎終端機工具」透過 Microsoft Store 或官方 WinGet 安裝 Windows Terminal 與 PowerShell 7。</value>
   </data>
   <data name="Settings_Trigger_PowerShellProfile" xml:space="preserve">
     <value>PowerShell $PROFILE</value>
   </data>
   <data name="Settings_Trigger_TerminalConfig" xml:space="preserve">
-    <value>終端工具設定</value>
+    <value>終端機工具設定</value>
   </data>
   <data name="Settings_Trigger_UnifiedProxySync" xml:space="preserve">
-    <value>統一 Proxy 同步</value>
+    <value>統一代理 同步</value>
   </data>
   <data name="Settings_Proxy_ModeSystemSummary" xml:space="preserve">
-    <value>跟隨系統 Proxy（已同步）</value>
+    <value>跟隨系統代理（已同步）</value>
   </data>
   <data name="Settings_Proxy_SyncedBadge" xml:space="preserve">
     <value>已與 WinRack 同步</value>
@@ -2434,22 +2434,22 @@
     <value>待同步</value>
   </data>
   <data name="Settings_Proxy_SavedAndSynced" xml:space="preserve">
-    <value>已儲存 WinRack 統一網路 Proxy 設定並同步至所選引擎。</value>
+    <value>已儲存 WinRack 統一網路代理 設定並同步至所選引擎。</value>
   </data>
   <data name="Settings_Proxy_SyncedAll" xml:space="preserve">
-    <value>已將 WinRack 統一網路 Proxy 同步至 Scoop 與 vfox。</value>
+    <value>已將 WinRack 統一網路代理 同步至 Scoop 與 vfox。</value>
   </data>
   <data name="SettingsProxyModeSystem.Text" xml:space="preserve">
-    <value>跟隨系統 Proxy</value>
+    <value>跟隨系統代理</value>
   </data>
   <data name="SettingsProxyModeNone.Text" xml:space="preserve">
-    <value>直連（停用 Proxy）</value>
+    <value>直連（停用 代理）</value>
   </data>
   <data name="SettingsProxyModeCustom.Text" xml:space="preserve">
-    <value>自訂 Proxy</value>
+    <value>自訂代理</value>
   </data>
   <data name="SettingsProxySocksWarning.Message" xml:space="preserve">
-    <value>Scoop 與 aria2 主要支援 HTTP/HTTPS Proxy，建議填寫本機 Proxy 服務的 HTTP 連接埠（例如 http://127.0.0.1:7890）以確保相容性。</value>
+    <value>Scoop 與 aria2 主要支援 HTTP/HTTPS 代理，建議填寫本機 代理 服務的 HTTP 連接埠（例如 http://127.0.0.1:7890）以確保相容性。</value>
   </data>
   <data name="SettingsProxyPreviewHeading.Text" xml:space="preserve">
     <value>目標設定檔格式預覽</value>
@@ -2458,37 +2458,37 @@
     <value>儲存並同步至 Scoop 與 vfox</value>
   </data>
   <data name="SettingsProxySyncAllButton.Content" xml:space="preserve">
-    <value>一鍵同步引擎</value>
+    <value>同步至 Scoop 與 vfox</value>
   </data>
   <data name="AppsMaintenanceAria2SplitCombo.Header" xml:space="preserve">
-    <value>並發分割數 (aria2-split)</value>
+    <value>同時下載分段數 (aria2-split)</value>
   </data>
   <data name="AppsMaintenanceIsolatedPathToggle.Header" xml:space="preserve">
-    <value>use_isolated_path（獨立環境變數託管 PATH）</value>
+    <value>獨立變數託管 PATH (use_isolated_path)</value>
   </data>
   <data name="AppsMaintenanceSqliteCacheToggle.Header" xml:space="preserve">
-    <value>use_sqlite_cache（啟用 SQLite 搜尋快取）</value>
+    <value>啟用 SQLite 索引快取 (use_sqlite_cache)</value>
   </data>
   <data name="AppsMaintenanceShowUpdateLogToggle.Header" xml:space="preserve">
-    <value>show_update_log（更新時顯示變更提交記錄）</value>
+    <value>更新時顯示提交記錄 (show_update_log)</value>
   </data>
   <data name="AppsMaintenanceAutostashToggle.Header" xml:space="preserve">
-    <value>autostash_on_conflict（套件來源衝突時自動暫存）</value>
+    <value>軟體來源衝突時自動暫存 (autostash_on_conflict)</value>
   </data>
   <data name="AppsMaintenanceCatStyleToggle.Header" xml:space="preserve">
-    <value>cat_style = full（使用 bat 語法突顯檢視清單）</value>
+    <value>清單語法醒目顯示 (cat_style = full)</value>
   </data>
   <data name="AppsMaintenanceSyncProxyButton.Content" xml:space="preserve">
     <value>從 WinRack 同步</value>
   </data>
   <data name="Maintenance_ProxySyncedFromWinRack" xml:space="preserve">
-    <value>已將 WinRack 統一網路 Proxy 同步至 Scoop config.json。</value>
+    <value>已將 WinRack 統一網路代理 同步至 Scoop config.json。</value>
   </data>
   <data name="SdksCopyVersionPathButton.Content" xml:space="preserve">
     <value>複製路徑</value>
   </data>
   <data name="SdksInstallUseGlobalCheck.Content" xml:space="preserve">
-    <value>安裝後立即啟用 (--use)</value>
+    <value>安裝後設為全域預設版本 (--use)</value>
   </data>
   <data name="SdksInstallAliasBox.PlaceholderText" xml:space="preserve">
     <value>選用版本別名 (--as，例如 lts)</value>
@@ -2500,28 +2500,28 @@
     <value>從 WinRack 同步</value>
   </data>
   <data name="SdksSettingsCacheDurationBox.Header" xml:space="preserve">
-    <value>版本清單快取時長 (cache.availableHookDuration)</value>
+    <value>遠端版本清單快取時間</value>
   </data>
   <data name="SdksSettingsCacheDurationBox.PlaceholderText" xml:space="preserve">
     <value>24h / 0 / -1</value>
   </data>
   <data name="SdksSettingsGithubBaseUrlBox.Header" xml:space="preserve">
-    <value>GitHub 下載鏡像前綴 (github.baseUrl · 僅限 HTTPS)</value>
+    <value>GitHub 下載鏡像字首（僅限 HTTPS）</value>
   </data>
   <data name="SdksSettingsGithubBaseUrlBox.PlaceholderText" xml:space="preserve">
-    <value>選用 HTTPS 鏡像前綴（留空還原官方預設）</value>
+    <value>選用 HTTPS 鏡像字首（留空直連官方 GitHub）</value>
   </data>
   <data name="SdksSettingsGitignoreToggle.Header" xml:space="preserve">
-    <value>自動更新 .gitignore (gitignore.enable)</value>
+    <value>自動寫入 .gitignore (gitignore.enable)</value>
   </data>
   <data name="SdksSettingsDiagnosticsOnUseToggle.Header" xml:space="preserve">
-    <value>切換版本時執行輕量診斷 (diagnostics.onUse)</value>
+    <value>切換版本時檢查 PATH 遮蔽 (diagnostics.onUse)</value>
   </data>
   <data name="SdksSettingsTerminalJumpHint.Text" xml:space="preserve">
-    <value>PowerShell $PROFILE 受管圍欄區塊寫入與 Git Bash、Nushell、CMD + Clink 啟用程式碼片段已集中至「基礎終端工具」管理。</value>
+    <value>PowerShell $PROFILE 受管區塊及 Git Bash / Nushell / CMD + Clink 啟用片段已統一收整至「基礎終端機工具」頁集中管理。</value>
   </data>
   <data name="SdksSettingsOpenTerminalButton.Content" xml:space="preserve">
-    <value>前往基礎終端工具</value>
+    <value>前往基礎終端機工具</value>
   </data>
   <data name="Sdks_Settings_StoragePathInvalid" xml:space="preserve">
     <value>SDK 儲存根目錄必須為有效的本機磁碟絕對路徑。</value>
@@ -2533,7 +2533,7 @@
     <value>已透過 vfox migrate 將 SDK 目錄移轉至「{0}」。</value>
   </data>
   <data name="Sdks_Settings_ProxySyncedFromWinRack" xml:space="preserve">
-    <value>已將 WinRack 統一網路 Proxy 安全同步至 vfox config.yaml。</value>
+    <value>已將 WinRack 統一網路代理 安全同步至 vfox config.yaml。</value>
   </data>
   <data name="VfoxMigrateDialog.Title" xml:space="preserve">
     <value>變更 vfox SDK 儲存根目錄 (storage.sdkPath)</value>
@@ -2545,7 +2545,7 @@
     <value>僅更新 config.yaml</value>
   </data>
   <data name="VfoxMigrateDialog_IntroFormat" xml:space="preserve">
-    <value>偵測到本機已安裝 {0} 種語言 SDK 外掛。請選擇目錄變更方式（操作將持有 LockDomain.Vfox 寫鎖並記錄還原快照）：</value>
+    <value>偵測到本機已安裝 {0} 種語言 SDK 外掛程式。請選擇 SDK 儲存目錄的變更方式（WinRack 會自動防衝突鎖定並先儲存還原快照）：</value>
   </data>
   <data name="VfoxMigrateDialog_CurrentPathFormat" xml:space="preserve">
     <value>目前目錄：{0}</value>
@@ -2566,7 +2566,7 @@
     <value>僅寫入 storage.sdkPath 而不移動現有檔案，適用於已手動移動目錄或計畫重新安裝的情境。</value>
   </data>
   <data name="ProfileWriteConfirmDialog.Title" xml:space="preserve">
-    <value>確認安全寫入 PowerShell 啟動設定 ($PROFILE)</value>
+    <value>將 WinRack 受管區塊寫入 PowerShell $PROFILE</value>
   </data>
   <data name="ProfileWriteConfirmDialog.PrimaryButtonText" xml:space="preserve">
     <value>確認備份並寫入</value>
@@ -2578,13 +2578,13 @@
     <value>目前系統由群組原則限制 PowerShell 指令碼執行。WinRack 僅會寫入圍欄區塊而不會覆寫群組原則；若啟動後未生效請洽系統管理員。</value>
   </data>
   <data name="ProfileWriteConfirmStepPolicy.Text" xml:space="preserve">
-    <value>1. 設定目前使用者指令碼執行原則：免系統管理員設定 Set-ExecutionPolicy RemoteSigned -Scope CurrentUser（若受群組原則限制則略過）。</value>
+    <value>1. 指令碼執行原則：不需系統管理員權限設定目前使用者範圍 RemoteSigned（絕不覆蓋群組原則；若受群組原則限制則自動略過）。</value>
   </data>
   <data name="ProfileWriteConfirmStepFence.Text" xml:space="preserve">
-    <value>2. 獨立受管圍欄區塊：僅附加或原地更新 # &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt; 區間，完整保留原有內容並自動略過重複元件。</value>
+    <value>2. WinRack 受管區塊：僅於 # &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt; 標記範圍內插入或更新，保留原有指令碼內容並自動略過外部重複設定。</value>
   </data>
   <data name="ProfileWriteConfirmStepBackup.Text" xml:space="preserve">
-    <value>3. 變更前自動備份：向 ChangeJournal 儲存 TextFile 還原快照；若原檔案不存在，還原時將自動清理。</value>
+    <value>3. 變更前自動備份：寫入前自動儲存還原快照；若原檔案原本不存在，還原時將自動清理。</value>
   </data>
   <data name="Terminal_ProfileConfirm_ExternalDetected" xml:space="preserve">
     <value>偵測到受管區塊外部已設定以下元件（{0}），寫入時將自動略過以避免重複初始化。</value>
@@ -2593,40 +2593,40 @@
     <value>Windows Terminal 建議 settings.json 片段（唯讀）</value>
   </data>
   <data name="WtSettingsSnippetDialog.PrimaryButtonText" xml:space="preserve">
-    <value>複製片段</value>
+    <value>複製程式碼片段</value>
   </data>
   <data name="WtSettingsSnippetDialogIntro.Text" xml:space="preserve">
-    <value>WinRack 不會自動修改 Windows Terminal 的 settings.json。請在 Windows Terminal 中按住 Shift 點選「設定」開啟設定檔並按需合併：</value>
+    <value>WinRack 不會自動修改 Windows Terminal 的 settings.json。請在 Windows Terminal 中按住 Shift 點選「設定」開啟設定檔並依需求合併：</value>
   </data>
   <data name="Terminal_WtSnippet_Copied" xml:space="preserve">
     <value>已複製 Windows Terminal 建議 settings.json 片段至剪貼簿。</value>
   </data>
   <data name="TerminalPageTitle.Text" xml:space="preserve">
-    <value>基礎終端工具</value>
+    <value>基礎終端機工具</value>
   </data>
   <data name="TerminalPageSubtitle.Text" xml:space="preserve">
-    <value>集中管理 Windows Terminal、PowerShell 7、選用終端效率套裝與 PowerShell $PROFILE 啟動設定。</value>
+    <value>集中管理 Windows Terminal、PowerShell 7、選用終端機效率套裝與 PowerShell $PROFILE 啟動設定。</value>
   </data>
   <data name="TerminalRefreshButtonText.Text" xml:space="preserve">
     <value>重新偵測</value>
   </data>
   <data name="TerminalWtSnippetButton.Content" xml:space="preserve">
-    <value>WT 建議設定</value>
+    <value>檢視推薦 settings.json...</value>
   </data>
   <data name="TerminalSectionInfraHeading.Text" xml:space="preserve">
-    <value>1. 系統終端基礎（Microsoft 官方管道 · 不經由 Scoop 安裝）</value>
+    <value>1. 核心終端機元件（Windows Terminal 與 PowerShell 7）</value>
   </data>
   <data name="TerminalSectionInfraHint.Text" xml:space="preserve">
-    <value>建議透過 Microsoft Store 或官方 WinGet 安裝，取得原生預設終端託管與自動更新。</value>
+    <value>建議透過 Microsoft Store 或官方 WinGet 安裝，取得原生預設終端機託管與自動更新。</value>
   </data>
   <data name="TerminalWtInstallWinGetButton.Content" xml:space="preserve">
-    <value>官方 WinGet 一鍵安裝</value>
+    <value>透過官方 WinGet 安裝</value>
   </data>
   <data name="TerminalWtViewSnippetButton.Content" xml:space="preserve">
-    <value>檢視建議 settings.json</value>
+    <value>檢視推薦 settings.json...</value>
   </data>
   <data name="TerminalPwshInstallWinGetButton.Content" xml:space="preserve">
-    <value>官方 WinGet 一鍵安裝</value>
+    <value>透過官方 WinGet 安裝</value>
   </data>
   <data name="TerminalOpenStoreButton.Content" xml:space="preserve">
     <value>Microsoft Store</value>
@@ -2644,7 +2644,7 @@
     <value>儲存環境變數</value>
   </data>
   <data name="TerminalSectionKitHeading.Text" xml:space="preserve">
-    <value>2. 選用終端效率套裝與 Starship 預設主題</value>
+    <value>2. 終端機工具組（選用）</value>
   </data>
   <data name="TerminalKitAllInstalledBadge.Text" xml:space="preserve">
     <value>全部 5 項已安裝</value>
@@ -2659,7 +2659,7 @@
     <value>套用預設...</value>
   </data>
   <data name="TerminalSectionProfileHeading.Text" xml:space="preserve">
-    <value>3. 終端啟動設定（PowerShell $PROFILE 安全寫入與多 Shell 片段）</value>
+    <value>3. 終端機啟動設定（PowerShell $PROFILE 安全寫入與多 Shell 片段）</value>
   </data>
   <data name="TerminalSectionProfileHint.Text" xml:space="preserve">
     <value>依防衝突順序組合 PSReadLine → Starship → vfox → zoxide 置底；PowerShell 支援授權後以圍欄區塊安全寫入（寫前備份），其他 Shell 提供唯讀複製。</value>
@@ -2689,13 +2689,13 @@
     <value>4. zoxide init（置底）</value>
   </data>
   <data name="TerminalProfileWriteButton.Content" xml:space="preserve">
-    <value>安全寫入受管區塊</value>
+    <value>寫入受管區塊...</value>
   </data>
   <data name="TerminalProfileRemoveButton.Content" xml:space="preserve">
-    <value>移除受管區塊</value>
+    <value>移除受管區塊...</value>
   </data>
   <data name="TerminalProfileCopyButton.Content" xml:space="preserve">
-    <value>複製片段</value>
+    <value>複製程式碼片段</value>
   </data>
   <data name="TerminalProfileRevealButton.Content" xml:space="preserve">
     <value>定位檔案</value>
@@ -2713,7 +2713,7 @@
     <value>支援程式碼語法突顯的檔案檢視工具，可搭配 Scoop cat_style 使用。</value>
   </data>
   <data name="Terminal_Kit_Desc_JetBrainsMonoNf" xml:space="preserve">
-    <value>包含 Nerd Font 終端圖示字形的等寬程式設計字型。</value>
+    <value>包含 Nerd Font 終端機圖示字形的等寬程式設計字型。</value>
   </data>
   <data name="Terminal_Kit_NotInstalled" xml:space="preserve">
     <value>未安裝</value>
@@ -2722,13 +2722,13 @@
     <value>已安裝</value>
   </data>
   <data name="Terminal_Kit_InstallMissingFormat" xml:space="preserve">
-    <value>一鍵補齊缺漏項目 ({0})</value>
+    <value>補齊缺漏項目 ({0})</value>
   </data>
   <data name="Terminal_Badge_WtMissing" xml:space="preserve">
     <value>未偵測到 wt.exe</value>
   </data>
   <data name="Terminal_Badge_WtDefault" xml:space="preserve">
-    <value>已安裝 · 預設終端</value>
+    <value>已安裝 · 預設終端機</value>
   </data>
   <data name="Terminal_Badge_WtInstalled" xml:space="preserve">
     <value>已安裝</value>
@@ -2737,13 +2737,13 @@
     <value>僅偵測到 Windows PowerShell 5.1</value>
   </data>
   <data name="Terminal_Wt_InstalledDesc" xml:space="preserve">
-    <value>已於本機偵測到 Windows Terminal。支援多分頁、GPU 加速算繪與系統預設終端；WinRack 不會自動覆寫 settings.json。</value>
+    <value>已於本機偵測到 Windows Terminal。支援多分頁、GPU 加速算繪與系統預設終端機；WinRack 不會自動覆寫 settings.json。</value>
   </data>
   <data name="Terminal_Wt_MissingDesc" xml:space="preserve">
-    <value>建議透過 Microsoft Store 或官方 WinGet 安裝，取得原生預設終端託管與自動更新。</value>
+    <value>建議透過 Microsoft Store 或官方 WinGet 安裝，取得原生預設終端機託管與自動更新。</value>
   </data>
   <data name="Terminal_Pwsh_InstalledDesc" xml:space="preserve">
-    <value>新一代跨平台 PowerShell 引擎，原生支援 UTF-8 與現代補全特性；更新 Scoop 受管 pwsh 時將自動切換至系統 powershell.exe 防止檔案鎖定。</value>
+    <value>現代跨平台 PowerShell 引擎，原生支援 UTF-8 編碼與現代自動完成特性。若 pwsh 由 Scoop 安裝，更新時將自動透過 Windows PowerShell 5.1 路由以避免自身鎖定。</value>
   </data>
   <data name="Terminal_Pwsh_MissingDesc" xml:space="preserve">
     <value>建議透過 Microsoft Store 或官方 WinGet MSIX 安裝，取得完整 UTF-8 與現代命令列體驗。</value>
@@ -2752,7 +2752,7 @@
     <value>無法解析有效的本機 PowerShell $PROFILE 路徑</value>
   </data>
   <data name="Terminal_Profile_BlockPresent" xml:space="preserve">
-    <value>已寫入 WinRack 受管區塊</value>
+    <value>WinRack 受管區塊已生效</value>
   </data>
   <data name="Terminal_Profile_BlockAbsent" xml:space="preserve">
     <value>尚未寫入受管區塊</value>
@@ -2767,10 +2767,10 @@
     <value>指令碼執行原則：受群組原則限制</value>
   </data>
   <data name="Terminal_ExecPolicy_Pending" xml:space="preserve">
-    <value>指令碼執行原則：待設定（免系統管理員）</value>
+    <value>指令碼執行原則：待設為 RemoteSigned（不需系統管理員）</value>
   </data>
   <data name="Terminal_Profile_PwshNotes" xml:space="preserve">
-    <value>僅寫入 # &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt; 圍欄區塊，絕不覆蓋原有內容；無頭 CLI、CMD AutoRun 與 PATHEXT 嚴格保持不變。</value>
+    <value>僅更新 $PROFILE 中的 WinRack 受管區塊，完整保留您原有內容；WinRack 命令列工具 (CLI)、CMD AutoRun 與 PATHEXT 皆不會被更動。</value>
   </data>
   <data name="Terminal_Profile_OtherShellNotes" xml:space="preserve">
     <value>僅提供唯讀片段供手動複製貼上；WinRack 絕不自動修改 Git Bash、Nushell 或 CMD 設定檔。</value>
@@ -2782,7 +2782,7 @@
     <value>正在透過官方 WinGet 安裝 PowerShell 7</value>
   </data>
   <data name="Terminal_Task_InstallKit" xml:space="preserve">
-    <value>正在安裝終端效率套裝 ({0})</value>
+    <value>正在安裝終端機效率套裝 ({0})</value>
   </data>
   <data name="Terminal_Status_WtInstalled" xml:space="preserve">
     <value>Windows Terminal 安裝已完成。</value>
@@ -2797,31 +2797,31 @@
     <value>已複製 PowerShell 7 官方 WinGet 安裝命令。</value>
   </data>
   <data name="Terminal_Status_EnvSaved" xml:space="preserve">
-    <value>已儲存 PowerShell 使用者環境變數並記錄還原快照。</value>
+    <value>已儲存 PowerShell 使用者環境變數，並建立組態還原快照。</value>
   </data>
   <data name="Terminal_Status_KitInstalled" xml:space="preserve">
-    <value>已安裝終端效率套裝元件：{0}。</value>
+    <value>已安裝終端機效率套裝元件：{0}。</value>
   </data>
   <data name="Terminal_Status_StarshipPresetApplied" xml:space="preserve">
     <value>已將 Starship 官方預設「{0}」套用至 {1}。</value>
   </data>
   <data name="Terminal_Status_ProfileWritten" xml:space="preserve">
-    <value>已向 PowerShell $PROFILE 寫入 WinRack 受管區塊（已儲存還原快照）。</value>
+    <value>已將 WinRack 受管區塊寫入 PowerShell $PROFILE（已儲存還原快照）。</value>
   </data>
   <data name="Terminal_Status_ProfileUpdated" xml:space="preserve">
     <value>已更新 PowerShell $PROFILE 中的 WinRack 受管區塊（已儲存還原快照）。</value>
   </data>
   <data name="Terminal_Status_ProfileSkippedDuplicates" xml:space="preserve">
-    <value>已自動略過受管區塊外重複設定的元件：{0}。</value>
+    <value>已自動略過您於受管區塊外手工設定的元件：{0}。</value>
   </data>
   <data name="Terminal_Status_ProfileRemoved" xml:space="preserve">
-    <value>已從 PowerShell $PROFILE 移除 WinRack 受管區塊。</value>
+    <value>已從 PowerShell $PROFILE 中移除 WinRack 受管區塊，其餘個人內容完整保留。</value>
   </data>
   <data name="Terminal_Status_ProfileBlockNotFound" xml:space="preserve">
-    <value>PowerShell $PROFILE 中未偵測到 WinRack 受管區塊。</value>
+    <value>PowerShell $PROFILE 中找不到 WinRack 受管區塊。</value>
   </data>
   <data name="Terminal_Status_SnippetCopied" xml:space="preserve">
-    <value>已複製終端啟動程式碼片段至剪貼簿。</value>
+    <value>已複製終端機啟動程式碼片段至剪貼簿。</value>
   </data>
   <data name="Terminal_StarshipPreset_ConfirmTitle" xml:space="preserve">
     <value>套用 Starship 官方預設</value>
@@ -2833,7 +2833,7 @@
     <value>移除 WinRack 受管區塊</value>
   </data>
   <data name="Terminal_Profile_RemoveConfirmMessage" xml:space="preserve">
-    <value>僅從 {0} 移除 WinRack 受管區塊，完整保留原有個人指令碼並在操作前儲存還原快照，是否繼續？</value>
+    <value>確定僅從「{0}」中移除 WinRack 受管區塊嗎？您自己的設定內容將完整保留，移除前會自動儲存還原快照。</value>
   </data>
   <data name="OnboardingRerunHeading.Text" xml:space="preserve">
     <value>重新執行環境初始化精靈</value>
@@ -2842,13 +2842,13 @@
     <value>返回工作台</value>
   </data>
   <data name="OnboardingStep1PillTitle.Text" xml:space="preserve">
-    <value>終端工具</value>
+    <value>終端機工具</value>
   </data>
   <data name="OnboardingStep1PillSub.Text" xml:space="preserve">
     <value>WT · PowerShell 7</value>
   </data>
   <data name="OnboardingStep2PillTitle.Text" xml:space="preserve">
-    <value>Scoop 軟體庫</value>
+    <value>Scoop 應用程式</value>
   </data>
   <data name="OnboardingStep2PillSub.Text" xml:space="preserve">
     <value>安裝位置 · 加速最佳化</value>
@@ -2866,22 +2866,22 @@
     <value>Win+R · 選用增強</value>
   </data>
   <data name="OnboardingStep1InfraHeading.Text" xml:space="preserve">
-    <value>1. 檢查基礎終端工具（選用 · 非阻斷）</value>
+    <value>1. 檢查基礎終端機工具（選用 · 非阻斷）</value>
   </data>
   <data name="OnboardingStep1InfraDesc.Text" xml:space="preserve">
-    <value>建議安裝 Microsoft 官方終端與 PowerShell 7 以獲得最佳互動體驗；此步驟為選用項目，可直接繼續。</value>
+    <value>建議安裝 Microsoft 官方終端機與 PowerShell 7 以獲得最佳互動體驗；此步驟為選用項目，可直接繼續。</value>
   </data>
   <data name="OnboardingStep1RefreshButton.Content" xml:space="preserve">
     <value>重新偵測</value>
   </data>
   <data name="OnboardingStep1WtCaption.Text" xml:space="preserve">
-    <value>現代多分頁終端應用，建議透過 Microsoft Store 或官方 WinGet 安裝以支援原生預設終端託管與自動更新。</value>
+    <value>現代多分頁終端機應用，建議透過 Microsoft Store 或官方 WinGet 安裝以支援原生預設終端機託管與自動更新。</value>
   </data>
   <data name="OnboardingStep1WtSnippetButton.Content" xml:space="preserve">
-    <value>檢視建議 settings.json</value>
+    <value>檢視推薦 settings.json...</value>
   </data>
   <data name="OnboardingStep1WinGetInstallButton.Content" xml:space="preserve">
-    <value>官方 WinGet 一鍵安裝</value>
+    <value>透過官方 WinGet 安裝</value>
   </data>
   <data name="OnboardingStep1StoreButton.Content" xml:space="preserve">
     <value>Microsoft Store</value>
@@ -2899,7 +2899,7 @@
     <value>同時儲存為 WinRack 統一代理，並自動同步至 Scoop 與 vfox（建議）</value>
   </data>
   <data name="OnboardingSaveUnifiedProxyCaption.Text" xml:space="preserve">
-    <value>儲存後將自動同步至 Scoop 與 vfox 設定檔；取消勾選則僅在本次初始化期間透過環境變數暫時生效。驗證憑證經 Windows DPAPI 加密保護，不經由命令列或記錄洩漏。</value>
+    <value>儲存後將自動同步至 Scoop 與 vfox 設定檔；取消勾選則僅於本次初始化期間暫時生效。驗證憑證經 Windows 系統加密保護（DPAPI），不會透過命令列或記錄檔外洩。</value>
   </data>
   <data name="OnboardingNextToScoopButton.Content" xml:space="preserve">
     <value>下一步：設定 Scoop →</value>
@@ -2929,13 +2929,13 @@
     <value>清空採用官方預設路徑（C:\ProgramData\scoop），僅全使用者全域安裝時使用。</value>
   </data>
   <data name="OnboardingBrowseFolderButton.Content" xml:space="preserve">
-    <value>選擇</value>
+    <value>瀏覽...</value>
   </data>
   <data name="OnboardingStep2OptionsHeading.Text" xml:space="preserve">
     <value>建議初始化選項（建議保持預設）</value>
   </data>
   <data name="OnboardingScoopDownloadBaselinesCheckBox.Content" xml:space="preserve">
-    <value>設定多執行緒下載（aria2）、常用封存解壓工具與 extras 軟體來源</value>
+    <value>設定多連線下載（aria2）、常用封存解壓縮工具與 extras 軟體來源</value>
   </data>
   <data name="OnboardingScoopPolishBaselineCheckBox.Content" xml:space="preserve">
     <value>啟用隔離 PATH（SCOOP_PATH）、SQLite 索引快取並精簡更新記錄</value>
@@ -2944,7 +2944,7 @@
     <value>說明：所有設定變更前均自動儲存快照並支援隨時還原；Windows Defender 目錄排除涉及安全權衡，預設不啟用。</value>
   </data>
   <data name="OnboardingBackToTerminalButton.Content" xml:space="preserve">
-    <value>← 上一步：終端工具</value>
+    <value>← 上一步：終端機工具</value>
   </data>
   <data name="OnboardingNextToVfoxButton.Content" xml:space="preserve">
     <value>下一步：設定 vfox →</value>
@@ -2971,7 +2971,7 @@
     <value>清空採用官方預設路徑（%USERPROFILE%\.vfox\sdks）；請與 Scoop 安裝目錄保持平級，禁止巢狀置於 Scoop 目錄內。</value>
   </data>
   <data name="OnboardingStep3VfoxDefaultsInfo.Message" xml:space="preserve">
-    <value>將自動套用官方建議設定：啟用 baseline 路徑策略以優先解析 vfox 受管執行階段，並將遠端版本快取設為 24h（進入工作台後可於「SDK · vfox → 設定與移轉」調整）。</value>
+    <value>將自動套用官方建議設定（優先使用 vfox 受管執行階段，版本清單快取 24 小時）。進入工作台後，可隨時於「SDK → 設定與 Shell 片段」中修改。</value>
   </data>
   <data name="OnboardingStep3VfoxAdvancedExpander.Header" xml:space="preserve">
     <value>進階選項（預設即可 · 需相容 .nvmrc 等傳統版本檔案時展開）</value>
@@ -2995,28 +2995,28 @@
     <value>4. Win+R 快速啟動設定（無背景常駐）</value>
   </data>
   <data name="OnboardingStep4RunDesc.Text" xml:space="preserve">
-    <value>透過 Windows 執行對話方塊（Win+R）輸入短別名即可快速啟動常用應用、目錄或網址；退出 WinRack 後零背景常駐。</value>
+    <value>透過 Windows 執行對話方塊（Win+R）輸入短別名即可快速啟動常用應用程式、資料夾或網址；關閉 WinRack 後零背景常駐。</value>
   </data>
   <data name="OnboardingStep4RunPathCheckBox.Content" xml:space="preserve">
     <value>啟用 Win+R 短別名啟動（建議）</value>
   </data>
   <data name="OnboardingStep4RunPathCaption.Text" xml:space="preserve">
-    <value>將捷徑受管目錄註冊至目前使用者 PATH（不修改 PATHEXT），設定別名後可透過 Win+R 直接啟動。</value>
+    <value>將 WinRack 的 run/ 目錄加入使用者 PATH，使 Win+R 啟動別名直接生效（不會改動系統 PATHEXT 副檔名規則）。</value>
   </data>
   <data name="OnboardingStep4ContextMenuCheckBox.Content" xml:space="preserve">
     <value>註冊經典右鍵選單「新增至 WinRack」（無需系統管理員權限）</value>
   </data>
   <data name="OnboardingStep4ContextMenuCaption.Text" xml:space="preserve">
-    <value>於可執行檔、捷徑或目錄的經典右鍵選單中新增單選快速繫結入口；如需保持選單精簡可取消勾選。</value>
+    <value>於檔案與資料夾的傳統右鍵選單中新增快速入口（僅目前使用者生效，不需系統管理員）；如需保持選單精簡可取消勾選。</value>
   </data>
   <data name="OnboardingStep4KitHeading.Text" xml:space="preserve">
-    <value>選用：現代終端效率套裝（預設不勾選 · 按需展開）</value>
+    <value>選用：終端機工具組（預設不勾選，依需求展開）</value>
   </data>
   <data name="OnboardingStep4KitDesc.Text" xml:space="preserve">
-    <value>增強終端提示字元、智慧目錄跳轉、互動式模糊搜尋與程式設計圖示字型。</value>
+    <value>增強終端機提示字元、智慧目錄跳轉、互動式模糊搜尋與程式設計圖示字型。</value>
   </data>
   <data name="OnboardingStep4KitSourceCaption.Text" xml:space="preserve">
-    <value>所有元件皆來自 Scoop 官方軟體來源，可按需勾選：</value>
+    <value>所有元件皆來自 Scoop 官方軟體來源，可依需求勾選：</value>
   </data>
   <data name="OnboardingStep4KitStarshipCheckBox.Content" xml:space="preserve">
     <value>Starship — 跨 Shell 提示字元，顯示 Git 狀態與語言版本</value>
@@ -3031,22 +3031,22 @@
     <value>bat — 支援程式碼語法突顯的檔案檢視工具</value>
   </data>
   <data name="OnboardingStep4KitNerdFontCheckBox.Content" xml:space="preserve">
-    <value>JetBrainsMono Nerd Font — 包含終端圖示字形的等寬程式設計字型</value>
+    <value>JetBrainsMono Nerd Font — 包含終端機圖示字形的等寬程式設計字型</value>
   </data>
   <data name="OnboardingStep4ProfileHeading.Text" xml:space="preserve">
-    <value>自動設定 PowerShell 終端整合（$PROFILE）</value>
+    <value>自動設定 PowerShell 終端機整合（$PROFILE）</value>
   </data>
   <data name="OnboardingStep4AutoWriteProfileCheckBox.Content" xml:space="preserve">
     <value>自動寫入 PowerShell $PROFILE 並設定目前使用者指令碼執行原則（建議）</value>
   </data>
   <data name="OnboardingStep4AutoWriteProfileCaption.Text" xml:space="preserve">
-    <value>僅設定目前使用者範圍 RemoteSigned 執行原則（無需 UAC），並以獨立受管圍欄區塊寫入 $PROFILE 末尾；不覆蓋原有內容，寫入前自動備份快照並支援隨時移除。取消勾選則改為完成後手動複製。</value>
+    <value>僅設定目前使用者範圍 RemoteSigned 執行原則（不需系統管理員權限），並以獨立的 WinRack 受管區塊寫入 $PROFILE 末尾；不覆蓋原有內容，寫入前自動儲存還原快照並支援隨時移除。取消勾選則改為完成後手動複製。</value>
   </data>
   <data name="OnboardingStep4ProfilePreviewExpander.Header" xml:space="preserve">
-    <value>預覽將寫入的受管區塊程式碼（僅含本次勾選元件）</value>
+    <value>預覽將寫入的 WinRack 受管區塊（僅含本次勾選元件）</value>
   </data>
   <data name="OnboardingDoneAutoProfilePreviewExpander.Header" xml:space="preserve">
-    <value>檢視已寫入的 $PROFILE 受管設定區塊</value>
+    <value>檢視已寫入的 WinRack 受管區塊</value>
   </data>
   <data name="OnboardingDoneManualProfilePreviewExpander.Header" xml:space="preserve">
     <value>預覽可手動複製的 $PROFILE 設定片段</value>
@@ -3055,22 +3055,22 @@
     <value>← 上一步：vfox</value>
   </data>
   <data name="OnboardingDoneProfileAutoHeading.Text" xml:space="preserve">
-    <value>終端已自動設定就緒（重開 PowerShell 即可生效）</value>
+    <value>終端機已自動設定就緒（重新開啟 PowerShell 即可生效）</value>
   </data>
   <data name="OnboardingDoneProfileAutoDesc.Text" xml:space="preserve">
-    <value>已免系統管理員開啟目前使用者指令碼權限，並以獨立圍欄區塊寫入 PowerShell 啟動檔；原檔案已存入還原快照，隨時可一鍵撤銷。</value>
+    <value>已不需系統管理員權限開啟目前使用者指令碼執行原則，並以獨立 WinRack 受管區塊寫入 PowerShell 啟動檔；原檔案已儲存還原快照，隨時可撤銷還原。</value>
   </data>
   <data name="OnboardingDoneProfileManualHeading.Text" xml:space="preserve">
-    <value>最後一步（選用）：設定終端自動生效</value>
+    <value>最後一步（選用）：設定終端機自動生效</value>
   </data>
   <data name="OnboardingDoneProfileManualDesc.Text" xml:space="preserve">
     <value>您選擇了手動設定，可複製片段自行貼上，或隨時改由 WinRack 安全寫入（自動備份快照）。</value>
   </data>
   <data name="OnboardingDoneWriteProfileButton.Content" xml:space="preserve">
-    <value>一鍵安全寫入 $PROFILE</value>
+    <value>立即寫入 $PROFILE...</value>
   </data>
   <data name="OnboardingDoneCopyProfileButton.Content" xml:space="preserve">
-    <value>複製程式碼</value>
+    <value>複製程式碼片段</value>
   </data>
   <data name="OnboardingDoneOpenProfileButton.Content" xml:space="preserve">
     <value>定位設定檔</value>
@@ -3103,7 +3103,7 @@
     <value>取消全選</value>
   </data>
   <data name="Dialog_RunningUpdate_ShellProtected" xml:space="preserve">
-    <value>偵測到正在執行的互動式終端或命令列視窗。為保護使用中的工作階段，已停用自動關閉；請儲存工作並手動關閉後再更新。</value>
+    <value>偵測到正在執行的互動式終端機或命令列視窗。為保護使用中的工作階段，已停用自動關閉；請儲存工作並手動關閉後再更新。</value>
   </data>
   <data name="Dialog_RunningUpdate_ElevatedProtected" xml:space="preserve">
     <value>偵測到以系統管理員權限執行或無法存取的處理程序。請使用適當權限手動關閉後再更新。</value>
@@ -3121,7 +3121,7 @@
     <value>正在請求優雅關閉並執行更新...</value>
   </data>
   <data name="Dialog_RunningUpdate_SucceededRelaunched" xml:space="preserve">
-    <value>已完成更新並透過 current 目錄重新啟動。</value>
+    <value>已順利更新並自動重新啟動。</value>
   </data>
   <data name="Dialog_RunningUpdate_Succeeded" xml:space="preserve">
     <value>已完成更新。</value>
@@ -3154,7 +3154,7 @@
     <value>目前 WinRack 執行個體並非由 Scoop 託管，請前往 GitHub Releases 頁面下載最新版本。</value>
   </data>
   <data name="Dialog_SelfUpdate_BlockingTasksError" xml:space="preserve">
-    <value>請先等待或取消任務主控台中正在執行的背景作業，再啟動 WinRack 自身更新。</value>
+    <value>請先等待或取消工作主控台中正在執行的背景作業，再啟動 WinRack 自身更新。</value>
   </data>
   <data name="Task_UpdateIdleBatchTitle" xml:space="preserve">
     <value>正在更新 {0} 項未執行的 Scoop 應用</value>
@@ -3163,7 +3163,7 @@
     <value>部分未執行應用更新失敗：{0}。</value>
   </data>
   <data name="Overview_SelfUpdate_Summary" xml:space="preserve">
-    <value>偵測到 WinRack v{0} → v{1} 可透過 Scoop 脫離式自身更新升級。</value>
+    <value>偵測到 WinRack 新版本 v{0} → v{1}（Scoop 管理）。是否關閉目前視窗並透過獨立更新程式完成升級？</value>
   </data>
   <data name="RunningAppsUpdateDialog.Title" xml:space="preserve">
     <value>偵測到正在執行的應用</value>
@@ -3172,16 +3172,16 @@
     <value>完成</value>
   </data>
   <data name="RunningAppsUpdateIntro.Text" xml:space="preserve">
-    <value>按需偵測到下列 Scoop 應用正在執行，直接更新會導致檔案鎖定失敗。請逐項確認優雅關閉、執行 Scoop 更新，並按需重新啟動。</value>
+    <value>依需求偵測到下列 Scoop 應用正在執行，直接更新會導致檔案鎖定失敗。請逐項確認優雅關閉、執行 Scoop 更新，並依需求重新啟動。</value>
   </data>
   <data name="RunningAppsUpdateWinRackNotice.Title" xml:space="preserve">
     <value>WinRack 自身更新已獨立拆分</value>
   </data>
   <data name="RunningAppsUpdateWinRackNotice.Message" xml:space="preserve">
-    <value>WinRack 自身已從本批次排除，隨後將透過獨立脫離式自身更新流程提示升級。</value>
+    <value>本次批次更新已自動略過 WinRack 本體，避免自身檔案鎖定；請前往概覽頁或設定頁點選「關閉並更新 WinRack...」。</value>
   </data>
   <data name="RunningAppsUpdateRelaunchCheckBox.Content" xml:space="preserve">
-    <value>更新完成後透過 current 目錄重新啟動</value>
+    <value>更新完成後自動重新啟動該應用程式</value>
   </data>
   <data name="RunningAppsUpdateCloseAndUpdateButton.Content" xml:space="preserve">
     <value>優雅關閉並更新</value>
@@ -3199,19 +3199,19 @@
     <value>關閉並更新 WinRack</value>
   </data>
   <data name="SelfUpdateBlockingTasksInfoBar.Title" xml:space="preserve">
-    <value>存在正在執行的任務</value>
+    <value>存在正在執行的工作</value>
   </data>
   <data name="SelfUpdateBlockingTasksInfoBar.Message" xml:space="preserve">
-    <value>請先完成或取消任務主控台中的使用中任務，再啟動 WinRack 自身更新。</value>
+    <value>請先完成或取消工作主控台中的使用中工作，再啟動 WinRack 自身更新。</value>
   </data>
   <data name="SelfUpdateStepClose.Text" xml:space="preserve">
-    <value>1. WinRack 釋放跨處理程序鎖、停止前景目錄監聽並乾淨結束；一次性脫離式更新器將於外部等待主處理程序結束。</value>
+    <value>1. WinRack 會先儲存狀態並完全關閉，解除主程式檔案鎖定。</value>
   </data>
   <data name="SelfUpdateStepScoop.Text" xml:space="preserve">
-    <value>2. 更新器於 WinRack 作業物件外透過 Windows PowerShell 5.1 執行 scoop update winrack，避免主程式檔案鎖定。</value>
+    <value>2. 暫存更新程式會透過 Windows PowerShell 自動執行 scoop update winrack 完成升級。</value>
   </data>
   <data name="SelfUpdateStepRelaunch.Text" xml:space="preserve">
-    <value>3. 更新完成後依選項從 current\WinRack.App.exe 重新啟動新版 WinRack，並自動清理暫存指令碼立即結束，無背景常駐。</value>
+    <value>3. 更新完成後依您的選擇自動重新開啟 WinRack，隨即清理暫存指令碼並結束，不在背景常駐。</value>
   </data>
   <data name="SelfUpdateRelaunchCheckBox.Content" xml:space="preserve">
     <value>更新完成後自動重新啟動 WinRack</value>
@@ -3223,9 +3223,60 @@
     <value>WinRack 有可用更新</value>
   </data>
   <data name="OverviewSelfUpdateButton.Content" xml:space="preserve">
-    <value>更新 WinRack</value>
+    <value>關閉並更新 WinRack...</value>
   </data>
   <data name="SettingsDetachedSelfUpdateButton.Content" xml:space="preserve">
-    <value>透過 Scoop 自身更新</value>
+    <value>關閉並更新 WinRack...</value>
+  </data>
+  <data name="Settings_SnapshotKind_Registry" xml:space="preserve">
+    <value>登錄檔</value>
+  </data>
+  <data name="Settings_SnapshotKind_Text" xml:space="preserve">
+    <value>純文字</value>
+  </data>
+  <data name="CheckupRule_PolicyLocked_Hint" xml:space="preserve">
+    <value>此選項受 Windows 群組原則限制，如需調整請聯絡系統管理員。</value>
+  </data>
+  <data name="CheckupRule_Aria2_Hint" xml:space="preserve">
+    <value>安裝 main/aria2 並於 Scoop config.json 中啟用多連線下載加速。</value>
+  </data>
+  <data name="CheckupRule_ExtractTools_Hint" xml:space="preserve">
+    <value>安裝 7zip、lessmsi、dark 與 innounp，並啟用 use_lessmsi 與 use_external_7zip。</value>
+  </data>
+  <data name="CheckupRule_ScoopPolish_Hint" xml:space="preserve">
+    <value>於 Scoop config.json 中啟用獨立 PATH、SQLite 索引快取、精簡更新記錄與衝突自動暫存。</value>
+  </data>
+  <data name="CheckupRule_ExtrasBucket_Hint" xml:space="preserve">
+    <value>新增官方 extras 軟體來源（scoop bucket add extras）以取得常用桌面應用程式。</value>
+  </data>
+  <data name="CheckupRule_LongPaths_Hint" xml:space="preserve">
+    <value>透過系統管理員權限（UAC）啟用 Windows 長路徑支援，並重新開啟終端機使其生效。</value>
+  </data>
+  <data name="CheckupRule_DeveloperMode_Hint" xml:space="preserve">
+    <value>透過系統管理員權限（UAC）開啟 Windows 開發人員模式，以便不需系統管理員即可建立符號連結。</value>
+  </data>
+  <data name="CheckupRule_CoreTools_Hint" xml:space="preserve">
+    <value>請確認 Scoop 與 Git 已正確安裝，且無其他處理程序或防毒軟體阻擋寫入 Scoop 快取目錄。</value>
+  </data>
+  <data name="CheckupRule_DiskHealth_Hint" xml:space="preserve">
+    <value>請確保使用具備充足空間的本機 NTFS 磁碟，或清理 Scoop 快取與舊版本目錄。</value>
+  </data>
+  <data name="CheckupRule_PowerShellVersion_Hint" xml:space="preserve">
+    <value>建議前往「基礎終端機工具」頁透過 Microsoft Store 或官方 WinGet 安裝 / 升級 PowerShell 7。</value>
+  </data>
+  <data name="CheckupRule_WindowsTerminal_Hint" xml:space="preserve">
+    <value>建議前往「基礎終端機工具」頁安裝 Windows Terminal，或於 Windows 設定中將其設為預設終端機。</value>
+  </data>
+  <data name="Maintenance_ExternalCheckupFailedFormat" xml:space="preserve">
+    <value>原生 scoop checkup 執行失敗 {0}</value>
+  </data>
+  <data name="AiCli_CliStatus_InvalidJson" xml:space="preserve">
+    <value>傳回無效的 JSON 內容</value>
+  </data>
+  <data name="AiCli_CliStatus_ExitCodeFormat" xml:space="preserve">
+    <value>結束代碼 {0}</value>
+  </data>
+  <data name="Overview_Terminal_PwshVersionFormat" xml:space="preserve">
+    <value>PowerShell 7 v{0}</value>
   </data>
 </root>

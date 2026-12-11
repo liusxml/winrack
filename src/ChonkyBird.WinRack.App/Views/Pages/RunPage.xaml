@@ -37,11 +37,11 @@
               Background="{ThemeResource WinRackKeycapBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
               BorderThickness="1"
-              CornerRadius="4">
+              CornerRadius="{ThemeResource ControlCornerRadius}">
               <TextBlock
                 FontFamily="Cascadia Mono, Consolas"
                 Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="Win + R" />
+                Text="Win+R" />
             </Border>
           </StackPanel>
           <TextBlock

@@ -471,7 +471,7 @@
                     <TextBlock
                       Grid.Column="0"
                       Style="{ThemeResource BodyStrongTextBlockStyle}"
-                      Text="PowerShell 7" />
+                      Text="PowerShell 7 (pwsh)" />
                     <Border
                       Grid.Column="1"
                       Padding="8,2"

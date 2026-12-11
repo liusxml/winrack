@@ -34,6 +34,8 @@ public sealed class LocalizationAndAppsViewModelTests
     {
         var localization = new FakeLocalizationService();
         localization.SetResource("CheckupRule_Aria2_Title", "Localized Aria2 Title");
+        localization.SetResource("CheckupRule_Aria2_Hint", "Localized Aria2 Hint");
+        localization.SetResource("CheckupRule_PolicyLocked_Hint", "Localized Policy Locked Hint");
         var localizer = new ErrorCodeLocalizer(localization);
 
         Assert.Equal(localization, localizer.Localization);
@@ -58,6 +60,14 @@ public sealed class LocalizationAndAppsViewModelTests
         Assert.Equal("Localized Aria2 Title", localizer.GetCheckupRuleTitle("baseline.aria2", "Fallback Aria2"));
         Assert.Equal("Fallback LongPaths", localizer.GetCheckupRuleTitle("baseline.long-paths", "Fallback LongPaths"));
         Assert.Equal("Unknown Rule", localizer.GetCheckupRuleTitle("custom.unknown", "Unknown Rule"));
+
+        Assert.Equal("Keep pass hint", localizer.GetCheckupRuleRemediation("baseline.aria2", CheckupSeverity.Pass, "Keep pass hint"));
+        Assert.Null(localizer.GetCheckupRuleRemediation("baseline.aria2", CheckupSeverity.Pass, null));
+        Assert.Equal("Localized Policy Locked Hint", localizer.GetCheckupRuleRemediation("baseline.long-paths", CheckupSeverity.PolicyLocked, "Fallback locked"));
+        Assert.Equal("Localized Aria2 Hint", localizer.GetCheckupRuleRemediation("baseline.aria2", CheckupSeverity.Warning, "Fallback Aria2 hint"));
+        Assert.Equal("Fallback LongPaths hint", localizer.GetCheckupRuleRemediation("baseline.long-paths", CheckupSeverity.Warning, "Fallback LongPaths hint"));
+        Assert.Equal("Unknown hint", localizer.GetCheckupRuleRemediation("custom.unknown", CheckupSeverity.Error, "Unknown hint"));
+        Assert.Null(localizer.GetCheckupRuleRemediation("custom.unknown", CheckupSeverity.Error, null));
     }
 
     [Fact]
@@ -665,6 +675,8 @@ public sealed class LocalizationAndAppsViewModelTests
 
         var localization = new FakeLocalizationService();
         localization.SetResource("CheckupRule_LongPaths_Title", "Windows Long Paths");
+        localization.SetResource("CheckupRule_LongPaths_Hint", "Enable Windows Long Paths");
+        localization.SetResource("Maintenance_ExternalCheckupFailedFormat", "External checkup failed: {0}");
         var localizer = new ErrorCodeLocalizer(localization);
         var dialog = new FakeDialogService();
         var dispatcher = new InlineUiDispatcher();
@@ -690,7 +702,8 @@ public sealed class LocalizationAndAppsViewModelTests
                     "LongPathsEnabled is 0",
                     CheckupSeverity.Warning,
                     RequiresElevation: true,
-                    CanAutoFix: true),
+                    CanAutoFix: true,
+                    RemediationHint: "Enable LongPathsEnabled=1 in registry."),
                 new CheckupItemResult(
                     "health.disk-health",
                     CheckupRuleCategory.SystemHealth,
@@ -700,7 +713,10 @@ public sealed class LocalizationAndAppsViewModelTests
                     RequiresElevation: false,
                     CanAutoFix: false),
             ],
-            [new CheckupOutputNotice("defender", CheckupSeverity.Warning, "WARN Windows Defender slows Scoop")],
+            [
+                new CheckupOutputNotice("defender", CheckupSeverity.Warning, "WARN Windows Defender slows Scoop"),
+                new CheckupOutputNotice("scoop-checkup", CheckupSeverity.Warning, "External 'scoop checkup' failed (exit 1)"),
+            ],
             PassCount: 1,
             WarningCount: 1,
             ErrorCount: 0,
@@ -740,6 +756,9 @@ public sealed class LocalizationAndAppsViewModelTests
         // Baseline fix with UAC prompt.
         var longPathItem = Assert.Single(vm.BaselineItems);
         Assert.Equal("Windows Long Paths", longPathItem.Title);
+        Assert.Equal("Enable Windows Long Paths", longPathItem.RemediationHint);
+        Assert.Contains(vm.ExternalNotices, static n => n.Message == "External checkup failed: (exit 1)");
+        Assert.Contains(vm.ExternalNotices, static n => n.Message == "WARN Windows Defender slows Scoop");
         await vm.ApplyRuleFixCommand.ExecuteAsync(longPathItem);
         Assert.Contains("baseline.long-paths", checkupEngine.AppliedFixes);
 
