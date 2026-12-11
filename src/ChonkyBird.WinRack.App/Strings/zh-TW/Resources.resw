@@ -1363,7 +1363,7 @@
     <value>安全引導安裝 Scoop、Windows 前置環境與 vfox。您可自由勾選項目、隨時略過，或於檢視降級提醒後進入工作台。</value>
   </data>
   <data name="OnboardingProxySectionTitle.Text" xml:space="preserve">
-    <value>步驟 1 · 暫時下載代理（可選）</value>
+    <value>暫時下載代理（可選）</value>
   </data>
   <data name="OnboardingProxyTextBox.Header" xml:space="preserve">
     <value>代理位址（HTTP / HTTPS / SOCKS）</value>
@@ -1375,7 +1375,7 @@
     <value>僅於初始化期間透過子處理程序環境變數傳遞，絕不寫入記錄、命令列引數或永久設定檔。</value>
   </data>
   <data name="OnboardingCoreToolsSectionTitle.Text" xml:space="preserve">
-    <value>步驟 2 與 3 · 核心工具與 Windows 系統前提</value>
+    <value>核心工具與 Windows 系統前提</value>
   </data>
   <data name="OnboardingInstallScoopCheckBox.Content" xml:space="preserve">
     <value>缺少時自動安裝 Scoop（透過 get.scoop.sh 單次引導）</value>
@@ -1396,7 +1396,7 @@
     <value>當 Scoop 託管的 vfox 低於 v1.1.0 時自動升級</value>
   </data>
   <data name="OnboardingBaselinesSectionTitle.Text" xml:space="preserve">
-    <value>步驟 4 · Scoop 建議最佳化基線</value>
+    <value>Scoop 建議最佳化基線</value>
   </data>
   <data name="OnboardingAria2BaselineCheckBox.Content" xml:space="preserve">
     <value>啟用 aria2 多連線加速下載（aria2-split=5）</value>
