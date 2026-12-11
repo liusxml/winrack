@@ -367,7 +367,7 @@
     <value>数据与诊断</value>
   </data>
   <data name="SettingsLanguageCard.Description" xml:space="preserve">
-    <value>选择界面语言（重启后生效）。</value>
+    <value>选择界面语言（保存设置并重启后生效）。</value>
   </data>
   <data name="SettingsLanguageCard.Header" xml:space="preserve">
     <value>显示语言</value>
@@ -724,7 +724,7 @@
     <value>工作目录</value>
   </data>
   <data name="RunDropHintText.Text" xml:space="preserve">
-    <value>支持直接拖放程序、快捷方式、文件夹或网址到此处添加 Win+R 别名。</value>
+    <value>支持直接拖放程序、快捷方式（.lnk / .url）或文件夹到此处添加 Win+R 别名。</value>
   </data>
   <data name="RunEmptyStateSubtitle.Text" xml:space="preserve">
     <value>点击“新增启动别名...”或“从桌面导入...”，或将文件/文件夹拖放到此处，即可创建 Win+R 启动别名。</value>
@@ -3568,7 +3568,7 @@
     <value>代理安全与同步机制</value>
   </data>
   <data name="Help_Onboarding_Proxy_Body" xml:space="preserve">
-    <value>初始化期间仅通过子进程环境变量临时传递，绝不写入日志或命令行参数。若勾选保存为统一代理，凭据经 Windows DPAPI（当前用户作用域）加密保存，并自动转换格式同步至 Scoop 与 vfox。</value>
+    <value>初始化期间仅通过子进程环境变量临时传递，绝不写入日志或命令行参数。若勾选保存为统一代理，WinRack 自身保存的代理配置经 Windows DPAPI（当前用户）加密；同步写入 Scoop / vfox 原生配置文件时，若含代理账密会按其原生格式以明文写入对应配置文件。</value>
   </data>
   <data name="Help_Onboarding_ScoopDirs_Title" xml:space="preserve">
     <value>Scoop 用户目录与全局目录的区别</value>
@@ -3652,7 +3652,7 @@
     <value>统一代理加密与格式转换机制</value>
   </data>
   <data name="Help_Settings_Proxy_Body" xml:space="preserve">
-    <value>自动适配两端格式（Scoop 剥离 http:// 协议头，vfox 保留完整 URL），变更前创建回滚快照并在跨进程锁保护下原子写入。含账密凭据仅经 Windows DPAPI（当前用户）加密持久化，绝不经 CLI 参数或日志泄露。</value>
+    <value>自动适配两端格式（Scoop 剥离 http:// 协议头，vfox 保留完整 URL），变更前创建回滚快照并在跨进程锁保护下原子写入。WinRack 自身保存的代理配置经 Windows DPAPI（当前用户）加密且绝不经 CLI 参数或日志泄露；同步写入 Scoop / vfox 原生配置文件时，若含代理账密会按其原生格式以明文写入对应配置文件。</value>
   </data>
   <data name="Help_Settings_SupportBundle_Title" xml:space="preserve">
     <value>诊断包包含内容与脱敏说明</value>

@@ -367,7 +367,7 @@
     <value>資料與診斷</value>
   </data>
   <data name="SettingsLanguageCard.Description" xml:space="preserve">
-    <value>選擇介面語言（重新啟動後生效）。</value>
+    <value>選擇介面語言（儲存設定並重新啟動後生效）。</value>
   </data>
   <data name="SettingsLanguageCard.Header" xml:space="preserve">
     <value>顯示語言</value>
@@ -724,7 +724,7 @@
     <value>工作目錄</value>
   </data>
   <data name="RunDropHintText.Text" xml:space="preserve">
-    <value>支援直接拖放程式、捷徑、資料夾或網址至此新增 Win+R 別名。</value>
+    <value>支援直接拖放程式、捷徑（.lnk / .url）或資料夾至此新增 Win+R 別名。</value>
   </data>
   <data name="RunEmptyStateSubtitle.Text" xml:space="preserve">
     <value>點選「新增啟動別名...」或「從桌面匯入...」，或將檔案/資料夾拖放至此處，即可建立 Win+R 啟動別名。</value>
@@ -3568,7 +3568,7 @@
     <value>代理安全與同步機制</value>
   </data>
   <data name="Help_Onboarding_Proxy_Body" xml:space="preserve">
-    <value>初始化期間僅透過子處理程序環境變數暫時傳遞，絕不寫入日誌或命令列參數。若勾選儲存為統一代理，憑證會以 Windows DPAPI（目前使用者範圍）加密保護，並自動轉換格式同步至 Scoop 與 vfox。</value>
+    <value>初始化期間僅透過子處理程序環境變數暫時傳遞，絕不寫入日誌或命令列參數。若勾選儲存為統一代理，WinRack 自身儲存的代理設定會以 Windows DPAPI（目前使用者）加密；同步寫入 Scoop / vfox 原生設定檔時，若含代理帳密會依其原生格式以明文寫入對應設定檔。</value>
   </data>
   <data name="Help_Onboarding_ScoopDirs_Title" xml:space="preserve">
     <value>Scoop 使用者目錄與全域目錄的差異</value>
@@ -3652,7 +3652,7 @@
     <value>統一代理加密與格式轉換機制</value>
   </data>
   <data name="Help_Settings_Proxy_Body" xml:space="preserve">
-    <value>自動適配兩端格式（Scoop 去除 http:// 協定前綴，vfox 保留完整 URL），變更前建立還原快照並於跨處理程序鎖定下原子寫入。含帳密憑證僅以 Windows DPAPI（目前使用者）加密保存，絕不經 CLI 參數或日誌洩漏。</value>
+    <value>自動適配兩端格式（Scoop 去除 http:// 協定前綴，vfox 保留完整 URL），變更前建立還原快照並於跨處理程序鎖定下原子寫入。WinRack 自身儲存的代理設定以 Windows DPAPI（目前使用者）加密且絕不經 CLI 參數或日誌洩漏；同步寫入 Scoop / vfox 原生設定檔時，若含代理帳密會依其原生格式以明文寫入對應設定檔。</value>
   </data>
   <data name="Help_Settings_SupportBundle_Title" xml:space="preserve">
     <value>診斷包涵蓋內容與脫敏說明</value>

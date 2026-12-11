@@ -367,7 +367,7 @@
     <value>Data &amp; Diagnostics</value>
   </data>
   <data name="SettingsLanguageCard.Description" xml:space="preserve">
-    <value>Choose display language (takes effect after restart).</value>
+    <value>Choose display language (save settings and restart to apply).</value>
   </data>
   <data name="SettingsLanguageCard.Header" xml:space="preserve">
     <value>Display Language</value>
@@ -724,7 +724,7 @@
     <value>Working Directory</value>
   </data>
   <data name="RunDropHintText.Text" xml:space="preserve">
-    <value>Drag and drop apps, shortcuts, folders, or URLs here to add a Win+R alias.</value>
+    <value>Drag and drop apps, shortcuts (.lnk/.url), or folders here to add a Win+R alias.</value>
   </data>
   <data name="RunEmptyStateSubtitle.Text" xml:space="preserve">
     <value>Click "Add Alias..." or "Import Desktop...", or drop files and folders here to create instant Win+R launch aliases.</value>
@@ -3568,7 +3568,7 @@
     <value>Proxy Security &amp; Sync</value>
   </data>
   <data name="Help_Onboarding_Proxy_Body" xml:space="preserve">
-    <value>During setup, the proxy is passed only via child-process environment variables and is never written to logs or CLI arguments. If you save it as WinRack unified proxy, credentials are encrypted with Windows DPAPI (CurrentUser) and synced automatically to Scoop and vfox.</value>
+    <value>During setup, the proxy is passed only via child-process environment variables and is never written to logs or CLI arguments. If saved as WinRack unified proxy, WinRack encrypts its own saved preference with Windows DPAPI (CurrentUser); synced Scoop/vfox config files use each tool's native format and may contain plaintext credentials if an authenticated proxy is configured.</value>
   </data>
   <data name="Help_Onboarding_ScoopDirs_Title" xml:space="preserve">
     <value>User vs. Global Scoop Directories</value>
@@ -3652,7 +3652,7 @@
     <value>Unified Proxy Security &amp; Format Conversion</value>
   </data>
   <data name="Help_Settings_Proxy_Body" xml:space="preserve">
-    <value>WinRack converts proxy formats automatically (stripping http:// for Scoop while keeping full URLs for vfox), saves a rollback snapshot, and writes under cross-process locks. Proxy credentials are encrypted with Windows DPAPI (CurrentUser) and are never passed via CLI arguments or written to unredacted logs.</value>
+    <value>WinRack converts proxy formats automatically (stripping http:// for Scoop while keeping full URLs for vfox), saves a rollback snapshot, and writes under cross-process locks. WinRack encrypts its own saved preference with Windows DPAPI (CurrentUser) and never exposes credentials in CLI arguments or logs; synced Scoop/vfox config files use each tool's native format and may contain plaintext credentials if an authenticated proxy is configured.</value>
   </data>
   <data name="Help_Settings_SupportBundle_Title" xml:space="preserve">
     <value>What Is Included &amp; Redacted</value>
