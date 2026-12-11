@@ -237,50 +237,99 @@ function Invoke-LocalizedTab {
     Start-Sleep -Milliseconds $StepDelayMs
 }
 
-function Dismiss-ContentDialog {
+function Find-ContentDialogCloseButton {
     $closeNames = @('Close', [regex]::Unescape('\u5173\u95ED'), [regex]::Unescape('\u95DC\u9589'))
     $windowCaptionIds = @('Close', 'Minimize', 'Maximize', 'Restore')
-    try {
-        $raw = (Invoke-Ui -Arguments @('inspect', '--depth', '12', '--json') -Window $hwnd) -join "`n"
-        $tree = $raw | ConvertFrom-Json
-        $windowNodes = @($tree.windows | ForEach-Object { $_.elements })
-        $all = @(Get-TreeElements -Nodes $windowNodes)
 
+    $raw = (Invoke-Ui -Arguments @('inspect', '--depth', '12', '--json') -Window $hwnd) -join "`n"
+    $tree = $raw | ConvertFrom-Json
+    $windowNodes = @($tree.windows | ForEach-Object { $_.elements })
+    $all = @(Get-TreeElements -Nodes $windowNodes)
+
+    $closeBtn = @($all | Where-Object {
+        $t = Get-PropString -Object $_ -PropertyName 'type'
+        $a = Get-PropString -Object $_ -PropertyName 'automationId'
+        ($t -eq 'Button') -and ($a -eq 'CloseButton')
+    }) | Select-Object -Last 1
+
+    if ($null -eq $closeBtn) {
         $closeBtn = @($all | Where-Object {
             $t = Get-PropString -Object $_ -PropertyName 'type'
             $a = Get-PropString -Object $_ -PropertyName 'automationId'
-            ($t -eq 'Button') -and ($a -eq 'CloseButton')
+            $n = Get-PropString -Object $_ -PropertyName 'name'
+            ($t -eq 'Button') -and ($windowCaptionIds -notcontains $a) -and ($closeNames -contains $n)
         }) | Select-Object -Last 1
-
-        if ($null -eq $closeBtn) {
-            $closeBtn = @($all | Where-Object {
-                $t = Get-PropString -Object $_ -PropertyName 'type'
-                $a = Get-PropString -Object $_ -PropertyName 'automationId'
-                $n = Get-PropString -Object $_ -PropertyName 'name'
-                ($t -eq 'Button') -and ($windowCaptionIds -notcontains $a) -and ($closeNames -contains $n)
-            }) | Select-Object -Last 1
-        }
-
-        if ($null -ne $closeBtn) {
-            $sel = Get-PropString -Object $closeBtn -PropertyName 'slug'
-            if ([string]::IsNullOrWhiteSpace($sel)) {
-                $sel = Get-PropString -Object $closeBtn -PropertyName 'automationId'
-            }
-            if ([string]::IsNullOrWhiteSpace($sel)) {
-                $sel = Get-PropString -Object $closeBtn -PropertyName 'name'
-            }
-            Invoke-Ui -Arguments @('invoke', $sel) -Window $hwnd | Out-Null
-            Start-Sleep -Milliseconds 400
-            return
-        }
-    } catch {
-        # Fall through to Escape fallback.
     }
 
-    Invoke-Ui -Arguments @('focus') -Window $hwnd | Out-Null
-    Start-Sleep -Milliseconds 200
-    Invoke-Ui -Arguments @('send-keys', 'escape', '--via', 'send-input') -Window $hwnd | Out-Null
+    return $closeBtn
+}
+
+function Wait-ContentDialogOpen {
+    param(
+        [string]$ReadySelector = '',
+        [int]$TimeoutMs = 4000
+    )
+    if (-not [string]::IsNullOrWhiteSpace($ReadySelector)) {
+        Invoke-Ui -Arguments @('wait-for', $ReadySelector, '-t', "$TimeoutMs") -Window $hwnd | Out-Null
+        return
+    }
+
+    $deadline = [System.DateTime]::UtcNow.AddMilliseconds($TimeoutMs)
+    while ([System.DateTime]::UtcNow -lt $deadline) {
+        $btn = Find-ContentDialogCloseButton
+        if ($null -ne $btn) {
+            return
+        }
+        Start-Sleep -Milliseconds 200
+    }
+
+    throw "Expected ContentDialog did not open within ${TimeoutMs}ms."
+}
+
+function Dismiss-ContentDialog {
+    $closeBtn = Find-ContentDialogCloseButton
+    if ($null -eq $closeBtn) {
+        throw 'Could not locate ContentDialog CloseButton in UIA tree to dismiss modal.'
+    }
+
+    $sel = Get-PropString -Object $closeBtn -PropertyName 'slug'
+    if ([string]::IsNullOrWhiteSpace($sel)) {
+        $sel = Get-PropString -Object $closeBtn -PropertyName 'automationId'
+    }
+    if ([string]::IsNullOrWhiteSpace($sel)) {
+        $sel = Get-PropString -Object $closeBtn -PropertyName 'name'
+    }
+
+    Invoke-Ui -Arguments @('invoke', $sel) -Window $hwnd | Out-Null
     Start-Sleep -Milliseconds 400
+}
+
+function Invoke-DialogAuditAndCapture {
+    param(
+        [Parameter(Mandatory)][string]$PageLabel,
+        [Parameter(Mandatory)][string]$FileName,
+        [string]$ReadySelector = ''
+    )
+    Wait-ContentDialogOpen -ReadySelector $ReadySelector -TimeoutMs 4000
+    $bodyFailed = $false
+    try {
+        Start-Sleep -Milliseconds 300
+        Audit-CurrentPage -PageLabel $PageLabel | Out-Null
+        Save-UiScreenshot -FileName $FileName
+    } catch {
+        $bodyFailed = $true
+        throw
+    } finally {
+        if ($bodyFailed) {
+            try {
+                Dismiss-ContentDialog
+            } catch {
+                Write-Host "   [WARN] Cleanup dialog dismissal failed: $_" -ForegroundColor Yellow
+            }
+        } else {
+            Dismiss-ContentDialog
+        }
+    }
 }
 
 function Test-ElementExists {
@@ -406,9 +455,7 @@ try {
             Save-UiScreenshot -FileName '02-terminal.png'
 
             Invoke-Ui -Arguments @('invoke', 'TerminalWtSnippetButton') -Window $hwnd | Out-Null
-            Start-Sleep -Milliseconds $StepDelayMs
-            Save-UiScreenshot -FileName '03-terminal-wt-dialog.png'
-            Dismiss-ContentDialog
+            Invoke-DialogAuditAndCapture -PageLabel 'Dialog.WtSettingsSnippet' -FileName '03-terminal-wt-dialog.png'
         }
 
         Test-UiStep '03 Apps - Installed / Explore / Buckets / Maintenance' {
@@ -485,10 +532,7 @@ try {
             Start-Sleep -Milliseconds $StepDelayMs
 
             Invoke-Ui -Arguments @('invoke', 'GlobalSearchTriggerButton') -Window $hwnd | Out-Null
-            Invoke-Ui -Arguments @('wait-for', 'GlobalSearchInputBox', '-t', '3000') -Window $hwnd | Out-Null
-            Start-Sleep -Milliseconds 400
-            Save-UiScreenshot -FileName '15-global-search.png'
-            Dismiss-ContentDialog
+            Invoke-DialogAuditAndCapture -PageLabel 'Dialog.GlobalSearch' -FileName '15-global-search.png' -ReadySelector 'GlobalSearchInputBox'
 
             Invoke-Ui -Arguments @('invoke', 'TitleBarConsoleButton') -Window $hwnd | Out-Null
             Start-Sleep -Milliseconds $StepDelayMs
@@ -506,9 +550,7 @@ try {
             Save-UiScreenshot -FileName '01-onboarding-step1.png'
 
             Invoke-Ui -Arguments @('invoke', 'OnboardingStep1WtSnippetButton') -Window $hwnd | Out-Null
-            Start-Sleep -Milliseconds $StepDelayMs
-            Save-UiScreenshot -FileName '02-onboarding-wt-dialog.png'
-            Dismiss-ContentDialog
+            Invoke-DialogAuditAndCapture -PageLabel 'Dialog.OnboardingWtSettingsSnippet' -FileName '02-onboarding-wt-dialog.png'
         }
 
         Test-UiStep '02 Onboarding Step 2 (Scoop Apps)' {
