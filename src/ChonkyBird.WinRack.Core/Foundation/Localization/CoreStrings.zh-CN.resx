@@ -22,7 +22,7 @@
     <value>命令行参数无效或不完整。</value>
   </data>
   <data name="Error_InvalidAlias" xml:space="preserve">
-    <value>快捷指令别名格式不符合要求。</value>
+    <value>Win+R 启动别名格式不符合要求。</value>
   </data>
   <data name="Error_AmbiguousExecutableCandidate" xml:space="preserve">
     <value>找到多个可执行候选文件，请显式指定目标。</value>
@@ -31,7 +31,7 @@
     <value>此操作需要在 WinRack 桌面交互界面中执行。</value>
   </data>
   <data name="Error_ElevationDenied" xml:space="preserve">
-    <value>管理员提权已被用户取消或拒绝。</value>
+    <value>管理员权限（UAC）请求已被取消或拒绝。</value>
   </data>
   <data name="Error_SdkManagedByVfox" xml:space="preserve">
     <value>该运行时 SDK 归属 vfox 管理，请勿通过 Scoop 安装。</value>
@@ -64,7 +64,7 @@
     <value>外部子进程执行超时。</value>
   </data>
   <data name="Error_UnsupportedSchemaVersion" xml:space="preserve">
-    <value>配置文件的 Schema 版本高于当前 WinRack 版本支持范围。</value>
+    <value>配置文件格式版本高于当前 WinRack 支持的范围。</value>
   </data>
   <data name="Error_ConfigCorrupted" xml:space="preserve">
     <value>配置文件已损坏，已保留备份以便恢复。</value>
@@ -85,7 +85,19 @@
     <value>WinRack CLI - 同步开发环境与快捷启动命令行接口</value>
   </data>
   <data name="CliUsageCommands" xml:space="preserve">
-    <value>用法: winrack &lt;command&gt; [--json]&#10;命令:&#10;  env-check [--json]                              检查数据根目录、锁目录及基础环境状态&#10;  summary [--json]                                查看受限令牌预算的运行环境与计数摘要&#10;  find &lt;query&gt; [--scope ...] [--limit 15]         检索 Scoop 目录缓存、已装应用与启动别名&#10;  doctor [--no-cache] [--export [&lt;zipPath&gt;]]      执行纯只读全面体检并可选导出脱敏诊断包&#10;  launch &lt;aliasId&gt; [--json]                       在刷新后的注册表环境中启动已登记别名&#10;  app &lt;install|update|uninstall&gt; &lt;name&gt;           安全执行官方源 Scoop 安装、更新与卸载&#10;  sdk &lt;list|current|link-detect|install|...&gt;      查询并管理 vfox SDK 与 .vfox.toml 导出&#10;  run &lt;list|add|remove|reconcile|cleanup-host&gt;    管理 Scoop 托管快捷方式、对账及宿主清理&#10;  journal list [--limit 20] [--json]              查看变更快照列表（回滚仅限桌面 GUI）&#10;  --version                                       显示 CLI 版本号&#10;  --help                                          显示帮助信息</value>
+    <value>用法：winrack &lt;command&gt; [--json]
+命令：
+  env-check [--json]                              检查数据根目录、锁目录及基础环境状态
+  summary [--json]                                查看精简输出（Token 上限内）的运行环境与计数摘要
+  find &lt;query&gt; [--scope ...] [--limit 15]         检索本地软件索引、已安装应用与 Win+R 启动别名
+  doctor [--no-cache] [--export [&lt;zipPath&gt;]]      执行纯只读全面诊断并可选导出脱敏诊断支持包
+  launch &lt;aliasId&gt; [--json]                       在刷新后的系统环境中启动已登记 Win+R 别名
+  app &lt;install|update|uninstall&gt; &lt;name&gt;           安全执行官方软件源的 Scoop 安装、更新与卸载
+  sdk &lt;list|current|link-detect|install|...&gt;      查询并管理 vfox SDK 与 .vfox.toml 导出
+  run &lt;list|add|remove|reconcile|cleanup-host&gt;    管理 Scoop 托管快捷方式、状态校验与宿主清理
+  journal list [--limit 20] [--json]              查看配置快照列表（回滚仅限桌面端操作）
+  --version                                       显示 CLI 版本号
+  --help                                          显示帮助信息</value>
   </data>
   <data name="CliEnvCheckTitle" xml:space="preserve">
     <value>WinRack 环境检查</value>
@@ -118,10 +130,10 @@
     <value>检测到 vfox</value>
   </data>
   <data name="CliUnknownCommand" xml:space="preserve">
-    <value>未知命令或参数无效: {0}</value>
+    <value>未知命令或参数无效：{0}</value>
   </data>
   <data name="CliLockHeldBy" xml:space="preserve">
-    <value>锁正由 {0} (PID {1}) 因操作 '{2}' 持有</value>
+    <value>锁正由 {0} (PID {1}) 因操作“{2}”持有</value>
   </data>
   <data name="CliYes" xml:space="preserve">
     <value>是</value>
@@ -145,6 +157,6 @@
     <value>保存至 %LOCALAPPDATA%\clink\clink_vfox.lua，即可在安装 Clink 的 CMD 中启用 vfox 自动切换（需 vfox v1.1.1+）。</value>
   </data>
   <data name="Vfox_ShellHook_Cmd_Notes" xml:space="preserve">
-    <value>cmd.exe 没有原生 Shell Hook；请使用全局模式 (vfox use -g)，并在 WM_SETTINGCHANGE 广播后重开 CMD 会话。</value>
+    <value>cmd.exe 不支持自动目录切换；请使用全局模式 (vfox use -g)，环境变量刷新后重开 CMD 窗口即可生效。</value>
   </data>
 </root>

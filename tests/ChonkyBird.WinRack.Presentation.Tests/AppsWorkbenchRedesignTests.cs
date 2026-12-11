@@ -319,7 +319,7 @@ public sealed class AppsWorkbenchRedesignTests
         Assert.Equal(1, vm.OldVersionDirectoryCount);
         Assert.Equal(1, vm.AppsWithOldVersionsCount);
         Assert.Equal("127.0.0.1:7890", vm.ProxyEndpointDisplay);
-        Assert.Contains("aligned", vm.ProxyStatusSummary, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("synced", vm.ProxyStatusSummary, StringComparison.OrdinalIgnoreCase);
 
         // Save Scoop core settings to real config.json and verify round-trip.
         vm.Aria2Enabled = true;

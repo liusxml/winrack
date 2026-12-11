@@ -921,7 +921,10 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         }
         else
         {
-            pwshLabel = $"PowerShell v{snapshot.PowerShell7Version}";
+            pwshLabel = loc.FormatOrFallback(
+                "Overview_Terminal_PwshVersionFormat",
+                $"PowerShell 7 v{snapshot.PowerShell7Version}",
+                snapshot.PowerShell7Version);
         }
 
         return loc.FormatOrFallback(

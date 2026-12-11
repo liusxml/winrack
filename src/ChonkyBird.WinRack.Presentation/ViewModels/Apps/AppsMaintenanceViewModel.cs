@@ -503,10 +503,10 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
         var localizedTitle = _errorCodeLocalizer.GetCheckupRuleTitle(item.RuleId, item.Title);
         if (item.RequiresElevation)
         {
-            var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_CheckupElevation_Title", "Administrator approval required");
+            var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_CheckupElevation_Title", "Administrator Elevation Required");
             var confirmMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Dialog_CheckupElevation_Message",
-                $"Apply '{localizedTitle}' using Windows UAC elevation?",
+                $"Apply \"{localizedTitle}\" using administrator UAC elevation?",
                 localizedTitle);
             var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
                 .ConfigureAwait(false);
@@ -574,7 +574,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
         }
 
         var title = clearCache
-            ? _errorCodeLocalizer.Localization.GetStringOrFallback("Task_CleanupCacheTitle", "Cleaning up old app versions and Scoop download cache")
+            ? _errorCodeLocalizer.Localization.GetStringOrFallback("Task_CleanupCacheTitle", "Cleaning up Scoop download cache")
             : _errorCodeLocalizer.Localization.GetStringOrFallback("Task_CleanupAppsTitle", "Cleaning up old Scoop app versions");
 
         var outcome = await ScoopCommandTaskRunner.RunWriteAsync(
@@ -628,7 +628,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
             return;
         }
 
-        var title = _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_DefenderExclusion_Title", "Add Windows Defender Exclusion");
+        var title = _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_DefenderExclusion_Title", "Confirm Defender Exclusion");
         var message = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Dialog_DefenderExclusion_Message",
             $"Add '{safeRoot}' to Windows Defender exclusions? Malware downloaded into this folder will not be scanned in real time.",
@@ -723,7 +723,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
         }
         else
         {
-            ProxyStatusSummary = loc.GetStringOrFallback("Overview_Proxy_Aligned", "Unified proxy active & aligned");
+            ProxyStatusSummary = loc.GetStringOrFallback("Overview_Proxy_Aligned", "Unified proxy active and synced");
         }
 
         ProxyEndpointDisplay = proxy.EffectiveEndpointDisplay;
@@ -738,9 +738,11 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
         foreach (var item in report.Items)
         {
             var localizedTitle = _errorCodeLocalizer.GetCheckupRuleTitle(item.RuleId, item.Title);
-            var displayItem = string.Equals(localizedTitle, item.Title, StringComparison.Ordinal)
+            var localizedHint = _errorCodeLocalizer.GetCheckupRuleRemediation(item.RuleId, item.Severity, item.RemediationHint);
+            var displayItem = string.Equals(localizedTitle, item.Title, StringComparison.Ordinal) &&
+                              string.Equals(localizedHint, item.RemediationHint, StringComparison.Ordinal)
                 ? item
-                : item with { Title = localizedTitle };
+                : item with { Title = localizedTitle, RemediationHint = localizedHint };
 
             if (displayItem.Category == CheckupRuleCategory.Baseline)
             {
@@ -752,9 +754,19 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
             }
         }
 
+        const string externalFailedPrefix = "External 'scoop checkup' failed ";
         foreach (var notice in report.ExternalCheckupNotices)
         {
-            ExternalNotices.Add(notice);
+            var displayNotice = notice.Message.StartsWith(externalFailedPrefix, StringComparison.Ordinal)
+                ? notice with
+                {
+                    Message = _errorCodeLocalizer.Localization.FormatOrFallback(
+                        "Maintenance_ExternalCheckupFailedFormat",
+                        notice.Message,
+                        notice.Message[externalFailedPrefix.Length..]),
+                }
+                : notice;
+            ExternalNotices.Add(displayNotice);
         }
 
         PassCount = report.PassCount;

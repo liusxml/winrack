@@ -22,7 +22,7 @@
     <value>命令列引數無效或不完整。</value>
   </data>
   <data name="Error_InvalidAlias" xml:space="preserve">
-    <value>捷徑別名格式不符合規範。</value>
+    <value>Win+R 啟動別名格式不符合規範。</value>
   </data>
   <data name="Error_AmbiguousExecutableCandidate" xml:space="preserve">
     <value>找到多個可執行檔候選項目，請明確指定目標。</value>
@@ -31,7 +31,7 @@
     <value>此操作必須在 WinRack 桌面互動介面中執行。</value>
   </data>
   <data name="Error_ElevationDenied" xml:space="preserve">
-    <value>系統管理員權限提升已被取消或拒絕。</value>
+    <value>系統管理員權限（UAC）要求已被取消或拒絕。</value>
   </data>
   <data name="Error_SdkManagedByVfox" xml:space="preserve">
     <value>此執行階段 SDK 由 vfox 管理，請勿透過 Scoop 安裝。</value>
@@ -64,13 +64,13 @@
     <value>外部子處理程序執行逾時。</value>
   </data>
   <data name="Error_UnsupportedSchemaVersion" xml:space="preserve">
-    <value>設定檔的 Schema 版本高於目前 WinRack 組建所支援的版本。</value>
+    <value>設定檔格式版本高於目前 WinRack 組建所支援的範圍。</value>
   </data>
   <data name="Error_ConfigCorrupted" xml:space="preserve">
-    <value>設定檔已損毀，已保留備份以便復原。</value>
+    <value>設定檔已損毀，已保留備份以便還原。</value>
   </data>
   <data name="Error_SnapshotConflict" xml:space="preserve">
-    <value>快照目標在建立後遭到外部修改，發生復原衝突。</value>
+    <value>快照目標在建立後遭到外部修改，發生還原衝突。</value>
   </data>
   <data name="Error_NetworkError" xml:space="preserve">
     <value>網路請求失敗或傳回了無效回應。</value>
@@ -85,7 +85,19 @@
     <value>WinRack CLI - 同步開發環境與快速啟動命令列介面</value>
   </data>
   <data name="CliUsageCommands" xml:space="preserve">
-    <value>用法: winrack &lt;command&gt; [--json]&#10;命令:&#10;  env-check [--json]                              檢查資料根目錄、鎖定目錄與基礎環境狀態&#10;  summary [--json]                                檢視受限權杖預算的執行環境與計數摘要&#10;  find &lt;query&gt; [--scope ...] [--limit 15]         搜尋 Scoop 目錄快取、已安裝應用與啟動別名&#10;  doctor [--no-cache] [--export [&lt;zipPath&gt;]]      執行純唯讀全面診斷並可選匯出脫敏支援包&#10;  launch &lt;aliasId&gt; [--json]                       在更新後的登錄環境中啟動已登記別名&#10;  app &lt;install|update|uninstall&gt; &lt;name&gt;           安全執行官方來源 Scoop 安裝、更新與解除安裝&#10;  sdk &lt;list|current|link-detect|install|...&gt;      查詢與管理 vfox SDK 與 .vfox.toml 匯出&#10;  run &lt;list|add|remove|reconcile|cleanup-host&gt;    管理 Scoop 託管捷徑、對帳與宿主清理&#10;  journal list [--limit 20] [--json]              檢視變更快照清單（復原僅限桌面 GUI）&#10;  --version                                       顯示 CLI 版本號&#10;  --help                                          顯示說明訊息</value>
+    <value>用法：winrack &lt;command&gt; [--json]
+命令：
+  env-check [--json]                              檢查資料根目錄、鎖定目錄與基礎環境狀態
+  summary [--json]                                檢視精簡輸出（Token 上限內）的執行環境與計數摘要
+  find &lt;query&gt; [--scope ...] [--limit 15]         搜尋本機軟體索引、已安裝應用程式與 Win+R 啟動別名
+  doctor [--no-cache] [--export [&lt;zipPath&gt;]]      執行純唯讀全面診斷並可選擇匯出診斷支援封裝
+  launch &lt;aliasId&gt; [--json]                       於重新整理後的系統環境中啟動已註冊 Win+R 別名
+  app &lt;install|update|uninstall&gt; &lt;name&gt;           安全執行官方軟體來源的 Scoop 安裝、更新與解除安裝
+  sdk &lt;list|current|link-detect|install|...&gt;      查詢與管理 vfox SDK 與 .vfox.toml 匯出
+  run &lt;list|add|remove|reconcile|cleanup-host&gt;    管理 Scoop 託管捷徑、狀態核對與宿主清理
+  journal list [--limit 20] [--json]              檢視組態快照清單（還原僅限桌面端操作）
+  --version                                       顯示 CLI 版本號
+  --help                                          顯示說明訊息</value>
   </data>
   <data name="CliEnvCheckTitle" xml:space="preserve">
     <value>WinRack 環境檢查</value>
@@ -118,10 +130,10 @@
     <value>偵測到 vfox</value>
   </data>
   <data name="CliUnknownCommand" xml:space="preserve">
-    <value>未知命令或引數無效: {0}</value>
+    <value>未知命令或引數無效：{0}</value>
   </data>
   <data name="CliLockHeldBy" xml:space="preserve">
-    <value>鎖定正由 {0} (PID {1}) 因操作 '{2}' 持有</value>
+    <value>鎖定正由 {0} (PID {1}) 因操作「{2}」持有</value>
   </data>
   <data name="CliYes" xml:space="preserve">
     <value>是</value>
@@ -145,6 +157,6 @@
     <value>儲存至 %LOCALAPPDATA%\clink\clink_vfox.lua，即可在搭配 Clink 的 CMD 中啟用 vfox 自動切換（需 vfox v1.1.1+）。</value>
   </data>
   <data name="Vfox_ShellHook_Cmd_Notes" xml:space="preserve">
-    <value>cmd.exe 無原生 Shell Hook；請使用全域模式 (vfox use -g)，並在 WM_SETTINGCHANGE 廣播後重新開啟 CMD 工作階段。</value>
+    <value>cmd.exe 不支援自動目錄切換；請使用全域模式 (vfox use -g)，環境變數重新整理後重新開啟 CMD 視窗即可生效。</value>
   </data>
 </root>

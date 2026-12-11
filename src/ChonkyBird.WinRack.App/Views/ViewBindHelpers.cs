@@ -655,18 +655,22 @@ public static class ViewBindHelpers
     }
 
     /// <summary>
-    /// Formats a compact badge label for a <see cref="SnapshotTargetKind"/>.
+    /// Formats a localized compact badge label for a <see cref="SnapshotTargetKind"/>.
     /// </summary>
     /// <param name="kind">Snapshot target storage kind.</param>
-    /// <returns>Short badge text (<c>JSON</c>, <c>YAML</c>, or <c>Registry</c>).</returns>
-    public static string FormatSnapshotEntryKind(SnapshotTargetKind kind) => kind switch
+    /// <returns>Localized short badge text (<c>JSON</c>, <c>YAML</c>, <c>Registry</c>, or <c>Text</c>).</returns>
+    public static string FormatSnapshotEntryKind(SnapshotTargetKind kind)
     {
-        SnapshotTargetKind.JsonFile => "JSON",
-        SnapshotTargetKind.YamlFile => "YAML",
-        SnapshotTargetKind.RegistryValue => "HKCU/HKLM",
-        SnapshotTargetKind.TextFile => "Text",
-        _ => kind.ToString(),
-    };
+        var loc = TryGetLocalizationService();
+        return kind switch
+        {
+            SnapshotTargetKind.JsonFile => "JSON",
+            SnapshotTargetKind.YamlFile => "YAML",
+            SnapshotTargetKind.RegistryValue => loc?.GetStringOrFallback("Settings_SnapshotKind_Registry", "Registry") ?? "Registry",
+            SnapshotTargetKind.TextFile => loc?.GetStringOrFallback("Settings_SnapshotKind_Text", "Text") ?? "Text",
+            _ => kind.ToString(),
+        };
+    }
 
     /// <summary>
     /// Returns <see cref="Visibility.Visible"/> when <paramref name="level"/> equals <see cref="HeadlessRiskLevel.L0ReadOnly"/>.
@@ -755,7 +759,7 @@ public static class ViewBindHelpers
         var loc = TryGetLocalizationService();
         return isSynced
             ? loc?.GetStringOrFallback("Settings_Proxy_SyncedBadge", "Synced with WinRack") ?? "Synced with WinRack"
-            : loc?.GetStringOrFallback("Settings_Proxy_PendingSyncBadge", "Out of sync with WinRack") ?? "Out of sync with WinRack";
+            : loc?.GetStringOrFallback("Settings_Proxy_PendingSyncBadge", "Pending sync") ?? "Pending sync";
     }
 
     /// <summary>

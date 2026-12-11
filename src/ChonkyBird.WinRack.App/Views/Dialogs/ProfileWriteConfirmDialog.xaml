@@ -72,7 +72,7 @@
             x:Uid="ProfileWriteConfirmStepFence"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
             Style="{ThemeResource CaptionTextBlockStyle}"
-            Text="2. Managed fenced block: inserts or updates only # &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt;, preserving all existing lines and skipping external duplicates."
+            Text="2. WinRack Managed Block: inserts or updates only # &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt;, preserving existing lines and skipping external duplicates."
             TextWrapping="WrapWholeWords" />
         </Border>
         <Border

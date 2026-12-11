@@ -61,7 +61,7 @@
     <value>Allow Scoop runtimes</value>
   </data>
   <data name="AppsExploreSearchBox.PlaceholderText" xml:space="preserve">
-    <value>Search catalog packages, descriptions, or buckets (Ctrl+F)...</value>
+    <value>Search packages by name, bucket, or description... (Ctrl+F)</value>
   </data>
   <data name="AppsInstalled_Scope_All" xml:space="preserve">
     <value>All Scopes</value>
@@ -79,7 +79,7 @@
     <value>Homepage</value>
   </data>
   <data name="AppsInstalledDetailOpenFolderButton.Content" xml:space="preserve">
-    <value>Open Folder</value>
+    <value>Open App Folder</value>
   </data>
   <data name="AppsInstalledDetailUnholdButton.Content" xml:space="preserve">
     <value>Unhold</value>
@@ -103,7 +103,7 @@
     <value>Update</value>
   </data>
   <data name="AppsInstalledSearchBox.PlaceholderText" xml:space="preserve">
-    <value>Filter installed apps by name, bucket, or description (Ctrl+F)...</value>
+    <value>Filter installed apps by name or bucket... (Ctrl+F)</value>
   </data>
   <data name="AppsInstalledUpdateAllButton.Content" xml:space="preserve">
     <value>Update All</value>
@@ -163,7 +163,7 @@
     <value>Installed</value>
   </data>
   <data name="AppsTabMaintenance.Text" xml:space="preserve">
-    <value>Maintenance</value>
+    <value>Maintenance &amp; Checkup</value>
   </data>
   <data name="CheckupRule_Aria2_Title" xml:space="preserve">
     <value>aria2 multi-connection downloads</value>
@@ -205,19 +205,19 @@
     <value>Apply "{0}" using administrator UAC elevation?</value>
   </data>
   <data name="Dialog_CheckupElevation_Title" xml:space="preserve">
-    <value>Administrator elevation required</value>
+    <value>Administrator Elevation Required</value>
   </data>
   <data name="Dialog_CloseActiveTask_Message" xml:space="preserve">
-    <value>An active install, uninstall, or lock-holding write task is still running. Cancel it and close WinRack anyway?</value>
+    <value>A configuration write task is still running. Wait for it to finish, or cancel it and close WinRack?</value>
   </data>
   <data name="Dialog_CloseActiveTask_Title" xml:space="preserve">
-    <value>Operation in progress</value>
+    <value>Configuration Task Still Running</value>
   </data>
   <data name="Dialog_DefenderExclusion_Message" xml:space="preserve">
     <value>Add "{0}" to Windows Defender real-time exclusions? Files downloaded into this folder will not be scanned automatically.</value>
   </data>
   <data name="Dialog_DefenderExclusion_Title" xml:space="preserve">
-    <value>Confirm Defender exclusion</value>
+    <value>Confirm Defender Exclusion</value>
   </data>
   <data name="Dialog_RemoveBucketConfirm_Message" xml:space="preserve">
     <value>Remove bucket "{0}" from Scoop?</value>
@@ -247,13 +247,13 @@
     <value>Uninstall "{0}" from Scoop?</value>
   </data>
   <data name="Dialog_UninstallConfirm_Title" xml:space="preserve">
-    <value>Confirm uninstall</value>
+    <value>Uninstall Scoop App</value>
   </data>
   <data name="Dialog_UpdateAllUserOnly_Message" xml:space="preserve">
-    <value>Global packages cannot be updated cleanly without elevation. Update all user-scoped packages now?</value>
+    <value>Global packages require administrator privileges to update. Update all user-scoped packages now?</value>
   </data>
   <data name="Dialog_UpdateAllUserOnly_Title" xml:space="preserve">
-    <value>Update user-scoped packages</value>
+    <value>Update User-Scoped Apps Only</value>
   </data>
   <data name="Maintenance_DefenderExcluded" xml:space="preserve">
     <value>Added Windows Defender exclusion for "{0}".</value>
@@ -271,7 +271,7 @@
     <value>Apps</value>
   </data>
   <data name="NavRunItem.Content" xml:space="preserve">
-    <value>Run</value>
+    <value>Win+R</value>
   </data>
   <data name="NavSdksItem.Content" xml:space="preserve">
     <value>SDKs</value>
@@ -298,10 +298,10 @@
     <value>Curated Win+R command launcher, icon picker, and classic Explorer context menu settings will arrive in Phase 2.</value>
   </data>
   <data name="Placeholder_Run_Title" xml:space="preserve">
-    <value>Win+R Quick Launcher</value>
+    <value>Win+R Launcher</value>
   </data>
   <data name="Placeholder_Sdks_Description" xml:space="preserve">
-    <value>vfox language SDK version installation, project pinning, and global activation will arrive in Phase 3.</value>
+    <value>Manage language runtimes, global defaults, and per-project .vfox.toml versions with vfox.</value>
   </data>
   <data name="Placeholder_Sdks_Title" xml:space="preserve">
     <value>Language SDK Manager</value>
@@ -334,7 +334,7 @@
     <value>Follow Windows</value>
   </data>
   <data name="Settings_Trigger_CheckupBaseline" xml:space="preserve">
-    <value>Checkup Baseline</value>
+    <value>Checkup Baseline Fix</value>
   </data>
   <data name="Settings_Trigger_LauncherRegistry" xml:space="preserve">
     <value>Launcher Registry</value>
@@ -367,7 +367,7 @@
     <value>Data &amp; Diagnostics</value>
   </data>
   <data name="SettingsLanguageCard.Description" xml:space="preserve">
-    <value>Select the UI language (requires app restart to apply)</value>
+    <value>Select the UI language (click Save Settings, then restart WinRack to apply)</value>
   </data>
   <data name="SettingsLanguageCard.Header" xml:space="preserve">
     <value>Display Language</value>
@@ -463,7 +463,7 @@
     <value>Clear logs</value>
   </data>
   <data name="TaskDrawer_Action_CloseDrawer" xml:space="preserve">
-    <value>Dismiss drawer</value>
+    <value>Dismiss task drawer</value>
   </data>
   <data name="TaskDrawer_Action_CopyLogs" xml:space="preserve">
     <value>Copy logs</value>
@@ -493,28 +493,28 @@
     <value>{0} selected ({1} unsupported)</value>
   </data>
   <data name="Run_Dialog_AddTitle" xml:space="preserve">
-    <value>Add shortcut alias</value>
+    <value>Add Win+R Alias</value>
   </data>
   <data name="Run_Dialog_DeleteMessage" xml:space="preserve">
     <value>Remove Win+R alias '{0}' and delete its shortcut file?</value>
   </data>
   <data name="Run_Dialog_DeleteTitle" xml:space="preserve">
-    <value>Delete shortcut alias</value>
+    <value>Delete Win+R Alias</value>
   </data>
   <data name="Run_Dialog_EditTitle" xml:space="preserve">
-    <value>Edit shortcut alias</value>
+    <value>Edit Win+R Alias</value>
   </data>
   <data name="Run_Dialog_ResetCatalogMessage" xml:space="preserve">
-    <value>Create a fresh empty shortcuts.json catalog? The corrupt file backup has already been preserved.</value>
+    <value>Reset the corrupted shortcuts.json catalog to an empty list? The original file has been backed up.</value>
   </data>
   <data name="Run_Dialog_ResetCatalogTitle" xml:space="preserve">
-    <value>Reset corrupt shortcuts catalog</value>
+    <value>Reset Corrupted Shortcut Catalog</value>
   </data>
   <data name="Run_Drop_Caption" xml:space="preserve">
     <value>Add to WinRack Run</value>
   </data>
   <data name="Run_Error_ReadOnlyDegraded" xml:space="preserve">
-    <value>Shortcuts catalog is in read-only recovery mode. Reset the corrupt catalog before saving changes.</value>
+    <value>The shortcuts.json catalog is in read-only recovery mode. Reset the corrupted catalog before saving changes.</value>
   </data>
   <data name="Run_Filter_All" xml:space="preserve">
     <value>All Sources</value>
@@ -553,10 +553,10 @@
     <value>URL</value>
   </data>
   <data name="Run_Notice_ScoopCurrentNormalized" xml:space="preserve">
-    <value>Scoop versioned path was normalized to the stable current junction.</value>
+    <value>Switched to Scoop's stable "current" link so the shortcut stays valid across app updates.</value>
   </data>
   <data name="Run_Notice_ShortcutAndScoopNormalized" xml:space="preserve">
-    <value>Parsed shortcut file and normalized Scoop versioned path to the current junction.</value>
+    <value>Resolved shortcut target and switched to Scoop's stable "current" link so it stays valid across updates.</value>
   </data>
   <data name="Run_Notice_ShortcutParsed" xml:space="preserve">
     <value>Extracted target metadata from the shortcut file.</value>
@@ -571,7 +571,7 @@
     <value>Added {0} shortcut(s).</value>
   </data>
   <data name="Run_Status_CatalogReset" xml:space="preserve">
-    <value>Initialized a fresh shortcuts catalog.</value>
+    <value>Reset the shortcuts.json catalog cleanly.</value>
   </data>
   <data name="Run_Status_DeletedShortcut" xml:space="preserve">
     <value>Deleted Win+R alias '{0}'.</value>
@@ -601,16 +601,16 @@
     <value>Alias must be 1-32 ASCII letters, digits, '.', '_', or '-', starting with a letter or digit and not ending with '.'.</value>
   </data>
   <data name="Run_Validation_InvalidIconPath" xml:space="preserve">
-    <value>Icon path must be a valid local drive-rooted path.</value>
+    <value>Icon path must be a valid local drive path (e.g. D:\Icons\app.ico).</value>
   </data>
   <data name="Run_Validation_InvalidTarget" xml:space="preserve">
-    <value>Target must be a valid local drive-rooted path or an http(s) URL.</value>
+    <value>Specify a valid local drive path (e.g. D:\Tools\app.exe) or an http/https URL.</value>
   </data>
   <data name="Run_Validation_InvalidUrl" xml:space="preserve">
     <value>Enter a valid http:// or https:// URL.</value>
   </data>
   <data name="Run_Validation_InvalidWorkingDirectory" xml:space="preserve">
-    <value>Working directory must be a valid local drive-rooted path.</value>
+    <value>Working directory must be a valid local drive path (e.g. D:\Workspace).</value>
   </data>
   <data name="Run_Validation_ReservedCommand" xml:space="preserve">
     <value>'{0}' conflicts with a reserved Windows command name.</value>
@@ -622,7 +622,7 @@
     <value>Enter an executable path, folder path, or HTTP(S) URL.</value>
   </data>
   <data name="Run_Validation_UnsupportedTarget" xml:space="preserve">
-    <value>UWP apps (shell:AppsFolder) and Windows Installer advertised shortcuts are not supported.</value>
+    <value>Microsoft Store (UWP) apps and Windows Installer on-demand shortcuts are not supported.</value>
   </data>
   <data name="RunAddAliasTextBox.Header" xml:space="preserve">
     <value>Win+R Alias</value>
@@ -664,7 +664,7 @@
     <value>Allow shadowing existing command on Windows PATH</value>
   </data>
   <data name="RunAddShortcutButton.Content" xml:space="preserve">
-    <value>Add Shortcut</value>
+    <value>Add Alias...</value>
   </data>
   <data name="RunAddTargetTextBox.Header" xml:space="preserve">
     <value>Target Path or URL</value>
@@ -703,10 +703,10 @@
     <value>Delete Alias</value>
   </data>
   <data name="RunDetailEditButton.Content" xml:space="preserve">
-    <value>Edit</value>
+    <value>Edit...</value>
   </data>
   <data name="RunDetailEmptyPrompt.Text" xml:space="preserve">
-    <value>Select a shortcut alias on the left to inspect its target, link file, and health status.</value>
+    <value>Select a Win+R alias from the list to inspect its target, launch command, and health status.</value>
   </data>
   <data name="RunDetailOpenTargetButton.Content" xml:space="preserve">
     <value>Open Target</value>
@@ -727,13 +727,13 @@
     <value>Tip: Drag and drop .exe, .lnk, .url files or folders anywhere onto this page to register Win+R aliases.</value>
   </data>
   <data name="RunEmptyStateSubtitle.Text" xml:space="preserve">
-    <value>Click Add Shortcut, Import Desktop, or drag files and folders onto this page to create Win+R commands.</value>
+    <value>Click "Add Alias..." or "Import Desktop...", or drop files and folders here to create instant Win+R launch aliases.</value>
   </data>
   <data name="RunEmptyStateTitle.Text" xml:space="preserve">
-    <value>No Win+R aliases match</value>
+    <value>No Win+R aliases yet</value>
   </data>
   <data name="RunImportDesktopButton.Content" xml:space="preserve">
-    <value>Import Desktop</value>
+    <value>Import Desktop...</value>
   </data>
   <data name="RunMissingPathInfoBar.Message" xml:space="preserve">
     <value>WinRack's run/ folder is not on User PATH yet, so aliases will not resolve in Win+R until registered.</value>
@@ -748,7 +748,7 @@
     <value>Filter by source</value>
   </data>
   <data name="RunPageTitle.Text" xml:space="preserve">
-    <value>Win+R Run Aliases</value>
+    <value>Win+R Launcher</value>
   </data>
   <data name="RunReconcileButton.Content" xml:space="preserve">
     <value>Reconcile Dead Links</value>
@@ -766,10 +766,10 @@
     <value>Delete</value>
   </data>
   <data name="RunRowEditButton.Content" xml:space="preserve">
-    <value>Edit</value>
+    <value>Edit...</value>
   </data>
   <data name="RunSearchBox.PlaceholderText" xml:space="preserve">
-    <value>Search alias, target path, arguments, or Scoop package... (Ctrl+F)</value>
+    <value>Search alias, target path, or Scoop app... (Ctrl+F)</value>
   </data>
   <data name="RunUipiGuidanceInfoBar.Title" xml:space="preserve">
     <value>Win+R Launch Behavior</value>
@@ -787,10 +787,10 @@
     <value>Classic Explorer context menu verb registered.</value>
   </data>
   <data name="Settings_HostIntegration_ContextMenuNotRegistered" xml:space="preserve">
-    <value>Not registered in HKCU Explorer context menus.</value>
+    <value>Not registered. Enable to add "Add to WinRack" to the classic right-click menu for the current user.</value>
   </data>
   <data name="Settings_HostIntegration_ContextMenuRegistered" xml:space="preserve">
-    <value>Registered in HKCU for files, folders, and directory backgrounds.</value>
+    <value>Registered for the current user (files, folders, and folder background; no admin required).</value>
   </data>
   <data name="Settings_HostIntegration_MissingAppPath" xml:space="preserve">
     <value>Could not determine WinRack.App.exe path for Explorer context menu registration.</value>
@@ -802,7 +802,7 @@
     <value>WinRack run/ directory is active on User PATH.</value>
   </data>
   <data name="SettingsClassicContextMenuCard.Header" xml:space="preserve">
-    <value>Classic Explorer context menu ("Add to WinRack")</value>
+    <value>Classic Explorer Context Menu ("Add to WinRack")</value>
   </data>
   <data name="SettingsClassicContextMenuToggle.OffContent" xml:space="preserve">
     <value>Off</value>
@@ -814,7 +814,7 @@
     <value>Clean Up Registry</value>
   </data>
   <data name="SettingsHostCleanupCard.Header" xml:space="preserve">
-    <value>Windows PATH and context menu cleanup</value>
+    <value>Windows PATH &amp; Context Menu Cleanup</value>
   </data>
   <data name="SettingsHostIntegrationHeading.Text" xml:space="preserve">
     <value>Windows Host Integration</value>
@@ -823,10 +823,10 @@
     <value>Cancel</value>
   </data>
   <data name="SdksAdoptReceiptsButton.Content" xml:space="preserve">
-    <value>Adopt Receipts</value>
+    <value>Adopt Existing SDKs</value>
   </data>
   <data name="SdksAliasNameBox.PlaceholderText" xml:space="preserve">
-    <value>Alias (e.g. lts)</value>
+    <value>Alias name (e.g. lts)</value>
   </data>
   <data name="SdksAliasVersionBox.PlaceholderText" xml:space="preserve">
     <value>Target version</value>
@@ -835,7 +835,7 @@
     <value>Aliases</value>
   </data>
   <data name="SdksAvailablePluginsHeading.Text" xml:space="preserve">
-    <value>Available Plugins</value>
+    <value>Official Plugin Registry</value>
   </data>
   <data name="SdksClearGlobalButton.Content" xml:space="preserve">
     <value>Clear Global</value>
@@ -853,7 +853,7 @@
     <value>Detect Local SDKs</value>
   </data>
   <data name="SdksDoctorEmptyHint.Text" xml:space="preserve">
-    <value>Click Run Doctor to inspect PATH ordering, receipt drift, and shadowed executables.</value>
+    <value>Click "Run Doctor" to check vfox plugins, PATH conflicts, and SDK tracking records.</value>
   </data>
   <data name="SdksDoctorHeading.Text" xml:space="preserve">
     <value>vfox Doctor</value>
@@ -868,7 +868,7 @@
     <value>Both .vfox and legacy .version-fox exist. WinRack prefers .vfox without relocating existing files.</value>
   </data>
   <data name="SdksExportBrowseButton.Content" xml:space="preserve">
-    <value>Browse</value>
+    <value>Browse...</value>
   </data>
   <data name="SdksExportDialog.Title" xml:space="preserve">
     <value>Export .vfox.toml</value>
@@ -895,19 +895,19 @@
     <value>Project directory</value>
   </data>
   <data name="SdksExportSdksHeading.Text" xml:space="preserve">
-    <value>Select SDK versions or aliases (aliases resolve to exact SemVer)</value>
+    <value>SDK Versions to Export (Aliases Auto-Resolve to Exact Version Numbers)</value>
   </data>
   <data name="SdksExportTomlButton.Content" xml:space="preserve">
-    <value>Export .vfox.toml</value>
+    <value>Export .vfox.toml...</value>
   </data>
   <data name="SdksExportWriteModeLabel.Text" xml:space="preserve">
     <value>Write mode</value>
   </data>
   <data name="SdksExternalLinkHeading.Text" xml:space="preserve">
-    <value>External SDK Linking</value>
+    <value>Link Existing External SDK</value>
   </data>
   <data name="SdksFetchPluginsButton.Content" xml:space="preserve">
-    <value>Fetch Available Plugins</value>
+    <value>Load Official Registry</value>
   </data>
   <data name="SdksGlobalActiveTag.Text" xml:space="preserve">
     <value>Global</value>
@@ -922,22 +922,22 @@
     <value>External SDK directory...</value>
   </data>
   <data name="SdksLinkExternalButton.Content" xml:space="preserve">
-    <value>Link SDK</value>
+    <value>Link External SDK</value>
   </data>
   <data name="SdksLinkVersionLabelBox.PlaceholderText" xml:space="preserve">
     <value>Version label</value>
   </data>
   <data name="SdksLinkedExternalTag.Text" xml:space="preserve">
-    <value>Linked</value>
+    <value>Linked External</value>
   </data>
   <data name="SdksManualVersionBox.PlaceholderText" xml:space="preserve">
-    <value>Or type version (e.g. 20.11.0)</value>
+    <value>Exact version (e.g. 20.11.0)</value>
   </data>
   <data name="SdksOverviewEmptyText.Text" xml:space="preserve">
     <value>No matching installed vfox SDKs found.</value>
   </data>
   <data name="SdksOverviewSearchBox.PlaceholderText" xml:space="preserve">
-    <value>Filter installed SDKs or versions (Ctrl+F)...</value>
+    <value>Filter installed SDKs or versions... (Ctrl+F)</value>
   </data>
   <data name="SdksPageTitle.Text" xml:space="preserve">
     <value>SDKs</value>
@@ -952,7 +952,7 @@
     <value>Update</value>
   </data>
   <data name="SdksPluginsSearchBox.PlaceholderText" xml:space="preserve">
-    <value>Filter available plugins (Ctrl+F)...</value>
+    <value>Filter available SDK plugins... (Ctrl+F)</value>
   </data>
   <data name="SdksRefreshButton.Content" xml:space="preserve">
     <value>Refresh</value>
@@ -976,7 +976,7 @@
     <value>Custom vfox Home (settings.json)</value>
   </data>
   <data name="SdksSettingsDiagnosticsIgnoreBox.Header" xml:space="preserve">
-    <value>Diagnostics ignore rules</value>
+    <value>Diagnostics ignore rules (comma-separated)</value>
   </data>
   <data name="SdksSettingsDiagnosticsIgnoreBox.PlaceholderText" xml:space="preserve">
     <value>e.g. path.shadowed:python</value>
@@ -1063,10 +1063,10 @@
     <value>Update All Plugins</value>
   </data>
   <data name="SdksUseCandidateButton.Content" xml:space="preserve">
-    <value>Use</value>
+    <value>Fill Form</value>
   </data>
   <data name="SdksUseGlobalButton.Content" xml:space="preserve">
-    <value>Use Global</value>
+    <value>Set Global</value>
   </data>
   <data name="SdksVersionsHeading.Text" xml:space="preserve">
     <value>Installed &amp; Remote Versions</value>
@@ -1075,7 +1075,7 @@
     <value>vfox CLI not found</value>
   </data>
   <data name="SdksVfoxMissingInfoBar.Message" xml:space="preserve">
-    <value>Install vfox &gt;= 1.1.0 via Scoop (main/vfox) or place vfox.exe on PATH or in customVfoxHome.</value>
+    <value>vfox (v1.1.0+) was not detected on PATH or in a custom vfox folder. Install vfox via Scoop or configure a custom folder in SDKs Settings.</value>
   </data>
   <data name="SdksVfoxTooOldInfoBar.Title" xml:space="preserve">
     <value>vfox CLI version is too old</value>
@@ -1084,16 +1084,16 @@
     <value>WinRack requires vfox &gt;= 1.1.0 for path.mode baseline and doctor diagnostics. Upgrade vfox and refresh.</value>
   </data>
   <data name="Sdks_Confirm_AdoptMessage" xml:space="preserve">
-    <value>Record baseline tracking receipts for pre-existing SDK installs via vfox doctor --adopt?</value>
+    <value>Create tracking records for manually installed SDKs so vfox doctor can monitor version health and drift?</value>
   </data>
   <data name="Sdks_Confirm_AdoptTitle" xml:space="preserve">
-    <value>Adopt SDK receipts</value>
+    <value>Adopt Existing SDK Records</value>
   </data>
   <data name="Sdks_Confirm_ReinstallMessage" xml:space="preserve">
-    <value>Reinstall {0}@{1} (--reinstall) to restore receipt consistency?</value>
+    <value>Reinstall {0}@{1} to repair its tracking record mismatch? Existing files in this version directory will be replaced.</value>
   </data>
   <data name="Sdks_Confirm_ReinstallTitle" xml:space="preserve">
-    <value>Reinstall drifted SDK</value>
+    <value>Reinstall SDK Version</value>
   </data>
   <data name="Sdks_Confirm_RemovePluginMessage" xml:space="preserve">
     <value>Remove plugin '{0}' and its installed versions via vfox remove --yes?</value>
@@ -1108,10 +1108,10 @@
     <value>Uninstall SDK version</value>
   </data>
   <data name="Sdks_Confirm_UnsetAliasMessage" xml:space="preserve">
-    <value>Remove alias '{0}@{1}'?</value>
+    <value>Remove alias "{1}" from {0}?</value>
   </data>
   <data name="Sdks_Confirm_UnsetAliasTitle" xml:space="preserve">
-    <value>Remove SDK alias</value>
+    <value>Remove SDK Alias</value>
   </data>
   <data name="Sdks_Confirm_UnuseMessage" xml:space="preserve">
     <value>Clear the active global version for '{0}' via vfox unuse -g?</value>
@@ -1132,7 +1132,7 @@
     <value>Specify both alias name and target version.</value>
   </data>
   <data name="Sdks_Error_InvalidDriftTarget" xml:space="preserve">
-    <value>Unable to identify SDK name and version for reinstall.</value>
+    <value>This diagnostic item does not include a valid SDK name and version for reinstallation.</value>
   </data>
   <data name="Sdks_Error_LinkFieldsRequired" xml:space="preserve">
     <value>Specify both a version label and local directory to link.</value>
@@ -1159,10 +1159,10 @@
     <value>Incremental merge (preserve comments and other sections)</value>
   </data>
   <data name="Sdks_Export_PreviewAliasResolved" xml:space="preserve">
-    <value>Alias '{0}' -&gt; {1}</value>
+    <value>Alias "{0}" will be written as exact version {1}.</value>
   </data>
   <data name="Sdks_Export_PreviewExact" xml:space="preserve">
-    <value>Exact SemVer: {0}</value>
+    <value>Exact version: {0}</value>
   </data>
   <data name="Sdks_Export_WriteMode_Label" xml:space="preserve">
     <value>Write mode</value>
@@ -1177,13 +1177,13 @@
     <value>Saved on disk; snapshot '{0}' could not be finalized.</value>
   </data>
   <data name="Sdks_Settings_CommitReloadWarning" xml:space="preserve">
-    <value>Configuration updated on disk, but reloading failed: {0}</value>
+    <value>Reload check failed: {0}</value>
   </data>
   <data name="Sdks_Settings_CustomHomeCleared" xml:space="preserve">
     <value>Cleared custom vfox home override.</value>
   </data>
   <data name="Sdks_Settings_CustomHomeInvalid" xml:space="preserve">
-    <value>Custom vfox home must be a valid local drive-rooted directory.</value>
+    <value>Custom vfox home must be a valid local drive path (e.g. D:\DevEnv\.vfox).</value>
   </data>
   <data name="Sdks_Settings_CustomHomeSaved" xml:space="preserve">
     <value>Saved custom vfox home location.</value>
@@ -1207,13 +1207,13 @@
     <value>PATH mode</value>
   </data>
   <data name="Sdks_Settings_PathMode_Aggressive" xml:space="preserve">
-    <value>Aggressive</value>
+    <value>Aggressive (Always prioritize vfox)</value>
   </data>
   <data name="Sdks_Settings_PathMode_Baseline" xml:space="preserve">
-    <value>Baseline (recommended)</value>
+    <value>Baseline (Recommended — preserves session venv)</value>
   </data>
   <data name="Sdks_Settings_PathMode_Legacy" xml:space="preserve">
-    <value>Legacy</value>
+    <value>Legacy (Keep existing system PATH order)</value>
   </data>
   <data name="Sdks_Settings_PathSaved" xml:space="preserve">
     <value>Saved PATH strategy settings.</value>
@@ -1252,19 +1252,19 @@
     <value>Alias {0}@{1} -&gt; {2} saved.</value>
   </data>
   <data name="Sdks_Status_AliasUnset" xml:space="preserve">
-    <value>Removed alias {0}@{1}.</value>
+    <value>Removed alias "{1}" from {0}.</value>
   </data>
   <data name="Sdks_Status_AllPluginsUpdated" xml:space="preserve">
     <value>Updated all installed plugins.</value>
   </data>
   <data name="Sdks_Status_DriftReinstalled" xml:space="preserve">
-    <value>Reinstalled {0}@{1}.</value>
+    <value>Reinstalled {0}@{1} to repair record mismatch.</value>
   </data>
   <data name="Sdks_Status_ExternalLinked" xml:space="preserve">
-    <value>Linked {0}@{1} -&gt; {2}.</value>
+    <value>Linked external {0}@{1} successfully.</value>
   </data>
   <data name="Sdks_Status_GlobalActivated" xml:space="preserve">
-    <value>Global {0}@{1} activated and WM_SETTINGCHANGE broadcast sent. Open new terminals for updates.</value>
+    <value>Global {0}@{1} is now active and system environment variables were refreshed. Open a new terminal to apply the new version.</value>
   </data>
   <data name="Sdks_Status_GlobalCleared" xml:space="preserve">
     <value>Cleared global activation for {0}.</value>
@@ -1282,7 +1282,7 @@
     <value>Updated plugin '{0}'.</value>
   </data>
   <data name="Sdks_Status_ReceiptsAdopted" xml:space="preserve">
-    <value>SDK installation receipts adopted.</value>
+    <value>Created tracking records for existing SDK installations.</value>
   </data>
   <data name="Sdks_Status_TomlExported" xml:space="preserve">
     <value>Exported {0} exact SDK versions to {1}.</value>
@@ -1297,16 +1297,16 @@
     <value>Add plugin {0}</value>
   </data>
   <data name="Sdks_Task_AdoptReceipts" xml:space="preserve">
-    <value>Adopt vfox SDK receipts</value>
+    <value>Adopting existing SDK records</value>
   </data>
   <data name="Sdks_Task_InstallVersion" xml:space="preserve">
     <value>Install {0}@{1}</value>
   </data>
   <data name="Sdks_Task_LinkExternal" xml:space="preserve">
-    <value>Link {0}@{1}</value>
+    <value>Linking external {0}@{1}</value>
   </data>
   <data name="Sdks_Task_ReinstallDrift" xml:space="preserve">
-    <value>Reinstall {0}@{1}</value>
+    <value>Reinstalling {0}@{1}</value>
   </data>
   <data name="Sdks_Task_RemovePlugin" xml:space="preserve">
     <value>Remove plugin {0}</value>
@@ -1318,7 +1318,7 @@
     <value>Uninstall {0}@{1}</value>
   </data>
   <data name="Sdks_Task_UnsetAlias" xml:space="preserve">
-    <value>Unset alias {0}@{1}</value>
+    <value>Removing alias {0}/{1}</value>
   </data>
   <data name="Sdks_Task_UnuseGlobal" xml:space="preserve">
     <value>Clear global {0}</value>
@@ -1330,10 +1330,10 @@
     <value>Update plugin {0}</value>
   </data>
   <data name="Sdks_Task_UseGlobal" xml:space="preserve">
-    <value>Activate global {0}@{1}</value>
+    <value>Setting global {0}@{1}</value>
   </data>
   <data name="SdksResetRegistryButton.Content" xml:space="preserve">
-    <value>Reset mirror</value>
+    <value>Reset Mirror</value>
   </data>
   <data name="SdksUnreadableInfoBar.Message" xml:space="preserve">
     <value>WinRack located the vfox binary, but running vfox --version did not return a valid version. Verify the binary or repair it in Scoop.</value>
@@ -1351,10 +1351,10 @@
     <value>Reset registry mirror override to vfox default.</value>
   </data>
   <data name="Onboarding_WindowTitle" xml:space="preserve">
-    <value>WinRack Environment Setup</value>
+    <value>WinRack - Environment Setup Wizard</value>
   </data>
   <data name="OnboardingTitleBarText.Text" xml:space="preserve">
-    <value>WinRack · Environment Setup</value>
+    <value>WinRack Environment Setup Wizard</value>
   </data>
   <data name="OnboardingHeading.Text" xml:space="preserve">
     <value>Welcome to WinRack</value>
@@ -1432,10 +1432,10 @@
     <value>Preparing WinRack environment setup...</value>
   </data>
   <data name="Onboarding_Cancelled" xml:space="preserve">
-    <value>Cold-start setup was cancelled. You can adjust options and retry, or skip into WinRack.</value>
+    <value>Environment setup was cancelled. You can adjust options and retry, or skip into WinRack.</value>
   </data>
   <data name="Onboarding_CompletedClean" xml:space="preserve">
-    <value>WinRack cold-start setup completed successfully. You are ready to enter WinRack.</value>
+    <value>Environment setup completed successfully. You are ready to enter WinRack.</value>
   </data>
   <data name="Onboarding_CompletedDegraded" xml:space="preserve">
     <value>WinRack setup completed with {0} notice(s). Review the warnings below or enter WinRack now.</value>
@@ -1513,10 +1513,10 @@
     <value>Found winrack.exe, but env-check --json failed ({0}).</value>
   </data>
   <data name="AiCli_SkillSource_Builtin" xml:space="preserve">
-    <value>Using built-in SKILL.md reference guide</value>
+    <value>Using built-in SKILL.md guide.</value>
   </data>
   <data name="AiCli_SkillSource_Packaged" xml:space="preserve">
-    <value>Loaded packaged asset: {0}</value>
+    <value>Loaded packaged SKILL.md alongside WinRack.</value>
   </data>
   <data name="AiCli_Skill_Copied" xml:space="preserve">
     <value>Copied SKILL.md instructions to clipboard.</value>
@@ -1564,7 +1564,7 @@
     <value>Rejected cleanly with REQUIRES_INTERACTIVE_GUI (exit code 3) and must be confirmed inside the WinRack desktop app.</value>
   </data>
   <data name="Dialog_SupportBundle_Title" xml:space="preserve">
-    <value>Export sanitized diagnostic support bundle</value>
+    <value>Export Diagnostic Support Bundle</value>
   </data>
   <data name="Dialog_SupportBundle_Message" xml:space="preserve">
     <value>WinRack redacts known credentials and user-profile paths, excludes full environment variables, launcher targets, and raw audit rows, and reads files without acquiring write locks. Review the generated ZIP before sharing it publicly.</value>
@@ -1573,10 +1573,10 @@
     <value>ZIP Archive</value>
   </data>
   <data name="Settings_SupportBundle_Exported" xml:space="preserve">
-    <value>Exported sanitized support bundle to {0}.</value>
+    <value>Exported redacted support bundle to {0}.</value>
   </data>
   <data name="Settings_SupportBundle_ExportedTruncated" xml:space="preserve">
-    <value>Exported sanitized support bundle to {0} (older logs truncated to honor the 10 MB limit).</value>
+    <value>Exported redacted support bundle to {0} (oldest log lines were trimmed to stay within the size limit).</value>
   </data>
   <data name="SettingsSupportBundleCard.Header" xml:space="preserve">
     <value>Diagnostic Support Bundle</value>
@@ -1702,37 +1702,37 @@
     <value>Manage, update, hold, or uninstall Scoop packages</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsExplore" xml:space="preserve">
-    <value>Explore Scoop Catalog</value>
+    <value>Explore Scoop Index</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsExplore_Desc" xml:space="preserve">
-    <value>Search offline local bucket index and install software</value>
+    <value>Search local Scoop bucket index offline and install apps</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsBuckets" xml:space="preserve">
     <value>Manage Scoop Buckets</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsBuckets_Desc" xml:space="preserve">
-    <value>Add known or custom Scoop buckets</value>
+    <value>Add known official or custom Scoop buckets</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsMaintenance" xml:space="preserve">
     <value>Scoop Maintenance &amp; Checkup</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsMaintenance_Desc" xml:space="preserve">
-    <value>Clean cache/old versions and run CheckupEngine</value>
+    <value>Clean cache or old versions and run environment checkup</value>
   </data>
   <data name="GlobalSearch_Cmd_Sdks" xml:space="preserve">
     <value>SDK Runtime Workbench (vfox)</value>
   </data>
   <data name="GlobalSearch_Cmd_Sdks_Desc" xml:space="preserve">
-    <value>Install versions, manage plugins, aliases, and external links</value>
+    <value>Install SDK versions, manage plugins, aliases, and external links</value>
   </data>
   <data name="GlobalSearch_Cmd_SdksDiagnostics" xml:space="preserve">
-    <value>SDK Doctor &amp; PATH Conflicts</value>
+    <value>SDK Diagnostics &amp; PATH Conflicts</value>
   </data>
   <data name="GlobalSearch_Cmd_SdksDiagnostics_Desc" xml:space="preserve">
     <value>Inspect vfox doctor findings and PATH executable shadowing</value>
   </data>
   <data name="GlobalSearch_Cmd_Run" xml:space="preserve">
-    <value>Win+R Launcher Shortcuts</value>
+    <value>Win+R Launcher</value>
   </data>
   <data name="GlobalSearch_Cmd_Run_Desc" xml:space="preserve">
     <value>Curate run/ aliases, reconcile health, and bind Scoop apps</value>
@@ -1741,7 +1741,7 @@
     <value>AI &amp; CLI Reference / Audit Log</value>
   </data>
   <data name="GlobalSearch_Cmd_AiCli_Desc" xml:space="preserve">
-    <value>Inspect CLI tiers, SKILL.md, support bundles, and audit log</value>
+    <value>Inspect CLI tiers, SKILL.md, diagnostic support bundles, and audit log</value>
   </data>
   <data name="GlobalSearch_Cmd_UnifiedProxy" xml:space="preserve">
     <value>Unified Network Proxy Settings</value>
@@ -1753,7 +1753,7 @@
     <value>Settings &amp; Rollback Snapshots</value>
   </data>
   <data name="GlobalSearch_Cmd_Settings_Desc" xml:space="preserve">
-    <value>Theme, language, Scoop root, and ChangeJournal rollbacks</value>
+    <value>Theme, display language, custom Scoop root, and configuration snapshots</value>
   </data>
   <data name="GlobalSearch_Cmd_ToggleConsole" xml:space="preserve">
     <value>Toggle Task Output Console</value>
@@ -1780,7 +1780,7 @@
     <value>Win+R Shortcuts</value>
   </data>
   <data name="OverviewKpiHealthLabel.Text" xml:space="preserve">
-    <value>System Health</value>
+    <value>Environment Health</value>
   </data>
   <data name="OverviewHealthAllPassBadge.Text" xml:space="preserve">
     <value>All checks passing</value>
@@ -1822,13 +1822,13 @@
     <value>Installed</value>
   </data>
   <data name="Overview_Runtime_NoGlobal" xml:space="preserve">
-    <value>Not pinned</value>
+    <value>No global default</value>
   </data>
   <data name="Overview_Storage_Clean" xml:space="preserve">
     <value>Cache and old versions clean</value>
   </data>
   <data name="Overview_Storage_SummaryFormat" xml:space="preserve">
-    <value>{0} cache · {1} old versions</value>
+    <value>{0} cache file(s) · {1} old version(s)</value>
   </data>
   <data name="Overview_Proxy_Disabled" xml:space="preserve">
     <value>Direct connection (proxy off)</value>
@@ -1837,13 +1837,13 @@
     <value>Scoop &amp; vfox proxy out of sync</value>
   </data>
   <data name="Overview_Proxy_Aligned" xml:space="preserve">
-    <value>Unified proxy active &amp; aligned</value>
+    <value>Unified proxy active and synced</value>
   </data>
   <data name="Overview_Alert_ProxyMismatch_Title" xml:space="preserve">
     <value>Proxy configuration mismatch</value>
   </data>
   <data name="Overview_Alert_ProxyMismatch_Subtitle" xml:space="preserve">
-    <value>Scoop and vfox currently use different proxy settings. Align them in Settings.</value>
+    <value>Scoop and vfox proxy settings differ. Sync them from Settings.</value>
   </data>
   <data name="Overview_Alert_Checkup_Title" xml:space="preserve">
     <value>{0} environment checkup finding(s)</value>
@@ -1864,10 +1864,10 @@
     <value>One or more managed shortcuts point to missing targets or need reconciliation.</value>
   </data>
   <data name="Overview_Alert_Updates_Title" xml:space="preserve">
-    <value>{0} Scoop package update(s) ready</value>
+    <value>{0} Scoop App Update(s) Available</value>
   </data>
   <data name="Overview_Alert_Updates_Subtitle" xml:space="preserve">
-    <value>Newer versions were found in your local Scoop bucket index.</value>
+    <value>Newer versions detected in local Scoop buckets.</value>
   </data>
   <data name="Overview_Alert_Storage_Title" xml:space="preserve">
     <value>Reclaimable Scoop disk space</value>
@@ -1888,19 +1888,19 @@
     <value>Repair</value>
   </data>
   <data name="Overview_Alert_Action_ViewUpdates" xml:space="preserve">
-    <value>View updates</value>
+    <value>View Updates</value>
   </data>
   <data name="Overview_Alert_Action_Clean" xml:space="preserve">
-    <value>Clean up</value>
+    <value>Clean Up</value>
   </data>
   <data name="Overview_Badge_Updates" xml:space="preserve">
-    <value>{0} updates</value>
+    <value>{0} update(s)</value>
   </data>
   <data name="Overview_Badge_Buckets" xml:space="preserve">
-    <value>{0} buckets</value>
+    <value>{0} bucket(s)</value>
   </data>
   <data name="Overview_Badge_Versions" xml:space="preserve">
-    <value>{0} versions</value>
+    <value>{0} version(s)</value>
   </data>
   <data name="Overview_Badge_Broken" xml:space="preserve">
     <value>{0} broken</value>
@@ -1909,7 +1909,7 @@
     <value>{0} healthy</value>
   </data>
   <data name="Overview_Badge_Findings" xml:space="preserve">
-    <value>{0} findings</value>
+    <value>{0} finding(s)</value>
   </data>
   <data name="AppsInstalled_MoreActions_Tooltip" xml:space="preserve">
     <value>More package actions</value>
@@ -1951,7 +1951,7 @@
     <value>Uninstall &amp; Purge Data</value>
   </data>
   <data name="AppsInstalledShortcutCardHeading.Text" xml:space="preserve">
-    <value>Win+R Quick Launch</value>
+    <value>Win+R Launcher Alias</value>
   </data>
   <data name="AppsInstalledShortcutUnboundText.Text" xml:space="preserve">
     <value>Not bound to a Win+R alias yet</value>
@@ -1972,13 +1972,13 @@
     <value>Auto (default)</value>
   </data>
   <data name="AppsExplore_ResultsCount" xml:space="preserve">
-    <value>{0} packages</value>
+    <value>{0} package(s)</value>
   </data>
   <data name="AppsExplore_PostInstallPrompt" xml:space="preserve">
     <value>Installed '{0}'. Bind a Win+R alias for instant launching?</value>
   </data>
   <data name="AppsExploreBindRunButton.Content" xml:space="preserve">
-    <value>Open Win+R</value>
+    <value>Bind Win+R Alias</value>
   </data>
   <data name="AppsExploreDetailInstalledBadge.Text" xml:space="preserve">
     <value>Installed</value>
@@ -2008,7 +2008,7 @@
     <value>Add Custom Bucket (Git Repository)</value>
   </data>
   <data name="AppsBucketsKnownHeading.Text" xml:space="preserve">
-    <value>Official Known Buckets</value>
+    <value>Known Official Buckets</value>
   </data>
   <data name="AppsBucketsKnownAddedBadge.Text" xml:space="preserve">
     <value>Added</value>
@@ -2056,13 +2056,13 @@
     <value>Scoop Core Settings</value>
   </data>
   <data name="AppsMaintenanceAria2Toggle.Header" xml:space="preserve">
-    <value>aria2 multi-connection</value>
+    <value>Multi-connection downloads (aria2)</value>
   </data>
   <data name="AppsMaintenanceLessMsiToggle.Header" xml:space="preserve">
-    <value>use_lessmsi</value>
+    <value>Extract MSI installers with lessmsi (use_lessmsi)</value>
   </data>
   <data name="AppsMaintenance7ZipToggle.Header" xml:space="preserve">
-    <value>use_external_7zip</value>
+    <value>Use external 7-Zip for extraction (use_external_7zip)</value>
   </data>
   <data name="AppsMaintenanceSaveConfigButton.Content" xml:space="preserve">
     <value>Save Scoop Settings</value>
@@ -2077,7 +2077,7 @@
     <value>Scoop and vfox proxy settings are managed together in Settings.</value>
   </data>
   <data name="AppsMaintenanceOpenProxySettingsButton.Content" xml:space="preserve">
-    <value>Manage in Settings</value>
+    <value>Configure in Settings</value>
   </data>
   <data name="AppsMaintenanceDefenderExpander.Header" xml:space="preserve">
     <value>Windows Defender Exclusion (Optional / Elevated)</value>
@@ -2095,7 +2095,7 @@
     <value>Diagnostics &amp; PATH Conflicts</value>
   </data>
   <data name="SdksWorkbenchAddPluginButton.Content" xml:space="preserve">
-    <value>+ Add Plugin</value>
+    <value>+ Add Plugin...</value>
   </data>
   <data name="SdksUpdateAllPluginsMenuItem.Text" xml:space="preserve">
     <value>Update All Plugins</value>
@@ -2107,13 +2107,13 @@
     <value>Refresh Inventory</value>
   </data>
   <data name="SdksWorkbenchSelectPrompt.Text" xml:space="preserve">
-    <value>Select an installed SDK on the left or click + Add Plugin to get started.</value>
+    <value>Select an installed SDK on the left or click "+ Add Plugin..." to get started.</value>
   </data>
   <data name="SdksPluginUpdateMenuItem.Text" xml:space="preserve">
     <value>Update Plugin</value>
   </data>
   <data name="SdksClearGlobalMenuItem.Text" xml:space="preserve">
-    <value>Clear Global Version</value>
+    <value>Clear Global Default</value>
   </data>
   <data name="SdksPluginRemoveMenuItem.Text" xml:space="preserve">
     <value>Remove Plugin</value>
@@ -2128,13 +2128,13 @@
     <value>Aliases</value>
   </data>
   <data name="SdksCockpitTabExternal.Text" xml:space="preserve">
-    <value>External Link</value>
+    <value>External Links</value>
   </data>
   <data name="SdksQuickAliasButton.Content" xml:space="preserve">
     <value>Alias</value>
   </data>
   <data name="SdksCockpitNoVersionsHint.Text" xml:space="preserve">
-    <value>No versions installed yet. Switch to Install New or External Link to add one.</value>
+    <value>No versions installed for this SDK yet. Install a version above or link an existing local folder under "External Links".</value>
   </data>
   <data name="SdksVersionFilterBox.PlaceholderText" xml:space="preserve">
     <value>Filter remote versions (e.g. 20, lts, 3.12)...</value>
@@ -2146,7 +2146,7 @@
     <value>No aliases configured for this SDK yet.</value>
   </data>
   <data name="SdksExternalManualHeading.Text" xml:space="preserve">
-    <value>Link Local Directory Manually</value>
+    <value>Link External Folder Manually</value>
   </data>
   <data name="SdksAddPluginDialog.Title" xml:space="preserve">
     <value>Add SDK Plugin</value>
@@ -2230,7 +2230,7 @@
     <value>More shortcut actions</value>
   </data>
   <data name="RunUipiFlyoutTitle.Text" xml:space="preserve">
-    <value>Win+R Elevation &amp; Drag-and-Drop</value>
+    <value>Win+R Launch &amp; Elevation Guidance</value>
   </data>
   <data name="RunMenuImportDesktop.Text" xml:space="preserve">
     <value>Import from Desktop...</value>
@@ -2254,7 +2254,7 @@
     <value>Launch</value>
   </data>
   <data name="RunDetailCliHeading.Text" xml:space="preserve">
-    <value>Headless CLI Command</value>
+    <value>CLI Launch Command</value>
   </data>
   <data name="RunDetailCopyCliButton.Content" xml:space="preserve">
     <value>Copy</value>
@@ -2368,7 +2368,7 @@
     <value>Check / Re-run Update</value>
   </data>
   <data name="Task_CheckUpdatesTitle" xml:space="preserve">
-    <value>Checking Scoop buckets for updates</value>
+    <value>Updating Scoop and package buckets</value>
   </data>
   <data name="Common_Close" xml:space="preserve">
     <value>Close</value>
@@ -2386,10 +2386,10 @@
     <value>Terminal Tools &amp; PowerShell $PROFILE</value>
   </data>
   <data name="GlobalSearch_Cmd_Terminal_Desc" xml:space="preserve">
-    <value>Windows Terminal, PowerShell 7, modern kit, and managed $PROFILE block</value>
+    <value>Windows Terminal, PowerShell 7, productivity kit, and PowerShell $PROFILE managed block</value>
   </data>
   <data name="OverviewTerminalHeading.Text" xml:space="preserve">
-    <value>Terminal Infrastructure</value>
+    <value>Terminal Tools</value>
   </data>
   <data name="OverviewTerminalManageButton.Content" xml:space="preserve">
     <value>Manage Terminal Tools</value>
@@ -2407,7 +2407,7 @@
     <value>PowerShell 7 missing</value>
   </data>
   <data name="Overview_Terminal_SummaryFormat" xml:space="preserve">
-    <value>{0} · {1} · {2}/{3} optional terminal tools</value>
+    <value>{0} · {1} · {2}/{3} kit tools</value>
   </data>
   <data name="Overview_Alert_TerminalInfra_Title" xml:space="preserve">
     <value>Terminal baseline tools incomplete</value>
@@ -2458,25 +2458,25 @@
     <value>Save &amp; Sync to Scoop &amp; vfox</value>
   </data>
   <data name="SettingsProxySyncAllButton.Content" xml:space="preserve">
-    <value>Sync Engines</value>
+    <value>Sync All Engines</value>
   </data>
   <data name="AppsMaintenanceAria2SplitCombo.Header" xml:space="preserve">
-    <value>aria2-split</value>
+    <value>Parallel connections (aria2-split)</value>
   </data>
   <data name="AppsMaintenanceIsolatedPathToggle.Header" xml:space="preserve">
-    <value>use_isolated_path (isolate Scoop PATH)</value>
+    <value>Isolate Scoop PATH via SCOOP_PATH (use_isolated_path)</value>
   </data>
   <data name="AppsMaintenanceSqliteCacheToggle.Header" xml:space="preserve">
-    <value>use_sqlite_cache (faster search index)</value>
+    <value>Enable SQLite package index cache (use_sqlite_cache)</value>
   </data>
   <data name="AppsMaintenanceShowUpdateLogToggle.Header" xml:space="preserve">
-    <value>show_update_log (display update commit log)</value>
+    <value>Show commit log during updates (show_update_log)</value>
   </data>
   <data name="AppsMaintenanceAutostashToggle.Header" xml:space="preserve">
-    <value>autostash_on_conflict (auto-stash bucket edits)</value>
+    <value>Auto-stash bucket changes on conflict (autostash_on_conflict)</value>
   </data>
   <data name="AppsMaintenanceCatStyleToggle.Header" xml:space="preserve">
-    <value>cat_style = full (bat syntax highlight)</value>
+    <value>Syntax-highlight manifests with bat (cat_style = full)</value>
   </data>
   <data name="AppsMaintenanceSyncProxyButton.Content" xml:space="preserve">
     <value>Sync from WinRack</value>
@@ -2488,7 +2488,7 @@
     <value>Copy Path</value>
   </data>
   <data name="SdksInstallUseGlobalCheck.Content" xml:space="preserve">
-    <value>Activate after install (--use)</value>
+    <value>Activate for session after install (--use)</value>
   </data>
   <data name="SdksInstallAliasBox.PlaceholderText" xml:space="preserve">
     <value>Optional alias (--as, e.g. lts)</value>
@@ -2500,22 +2500,22 @@
     <value>Sync from WinRack</value>
   </data>
   <data name="SdksSettingsCacheDurationBox.Header" xml:space="preserve">
-    <value>cache.availableHookDuration</value>
+    <value>Remote version list cache duration</value>
   </data>
   <data name="SdksSettingsCacheDurationBox.PlaceholderText" xml:space="preserve">
     <value>24h / 0 / -1</value>
   </data>
   <data name="SdksSettingsGithubBaseUrlBox.Header" xml:space="preserve">
-    <value>github.baseUrl (HTTPS)</value>
+    <value>GitHub download mirror prefix (HTTPS only)</value>
   </data>
   <data name="SdksSettingsGithubBaseUrlBox.PlaceholderText" xml:space="preserve">
-    <value>Optional HTTPS mirror prefix (leave empty for default)</value>
+    <value>Optional HTTPS mirror prefix (leave blank for official GitHub)</value>
   </data>
   <data name="SdksSettingsGitignoreToggle.Header" xml:space="preserve">
-    <value>gitignore.enable</value>
+    <value>Auto-update .gitignore on pin (gitignore.enable)</value>
   </data>
   <data name="SdksSettingsDiagnosticsOnUseToggle.Header" xml:space="preserve">
-    <value>diagnostics.onUse</value>
+    <value>Check PATH conflicts on version switch (diagnostics.onUse)</value>
   </data>
   <data name="SdksSettingsTerminalJumpHint.Text" xml:space="preserve">
     <value>PowerShell $PROFILE managed block and Git Bash / Nushell / CMD + Clink activation snippets are centrally managed in Terminal Tools.</value>
@@ -2545,7 +2545,7 @@
     <value>Update config.yaml Only</value>
   </data>
   <data name="VfoxMigrateDialog_IntroFormat" xml:space="preserve">
-    <value>Detected {0} installed SDK plugin(s). Choose how to apply the new storage.sdkPath (acquires LockDomain.Vfox and records a rollback snapshot):</value>
+    <value>Detected {0} installed SDK plugin(s). Choose how to update your SDK storage folder (WinRack locks SDK writes safely and saves a rollback snapshot first):</value>
   </data>
   <data name="VfoxMigrateDialog_CurrentPathFormat" xml:space="preserve">
     <value>Current path: {0}</value>
@@ -2566,7 +2566,7 @@
     <value>Updates storage.sdkPath without moving existing files. Use if you already moved the directory manually.</value>
   </data>
   <data name="ProfileWriteConfirmDialog.Title" xml:space="preserve">
-    <value>Confirm Writing PowerShell $PROFILE Managed Block</value>
+    <value>Write WinRack Managed Block to $PROFILE</value>
   </data>
   <data name="ProfileWriteConfirmDialog.PrimaryButtonText" xml:space="preserve">
     <value>Back Up and Write</value>
@@ -2578,13 +2578,13 @@
     <value>Group Policy restricts PowerShell script execution. WinRack will write the block without overriding Group Policy; contact your administrator if the profile does not load.</value>
   </data>
   <data name="ProfileWriteConfirmStepPolicy.Text" xml:space="preserve">
-    <value>1. Execution policy: configures Set-ExecutionPolicy RemoteSigned -Scope CurrentUser without administrator elevation (never overrides Group Policy).</value>
+    <value>1. Execution policy: configures Set-ExecutionPolicy RemoteSigned -Scope CurrentUser without administrator privileges (never overrides Group Policy; skipped if policy-locked).</value>
   </data>
   <data name="ProfileWriteConfirmStepFence.Text" xml:space="preserve">
-    <value>2. Managed fenced block: inserts or updates only # &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt;, preserving existing lines and skipping external duplicates.</value>
+    <value>2. WinRack Managed Block: inserts or updates only # &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt;, preserving existing lines and skipping external duplicates.</value>
   </data>
   <data name="ProfileWriteConfirmStepBackup.Text" xml:space="preserve">
-    <value>3. Automatic rollback snapshot: saves a ChangeJournal TextFile snapshot before writing; if the file did not exist previously, rollback removes it cleanly.</value>
+    <value>3. Automatic backup: saves a rollback snapshot before writing. If the file did not exist previously, rolling back removes it cleanly.</value>
   </data>
   <data name="Terminal_ProfileConfirm_ExternalDetected" xml:space="preserve">
     <value>Detected existing configuration outside the WinRack block ({0}); those components will be skipped automatically.</value>
@@ -2611,10 +2611,10 @@
     <value>Re-detect</value>
   </data>
   <data name="TerminalWtSnippetButton.Content" xml:space="preserve">
-    <value>WT Recommended Config</value>
+    <value>Recommended settings.json...</value>
   </data>
   <data name="TerminalSectionInfraHeading.Text" xml:space="preserve">
-    <value>1. System Terminal Infrastructure (Official Microsoft Channels)</value>
+    <value>1. Core Terminal Apps (Windows Terminal &amp; PowerShell 7)</value>
   </data>
   <data name="TerminalSectionInfraHint.Text" xml:space="preserve">
     <value>Installed via Microsoft Store or official WinGet (never via Scoop) for automatic updates and native default terminal hosting.</value>
@@ -2623,7 +2623,7 @@
     <value>Install via WinGet</value>
   </data>
   <data name="TerminalWtViewSnippetButton.Content" xml:space="preserve">
-    <value>View settings.json Snippet</value>
+    <value>Recommended settings.json...</value>
   </data>
   <data name="TerminalPwshInstallWinGetButton.Content" xml:space="preserve">
     <value>Install via WinGet</value>
@@ -2644,7 +2644,7 @@
     <value>Save Environment Variables</value>
   </data>
   <data name="TerminalSectionKitHeading.Text" xml:space="preserve">
-    <value>2. Optional Terminal Productivity Kit &amp; Starship Presets</value>
+    <value>2. Terminal Productivity Kit (Optional)</value>
   </data>
   <data name="TerminalKitAllInstalledBadge.Text" xml:space="preserve">
     <value>All 5 items installed</value>
@@ -2689,10 +2689,10 @@
     <value>4. zoxide init (last)</value>
   </data>
   <data name="TerminalProfileWriteButton.Content" xml:space="preserve">
-    <value>Write Managed Block</value>
+    <value>Write Managed Block...</value>
   </data>
   <data name="TerminalProfileRemoveButton.Content" xml:space="preserve">
-    <value>Remove Managed Block</value>
+    <value>Remove Managed Block...</value>
   </data>
   <data name="TerminalProfileCopyButton.Content" xml:space="preserve">
     <value>Copy Snippet</value>
@@ -2743,7 +2743,7 @@
     <value>Recommended via Microsoft Store or official WinGet for native default terminal hosting and automatic updates.</value>
   </data>
   <data name="Terminal_Pwsh_InstalledDesc" xml:space="preserve">
-    <value>Modern cross-platform PowerShell runtime with native UTF-8 support. Updating Scoop-managed pwsh automatically routes via Windows PowerShell 5.1 to prevent file locking.</value>
+    <value>Modern cross-platform PowerShell runtime with native UTF-8 support and modern completion. Updating Scoop-managed pwsh automatically routes via Windows PowerShell 5.1 to prevent file locking.</value>
   </data>
   <data name="Terminal_Pwsh_MissingDesc" xml:space="preserve">
     <value>Recommended via Microsoft Store or official WinGet MSIX for native UTF-8 and modern completion features.</value>
@@ -2752,10 +2752,10 @@
     <value>Unable to resolve local PowerShell $PROFILE path</value>
   </data>
   <data name="Terminal_Profile_BlockPresent" xml:space="preserve">
-    <value>WinRack managed block active</value>
+    <value>WinRack Managed Block Active</value>
   </data>
   <data name="Terminal_Profile_BlockAbsent" xml:space="preserve">
-    <value>Managed block not written</value>
+    <value>Managed Block Not Written</value>
   </data>
   <data name="Terminal_ExecPolicy_Ready" xml:space="preserve">
     <value>Execution policy: Ready</value>
@@ -2767,10 +2767,10 @@
     <value>Execution policy: Restricted by Group Policy</value>
   </data>
   <data name="Terminal_ExecPolicy_Pending" xml:space="preserve">
-    <value>Execution policy: RemoteSigned (CurrentUser, no admin)</value>
+    <value>Execution policy: Pending (RemoteSigned, no admin)</value>
   </data>
   <data name="Terminal_Profile_PwshNotes" xml:space="preserve">
-    <value>Only writes inside # &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt; and preserves existing lines. Headless CLI, CMD AutoRun, and PATHEXT remain strictly unchanged.</value>
+    <value>Updates only WinRack's managed block in $PROFILE and preserves all existing lines. The WinRack CLI, CMD AutoRun, and PATHEXT remain untouched.</value>
   </data>
   <data name="Terminal_Profile_OtherShellNotes" xml:space="preserve">
     <value>Read-only snippet for manual copy. WinRack never modifies Git Bash, Nushell, or CMD profile files automatically.</value>
@@ -2797,7 +2797,7 @@
     <value>Copied PowerShell 7 WinGet install command to clipboard.</value>
   </data>
   <data name="Terminal_Status_EnvSaved" xml:space="preserve">
-    <value>Saved PowerShell user environment variables with a ChangeJournal snapshot.</value>
+    <value>Saved PowerShell user environment variables with a rollback snapshot.</value>
   </data>
   <data name="Terminal_Status_KitInstalled" xml:space="preserve">
     <value>Installed terminal kit component(s): {0}.</value>
@@ -2806,19 +2806,19 @@
     <value>Applied Starship preset '{0}' to {1}.</value>
   </data>
   <data name="Terminal_Status_ProfileWritten" xml:space="preserve">
-    <value>Wrote WinRack's managed block to PowerShell $PROFILE (snapshot saved).</value>
+    <value>Wrote WinRack's managed block to PowerShell $PROFILE (rollback snapshot saved).</value>
   </data>
   <data name="Terminal_Status_ProfileUpdated" xml:space="preserve">
-    <value>Updated WinRack's managed block in PowerShell $PROFILE (snapshot saved).</value>
+    <value>Updated WinRack's managed block in PowerShell $PROFILE (rollback snapshot saved).</value>
   </data>
   <data name="Terminal_Status_ProfileSkippedDuplicates" xml:space="preserve">
-    <value>Skipped components already configured outside the fence: {0}.</value>
+    <value>Skipped components already configured outside WinRack's managed block: {0}.</value>
   </data>
   <data name="Terminal_Status_ProfileRemoved" xml:space="preserve">
-    <value>Removed WinRack's managed block from PowerShell $PROFILE.</value>
+    <value>Removed WinRack's managed block from PowerShell $PROFILE while preserving your other lines.</value>
   </data>
   <data name="Terminal_Status_ProfileBlockNotFound" xml:space="preserve">
-    <value>No WinRack managed block was present in PowerShell $PROFILE.</value>
+    <value>No WinRack managed block was found in PowerShell $PROFILE.</value>
   </data>
   <data name="Terminal_Status_SnippetCopied" xml:space="preserve">
     <value>Copied terminal startup snippet to clipboard.</value>
@@ -2830,13 +2830,13 @@
     <value>Overwrite {0} with the official Starship '{1}' preset? WinRack saves a rollback snapshot before writing.</value>
   </data>
   <data name="Terminal_Profile_RemoveConfirmTitle" xml:space="preserve">
-    <value>Remove WinRack managed block</value>
+    <value>Remove WinRack Managed Block</value>
   </data>
   <data name="Terminal_Profile_RemoveConfirmMessage" xml:space="preserve">
-    <value>Remove only the WinRack managed block from {0}? Your own profile lines remain untouched and a ChangeJournal snapshot is recorded first.</value>
+    <value>Remove only WinRack's managed block from "{0}"? All other lines remain untouched, and a rollback snapshot is saved first.</value>
   </data>
   <data name="OnboardingRerunHeading.Text" xml:space="preserve">
-    <value>Re-run Environment Initialization Wizard</value>
+    <value>Re-run Environment Setup Wizard</value>
   </data>
   <data name="OnboardingReturnToWorkbenchButton.Content" xml:space="preserve">
     <value>Return to Workbench</value>
@@ -2878,7 +2878,7 @@
     <value>Modern multi-tab terminal recommended via Microsoft Store or official WinGet for native default terminal hosting and automatic updates.</value>
   </data>
   <data name="OnboardingStep1WtSnippetButton.Content" xml:space="preserve">
-    <value>View Recommended settings.json</value>
+    <value>Recommended settings.json...</value>
   </data>
   <data name="OnboardingStep1WinGetInstallButton.Content" xml:space="preserve">
     <value>Install via WinGet</value>
@@ -2899,7 +2899,7 @@
     <value>Save as WinRack unified proxy and synchronize to Scoop and vfox (Recommended)</value>
   </data>
   <data name="OnboardingSaveUnifiedProxyCaption.Text" xml:space="preserve">
-    <value>Credentials are encrypted with Windows DPAPI and synced directly to config files without exposing them in CLI arguments or logs. Uncheck to apply transiently for this setup run only.</value>
+    <value>Automatically syncs to Scoop and vfox config files; uncheck to apply only during this setup. Credentials are encrypted with Windows data protection (DPAPI) and never logged.</value>
   </data>
   <data name="OnboardingNextToScoopButton.Content" xml:space="preserve">
     <value>Next: Configure Scoop →</value>
@@ -2929,7 +2929,7 @@
     <value>Clear to use official default (C:\ProgramData\scoop); used only for global installs.</value>
   </data>
   <data name="OnboardingBrowseFolderButton.Content" xml:space="preserve">
-    <value>Browse</value>
+    <value>Browse...</value>
   </data>
   <data name="OnboardingStep2OptionsHeading.Text" xml:space="preserve">
     <value>Recommended Initialization Options</value>
@@ -2971,7 +2971,7 @@
     <value>Clear to use official default (%USERPROFILE%\.vfox\sdks). Keep as a sibling directory outside Scoop.</value>
   </data>
   <data name="OnboardingStep3VfoxDefaultsInfo.Message" xml:space="preserve">
-    <value>Recommended official defaults will be applied automatically: path.mode=baseline and 24h remote version cache (adjustable anytime under SDKs → Configuration &amp; Migration).</value>
+    <value>Recommended official defaults will be applied automatically (baseline PATH mode and 24h remote version cache). You can adjust these anytime under SDKs → Settings &amp; Shell Hooks.</value>
   </data>
   <data name="OnboardingStep3VfoxAdvancedExpander.Header" xml:space="preserve">
     <value>Advanced Options (Defaults recommended · expand for .nvmrc compatibility)</value>
@@ -3001,16 +3001,16 @@
     <value>Enable Win+R short alias launching (Recommended)</value>
   </data>
   <data name="OnboardingStep4RunPathCaption.Text" xml:space="preserve">
-    <value>Adds WinRack's managed shortcut directory to your user PATH without modifying PATHEXT.</value>
+    <value>Adds WinRack's run/ folder to your user PATH so Win+R aliases work immediately (without altering system PATHEXT file-extension rules).</value>
   </data>
   <data name="OnboardingStep4ContextMenuCheckBox.Content" xml:space="preserve">
     <value>Register classic context menu "Add to WinRack" (No admin required)</value>
   </data>
   <data name="OnboardingStep4ContextMenuCaption.Text" xml:space="preserve">
-    <value>Registers single-select HKCU classic Explorer verbs for files and directories. Uncheck to keep context menus minimal.</value>
+    <value>Adds a classic right-click menu entry for files and folders (current user only, no admin needed). Uncheck to keep menus minimal.</value>
   </data>
   <data name="OnboardingStep4KitHeading.Text" xml:space="preserve">
-    <value>Optional: Modern Terminal Productivity Kit (Unchecked by default)</value>
+    <value>Optional: Terminal Productivity Kit (Unchecked by Default)</value>
   </data>
   <data name="OnboardingStep4KitDesc.Text" xml:space="preserve">
     <value>Enhance terminal prompt, smart directory jumping, fuzzy search, syntax viewing, and Nerd Font glyphs.</value>
@@ -3040,13 +3040,13 @@
     <value>Write PowerShell $PROFILE managed block and configure CurrentUser RemoteSigned (Recommended)</value>
   </data>
   <data name="OnboardingStep4AutoWriteProfileCaption.Text" xml:space="preserve">
-    <value>Configures non-admin CurrentUser RemoteSigned and writes only inside # &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt; with automatic ChangeJournal backup. Uncheck to copy manually after setup.</value>
+    <value>Configures CurrentUser RemoteSigned (no admin needed) and writes only inside the WinRack managed block with an automatic rollback snapshot. Uncheck to copy manually after setup.</value>
   </data>
   <data name="OnboardingStep4ProfilePreviewExpander.Header" xml:space="preserve">
-    <value>Preview Managed Block Snippet (Selected Components Only)</value>
+    <value>Preview WinRack Managed Block (Selected Components Only)</value>
   </data>
   <data name="OnboardingDoneAutoProfilePreviewExpander.Header" xml:space="preserve">
-    <value>View Applied $PROFILE Managed Block</value>
+    <value>View Applied WinRack Managed Block</value>
   </data>
   <data name="OnboardingDoneManualProfilePreviewExpander.Header" xml:space="preserve">
     <value>Preview Snippet for Manual Setup</value>
@@ -3058,7 +3058,7 @@
     <value>PowerShell terminal integration is ready (reopen PowerShell to take effect)</value>
   </data>
   <data name="OnboardingDoneProfileAutoDesc.Text" xml:space="preserve">
-    <value>Configured non-admin CurrentUser script policy and wrote WinRack's fenced block to $PROFILE with a ChangeJournal rollback snapshot.</value>
+    <value>Configured CurrentUser script policy (no admin needed) and wrote WinRack's managed block to $PROFILE with a rollback snapshot.</value>
   </data>
   <data name="OnboardingDoneProfileManualHeading.Text" xml:space="preserve">
     <value>Final optional step: enable terminal auto-activation</value>
@@ -3067,7 +3067,7 @@
     <value>Manual setup was selected. Copy the generated snippet or let WinRack write its fenced managed block with automatic backup.</value>
   </data>
   <data name="OnboardingDoneWriteProfileButton.Content" xml:space="preserve">
-    <value>Write Managed Block to $PROFILE</value>
+    <value>Write Managed Block Now...</value>
   </data>
   <data name="OnboardingDoneCopyProfileButton.Content" xml:space="preserve">
     <value>Copy Snippet</value>
@@ -3097,10 +3097,10 @@
     <value>{0} / 5 selected</value>
   </data>
   <data name="Onboarding_Step4_KitSelectAll" xml:space="preserve">
-    <value>Select all 5</value>
+    <value>Select All 5</value>
   </data>
   <data name="Onboarding_Step4_KitClearAll" xml:space="preserve">
-    <value>Deselect all</value>
+    <value>Deselect All</value>
   </data>
   <data name="Dialog_RunningUpdate_ShellProtected" xml:space="preserve">
     <value>Interactive terminal or shell detected. Automatic close is disabled to protect active sessions; save your work and close it manually before updating.</value>
@@ -3121,7 +3121,7 @@
     <value>Requesting graceful close and updating...</value>
   </data>
   <data name="Dialog_RunningUpdate_SucceededRelaunched" xml:space="preserve">
-    <value>Updated and relaunched via current junction.</value>
+    <value>Updated cleanly and relaunched automatically.</value>
   </data>
   <data name="Dialog_RunningUpdate_Succeeded" xml:space="preserve">
     <value>Updated cleanly.</value>
@@ -3163,7 +3163,7 @@
     <value>Some idle apps failed to update: {0}.</value>
   </data>
   <data name="Overview_SelfUpdate_Summary" xml:space="preserve">
-    <value>WinRack v{0} → v{1} is available via Scoop detached self-update.</value>
+    <value>WinRack v{0} → v{1} is available via Scoop. Close WinRack and run the standalone updater?</value>
   </data>
   <data name="RunningAppsUpdateDialog.Title" xml:space="preserve">
     <value>Running Applications Detected</value>
@@ -3178,10 +3178,10 @@
     <value>WinRack update separated</value>
   </data>
   <data name="RunningAppsUpdateWinRackNotice.Message" xml:space="preserve">
-    <value>WinRack itself is excluded from this batch and will prompt for a detached single-shot self-update afterward.</value>
+    <value>WinRack itself was skipped in this batch to avoid locking its own files. Use "Close &amp; Update WinRack..." from Overview or Settings.</value>
   </data>
   <data name="RunningAppsUpdateRelaunchCheckBox.Content" xml:space="preserve">
-    <value>Relaunch via current junction after update</value>
+    <value>Relaunch app automatically after update</value>
   </data>
   <data name="RunningAppsUpdateCloseAndUpdateButton.Content" xml:space="preserve">
     <value>Gracefully Close &amp; Update</value>
@@ -3205,13 +3205,13 @@
     <value>Finish or cancel running tasks in the task console before launching self-update.</value>
   </data>
   <data name="SelfUpdateStepClose.Text" xml:space="preserve">
-    <value>1. WinRack releases cross-process locks, stops foreground file watchers, and exits cleanly while a detached single-shot updater waits for process exit.</value>
+    <value>1. WinRack saves pending state and closes cleanly so its files are no longer locked.</value>
   </data>
   <data name="SelfUpdateStepScoop.Text" xml:space="preserve">
-    <value>2. The updater runs scoop update winrack via Windows PowerShell 5.1 outside WinRack's job object to avoid locking the running executable.</value>
+    <value>2. A temporary updater runs "scoop update winrack" via Windows PowerShell to install the new version.</value>
   </data>
   <data name="SelfUpdateStepRelaunch.Text" xml:space="preserve">
-    <value>3. After updating, it relaunches the updated WinRack from current\WinRack.App.exe (if selected), removes its temporary script, and exits immediately with zero background residency.</value>
+    <value>3. Once updated, it relaunches WinRack (if checked), deletes its temporary files, and exits immediately with zero background residency.</value>
   </data>
   <data name="SelfUpdateRelaunchCheckBox.Content" xml:space="preserve">
     <value>Automatically relaunch WinRack after update completes</value>
@@ -3223,9 +3223,63 @@
     <value>WinRack Update Available</value>
   </data>
   <data name="OverviewSelfUpdateButton.Content" xml:space="preserve">
-    <value>Update WinRack</value>
+    <value>Close &amp; Update WinRack...</value>
   </data>
   <data name="SettingsDetachedSelfUpdateButton.Content" xml:space="preserve">
-    <value>Update via Scoop</value>
+    <value>Close &amp; Update WinRack...</value>
+  </data>
+  <data name="Settings_SnapshotKind_Registry" xml:space="preserve">
+    <value>Registry</value>
+  </data>
+  <data name="Settings_SnapshotKind_Text" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="CheckupRule_PolicyLocked_Hint" xml:space="preserve">
+    <value>Managed by Windows Group Policy. Contact your system administrator if this setting needs to change.</value>
+  </data>
+  <data name="CheckupRule_Aria2_Hint" xml:space="preserve">
+    <value>Install main/aria2 and enable multi-connection downloads in Scoop config.json.</value>
+  </data>
+  <data name="CheckupRule_ExtractTools_Hint" xml:space="preserve">
+    <value>Install 7zip, lessmsi, innounp, and dark, then set use_lessmsi=true and use_external_7zip=false (or click Apply Fix).</value>
+  </data>
+  <data name="CheckupRule_ScoopPolish_Hint" xml:space="preserve">
+    <value>Enable isolated PATH (use_isolated_path), SQLite index cache (use_sqlite_cache), concise update logs (show_update_log=false), and autostash_on_conflict.</value>
+  </data>
+  <data name="CheckupRule_ExtrasBucket_Hint" xml:space="preserve">
+    <value>Add the official Scoop "extras" bucket (scoop bucket add extras) for desktop apps.</value>
+  </data>
+  <data name="CheckupRule_LongPaths_Hint" xml:space="preserve">
+    <value>Enable Windows Long Paths (LongPathsEnabled=1) via administrator permission (UAC), then reopen terminals.</value>
+  </data>
+  <data name="CheckupRule_DeveloperMode_Hint" xml:space="preserve">
+    <value>Enable Windows Developer Mode via administrator permission (UAC) to allow creating symbolic links without elevation.</value>
+  </data>
+  <data name="CheckupRule_CoreTools_HelpersHint" xml:space="preserve">
+    <value>Apply the aria2 and archive extractor baseline rules above to install missing helper tools.</value>
+  </data>
+  <data name="CheckupRule_CoreTools_Hint" xml:space="preserve">
+    <value>Install Git (main/git) if missing, verify Scoop cache is writable (no external scoop or antivirus lock), or apply the aria2 and extractor baselines for missing helpers.</value>
+  </data>
+  <data name="CheckupRule_DiskHealth_Hint" xml:space="preserve">
+    <value>Use a local NTFS drive with sufficient free space, or clean Scoop cache and old app versions.</value>
+  </data>
+  <data name="CheckupRule_PowerShellVersion_Hint" xml:space="preserve">
+    <value>Install or update PowerShell 7 from the Terminal Tools page via Microsoft Store or official WinGet.</value>
+  </data>
+  <data name="CheckupRule_WindowsTerminal_Hint" xml:space="preserve">
+    <value>Install Windows Terminal from the Terminal Tools page or set it as the default terminal in Windows Settings.</value>
+  </data>
+  <data name="Maintenance_ExternalCheckupFailedFormat" xml:space="preserve">
+    <value>Native "scoop checkup" failed {0}</value>
+  </data>
+  <data name="AiCli_CliStatus_InvalidJson" xml:space="preserve">
+    <value>invalid JSON response</value>
+  </data>
+  <data name="AiCli_CliStatus_ExitCodeFormat" xml:space="preserve">
+    <value>exit code {0}</value>
+  </data>
+  <data name="Overview_Terminal_PwshVersionFormat" xml:space="preserve">
+    <value>PowerShell 7 v{0}</value>
   </data>
 </root>

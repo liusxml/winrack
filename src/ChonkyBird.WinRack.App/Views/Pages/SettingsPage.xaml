@@ -249,7 +249,7 @@
                 x:Uid="SettingsProxyPreviewHeading"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="Target format preview" />
+                Text="Target configuration format preview" />
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" Text="Scoop →" />
                 <TextBlock FontFamily="Cascadia Mono, Consolas" Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.ScoopProxyPreviewDisplay, Mode=OneWay}" />

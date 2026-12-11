@@ -500,7 +500,7 @@
                     Grid.Column="0"
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="SdksInstallUseGlobalCheck"
-                    Content="Activate immediately after install (--use)"
+                    Content="Activate for session after install (--use)"
                     IsChecked="{x:Bind PluginsViewModel.InstallAndUseGlobal, Mode=TwoWay}" />
                   <TextBox
                     x:Uid="SdksInstallAliasBox"
@@ -1263,7 +1263,7 @@
                 x:Uid="SdksSettingsTerminalJumpHint"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="Shell startup hooks ($PROFILE managed block and Git Bash / Nushell / CMD + Clink snippets) are centrally managed in Terminal Tools."
+                Text="PowerShell $PROFILE managed block and Git Bash / Nushell / CMD + Clink activation snippets are centrally managed in Terminal Tools."
                 TextWrapping="WrapWholeWords" />
             </StackPanel>
 
