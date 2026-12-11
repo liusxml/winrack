@@ -543,14 +543,18 @@ try {
     } elseif (Test-ElementExists -Selector 'OnboardingStep1Pill') {
         $detectedMode = 'Onboarding'
 
-        Test-UiStep '01 Onboarding Step 1 (Terminal Tools) + WT Snippet modal' {
+        Test-UiStep '01 Onboarding Step 1 (Terminal Tools) + optional WT Snippet modal' {
             Invoke-Ui -Arguments @('invoke', 'OnboardingStep1Pill') -Window $hwnd | Out-Null
             Start-Sleep -Milliseconds $StepDelayMs
             Audit-CurrentPage -PageLabel 'Onboarding.Step1' | Out-Null
             Save-UiScreenshot -FileName '01-onboarding-step1.png'
 
-            Invoke-Ui -Arguments @('invoke', 'OnboardingStep1WtSnippetButton') -Window $hwnd | Out-Null
-            Invoke-DialogAuditAndCapture -PageLabel 'Dialog.OnboardingWtSettingsSnippet' -FileName '02-onboarding-wt-dialog.png'
+            if (Test-ElementExists -Selector 'OnboardingStep1WtSnippetButton') {
+                Invoke-Ui -Arguments @('invoke', 'OnboardingStep1WtSnippetButton') -Window $hwnd | Out-Null
+                Invoke-DialogAuditAndCapture -PageLabel 'Dialog.OnboardingWtSettingsSnippet' -FileName '02-onboarding-wt-dialog.png'
+            } else {
+                Write-Host '   [INFO] Windows Terminal not installed in target; skipping optional WT snippet modal.' -ForegroundColor DarkGray
+            }
         }
 
         Test-UiStep '02 Onboarding Step 2 (Scoop Apps)' {

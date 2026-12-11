@@ -1363,7 +1363,7 @@
     <value>安全引导安装 Scoop、Windows 前置环境与 vfox。您可以自由勾选项、随时跳过或查看降级提示后进入工作台。</value>
   </data>
   <data name="OnboardingProxySectionTitle.Text" xml:space="preserve">
-    <value>步骤 1 · 临时下载代理（可选）</value>
+    <value>临时下载代理（可选）</value>
   </data>
   <data name="OnboardingProxyTextBox.Header" xml:space="preserve">
     <value>代理地址（HTTP / HTTPS / SOCKS）</value>
@@ -1375,7 +1375,7 @@
     <value>仅在初始化期间通过子进程环境变量传递，绝不写入日志、命令行参数或永久配置文件。</value>
   </data>
   <data name="OnboardingCoreToolsSectionTitle.Text" xml:space="preserve">
-    <value>步骤 2 与 3 · 核心工具与 Windows 系统前提</value>
+    <value>核心工具与 Windows 系统前提</value>
   </data>
   <data name="OnboardingInstallScoopCheckBox.Content" xml:space="preserve">
     <value>缺失时自动安装 Scoop（通过 get.scoop.sh 单次引导）</value>
@@ -1396,7 +1396,7 @@
     <value>当 Scoop 托管的 vfox 低于 v1.1.0 时自动升级</value>
   </data>
   <data name="OnboardingBaselinesSectionTitle.Text" xml:space="preserve">
-    <value>步骤 4 · Scoop 推荐优化基线</value>
+    <value>Scoop 推荐优化基线</value>
   </data>
   <data name="OnboardingAria2BaselineCheckBox.Content" xml:space="preserve">
     <value>启用 aria2 多线程加速下载（aria2-split=5）</value>
@@ -2989,7 +2989,7 @@
     <value>← 上一步：Scoop</value>
   </data>
   <data name="OnboardingNextToRunButton.Content" xml:space="preserve">
-    <value>下一步：快速启动 →</value>
+    <value>下一步：快捷启动 →</value>
   </data>
   <data name="OnboardingStep4RunHeading.Text" xml:space="preserve">
     <value>4. Win+R 快捷启动设置（无后台常驻）</value>

@@ -1363,7 +1363,7 @@
     <value>Initialize Scoop, Windows prerequisites, and vfox safely. You can customize options, skip at any time, or review any warnings before entering the workbench.</value>
   </data>
   <data name="OnboardingProxySectionTitle.Text" xml:space="preserve">
-    <value>Step 1 · Transient Network Proxy (Optional)</value>
+    <value>Transient Network Proxy (Optional)</value>
   </data>
   <data name="OnboardingProxyTextBox.Header" xml:space="preserve">
     <value>Proxy URL (HTTP / HTTPS / SOCKS)</value>
@@ -1375,7 +1375,7 @@
     <value>Passed solely through child environment variables during bootstrap; never written into logs, CLI arguments, or permanent config.</value>
   </data>
   <data name="OnboardingCoreToolsSectionTitle.Text" xml:space="preserve">
-    <value>Steps 2 &amp; 3 · Core Tools &amp; Windows Prerequisites</value>
+    <value>Core Tools &amp; Windows Prerequisites</value>
   </data>
   <data name="OnboardingInstallScoopCheckBox.Content" xml:space="preserve">
     <value>Install Scoop automatically if missing (get.scoop.sh)</value>
@@ -1396,7 +1396,7 @@
     <value>Upgrade Scoop-managed vfox older than v1.1.0 automatically</value>
   </data>
   <data name="OnboardingBaselinesSectionTitle.Text" xml:space="preserve">
-    <value>Step 4 · Recommended Scoop Optimization Baselines</value>
+    <value>Recommended Scoop Optimization Baselines</value>
   </data>
   <data name="OnboardingAria2BaselineCheckBox.Content" xml:space="preserve">
     <value>Enable aria2 multi-connection downloads (aria2-split=5)</value>
