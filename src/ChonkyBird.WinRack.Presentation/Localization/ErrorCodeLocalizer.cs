@@ -100,6 +100,12 @@ public sealed class ErrorCodeLocalizer
             return Localization.GetStringOrFallback("CheckupRule_PolicyLocked_Hint", fallbackHint);
         }
 
+        if (severity == CheckupSeverity.Warning &&
+            string.Equals(ruleId, "health.core-tools", StringComparison.OrdinalIgnoreCase))
+        {
+            return Localization.GetStringOrFallback("CheckupRule_CoreTools_HelpersHint", fallbackHint);
+        }
+
         if (string.IsNullOrWhiteSpace(ruleId) || !RuleHintResourceKeys.TryGetValue(ruleId, out var resourceKey))
         {
             return fallbackHint;

@@ -952,7 +952,7 @@
     <value>Update</value>
   </data>
   <data name="SdksPluginsSearchBox.PlaceholderText" xml:space="preserve">
-    <value>Filter installed SDK plugins... (Ctrl+F)</value>
+    <value>Filter available SDK plugins... (Ctrl+F)</value>
   </data>
   <data name="SdksRefreshButton.Content" xml:space="preserve">
     <value>Refresh</value>
@@ -1090,7 +1090,7 @@
     <value>Adopt Existing SDK Records</value>
   </data>
   <data name="Sdks_Confirm_ReinstallMessage" xml:space="preserve">
-    <value>Reinstall {0}@{1} to repair its tracking record mismatch? WinRack will keep existing version files intact while refreshing the installation.</value>
+    <value>Reinstall {0}@{1} to repair its tracking record mismatch? Existing files in this version directory will be replaced.</value>
   </data>
   <data name="Sdks_Confirm_ReinstallTitle" xml:space="preserve">
     <value>Reinstall SDK Version</value>
@@ -2488,7 +2488,7 @@
     <value>Copy Path</value>
   </data>
   <data name="SdksInstallUseGlobalCheck.Content" xml:space="preserve">
-    <value>Set as global version after install (--use)</value>
+    <value>Activate for session after install (--use)</value>
   </data>
   <data name="SdksInstallAliasBox.PlaceholderText" xml:space="preserve">
     <value>Optional alias (--as, e.g. lts)</value>
@@ -3241,7 +3241,7 @@
     <value>Install main/aria2 and enable multi-connection downloads in Scoop config.json.</value>
   </data>
   <data name="CheckupRule_ExtractTools_Hint" xml:space="preserve">
-    <value>Install 7zip, lessmsi, dark, and innounp, and enable use_lessmsi and use_external_7zip.</value>
+    <value>Install 7zip, lessmsi, innounp, and dark, then set use_lessmsi=true and use_external_7zip=false (or click Apply Fix).</value>
   </data>
   <data name="CheckupRule_ScoopPolish_Hint" xml:space="preserve">
     <value>Enable isolated PATH (use_isolated_path), SQLite index cache (use_sqlite_cache), concise update logs (show_update_log=false), and autostash_on_conflict.</value>
@@ -3255,8 +3255,11 @@
   <data name="CheckupRule_DeveloperMode_Hint" xml:space="preserve">
     <value>Enable Windows Developer Mode via administrator permission (UAC) to allow creating symbolic links without elevation.</value>
   </data>
+  <data name="CheckupRule_CoreTools_HelpersHint" xml:space="preserve">
+    <value>Apply the aria2 and archive extractor baseline rules above to install missing helper tools.</value>
+  </data>
   <data name="CheckupRule_CoreTools_Hint" xml:space="preserve">
-    <value>Ensure Scoop and Git are installed and no other process or antivirus blocks writes to Scoop cache.</value>
+    <value>Install Git (main/git) if missing, verify Scoop cache is writable (no external scoop or antivirus lock), or apply the aria2 and extractor baselines for missing helpers.</value>
   </data>
   <data name="CheckupRule_DiskHealth_Hint" xml:space="preserve">
     <value>Use a local NTFS drive with sufficient free space, or clean Scoop cache and old app versions.</value>

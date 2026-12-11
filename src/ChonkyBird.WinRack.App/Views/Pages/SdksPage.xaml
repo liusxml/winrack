@@ -500,7 +500,7 @@
                     Grid.Column="0"
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="SdksInstallUseGlobalCheck"
-                    Content="Set as global version after install (--use)"
+                    Content="Activate for session after install (--use)"
                     IsChecked="{x:Bind PluginsViewModel.InstallAndUseGlobal, Mode=TwoWay}" />
                   <TextBox
                     x:Uid="SdksInstallAliasBox"

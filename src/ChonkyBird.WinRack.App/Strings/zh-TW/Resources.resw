@@ -952,7 +952,7 @@
     <value>更新</value>
   </data>
   <data name="SdksPluginsSearchBox.PlaceholderText" xml:space="preserve">
-    <value>篩選已安裝 SDK 外掛程式... (Ctrl+F)</value>
+    <value>篩選可用 SDK 外掛程式... (Ctrl+F)</value>
   </data>
   <data name="SdksRefreshButton.Content" xml:space="preserve">
     <value>重新整理</value>
@@ -1090,7 +1090,7 @@
     <value>補登歷史 SDK 安裝紀錄</value>
   </data>
   <data name="Sdks_Confirm_ReinstallMessage" xml:space="preserve">
-    <value>確定重新安裝 {0}@{1} 以修復安裝追蹤紀錄不一致（漂移）問題嗎？</value>
+    <value>確定重新安裝 {0}@{1} 以修復安裝追蹤紀錄不一致（漂移）問題嗎？此操作將替換該版本目錄中的現有檔案。</value>
   </data>
   <data name="Sdks_Confirm_ReinstallTitle" xml:space="preserve">
     <value>重新安裝 SDK 版本</value>
@@ -2488,7 +2488,7 @@
     <value>複製路徑</value>
   </data>
   <data name="SdksInstallUseGlobalCheck.Content" xml:space="preserve">
-    <value>安裝後設為全域預設版本 (--use)</value>
+    <value>安裝後於目前工作階段啟用 (--use)</value>
   </data>
   <data name="SdksInstallAliasBox.PlaceholderText" xml:space="preserve">
     <value>選用版本別名 (--as，例如 lts)</value>
@@ -3241,7 +3241,7 @@
     <value>安裝 main/aria2 並於 Scoop config.json 中啟用多連線下載加速。</value>
   </data>
   <data name="CheckupRule_ExtractTools_Hint" xml:space="preserve">
-    <value>安裝 7zip、lessmsi、dark 與 innounp，並啟用 use_lessmsi 與 use_external_7zip。</value>
+    <value>安裝 7zip、lessmsi、innounp 與 dark，並在 Scoop 中開啟 use_lessmsi=true 且關閉 use_external_7zip（或點選「自動修復」）。</value>
   </data>
   <data name="CheckupRule_ScoopPolish_Hint" xml:space="preserve">
     <value>於 Scoop config.json 中啟用獨立 PATH、SQLite 索引快取、精簡更新記錄與衝突自動暫存。</value>
@@ -3255,8 +3255,11 @@
   <data name="CheckupRule_DeveloperMode_Hint" xml:space="preserve">
     <value>透過系統管理員權限（UAC）開啟 Windows 開發人員模式，以便不需系統管理員即可建立符號連結。</value>
   </data>
+  <data name="CheckupRule_CoreTools_HelpersHint" xml:space="preserve">
+    <value>請對上方的多連線下載（aria2）與解壓縮工具基線項目執行「自動修復」，以補齊缺漏的輔助工具。</value>
+  </data>
   <data name="CheckupRule_CoreTools_Hint" xml:space="preserve">
-    <value>請確認 Scoop 與 Git 已正確安裝，且無其他處理程序或防毒軟體阻擋寫入 Scoop 快取目錄。</value>
+    <value>若缺少 Git 請先安裝 main/git，並確認 Scoop 快取資料夾可寫入（無外部 scoop 處理程序或防毒軟體鎖定）；缺少輔助工具可對上方 aria2 與解壓縮工具基線執行「自動修復」。</value>
   </data>
   <data name="CheckupRule_DiskHealth_Hint" xml:space="preserve">
     <value>請確保使用具備充足空間的本機 NTFS 磁碟，或清理 Scoop 快取與舊版本目錄。</value>

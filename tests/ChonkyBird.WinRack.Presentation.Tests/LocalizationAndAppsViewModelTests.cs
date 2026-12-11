@@ -35,6 +35,8 @@ public sealed class LocalizationAndAppsViewModelTests
         var localization = new FakeLocalizationService();
         localization.SetResource("CheckupRule_Aria2_Title", "Localized Aria2 Title");
         localization.SetResource("CheckupRule_Aria2_Hint", "Localized Aria2 Hint");
+        localization.SetResource("CheckupRule_CoreTools_HelpersHint", "Localized CoreTools Helpers Hint");
+        localization.SetResource("CheckupRule_CoreTools_Hint", "Localized CoreTools Error Hint");
         localization.SetResource("CheckupRule_PolicyLocked_Hint", "Localized Policy Locked Hint");
         var localizer = new ErrorCodeLocalizer(localization);
 
@@ -64,6 +66,8 @@ public sealed class LocalizationAndAppsViewModelTests
         Assert.Equal("Keep pass hint", localizer.GetCheckupRuleRemediation("baseline.aria2", CheckupSeverity.Pass, "Keep pass hint"));
         Assert.Null(localizer.GetCheckupRuleRemediation("baseline.aria2", CheckupSeverity.Pass, null));
         Assert.Equal("Localized Policy Locked Hint", localizer.GetCheckupRuleRemediation("baseline.long-paths", CheckupSeverity.PolicyLocked, "Fallback locked"));
+        Assert.Equal("Localized CoreTools Helpers Hint", localizer.GetCheckupRuleRemediation("health.core-tools", CheckupSeverity.Warning, "Fallback helpers hint"));
+        Assert.Equal("Localized CoreTools Error Hint", localizer.GetCheckupRuleRemediation("health.core-tools", CheckupSeverity.Error, "Fallback core error hint"));
         Assert.Equal("Localized Aria2 Hint", localizer.GetCheckupRuleRemediation("baseline.aria2", CheckupSeverity.Warning, "Fallback Aria2 hint"));
         Assert.Equal("Fallback LongPaths hint", localizer.GetCheckupRuleRemediation("baseline.long-paths", CheckupSeverity.Warning, "Fallback LongPaths hint"));
         Assert.Equal("Unknown hint", localizer.GetCheckupRuleRemediation("custom.unknown", CheckupSeverity.Error, "Unknown hint"));

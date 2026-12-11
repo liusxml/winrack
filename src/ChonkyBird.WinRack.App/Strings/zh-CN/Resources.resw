@@ -952,7 +952,7 @@
     <value>更新</value>
   </data>
   <data name="SdksPluginsSearchBox.PlaceholderText" xml:space="preserve">
-    <value>筛选已安装 SDK 插件... (Ctrl+F)</value>
+    <value>筛选可用 SDK 插件... (Ctrl+F)</value>
   </data>
   <data name="SdksRefreshButton.Content" xml:space="preserve">
     <value>刷新</value>
@@ -1090,7 +1090,7 @@
     <value>登记历史 SDK 安装记录</value>
   </data>
   <data name="Sdks_Confirm_ReinstallMessage" xml:space="preserve">
-    <value>确定重新安装 {0}@{1} 以修复安装记录不一致（漂移）问题吗？</value>
+    <value>确定重新安装 {0}@{1} 以修复安装记录不一致（漂移）问题吗？此操作将替换该版本目录中的现有文件。</value>
   </data>
   <data name="Sdks_Confirm_ReinstallTitle" xml:space="preserve">
     <value>重新安装 SDK 版本</value>
@@ -2488,7 +2488,7 @@
     <value>复制路径</value>
   </data>
   <data name="SdksInstallUseGlobalCheck.Content" xml:space="preserve">
-    <value>安装后设为全局默认版本 (--use)</value>
+    <value>安装后在当前会话启用 (--use)</value>
   </data>
   <data name="SdksInstallAliasBox.PlaceholderText" xml:space="preserve">
     <value>可选版本别名 (--as，如 lts)</value>
@@ -3241,7 +3241,7 @@
     <value>安装 main/aria2 并在 Scoop config.json 中启用多线程下载加速。</value>
   </data>
   <data name="CheckupRule_ExtractTools_Hint" xml:space="preserve">
-    <value>安装 7zip、lessmsi、dark 与 innounp，并启用 use_lessmsi 与 use_external_7zip。</value>
+    <value>安装 7zip、lessmsi、innounp 与 dark，并在 Scoop 中开启 use_lessmsi=true 且关闭 use_external_7zip（或点击“自动修复”）。</value>
   </data>
   <data name="CheckupRule_ScoopPolish_Hint" xml:space="preserve">
     <value>在 Scoop config.json 中启用独立 PATH、SQLite 索引缓存、精简更新日志与冲突自动暂存。</value>
@@ -3255,8 +3255,11 @@
   <data name="CheckupRule_DeveloperMode_Hint" xml:space="preserve">
     <value>通过管理员权限（UAC）开启 Windows 开发者模式，以便免管理员创建符号链接。</value>
   </data>
+  <data name="CheckupRule_CoreTools_HelpersHint" xml:space="preserve">
+    <value>请对上方的多线程下载（aria2）与解压工具基线项执行“自动修复”，以补齐缺失的辅助工具。</value>
+  </data>
   <data name="CheckupRule_CoreTools_Hint" xml:space="preserve">
-    <value>请确认 Scoop 与 Git 已正确安装，且无其他进程或杀毒软件阻止写入 Scoop 缓存目录。</value>
+    <value>若缺失 Git 请先安装 main/git，并确保 Scoop 缓存目录可写（无外部 scoop 进程或安全软件锁定）；缺失辅助工具可对上方 aria2 与解压工具基线执行“自动修复”。</value>
   </data>
   <data name="CheckupRule_DiskHealth_Hint" xml:space="preserve">
     <value>请确保使用具备充足空间的本地 NTFS 磁盘，或清理 Scoop 缓存与旧版本目录。</value>

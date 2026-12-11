@@ -26,6 +26,7 @@ public sealed partial class LocalizationResourceParityTests
     private static readonly string[] ExpectedCheckupRuleHintKeys =
     [
         "CheckupRule_Aria2_Hint",
+        "CheckupRule_CoreTools_HelpersHint",
         "CheckupRule_CoreTools_Hint",
         "CheckupRule_DeveloperMode_Hint",
         "CheckupRule_DiskHealth_Hint",
