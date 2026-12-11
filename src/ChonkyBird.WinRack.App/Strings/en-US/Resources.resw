@@ -2376,6 +2376,12 @@
   <data name="NavTerminalItem.Content" xml:space="preserve">
     <value>Terminal Tools</value>
   </data>
+  <data name="GlobalSearch_Cmd_Onboarding" xml:space="preserve">
+    <value>Run 4-Step Environment Setup Wizard</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Onboarding_Desc" xml:space="preserve">
+    <value>Configure Terminal tools, Scoop, vfox, Win+R launcher, and $PROFILE step by step</value>
+  </data>
   <data name="GlobalSearch_Cmd_Terminal" xml:space="preserve">
     <value>Terminal Tools &amp; PowerShell $PROFILE</value>
   </data>
@@ -2924,9 +2930,6 @@
   </data>
   <data name="OnboardingBrowseFolderButton.Content" xml:space="preserve">
     <value>Browse</value>
-  </data>
-  <data name="OnboardingClearFolderButton.Content" xml:space="preserve">
-    <value>Clear</value>
   </data>
   <data name="OnboardingStep2OptionsHeading.Text" xml:space="preserve">
     <value>Recommended Initialization Options</value>

@@ -839,6 +839,24 @@ public static class ViewBindHelpers
             : Visibility.Collapsed;
 
     /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when an onboarding step is currently active and not yet completed.
+    /// </summary>
+    /// <param name="isActive">Whether the step is currently selected.</param>
+    /// <param name="isDone">Whether the step is completed.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenStepActiveNotDone(bool isActive, bool isDone)
+        => isActive && !isDone ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when an onboarding step is neither active nor completed.
+    /// </summary>
+    /// <param name="isActive">Whether the step is currently selected.</param>
+    /// <param name="isDone">Whether the step is completed.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenStepPending(bool isActive, bool isDone)
+        => !isActive && !isDone ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
     /// Formats a localized status badge label for an <see cref="OccupiedAppUpdateStage"/> row state.
     /// </summary>
     /// <param name="stage">Current occupied-app update stage.</param>

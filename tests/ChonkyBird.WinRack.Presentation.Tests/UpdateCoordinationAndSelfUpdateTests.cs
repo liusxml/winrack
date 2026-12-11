@@ -105,6 +105,26 @@ public sealed class UpdateCoordinationAndSelfUpdateTests
         Assert.True(vm.ContainsWinRackSelf);
         Assert.False(vm.AnyAppUpdated);
 
+        // Dialog-wide busy state propagates to every occupied row so sibling action controls disable visually.
+        Assert.True(editorItem.IsGracefulUpdateActionEnabled);
+        Assert.True(editorItem.IsSkipActionEnabled);
+        Assert.True(editorItem.IsRelaunchOptionEnabled);
+        Assert.True(shellItem.IsSkipActionEnabled);
+
+        vm.IsBusy = true;
+        Assert.True(editorItem.IsDialogBusy);
+        Assert.True(shellItem.IsDialogBusy);
+        Assert.False(editorItem.IsGracefulUpdateActionEnabled);
+        Assert.False(editorItem.IsSkipActionEnabled);
+        Assert.False(editorItem.IsRelaunchOptionEnabled);
+        Assert.False(shellItem.IsSkipActionEnabled);
+
+        vm.IsBusy = false;
+        Assert.False(editorItem.IsDialogBusy);
+        Assert.False(shellItem.IsDialogBusy);
+        Assert.True(editorItem.IsGracefulUpdateActionEnabled);
+        Assert.True(shellItem.IsSkipActionEnabled);
+
         // 1. First graceful close attempt times out with remaining PID -> AwaitingForceKillConfirmation.
         coordinator.NextCoordinateOutcome = WinRackResult.Ok(new OccupiedAppUpdateResult(
             "vscode",

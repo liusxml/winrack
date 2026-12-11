@@ -104,7 +104,14 @@ public sealed partial class SettingsPage : Page, IRefreshablePage, IDeepLinkTarg
         if (string.Equals(section, "proxy", StringComparison.OrdinalIgnoreCase))
         {
             UnifiedProxyCard.StartBringIntoView();
-            UnifiedProxyUrlBox.Focus(FocusState.Programmatic);
+            if (ViewModel.IsCustomProxyMode)
+            {
+                UnifiedProxyUrlBox.Focus(FocusState.Programmatic);
+            }
+            else
+            {
+                ProxyModeSelectorBar.Focus(FocusState.Programmatic);
+            }
         }
         else if (string.Equals(section, "rollback", StringComparison.OrdinalIgnoreCase))
         {

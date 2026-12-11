@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
 using ChonkyBird.WinRack.Presentation.ViewModels.Apps;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,6 +12,9 @@ namespace ChonkyBird.WinRack.App.Views.Pages;
 /// </summary>
 public sealed partial class AppsMaintenancePage : Page, IRefreshablePage
 {
+    private bool _isSyncingAria2Split;
+    private bool _subscribed;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="AppsMaintenancePage"/> class.
     /// </summary>
@@ -18,6 +22,7 @@ public sealed partial class AppsMaintenancePage : Page, IRefreshablePage
     {
         ViewModel = App.CurrentInstance.Services.GetRequiredService<AppsMaintenanceViewModel>();
         InitializeComponent();
+        SyncAria2SplitSelection();
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
     }
@@ -35,6 +40,13 @@ public sealed partial class AppsMaintenancePage : Page, IRefreshablePage
 
     private void OnPageLoaded(object sender, RoutedEventArgs e)
     {
+        if (!_subscribed)
+        {
+            ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+            _subscribed = true;
+        }
+
+        SyncAria2SplitSelection();
         if (ViewModel.BaselineItems.Count == 0 &&
             ViewModel.SystemHealthItems.Count == 0 &&
             ViewModel.RunCheckupCommand.CanExecute(null))
@@ -47,6 +59,35 @@ public sealed partial class AppsMaintenancePage : Page, IRefreshablePage
     {
         Loaded -= OnPageLoaded;
         Unloaded -= OnPageUnloaded;
+        if (_subscribed)
+        {
+            ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _subscribed = false;
+        }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(AppsMaintenanceViewModel.Aria2SplitCount), StringComparison.Ordinal))
+        {
+            SyncAria2SplitSelection();
+        }
+    }
+
+    private void SyncAria2SplitSelection()
+    {
+        _isSyncingAria2Split = true;
+        try
+        {
+            if (Aria2SplitCombo.SelectedItem is not int selected || selected != ViewModel.Aria2SplitCount)
+            {
+                Aria2SplitCombo.SelectedItem = ViewModel.Aria2SplitCount;
+            }
+        }
+        finally
+        {
+            _isSyncingAria2Split = false;
+        }
     }
 
     private void OnCleanupAppsClick(object sender, RoutedEventArgs e)
@@ -85,6 +126,11 @@ public sealed partial class AppsMaintenancePage : Page, IRefreshablePage
 
     private void OnAria2SplitSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_isSyncingAria2Split)
+        {
+            return;
+        }
+
         if (sender is ComboBox { SelectedItem: int splitCount } && ViewModel.Aria2SplitCount != splitCount)
         {
             ViewModel.Aria2SplitCount = splitCount;

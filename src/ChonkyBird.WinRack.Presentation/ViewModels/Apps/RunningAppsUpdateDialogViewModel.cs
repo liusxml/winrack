@@ -75,6 +75,7 @@ public sealed partial class OccupiedAppUpdateItemViewModel : ObservableObject
         ProcessesSummary = BuildProcessesSummary(occupancy.Processes);
         ManualCloseGuidance = BuildManualCloseGuidance(occupancy, localization);
         RelaunchAfterUpdate = CanAutoClose;
+        IsDialogBusy = false;
         Stage = OccupiedAppUpdateStage.Pending;
         StatusDetail = null;
     }
@@ -136,6 +137,16 @@ public sealed partial class OccupiedAppUpdateItemViewModel : ObservableObject
     public partial bool RelaunchAfterUpdate { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the parent dialog is currently executing an operation on any item.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsGracefulUpdateActionEnabled))]
+    [NotifyPropertyChangedFor(nameof(IsForceKillActionEnabled))]
+    [NotifyPropertyChangedFor(nameof(IsSkipActionEnabled))]
+    [NotifyPropertyChangedFor(nameof(IsRelaunchOptionEnabled))]
+    public partial bool IsDialogBusy { get; set; }
+
+    /// <summary>
     /// Gets or sets the current coordination stage for this application.
     /// </summary>
     [ObservableProperty]
@@ -148,6 +159,10 @@ public sealed partial class OccupiedAppUpdateItemViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanStartGracefulUpdate))]
     [NotifyPropertyChangedFor(nameof(CanConfirmForceKill))]
     [NotifyPropertyChangedFor(nameof(CanSkip))]
+    [NotifyPropertyChangedFor(nameof(IsGracefulUpdateActionEnabled))]
+    [NotifyPropertyChangedFor(nameof(IsForceKillActionEnabled))]
+    [NotifyPropertyChangedFor(nameof(IsSkipActionEnabled))]
+    [NotifyPropertyChangedFor(nameof(IsRelaunchOptionEnabled))]
     public partial OccupiedAppUpdateStage Stage { get; set; }
 
     /// <summary>
@@ -200,6 +215,26 @@ public sealed partial class OccupiedAppUpdateItemViewModel : ObservableObject
     /// Gets a value indicating whether this item can currently be skipped.
     /// </summary>
     public bool CanSkip => Stage is OccupiedAppUpdateStage.Pending or OccupiedAppUpdateStage.AwaitingForceKillConfirmation or OccupiedAppUpdateStage.Failed;
+
+    /// <summary>
+    /// Gets a value indicating whether the graceful close and update button is interactive, accounting for dialog-wide busy state.
+    /// </summary>
+    public bool IsGracefulUpdateActionEnabled => !IsDialogBusy && CanStartGracefulUpdate;
+
+    /// <summary>
+    /// Gets a value indicating whether the secondary force-termination button is interactive, accounting for dialog-wide busy state.
+    /// </summary>
+    public bool IsForceKillActionEnabled => !IsDialogBusy && CanConfirmForceKill;
+
+    /// <summary>
+    /// Gets a value indicating whether the skip button is interactive, accounting for dialog-wide busy state.
+    /// </summary>
+    public bool IsSkipActionEnabled => !IsDialogBusy && CanSkip;
+
+    /// <summary>
+    /// Gets a value indicating whether the post-update relaunch checkbox is interactive, accounting for dialog-wide busy state.
+    /// </summary>
+    public bool IsRelaunchOptionEnabled => !IsDialogBusy && !IsWorking;
 
     private static string BuildVersionTransition(string? currentVersion, string? latestVersion)
     {
@@ -349,6 +384,14 @@ public sealed partial class RunningAppsUpdateDialogViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ForceTerminateAndUpdateCommand))]
     [NotifyCanExecuteChangedFor(nameof(SkipItemCommand))]
     public partial bool IsBusy { get; set; }
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        foreach (var item in Items)
+        {
+            item.IsDialogBusy = value;
+        }
+    }
 
     /// <summary>
     /// Gets an optional error message surfaced when coordination returns an unexpected failure.

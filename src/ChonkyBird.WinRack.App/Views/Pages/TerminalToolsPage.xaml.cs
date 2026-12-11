@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using ChonkyBird.WinRack.Core.Vfox.Models;
 using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.Terminal;
@@ -17,6 +18,8 @@ public sealed partial class TerminalToolsPage : Page, IRefreshablePage, IDeepLin
     private readonly IServiceScope _serviceScope;
     private TerminalNavigationRequest? _pendingRequest;
     private bool _isSyncingShellSelector;
+    private bool _isSyncingStarshipPreset;
+    private bool _subscribed;
     private bool _disposed;
 
     /// <summary>
@@ -28,6 +31,7 @@ public sealed partial class TerminalToolsPage : Page, IRefreshablePage, IDeepLin
         ViewModel = _serviceScope.ServiceProvider.GetRequiredService<TerminalToolsViewModel>();
 
         InitializeComponent();
+        SyncStarshipPresetSelection();
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
     }
@@ -88,7 +92,14 @@ public sealed partial class TerminalToolsPage : Page, IRefreshablePage, IDeepLin
             return;
         }
 
+        if (!_subscribed)
+        {
+            ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+            _subscribed = true;
+        }
+
         SyncShellSelector(ViewModel.SelectedShellTab);
+        SyncStarshipPresetSelection();
         if (ViewModel.LoadCommand.CanExecute(null))
         {
             _ = ViewModel.LoadCommand.ExecuteAsync(null);
@@ -104,6 +115,12 @@ public sealed partial class TerminalToolsPage : Page, IRefreshablePage, IDeepLin
     {
         Loaded -= OnPageLoaded;
         Unloaded -= OnPageUnloaded;
+        if (_subscribed)
+        {
+            ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _subscribed = false;
+        }
+
         if (!_disposed)
         {
             _disposed = true;
@@ -122,8 +139,38 @@ public sealed partial class TerminalToolsPage : Page, IRefreshablePage, IDeepLin
         }
     }
 
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(TerminalToolsViewModel.SelectedStarshipPreset), StringComparison.Ordinal))
+        {
+            SyncStarshipPresetSelection();
+        }
+    }
+
+    private void SyncStarshipPresetSelection()
+    {
+        _isSyncingStarshipPreset = true;
+        try
+        {
+            if (StarshipPresetCombo.SelectedItem is not string selected ||
+                !string.Equals(selected, ViewModel.SelectedStarshipPreset, StringComparison.Ordinal))
+            {
+                StarshipPresetCombo.SelectedItem = ViewModel.SelectedStarshipPreset;
+            }
+        }
+        finally
+        {
+            _isSyncingStarshipPreset = false;
+        }
+    }
+
     private void OnStarshipPresetSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_isSyncingStarshipPreset)
+        {
+            return;
+        }
+
         if (sender is ComboBox { SelectedItem: string preset } &&
             !string.Equals(ViewModel.SelectedStarshipPreset, preset, StringComparison.Ordinal))
         {

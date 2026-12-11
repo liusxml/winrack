@@ -434,6 +434,14 @@ public sealed partial class GlobalSearchViewModel : ObservableObject
             new GlobalSearchResultItem(
                 GlobalSearchCategory.Command,
                 cmdLabel,
+                loc.GetStringOrFallback("GlobalSearch_Cmd_Onboarding", "Run 4-Step Environment Setup Wizard"),
+                loc.GetStringOrFallback("GlobalSearch_Cmd_Onboarding_Desc", "Configure Terminal tools, Scoop, vfox, Win+R launcher, and $PROFILE step by step"),
+                "Setup",
+                AppPageKey.Onboarding,
+                new OnboardingNavigationRequest(IsFullScreenColdStart: false)),
+            new GlobalSearchResultItem(
+                GlobalSearchCategory.Command,
+                cmdLabel,
                 loc.GetStringOrFallback("GlobalSearch_Cmd_Terminal", "Terminal Tools & PowerShell $PROFILE"),
                 loc.GetStringOrFallback("GlobalSearch_Cmd_Terminal_Desc", "Windows Terminal, PowerShell 7, modern kit, and managed $PROFILE block"),
                 "Terminal",

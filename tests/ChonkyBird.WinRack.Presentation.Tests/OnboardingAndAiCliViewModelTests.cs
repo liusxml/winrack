@@ -26,6 +26,7 @@ using ChonkyBird.WinRack.Presentation.ViewModels.AiCli;
 using ChonkyBird.WinRack.Presentation.ViewModels.Onboarding;
 using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
+using ChonkyBird.WinRack.Presentation.ViewModels.Terminal;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
@@ -440,11 +441,24 @@ public sealed class OnboardingAndAiCliViewModelTests
             => ValueTask.FromResult(WinRackResult.Ok());
     }
 
-    private sealed class StubOnboardingProfileWriter(string profilePath) : IManagedProfileWriter
+    private sealed class StubOnboardingProfileWriter(
+        string profilePath,
+        IReadOnlyList<string>? externalComponents = null,
+        PowerShellExecutionPolicyStatus executionPolicyStatus = PowerShellExecutionPolicyStatus.AlreadyReady) : IManagedProfileWriter
     {
+        public int InspectCount { get; private set; }
+
         public ValueTask<WinRackResult<ManagedProfileStatus>> InspectAsync(CancellationToken cancellationToken = default)
-            => ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileStatus(
-                true, profilePath, false, false, [], PowerShellExecutionPolicyStatus.AlreadyReady)));
+        {
+            InspectCount++;
+            return ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileStatus(
+                true,
+                profilePath,
+                false,
+                false,
+                externalComponents ?? [],
+                executionPolicyStatus)));
+        }
 
         public ValueTask<WinRackResult<ManagedProfileWriteResult>> WriteManagedBlockAsync(
             ProfileSnippetSelection selection,
@@ -455,6 +469,55 @@ public sealed class OnboardingAndAiCliViewModelTests
 
         public ValueTask<WinRackResult<ManagedProfileRemoveResult>> RemoveManagedBlockAsync(CancellationToken cancellationToken = default)
             => ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileRemoveResult(profilePath, true, "snap-2")));
+    }
+
+    [Fact]
+    public async Task OnboardingViewModelWriteManagedProfileNowPassesFreshInspectionIntoConfirmationDialog()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        var localizer = new ErrorCodeLocalizer(new FakeLocalizationService());
+        var dispatcher = new InlineUiDispatcher();
+        var dialog = new FakeDialogService();
+        var profilePath = Path.Combine(sandbox.RootDirectory, "Microsoft.PowerShell_profile.ps1");
+        var profileWriter = new StubOnboardingProfileWriter(
+            profilePath,
+            externalComponents: ["vfox", "starship"],
+            executionPolicyStatus: PowerShellExecutionPolicyStatus.LockedByGroupPolicy);
+
+        ProfileWriteConfirmDialogViewModel? capturedConfirm = null;
+        dialog.CustomDialogHandler = (modalVm, _) =>
+        {
+            capturedConfirm = Assert.IsType<ProfileWriteConfirmDialogViewModel>(modalVm);
+            return Task.FromResult<object?>(true);
+        };
+
+        var orchestrator = new StubBootstrapOrchestrator((_, _) => ValueTask.FromResult(WinRackResult.Ok(new BootstrapReport(
+            Succeeded: true,
+            CompletedWithDegradations: false,
+            ScoopReady: true,
+            VfoxReady: true,
+            VfoxDegraded: false,
+            UacDenied: false,
+            Steps: [],
+            Warnings: []))));
+
+        using var vm = new OnboardingViewModel(
+            orchestrator,
+            sandbox.SettingsStore,
+            localizer,
+            dispatcher,
+            managedProfileWriter: profileWriter,
+            dialogService: dialog);
+
+        await vm.WriteManagedProfileNowCommand.ExecuteAsync(ct);
+
+        Assert.Equal(1, profileWriter.InspectCount);
+        Assert.NotNull(capturedConfirm);
+        Assert.Equal(profilePath, capturedConfirm.ProfilePath);
+        Assert.Equal(["vfox", "starship"], capturedConfirm.DetectedExternalComponents);
+        Assert.True(capturedConfirm.IsExecutionPolicyGroupPolicyLocked);
+        Assert.True(vm.ManagedProfileWritten);
     }
 
     private sealed class StubOnboardingScoopResolver(bool exists) : IScoopPathResolver

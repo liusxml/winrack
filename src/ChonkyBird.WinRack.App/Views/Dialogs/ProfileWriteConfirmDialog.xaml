@@ -13,7 +13,7 @@
         Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
         BorderBrush="{ThemeResource WinRackCardBorderBrush}"
         BorderThickness="1"
-        CornerRadius="6">
+        CornerRadius="{ThemeResource ControlCornerRadius}">
         <StackPanel Spacing="4">
           <TextBlock
             x:Uid="ProfileWriteConfirmPathLabel"
@@ -36,11 +36,13 @@
 
       <InfoBar
         x:Uid="ProfileWriteConfirmGpoInfoBar"
+        AutomationProperties.AutomationId="ProfileWriteConfirmGpoInfoBar"
         IsClosable="False"
         IsOpen="{x:Bind ViewModel.IsExecutionPolicyGroupPolicyLocked}"
         Severity="Warning" />
 
       <InfoBar
+        AutomationProperties.AutomationId="ProfileWriteConfirmExternalInfoBar"
         IsClosable="False"
         IsOpen="{x:Bind ViewModel.HasDetectedExternalComponents}"
         Message="{x:Bind DetectedExternalNotice}"
@@ -52,7 +54,7 @@
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
-          CornerRadius="6">
+          CornerRadius="{ThemeResource ControlCornerRadius}">
           <TextBlock
             x:Uid="ProfileWriteConfirmStepPolicy"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -65,7 +67,7 @@
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
-          CornerRadius="6">
+          CornerRadius="{ThemeResource ControlCornerRadius}">
           <TextBlock
             x:Uid="ProfileWriteConfirmStepFence"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -78,7 +80,7 @@
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
-          CornerRadius="6">
+          CornerRadius="{ThemeResource ControlCornerRadius}">
           <TextBlock
             x:Uid="ProfileWriteConfirmStepBackup"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -93,7 +95,7 @@
         Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
         BorderBrush="{ThemeResource WinRackCardBorderBrush}"
         BorderThickness="1"
-        CornerRadius="6">
+        CornerRadius="{ThemeResource ControlCornerRadius}">
         <TextBlock
           FontFamily="Cascadia Mono, Consolas"
           IsTextSelectionEnabled="True"

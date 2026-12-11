@@ -83,6 +83,8 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     private readonly bool _isInitializing;
 
     private CancellationTokenSource? _activeRunCts;
+    private IReadOnlyList<string> _detectedExternalProfileComponents = [];
+    private PowerShellExecutionPolicyStatus _profileExecutionPolicyStatus = PowerShellExecutionPolicyStatus.Unknown;
     private bool _hasAutoPrefilledDirectories;
     private bool _disposed;
 
@@ -909,6 +911,8 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
             {
                 ProfilePath = profileStatus.ProfilePath;
                 ProfileManagedBlockExists = profileStatus.HasManagedBlock;
+                _detectedExternalProfileComponents = profileStatus.DetectedExternalComponents;
+                _profileExecutionPolicyStatus = profileStatus.ExecutionPolicyStatus;
             }
 
             if (!_hasAutoPrefilledDirectories)
@@ -1117,16 +1121,45 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
         }
 
         var selection = BuildProfileSnippetSelection();
+        var profilePath = ProfilePath ?? "$PROFILE";
+        var externalComponents = _detectedExternalProfileComponents;
+        var executionPolicy = _profileExecutionPolicyStatus;
+        var hasManagedBlock = ProfileManagedBlockExists;
+
+        var latestProfileStatus = await Task.Run(
+            async () => await _managedProfileWriter.InspectAsync(cancellationToken).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
+        if (latestProfileStatus.TryGetSuccess(out var inspectedProfile))
+        {
+            profilePath = inspectedProfile.ProfilePath ?? profilePath;
+            externalComponents = inspectedProfile.DetectedExternalComponents;
+            executionPolicy = inspectedProfile.ExecutionPolicyStatus;
+            hasManagedBlock = inspectedProfile.HasManagedBlock;
+
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                ProfilePath = inspectedProfile.ProfilePath;
+                ProfileManagedBlockExists = inspectedProfile.HasManagedBlock;
+                _detectedExternalProfileComponents = inspectedProfile.DetectedExternalComponents;
+                _profileExecutionPolicyStatus = inspectedProfile.ExecutionPolicyStatus;
+            }).ConfigureAwait(false);
+        }
+
         if (_dialogService is not null)
         {
             var confirmVm = new ProfileWriteConfirmDialogViewModel(
-                ProfilePath ?? "$PROFILE",
+                profilePath,
                 selection,
                 ManagedProfilePreviewSnippet,
                 ManagedProfileComponentsSummary,
-                [],
-                PowerShellExecutionPolicyStatus.Unknown,
-                ProfileManagedBlockExists);
+                externalComponents,
+                executionPolicy,
+                hasManagedBlock);
             var confirmed = await _dialogService.ShowCustomDialogAsync<bool>(confirmVm, cancellationToken)
                 .ConfigureAwait(false);
             if (!confirmed)

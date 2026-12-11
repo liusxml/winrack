@@ -2376,6 +2376,12 @@
   <data name="NavTerminalItem.Content" xml:space="preserve">
     <value>基礎終端工具</value>
   </data>
+  <data name="GlobalSearch_Cmd_Onboarding" xml:space="preserve">
+    <value>開啟 4 步環境初始化精靈</value>
+  </data>
+  <data name="GlobalSearch_Cmd_Onboarding_Desc" xml:space="preserve">
+    <value>依軟體分步設定終端基礎、Scoop、vfox、Win+R 快速啟動與 $PROFILE</value>
+  </data>
   <data name="GlobalSearch_Cmd_Terminal" xml:space="preserve">
     <value>基礎終端工具與 PowerShell $PROFILE</value>
   </data>
@@ -2924,9 +2930,6 @@
   </data>
   <data name="OnboardingBrowseFolderButton.Content" xml:space="preserve">
     <value>選擇</value>
-  </data>
-  <data name="OnboardingClearFolderButton.Content" xml:space="preserve">
-    <value>清空</value>
   </data>
   <data name="OnboardingStep2OptionsHeading.Text" xml:space="preserve">
     <value>建議初始化選項（建議保持預設）</value>
