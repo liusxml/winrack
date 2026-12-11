@@ -660,159 +660,41 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         return updateUserOnly ? candidates : null;
     }
 
-    private async Task<List<string>> ExecuteIdleBatchUpdatesAsync(
+    private Task<List<string>> ExecuteIdleBatchUpdatesAsync(
         IReadOnlyList<string> readyToUpdateApps,
         IReadOnlyList<ScoopInstalledApp> candidates,
         CancellationToken cancellationToken)
-    {
-        var safeUpdatedApps = new List<string>();
-        if (readyToUpdateApps.Count == 0 || _updateCoordinator is null)
-        {
-            return safeUpdatedApps;
-        }
+        => _updateCoordinator is null
+            ? Task.FromResult(new List<string>())
+            : CoordinatedAppUpdateRunner.ExecuteIdleBatchUpdatesAsync(
+                _updateCoordinator,
+                _commandExecutor,
+                _settingsStore,
+                _taskDrawer,
+                _uiDispatcher,
+                _errorCodeLocalizer,
+                readyToUpdateApps,
+                candidates,
+                error => ErrorBanner = error,
+                cancellationToken);
 
-        var candidateLookup = candidates
-            .GroupBy(static app => app.Name, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(static g => g.Key, static g => g.First(), StringComparer.OrdinalIgnoreCase);
-
-        var userIdleApps = readyToUpdateApps
-            .Where(name => !candidateLookup.TryGetValue(name, out var app) || app.Scope == ScoopScope.User)
-            .ToArray();
-        var globalIdleApps = readyToUpdateApps
-            .Where(name => candidateLookup.TryGetValue(name, out var app) && app.Scope == ScoopScope.Global)
-            .ToArray();
-
-        var taskTitle = _errorCodeLocalizer.Localization.FormatOrFallback(
-            "Task_UpdateIdleBatchTitle",
-            $"Updating {readyToUpdateApps.Count} idle Scoop app(s)",
-            readyToUpdateApps.Count);
-        var commandSummary = string.Join(" && ", readyToUpdateApps.Select(static name => $"scoop update {name}"));
-
-        List<string> failedAppNames = [];
-        var taskOutcome = await _taskDrawer.RunTaskAsync(
-            taskTitle,
-            commandSummary,
-            async (onLine, ct) =>
-            {
-                if (userIdleApps.Length > 0)
-                {
-                    var idleResult = await _updateCoordinator
-                        .ExecuteIdleUpdatesAsync(userIdleApps, onLine, ct)
-                        .ConfigureAwait(false);
-                    if (!idleResult.TryGetSuccess(out var batch))
-                    {
-                        idleResult.TryGetFailure(out var failure);
-                        return WinRackResult.Fail(failure.Code, failure.Detail, failure.Parameters);
-                    }
-
-                    safeUpdatedApps.AddRange(batch.SucceededApps);
-                    failedAppNames.AddRange(batch.FailedApps.Keys);
-                }
-
-                if (globalIdleApps.Length > 0)
-                {
-                    var settingsResult = await ScoopCommandTaskRunner
-                        .LoadActiveSettingsAsync(_settingsStore, ct)
-                        .ConfigureAwait(false);
-                    if (!settingsResult.TryGetSuccess(out var settings))
-                    {
-                        settingsResult.TryGetFailure(out var settingsFailure);
-                        return WinRackResult.Fail(settingsFailure.Code, settingsFailure.Detail, settingsFailure.Parameters);
-                    }
-
-                    foreach (var globalName in globalIdleApps)
-                    {
-                        var argsRes = ScoopCommandBuilder.BuildUpdateArgs(globalName, global: true);
-                        if (!argsRes.TryGetSuccess(out var args))
-                        {
-                            failedAppNames.Add(globalName);
-                            continue;
-                        }
-
-                        var execRes = await _commandExecutor.ExecuteAsync(
-                            args,
-                            new ScoopCommandExecutionOptions
-                            {
-                                IsWriteOperation = true,
-                                Settings = settings,
-                                OnOutputLine = onLine,
-                            },
-                            ct).ConfigureAwait(false);
-                        if (execRes.TryGetSuccess(out var completed) && completed.ExitCode == 0)
-                        {
-                            safeUpdatedApps.Add(globalName);
-                        }
-                        else
-                        {
-                            failedAppNames.Add(globalName);
-                        }
-                    }
-                }
-
-                return WinRackResult.Ok();
-            },
-            cancellationToken).ConfigureAwait(false);
-
-        if (taskOutcome.TryGetFailure(out var taskFailure))
-        {
-            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(taskFailure))
-                .ConfigureAwait(false);
-        }
-        else if (failedAppNames.Count > 0)
-        {
-            var failedList = string.Join(", ", failedAppNames);
-            var partialMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
-                "Apps_IdleBatchPartialFailure",
-                $"Some idle apps failed to update: {failedList}.",
-                failedList);
-            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = partialMessage).ConfigureAwait(false);
-        }
-
-        return safeUpdatedApps;
-    }
-
-    private async Task<bool> PresentOccupiedAppsDialogAsync(
+    private Task<bool> PresentOccupiedAppsDialogAsync(
         IReadOnlyList<string> safeUpdatedApps,
         IReadOnlyList<RunningAppOccupancy> occupiedApps,
         bool containsWinRackSelf,
         CancellationToken cancellationToken)
-    {
-        if (_updateCoordinator is null || occupiedApps.Count == 0)
-        {
-            return false;
-        }
-
-        var items = occupiedApps
-            .Select(occ =>
-            {
-                var matchedApp = _allInstalled.FirstOrDefault(a =>
-                    string.Equals(a.Name, occ.AppName, StringComparison.OrdinalIgnoreCase) &&
-                    (a.Scope == ScoopScope.Global) == occ.IsGlobalScope)
-                    ?? _allInstalled.FirstOrDefault(a =>
-                        string.Equals(a.Name, occ.AppName, StringComparison.OrdinalIgnoreCase));
-
-                return new OccupiedAppUpdateItemViewModel(
-                    occ,
-                    matchedApp?.Version,
-                    matchedApp?.LatestVersion,
-                    _errorCodeLocalizer.Localization);
-            })
-            .ToArray();
-
-        var dialogVm = new RunningAppsUpdateDialogViewModel(
-            _updateCoordinator,
-            safeUpdatedApps,
-            items,
-            containsWinRackSelf,
-            _errorCodeLocalizer,
-            _uiDispatcher);
-
-        _ = await _dialogService
-            .ShowCustomDialogAsync<bool>(dialogVm, cancellationToken)
-            .ConfigureAwait(false);
-
-        return dialogVm.AnyAppUpdated;
-    }
+        => _updateCoordinator is null
+            ? Task.FromResult(false)
+            : CoordinatedAppUpdateRunner.PresentOccupiedAppsDialogAsync(
+                _updateCoordinator,
+                _dialogService,
+                _uiDispatcher,
+                _errorCodeLocalizer,
+                _allInstalled,
+                safeUpdatedApps,
+                occupiedApps,
+                containsWinRackSelf,
+                cancellationToken);
 
     private async Task RefreshWorkspaceBestEffortAsync(CancellationToken cancellationToken)
     {

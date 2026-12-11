@@ -4,10 +4,11 @@
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:overview="using:ChonkyBird.WinRack.Presentation.ViewModels.Overview"
+  xmlns:scoop="using:ChonkyBird.WinRack.Core.Scoop.Models"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
   <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel Padding="28,24,28,32" Spacing="20">
+    <StackPanel Padding="28,20,28,32" Spacing="16">
       <!-- Page Header -->
       <Grid ColumnSpacing="16">
         <Grid.ColumnDefinitions>
@@ -15,47 +16,192 @@
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <StackPanel Grid.Column="0" Spacing="4">
-          <TextBlock
-            x:Uid="OverviewTitleText"
-            Style="{ThemeResource TitleTextBlockStyle}"
-            Text="Workstation Overview" />
-          <TextBlock
-            x:Uid="OverviewSubtitleText"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource BodyTextBlockStyle}"
-            Text="Offline local snapshot across Scoop apps, vfox SDKs, Win+R shortcuts, and environment health." />
-        </StackPanel>
+        <TextBlock
+          x:Uid="OverviewTitleText"
+          Grid.Column="0"
+          VerticalAlignment="Center"
+          Style="{ThemeResource TitleTextBlockStyle}"
+          Text="Workstation Overview" />
 
         <StackPanel
           Grid.Column="1"
           Orientation="Horizontal"
-          Spacing="10"
+          Spacing="8"
           VerticalAlignment="Center">
-          <ProgressRing
-            Width="20"
-            Height="20"
-            IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
-            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsLoading), Mode=OneWay}" />
+          <Button
+            AutomationProperties.AutomationId="OverviewSyncBucketsButton"
+            Command="{x:Bind ViewModel.SyncBucketsCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="13" Glyph="&#xE895;" />
+              <TextBlock x:Uid="OverviewSyncBucketsButtonText" Text="Sync Buckets" />
+            </StackPanel>
+          </Button>
           <Button
             AutomationProperties.AutomationId="OverviewRefreshButton"
-            Command="{x:Bind ViewModel.RefreshCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE72C;" />
-              <TextBlock x:Uid="OverviewRefreshButtonText" Text="Refresh" />
+            Command="{x:Bind ViewModel.RefreshCommand}"
+            Style="{ThemeResource AccentButtonStyle}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="13" Glyph="&#xE9D9;" />
+              <TextBlock x:Uid="OverviewFullDiagnosticsButtonText" Text="Full Diagnostics" />
             </StackPanel>
           </Button>
         </StackPanel>
       </Grid>
 
-      <!-- Error Banner -->
+      <!-- Zero-Layout-Shift Activity Indicator -->
+      <ProgressBar
+        Height="4"
+        IsIndeterminate="{x:Bind views:ViewBindHelpers.AnyTrue(ViewModel.IsLoading, ViewModel.IsBusy), Mode=OneWay}"
+        Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenAnyTrue(ViewModel.IsLoading, ViewModel.IsBusy), Mode=OneWay}" />
+
+      <!-- Error & Status InfoBars -->
       <InfoBar
         IsClosable="False"
         IsOpen="{x:Bind ViewModel.HasErrorBanner, Mode=OneWay}"
         Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
         Severity="Error" />
+      <InfoBar
+        IsClosable="True"
+        IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=OneWay}"
+        Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+        Severity="Success" />
 
-      <!-- Conditional WinRack Detached Self-Update Strip -->
+      <!-- Environment & Terminal Readiness Strip (Above KPIs) -->
+      <Border
+        Padding="14,10"
+        Background="{ThemeResource WinRackCardBackgroundBrush}"
+        BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="{ThemeResource OverlayCornerRadius}">
+        <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+
+          <TextBlock
+            x:Uid="OverviewTerminalStripHeading"
+            Grid.Column="0"
+            VerticalAlignment="Center"
+            Style="{ThemeResource BodyStrongTextBlockStyle}"
+            Text="Environment" />
+
+          <StackPanel
+            Grid.Column="1"
+            Orientation="Horizontal"
+            Spacing="6"
+            VerticalAlignment="Center">
+            <!-- Windows Terminal Pill (Ready / Missing) -->
+            <Border
+              Padding="8,3"
+              Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="{ThemeResource ControlCornerRadius}"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.WtPillReady), Mode=OneWay}">
+              <TextBlock
+                Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}" />
+            </Border>
+            <Border
+              Padding="8,3"
+              Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="{ThemeResource ControlCornerRadius}"
+              Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.WtPillReady), Mode=OneWay}">
+              <TextBlock
+                Foreground="{ThemeResource WinRackWarningTextBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}" />
+            </Border>
+
+            <!-- PowerShell 7 Pill (Ready / Missing) -->
+            <Border
+              Padding="8,3"
+              Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="{ThemeResource ControlCornerRadius}"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.PwshPillReady), Mode=OneWay}">
+              <TextBlock
+                Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}" />
+            </Border>
+            <Border
+              Padding="8,3"
+              Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="{ThemeResource ControlCornerRadius}"
+              Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.PwshPillReady), Mode=OneWay}">
+              <TextBlock
+                Foreground="{ThemeResource WinRackWarningTextBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}" />
+            </Border>
+
+            <!-- Scoop Root Pill -->
+            <Border
+              MaxWidth="195"
+              Padding="8,3"
+              Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+              CornerRadius="{ThemeResource ControlCornerRadius}"
+              ToolTipService.ToolTip="{x:Bind ViewModel.ScoopRootDisplay, Mode=OneWay}">
+              <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.ScoopPillText, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis" />
+            </Border>
+
+            <!-- vfox Pill (Ready / Missing) -->
+            <Border
+              Padding="8,3"
+              Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="{ThemeResource ControlCornerRadius}"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.VfoxPillReady), Mode=OneWay}">
+              <TextBlock
+                Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.VfoxPillText, Mode=OneWay}" />
+            </Border>
+            <Border
+              Padding="8,3"
+              Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+              CornerRadius="{ThemeResource ControlCornerRadius}"
+              Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.VfoxPillReady), Mode=OneWay}">
+              <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.VfoxPillText, Mode=OneWay}" />
+            </Border>
+          </StackPanel>
+
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Button
+              x:Uid="OverviewTerminalManageButton"
+              Padding="10,4"
+              AutomationProperties.AutomationId="OverviewTerminalManageButton"
+              Command="{x:Bind ViewModel.OpenTerminalToolsCommand}"
+              Content="Terminal Tools" />
+            <Button
+              x:Uid="OverviewWtSnippetButton"
+              Padding="10,4"
+              AutomationProperties.AutomationId="OverviewWtSnippetButton"
+              Command="{x:Bind ViewModel.OpenWtSnippetDialogCommand}"
+              Content="WT Snippet"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.CanOpenWtSnippet), Mode=OneWay}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- Conditional WinRack P2 Detached Self-Update Strip -->
       <Border
         Padding="14,12"
         Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
@@ -120,7 +266,7 @@
           AutomationProperties.AutomationId="OverviewKpiAppsButton"
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-          Command="{x:Bind ViewModel.OpenAppsCommand}"
+          Command="{x:Bind ViewModel.OpenSmartAppsCommand}"
           CornerRadius="{ThemeResource OverlayCornerRadius}">
           <StackPanel Spacing="10">
             <Grid>
@@ -136,9 +282,18 @@
                 Foreground="{ThemeResource WinRackAccentTextBrush}"
                 Glyph="&#xE71D;" />
             </Grid>
-            <TextBlock
-              Style="{ThemeResource TitleTextBlockStyle}"
-              Text="{x:Bind ViewModel.InstalledAppsCount, Mode=OneWay}" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock
+                Style="{ThemeResource TitleTextBlockStyle}"
+                Text="{x:Bind ViewModel.InstalledAppsCount, Mode=OneWay}" />
+              <TextBlock
+                x:Uid="OverviewKpiAppsUnit"
+                Margin="0,0,0,4"
+                VerticalAlignment="Bottom"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="installed" />
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6">
               <Border
                 Padding="8,2"
@@ -146,11 +301,24 @@
                 BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.UpdatableAppsCount), Mode=OneWay}">
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.NormalUpdatableAppsCount), Mode=OneWay}">
                 <TextBlock
                   Foreground="{ThemeResource WinRackAccentTextBrush}"
                   Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind views:ViewBindHelpers.FormatUpdatesBadge(ViewModel.UpdatableAppsCount), Mode=OneWay}" />
+                  Text="{x:Bind views:ViewBindHelpers.FormatUpdatesBadge(ViewModel.NormalUpdatableAppsCount), Mode=OneWay}" />
+              </Border>
+              <Border
+                Padding="8,2"
+                Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+                BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="{ThemeResource ControlCornerRadius}"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenZero(ViewModel.NormalUpdatableAppsCount), Mode=OneWay}">
+                <TextBlock
+                  x:Uid="OverviewKpiAppsUpToDateBadge"
+                  Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="All up to date" />
               </Border>
               <Border
                 Padding="8,2"
@@ -184,7 +352,7 @@
                 x:Uid="OverviewKpiSdksLabel"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="vfox SDKs" />
+                Text="vfox Runtimes" />
               <FontIcon
                 HorizontalAlignment="Right"
                 FontFamily="{ThemeResource SymbolThemeFontFamily}"
@@ -192,30 +360,46 @@
                 Foreground="{ThemeResource WinRackAccentTextBrush}"
                 Glyph="&#xE943;" />
             </Grid>
-            <TextBlock
-              Style="{ThemeResource TitleTextBlockStyle}"
-              Text="{x:Bind ViewModel.InstalledSdksCount, Mode=OneWay}" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock
+                Style="{ThemeResource TitleTextBlockStyle}"
+                Text="{x:Bind ViewModel.InstalledSdksCount, Mode=OneWay}" />
+              <TextBlock
+                x:Uid="OverviewKpiSdksUnit"
+                Margin="0,0,0,4"
+                VerticalAlignment="Bottom"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="SDKs" />
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6">
               <Border
                 Padding="8,2"
-                Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+                BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+                BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}">
                 <TextBlock
+                  Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="{x:Bind views:ViewBindHelpers.FormatActiveGlobalSdksBadge(ViewModel.ActiveGlobalSdksCount), Mode=OneWay}" />
+              </Border>
+              <Border
+                Padding="8,2"
+                Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                CornerRadius="{ThemeResource ControlCornerRadius}"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.VfoxPathModeDisplay), Mode=OneWay}">
+                <TextBlock
+                  FontFamily="Cascadia Mono, Consolas"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind views:ViewBindHelpers.FormatVersionsBadge(ViewModel.InstalledSdkVersionsCount), Mode=OneWay}" />
+                  Text="{x:Bind ViewModel.VfoxPathModeDisplay, Mode=OneWay}" />
               </Border>
-              <TextBlock
-                VerticalAlignment="Center"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="{x:Bind ViewModel.VfoxVersionDisplay, Mode=OneWay}"
-                TextTrimming="CharacterEllipsis" />
             </StackPanel>
           </StackPanel>
         </Button>
 
-        <!-- KPI 3: Win+R Shortcuts -->
+        <!-- KPI 3: Quick Launch -->
         <Button
           Grid.Column="2"
           Padding="16"
@@ -234,7 +418,7 @@
                 x:Uid="OverviewKpiRunLabel"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="Win+R Shortcuts" />
+                Text="Quick Launch" />
               <FontIcon
                 HorizontalAlignment="Right"
                 FontFamily="{ThemeResource SymbolThemeFontFamily}"
@@ -242,10 +426,45 @@
                 Foreground="{ThemeResource WinRackAccentTextBrush}"
                 Glyph="&#xE768;" />
             </Grid>
-            <TextBlock
-              Style="{ThemeResource TitleTextBlockStyle}"
-              Text="{x:Bind ViewModel.ShortcutsCount, Mode=OneWay}" />
             <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock
+                Style="{ThemeResource TitleTextBlockStyle}"
+                Text="{x:Bind ViewModel.ShortcutsCount, Mode=OneWay}" />
+              <TextBlock
+                x:Uid="OverviewKpiRunUnit"
+                Margin="0,0,0,4"
+                VerticalAlignment="Bottom"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="aliases" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Border
+                Padding="8,2"
+                Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+                BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="{ThemeResource ControlCornerRadius}"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsRunPathRegistered), Mode=OneWay}">
+                <TextBlock
+                  x:Uid="OverviewKpiRunPathReadyBadge"
+                  Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="PATH ready" />
+              </Border>
+              <Border
+                Padding="8,2"
+                Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
+                BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="{ThemeResource ControlCornerRadius}"
+                Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.IsRunPathRegistered), Mode=OneWay}">
+                <TextBlock
+                  x:Uid="OverviewKpiRunPathUnregisteredBadge"
+                  Foreground="{ThemeResource WinRackWarningTextBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="PATH not set" />
+              </Border>
               <Border
                 Padding="8,2"
                 Background="{ThemeResource WinRackDangerTintBackgroundBrush}"
@@ -258,23 +477,11 @@
                   Style="{ThemeResource CaptionTextBlockStyle}"
                   Text="{x:Bind views:ViewBindHelpers.FormatBrokenBadge(ViewModel.BrokenShortcutsCount), Mode=OneWay}" />
               </Border>
-              <Border
-                Padding="8,2"
-                Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
-                BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenZero(ViewModel.BrokenShortcutsCount), Mode=OneWay}">
-                <TextBlock
-                  Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind views:ViewBindHelpers.FormatHealthyBadge(ViewModel.HealthyShortcutsCount), Mode=OneWay}" />
-              </Border>
             </StackPanel>
           </StackPanel>
         </Button>
 
-        <!-- KPI 4: Environment Health -->
+        <!-- KPI 4: Environment & PATH Health -->
         <Button
           Grid.Column="3"
           Padding="16"
@@ -285,7 +492,7 @@
           AutomationProperties.AutomationId="OverviewKpiHealthButton"
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-          Command="{x:Bind ViewModel.OpenAppsMaintenanceCommand}"
+          Command="{x:Bind ViewModel.OpenSmartHealthCommand}"
           CornerRadius="{ThemeResource OverlayCornerRadius}">
           <StackPanel Spacing="10">
             <Grid>
@@ -293,7 +500,7 @@
                 x:Uid="OverviewKpiHealthLabel"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="System Health" />
+                Text="Environment &amp; PATH" />
               <FontIcon
                 HorizontalAlignment="Right"
                 FontFamily="{ThemeResource SymbolThemeFontFamily}"
@@ -301,9 +508,18 @@
                 Foreground="{ThemeResource WinRackSuccessTextBrush}"
                 Glyph="&#xE9D9;" />
             </Grid>
-            <TextBlock
-              Style="{ThemeResource TitleTextBlockStyle}"
-              Text="{x:Bind views:ViewBindHelpers.FormatRatio(ViewModel.CheckupPassedCount, ViewModel.CheckupTotalCount), Mode=OneWay}" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock
+                Style="{ThemeResource TitleTextBlockStyle}"
+                Text="{x:Bind ViewModel.HealthIssuesCount, Mode=OneWay}" />
+              <TextBlock
+                x:Uid="OverviewKpiHealthUnit"
+                Margin="0,0,0,4"
+                VerticalAlignment="Bottom"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="attention" />
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6">
               <Border
                 Padding="8,2"
@@ -311,11 +527,11 @@
                 BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.HealthIssuesCount), Mode=OneWay}">
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.PathConflictsCount), Mode=OneWay}">
                 <TextBlock
                   Foreground="{ThemeResource WinRackWarningTextBrush}"
                   Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind views:ViewBindHelpers.FormatFindingsBadge(ViewModel.HealthIssuesCount), Mode=OneWay}" />
+                  Text="{x:Bind views:ViewBindHelpers.FormatPathConflictsBadge(ViewModel.PathConflictsCount), Mode=OneWay}" />
               </Border>
               <Border
                 Padding="8,2"
@@ -323,74 +539,290 @@
                 BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenZero(ViewModel.HealthIssuesCount), Mode=OneWay}">
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenZero(ViewModel.PathConflictsCount), Mode=OneWay}">
                 <TextBlock
-                  x:Uid="OverviewHealthAllPassBadge"
+                  x:Uid="OverviewKpiPathClearBadge"
                   Foreground="{ThemeResource WinRackSuccessTextBrush}"
                   Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="All checks passing" />
+                  Text="PATH clear" />
+              </Border>
+              <Border
+                Padding="8,2"
+                Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                CornerRadius="{ThemeResource ControlCornerRadius}"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.PendingCheckupIssuesCount), Mode=OneWay}">
+                <TextBlock
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="{x:Bind views:ViewBindHelpers.FormatBaselinesBadge(ViewModel.PendingCheckupIssuesCount), Mode=OneWay}" />
               </Border>
             </StackPanel>
           </StackPanel>
         </Button>
       </Grid>
 
-      <!-- Terminal Readiness Strip -->
+      <!-- Full-Width Global SDK Quick Switcher (vfox use -g) -->
       <Border
-        Padding="14,12"
+        Padding="18,16"
         Background="{ThemeResource WinRackCardBackgroundBrush}"
         BorderBrush="{ThemeResource WinRackCardBorderBrush}"
         BorderThickness="1"
-        CornerRadius="{ThemeResource OverlayCornerRadius}"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasTerminalStatus), Mode=OneWay}">
-        <Grid ColumnSpacing="12">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-          </Grid.ColumnDefinitions>
+        CornerRadius="{ThemeResource OverlayCornerRadius}">
+        <StackPanel Spacing="12">
+          <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
 
-          <FontIcon
-            Grid.Column="0"
-            VerticalAlignment="Center"
-            FontFamily="{ThemeResource SymbolThemeFontFamily}"
-            FontSize="16"
-            Foreground="{ThemeResource WinRackAccentTextBrush}"
-            Glyph="&#xE756;" />
+            <TextBlock
+              x:Uid="OverviewSdkQuickSwitchHeading"
+              Grid.Column="0"
+              VerticalAlignment="Center"
+              Style="{ThemeResource SubtitleTextBlockStyle}"
+              Text="Global SDK Quick Switch (vfox use -g)" />
 
-          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button
+                AutomationProperties.AutomationId="OverviewExportTomlButton"
+                Click="OnExportTomlClick"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.CanExportVfoxToml), Mode=OneWay}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="13" Glyph="&#xE896;" />
+                  <TextBlock x:Uid="OverviewExportTomlButtonText" Text="Export .vfox.toml" />
+                </StackPanel>
+              </Button>
+              <Button
+                x:Uid="OverviewRuntimesManageLink"
+                AutomationProperties.AutomationId="OverviewRuntimesManageLink"
+                Command="{x:Bind ViewModel.OpenSdksCommand}"
+                Content="Open SDKs" />
+            </StackPanel>
+          </Grid>
+
+          <!-- Empty State when no SDK plugins installed -->
+          <Border
+            Padding="14"
+            Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+            BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
+            Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.HasActiveRuntimes), Mode=OneWay}">
             <TextBlock
-              x:Uid="OverviewTerminalHeading"
-              Style="{ThemeResource BodyStrongTextBlockStyle}"
-              Text="Terminal Infrastructure" />
-            <TextBlock
+              x:Uid="OverviewRuntimesEmptyText"
+              HorizontalAlignment="Center"
               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
               Style="{ThemeResource CaptionTextBlockStyle}"
-              Text="{x:Bind ViewModel.TerminalStatusSummary, Mode=OneWay}"
-              TextWrapping="WrapWholeWords" />
-          </StackPanel>
+              Text="No vfox SDK plugins installed yet." />
+          </Border>
 
-          <Button
-            x:Uid="OverviewTerminalManageButton"
-            Grid.Column="2"
-            VerticalAlignment="Center"
-            AutomationProperties.AutomationId="OverviewTerminalManageButton"
-            Command="{x:Bind ViewModel.OpenTerminalToolsCommand}"
-            Content="Manage Terminal Tools" />
-        </Grid>
+          <!-- 4-Column Responsive SDK Switcher Grid -->
+          <ItemsRepeater
+            ItemsSource="{x:Bind ViewModel.SdkQuickSwitchers, Mode=OneWay}"
+            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasActiveRuntimes), Mode=OneWay}">
+            <ItemsRepeater.Layout>
+              <UniformGridLayout
+                ItemsStretch="Fill"
+                MinColumnSpacing="10"
+                MinItemHeight="84"
+                MinItemWidth="210"
+                MinRowSpacing="10" />
+            </ItemsRepeater.Layout>
+            <ItemsRepeater.ItemTemplate>
+              <DataTemplate x:DataType="overview:OverviewSdkQuickSwitchItem">
+                <Border
+                  Padding="12,10"
+                  Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+                  BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{ThemeResource ControlCornerRadius}">
+                  <StackPanel Spacing="8">
+                    <Grid ColumnSpacing="6">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+
+                      <HyperlinkButton
+                        Grid.Column="0"
+                        Padding="0"
+                        Click="OnSdkNameClick"
+                        Content="{x:Bind SdkName}"
+                        FontWeight="SemiBold"
+                        Tag="{x:Bind SdkName}" />
+
+                      <Border
+                        Grid.Column="1"
+                        Padding="6,1"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+                        BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(HasActiveGlobal)}">
+                        <TextBlock
+                          FontFamily="Cascadia Mono, Consolas"
+                          Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                          Style="{ThemeResource CaptionTextBlockStyle}"
+                          Text="{x:Bind ActiveBadgeText}" />
+                      </Border>
+
+                      <Border
+                        Grid.Column="1"
+                        Padding="6,1"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                        CornerRadius="4"
+                        Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(HasActiveGlobal)}">
+                        <TextBlock
+                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                          Style="{ThemeResource CaptionTextBlockStyle}"
+                          Text="{x:Bind ActiveBadgeText}" />
+                      </Border>
+                    </Grid>
+
+                    <ComboBox
+                      HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="{x:Bind ComboAccessibleName}"
+                      FontFamily="Cascadia Mono, Consolas"
+                      FontSize="12"
+                      ItemsSource="{x:Bind VersionOptions}"
+                      SelectedItem="{x:Bind SelectedOption}"
+                      SelectionChanged="OnSdkVersionComboSelectionChanged"
+                      Tag="{x:Bind}">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="overview:OverviewSdkVersionOption">
+                          <TextBlock Text="{x:Bind DisplayLabel}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsRepeater.ItemTemplate>
+          </ItemsRepeater>
+        </StackPanel>
       </Border>
 
-      <!-- Lower 2-Column Content -->
+      <!-- Bottom 50/50 Actionable Two-Column Split -->
       <Grid ColumnSpacing="16">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="3*" />
-          <ColumnDefinition Width="2*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Left Column: Attention & Actionable Findings -->
+        <!-- Left Column: Updatable Scoop Apps -->
         <Border
           Grid.Column="0"
-          Padding="20"
+          Padding="18,16"
+          VerticalAlignment="Top"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="{ThemeResource OverlayCornerRadius}">
+          <StackPanel Spacing="12">
+            <Grid ColumnSpacing="10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+
+              <TextBlock
+                Grid.Column="0"
+                VerticalAlignment="Center"
+                Style="{ThemeResource SubtitleTextBlockStyle}"
+                Text="{x:Bind views:ViewBindHelpers.FormatUpdatableSectionHeading(ViewModel.NormalUpdatableAppsCount), Mode=OneWay}" />
+
+              <Button
+                x:Uid="OverviewUpdateAllAppsButton"
+                Grid.Column="1"
+                AutomationProperties.AutomationId="OverviewUpdateAllAppsButton"
+                Command="{x:Bind ViewModel.UpdateAllAppsCommand}"
+                Content="Update All"
+                Style="{ThemeResource AccentButtonStyle}"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasNormalUpdatableApps), Mode=OneWay}" />
+            </Grid>
+
+            <!-- Empty State -->
+            <Border
+              Padding="16"
+              Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="{ThemeResource ControlCornerRadius}"
+              Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.HasNormalUpdatableApps), Mode=OneWay}">
+              <TextBlock
+                x:Uid="OverviewUpdatableAppsEmptyText"
+                HorizontalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="All regular Scoop applications are up to date." />
+            </Border>
+
+            <!-- Concrete Updatable Apps List -->
+            <ItemsRepeater
+              ItemsSource="{x:Bind ViewModel.NormalUpdatableApps, Mode=OneWay}"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasNormalUpdatableApps), Mode=OneWay}">
+              <ItemsRepeater.Layout>
+                <StackLayout Spacing="8" />
+              </ItemsRepeater.Layout>
+              <ItemsRepeater.ItemTemplate>
+                <DataTemplate x:DataType="scoop:ScoopInstalledApp">
+                  <Border
+                    Padding="12,10"
+                    Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+                    BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
+                    <Grid ColumnSpacing="10">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+
+                      <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <TextBlock
+                            Style="{ThemeResource BodyStrongTextBlockStyle}"
+                            Text="{x:Bind Name}" />
+                          <Border
+                            Padding="6,1"
+                            VerticalAlignment="Center"
+                            Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                            CornerRadius="4"
+                            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Bucket)}">
+                            <TextBlock
+                              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                              Style="{ThemeResource CaptionTextBlockStyle}"
+                              Text="{x:Bind Bucket}" />
+                          </Border>
+                        </StackPanel>
+                        <TextBlock
+                          FontFamily="Cascadia Mono, Consolas"
+                          Foreground="{ThemeResource WinRackAccentTextBrush}"
+                          Style="{ThemeResource CaptionTextBlockStyle}"
+                          Text="{x:Bind views:ViewBindHelpers.FormatVersionTransition(Version, LatestVersion)}" />
+                      </StackPanel>
+
+                      <Button
+                        x:Uid="OverviewUpdateOneAppButton"
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Click="OnUpdateSingleAppClick"
+                        Content="Update"
+                        Tag="{x:Bind}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+          </StackPanel>
+        </Border>
+
+        <!-- Right Column: Cross-Domain Health & Configuration Todos -->
+        <Border
+          Grid.Column="1"
+          Padding="18,16"
           VerticalAlignment="Top"
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
@@ -400,37 +832,32 @@
             <TextBlock
               x:Uid="OverviewAttentionHeading"
               Style="{ThemeResource SubtitleTextBlockStyle}"
-              Text="Attention &amp; Recommended Actions" />
+              Text="Health &amp; Configuration Todos" />
 
             <!-- All Clear Empty State -->
             <Border
-              Padding="16"
+              Padding="14"
               Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}"
               Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.HasAttentionItems), Mode=OneWay}">
-              <StackPanel Orientation="Horizontal" Spacing="12">
+              <StackPanel Orientation="Horizontal" Spacing="10">
                 <FontIcon
                   FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                  FontSize="18"
+                  FontSize="16"
                   Foreground="{ThemeResource WinRackSuccessTextBrush}"
                   Glyph="&#xE73E;" />
-                <StackPanel Spacing="2">
-                  <TextBlock
-                    x:Uid="OverviewAllClearTitle"
-                    Style="{ThemeResource BodyStrongTextBlockStyle}"
-                    Text="Workstation is in good shape" />
-                  <TextBlock
-                    x:Uid="OverviewAllClearSubtitle"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
-                    Text="No proxy mismatches, PATH conflicts, broken shortcuts, or Checkup warnings detected." />
-                </StackPanel>
+                <TextBlock
+                  x:Uid="OverviewAllClearTitle"
+                  VerticalAlignment="Center"
+                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Text="No PATH conflicts, pending baselines, or broken shortcuts."
+                  TextWrapping="WrapWholeWords" />
               </StackPanel>
             </Border>
 
-            <!-- Actionable Attention List -->
+            <!-- Actionable Cross-Domain Todo List -->
             <ItemsRepeater
               ItemsSource="{x:Bind ViewModel.AttentionItems, Mode=OneWay}"
               Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasAttentionItems), Mode=OneWay}">
@@ -440,12 +867,12 @@
               <ItemsRepeater.ItemTemplate>
                 <DataTemplate x:DataType="overview:OverviewAttentionItem">
                   <Border
-                    Padding="12"
+                    Padding="12,10"
                     Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                     BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="{ThemeResource ControlCornerRadius}">
-                    <Grid ColumnSpacing="12">
+                    <Grid ColumnSpacing="10">
                       <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
@@ -456,14 +883,37 @@
                         Grid.Column="0"
                         VerticalAlignment="Center"
                         FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                        FontSize="16"
+                        FontSize="15"
                         Glyph="{x:Bind views:ViewBindHelpers.AttentionSeverityGlyph(Severity)}" />
 
                       <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                        <TextBlock
-                          Style="{ThemeResource BodyStrongTextBlockStyle}"
-                          Text="{x:Bind Title}"
-                          TextWrapping="WrapWholeWords" />
+                        <Grid ColumnSpacing="6">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                          </Grid.ColumnDefinitions>
+                          <TextBlock
+                            Grid.Column="0"
+                            Style="{ThemeResource BodyStrongTextBlockStyle}"
+                            Text="{x:Bind Title}"
+                            TextWrapping="WrapWholeWords" />
+                          <Border
+                            Grid.Column="1"
+                            Padding="5,1"
+                            VerticalAlignment="Center"
+                            Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
+                            BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(RequiresElevation)}">
+                            <TextBlock
+                              x:Uid="OverviewTodoUacBadge"
+                              FontSize="10"
+                              FontWeight="SemiBold"
+                              Foreground="{ThemeResource WinRackWarningTextBrush}"
+                              Text="UAC" />
+                          </Border>
+                        </Grid>
                         <TextBlock
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                           Style="{ThemeResource CaptionTextBlockStyle}"
@@ -484,150 +934,6 @@
             </ItemsRepeater>
           </StackPanel>
         </Border>
-
-        <!-- Right Column: Proxy, Active Runtimes, Storage -->
-        <StackPanel Grid.Column="1" Spacing="16">
-          <!-- Unified Proxy Card -->
-          <Border
-            Padding="16"
-            Background="{ThemeResource WinRackCardBackgroundBrush}"
-            BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-            BorderThickness="1"
-            CornerRadius="{ThemeResource OverlayCornerRadius}">
-            <StackPanel Spacing="10">
-              <Grid>
-                <TextBlock
-                  x:Uid="OverviewProxyHeading"
-                  Style="{ThemeResource BodyStrongTextBlockStyle}"
-                  Text="Unified Network Proxy" />
-                <FontIcon
-                  HorizontalAlignment="Right"
-                  FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                  FontSize="16"
-                  Glyph="&#xE774;" />
-              </Grid>
-              <TextBlock
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource BodyTextBlockStyle}"
-                Text="{x:Bind ViewModel.ProxyStatusSummary, Mode=OneWay}"
-                TextWrapping="WrapWholeWords" />
-              <Border
-                Padding="10,6"
-                Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.ProxyEndpointDisplay), Mode=OneWay}">
-                <TextBlock
-                  FontFamily="Cascadia Mono, Consolas"
-                  IsTextSelectionEnabled="True"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind ViewModel.ProxyEndpointDisplay, Mode=OneWay}"
-                  TextTrimming="CharacterEllipsis" />
-              </Border>
-              <Button
-                x:Uid="OverviewProxyConfigureButton"
-                AutomationProperties.AutomationId="OverviewProxyConfigureButton"
-                Command="{x:Bind ViewModel.OpenProxySettingsCommand}"
-                Content="Configure in Settings" />
-            </StackPanel>
-          </Border>
-
-          <!-- Active SDK Runtimes Card -->
-          <Border
-            Padding="16"
-            Background="{ThemeResource WinRackCardBackgroundBrush}"
-            BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-            BorderThickness="1"
-            CornerRadius="{ThemeResource OverlayCornerRadius}">
-            <StackPanel Spacing="10">
-              <Grid>
-                <TextBlock
-                  x:Uid="OverviewRuntimesHeading"
-                  Style="{ThemeResource BodyStrongTextBlockStyle}"
-                  Text="Active SDK Runtimes" />
-                <HyperlinkButton
-                  x:Uid="OverviewRuntimesManageLink"
-                  Padding="0"
-                  HorizontalAlignment="Right"
-                  AutomationProperties.AutomationId="OverviewRuntimesManageLink"
-                  Command="{x:Bind ViewModel.OpenSdksCommand}"
-                  Content="Open SDKs" />
-              </Grid>
-
-              <TextBlock
-                x:Uid="OverviewRuntimesEmptyText"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="No vfox SDK plugins installed yet."
-                Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.HasActiveRuntimes), Mode=OneWay}" />
-
-              <ItemsRepeater
-                ItemsSource="{x:Bind ViewModel.ActiveRuntimes, Mode=OneWay}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasActiveRuntimes), Mode=OneWay}">
-                <ItemsRepeater.Layout>
-                  <StackLayout Spacing="6" />
-                </ItemsRepeater.Layout>
-                <ItemsRepeater.ItemTemplate>
-                  <DataTemplate x:DataType="overview:OverviewRuntimeChip">
-                    <Button
-                      Padding="10,8"
-                      HorizontalAlignment="Stretch"
-                      HorizontalContentAlignment="Stretch"
-                      Click="OnRuntimeChipClick"
-                      Tag="{x:Bind}">
-                      <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="*" />
-                          <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                          Grid.Column="0"
-                          Style="{ThemeResource BodyStrongTextBlockStyle}"
-                          Text="{x:Bind SdkName}" />
-                        <TextBlock
-                          Grid.Column="1"
-                          FontFamily="Cascadia Mono, Consolas"
-                          Foreground="{ThemeResource WinRackAccentTextBrush}"
-                          Style="{ThemeResource CaptionTextBlockStyle}"
-                          Text="{x:Bind ActiveVersion}" />
-                      </Grid>
-                    </Button>
-                  </DataTemplate>
-                </ItemsRepeater.ItemTemplate>
-              </ItemsRepeater>
-            </StackPanel>
-          </Border>
-
-          <!-- Scoop Environment & Storage Card -->
-          <Border
-            Padding="16"
-            Background="{ThemeResource WinRackCardBackgroundBrush}"
-            BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-            BorderThickness="1"
-            CornerRadius="{ThemeResource OverlayCornerRadius}">
-            <StackPanel Spacing="8">
-              <TextBlock
-                x:Uid="OverviewStorageHeading"
-                Style="{ThemeResource BodyStrongTextBlockStyle}"
-                Text="Scoop Environment &amp; Storage" />
-              <TextBlock
-                FontFamily="Cascadia Mono, Consolas"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                IsTextSelectionEnabled="True"
-                Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="{x:Bind ViewModel.ScoopRootDisplay, Mode=OneWay}"
-                TextWrapping="WrapWholeWords" />
-              <TextBlock
-                Style="{ThemeResource BodyTextBlockStyle}"
-                Text="{x:Bind ViewModel.StorageSummaryDisplay, Mode=OneWay}" />
-              <HyperlinkButton
-                x:Uid="OverviewStorageMaintenanceLink"
-                Padding="0"
-                AutomationProperties.AutomationId="OverviewStorageMaintenanceLink"
-                Command="{x:Bind ViewModel.OpenAppsMaintenanceCommand}"
-                Content="Open Maintenance &amp; Checkup" />
-            </StackPanel>
-          </Border>
-        </StackPanel>
       </Grid>
     </StackPanel>
   </ScrollViewer>

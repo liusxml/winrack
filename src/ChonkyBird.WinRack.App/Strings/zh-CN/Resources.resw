@@ -1762,10 +1762,10 @@
     <value>展开或隐藏实时命令日志与最近任务历史</value>
   </data>
   <data name="OverviewTitleText.Text" xml:space="preserve">
-    <value>工作站概览</value>
+    <value>工作台概览</value>
   </data>
   <data name="OverviewSubtitleText.Text" xml:space="preserve">
-    <value>纯本地离线快照，汇总 Scoop 应用、vfox SDK、Win+R 快捷方式与环境健康状态。</value>
+    <value>纯本地离线快照，汇总 Scoop 应用、vfox SDK、快速启动别名与环境健康状态。</value>
   </data>
   <data name="OverviewRefreshButtonText.Text" xml:space="preserve">
     <value>刷新</value>
@@ -1774,22 +1774,22 @@
     <value>Scoop 应用</value>
   </data>
   <data name="OverviewKpiSdksLabel.Text" xml:space="preserve">
-    <value>vfox SDK</value>
+    <value>vfox 运行时</value>
   </data>
   <data name="OverviewKpiRunLabel.Text" xml:space="preserve">
-    <value>Win+R 快捷方式</value>
+    <value>快速启动</value>
   </data>
   <data name="OverviewKpiHealthLabel.Text" xml:space="preserve">
-    <value>环境健康</value>
+    <value>环境与 PATH 健康</value>
   </data>
   <data name="OverviewHealthAllPassBadge.Text" xml:space="preserve">
     <value>全部检查通过</value>
   </data>
   <data name="OverviewAttentionHeading.Text" xml:space="preserve">
-    <value>待处理提醒与建议</value>
+    <value>跨领域健康与配置待办</value>
   </data>
   <data name="OverviewAllClearTitle.Text" xml:space="preserve">
-    <value>工作站状态良好</value>
+    <value>当前环境无 PATH 冲突、无待修复基线、无失效死链。</value>
   </data>
   <data name="OverviewAllClearSubtitle.Text" xml:space="preserve">
     <value>未发现代理不同步、PATH 冲突、失效快捷方式或基线体检告警。</value>
@@ -3410,5 +3410,134 @@
   </data>
   <data name="TerminalCopyPathButton.Content" xml:space="preserve">
     <value>复制路径</value>
+  </data>
+  <data name="OverviewSyncBucketsButtonText.Text" xml:space="preserve">
+    <value>同步软件源</value>
+  </data>
+  <data name="OverviewFullDiagnosticsButtonText.Text" xml:space="preserve">
+    <value>全景诊断</value>
+  </data>
+  <data name="OverviewTerminalStripHeading.Text" xml:space="preserve">
+    <value>基础环境</value>
+  </data>
+  <data name="OverviewWtSnippetButton.Content" xml:space="preserve">
+    <value>WT 配置片段</value>
+  </data>
+  <data name="OverviewKpiAppsUnit.Text" xml:space="preserve">
+    <value>已装</value>
+  </data>
+  <data name="OverviewKpiAppsUpToDateBadge.Text" xml:space="preserve">
+    <value>全部最新</value>
+  </data>
+  <data name="OverviewKpiSdksUnit.Text" xml:space="preserve">
+    <value>种语言</value>
+  </data>
+  <data name="OverviewKpiRunUnit.Text" xml:space="preserve">
+    <value>条别名</value>
+  </data>
+  <data name="OverviewKpiRunPathReadyBadge.Text" xml:space="preserve">
+    <value>PATH 已就绪</value>
+  </data>
+  <data name="OverviewKpiRunPathUnregisteredBadge.Text" xml:space="preserve">
+    <value>PATH 未注册</value>
+  </data>
+  <data name="OverviewKpiHealthUnit.Text" xml:space="preserve">
+    <value>项关注</value>
+  </data>
+  <data name="OverviewKpiPathClearBadge.Text" xml:space="preserve">
+    <value>PATH 清晰</value>
+  </data>
+  <data name="OverviewSdkQuickSwitchHeading.Text" xml:space="preserve">
+    <value>全局 SDK 快速切换（vfox use -g）</value>
+  </data>
+  <data name="OverviewExportTomlButtonText.Text" xml:space="preserve">
+    <value>导出 .vfox.toml</value>
+  </data>
+  <data name="OverviewUpdateAllAppsButton.Content" xml:space="preserve">
+    <value>一键更新全部</value>
+  </data>
+  <data name="OverviewUpdatableAppsEmptyText.Text" xml:space="preserve">
+    <value>所有常规 Scoop 应用均已是最新版本。</value>
+  </data>
+  <data name="OverviewUpdateOneAppButton.Content" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="OverviewTodoUacBadge.Text" xml:space="preserve">
+    <value>需 UAC</value>
+  </data>
+  <data name="Overview_Badge_GlobalSdks" xml:space="preserve">
+    <value>{0} 个全局激活</value>
+  </data>
+  <data name="Overview_Badge_PathConflicts" xml:space="preserve">
+    <value>{0} 处 PATH 遮蔽</value>
+  </data>
+  <data name="Overview_Badge_Baselines" xml:space="preserve">
+    <value>{0} 项基线提醒</value>
+  </data>
+  <data name="Overview_UpdatableApps_HeadingFormat" xml:space="preserve">
+    <value>待更新 Scoop 应用 ({0})</value>
+  </data>
+  <data name="Overview_Strip_WtMissing" xml:space="preserve">
+    <value>WT · 未安装</value>
+  </data>
+  <data name="Overview_Strip_WtDefault" xml:space="preserve">
+    <value>WT · 默认终端</value>
+  </data>
+  <data name="Overview_Strip_WtInstalled" xml:space="preserve">
+    <value>WT · 已安装</value>
+  </data>
+  <data name="Overview_Strip_PwshMissing" xml:space="preserve">
+    <value>仅 PowerShell 5.1</value>
+  </data>
+  <data name="Overview_Strip_ScoopMissing" xml:space="preserve">
+    <value>Scoop · 未检测到</value>
+  </data>
+  <data name="Overview_Strip_VfoxMissing" xml:space="preserve">
+    <value>vfox · 未检测到</value>
+  </data>
+  <data name="Overview_Strip_VfoxScoopFormat" xml:space="preserve">
+    <value>vfox {0} · Scoop 托管</value>
+  </data>
+  <data name="Overview_SdkSwitch_UnsetOption" xml:space="preserve">
+    <value>-- 取消全局 (unuse -g) --</value>
+  </data>
+  <data name="Overview_SdkSwitch_InactiveBadge" xml:space="preserve">
+    <value>未激活</value>
+  </data>
+  <data name="Overview_SdkSwitch_LinkedSuffix" xml:space="preserve">
+    <value>(外部链接)</value>
+  </data>
+  <data name="Overview_SdkSwitch_ComboAccessibleName" xml:space="preserve">
+    <value>切换 {0} 全局版本</value>
+  </data>
+  <data name="Overview_Status_BucketsSynced" xml:space="preserve">
+    <value>已完成本地 Scoop 软件源同步。</value>
+  </data>
+  <data name="Overview_Status_AppUpdated" xml:space="preserve">
+    <value>已完成更新 {0}。</value>
+  </data>
+  <data name="Overview_Status_AppsUpdated" xml:space="preserve">
+    <value>已完成 Scoop 应用更新。</value>
+  </data>
+  <data name="Overview_Status_SdkUnset" xml:space="preserve">
+    <value>已取消全局 {0} 版本。</value>
+  </data>
+  <data name="Overview_Status_SdkSwitched" xml:space="preserve">
+    <value>已将全局 {0} 切换为 {1}。</value>
+  </data>
+  <data name="Overview_Status_SdkSwitchedBroadcast" xml:space="preserve">
+    <value>已将全局 {0} 切换为 {1}（已广播 WM_SETTINGCHANGE）。</value>
+  </data>
+  <data name="Overview_Todo_PathConflict_Title" xml:space="preserve">
+    <value>命令 {0} 存在 PATH 遮蔽</value>
+  </data>
+  <data name="Overview_Todo_PathConflict_Subtitle" xml:space="preserve">
+    <value>{0} 覆盖了托管版本。</value>
+  </data>
+  <data name="Overview_Todo_Action_Fix" xml:space="preserve">
+    <value>前往修复</value>
+  </data>
+  <data name="Task_SyncBucketsTitle" xml:space="preserve">
+    <value>同步 Scoop 软件源</value>
   </data>
 </root>

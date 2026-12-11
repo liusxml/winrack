@@ -1017,4 +1017,51 @@ public static class ViewBindHelpers
             ? localization?.GetStringOrFallback("AppsMaintenance_Rule_Restore", "Restore") ?? "Restore"
             : localization?.GetStringOrFallback("AppsMaintenance_Rule_Ignore", "Ignore") ?? "Ignore";
     }
+
+    /// <summary>
+    /// Formats a localized badge showing how many installed SDKs have an active global version.
+    /// </summary>
+    /// <param name="activeCount">Number of globally active SDKs.</param>
+    /// <returns>Localized badge label.</returns>
+    public static string FormatActiveGlobalSdksBadge(int activeCount)
+        => TryGetLocalizationService()?.FormatOrFallback("Overview_Badge_GlobalSdks", $"{activeCount} active global", activeCount)
+           ?? $"{activeCount} active global";
+
+    /// <summary>
+    /// Formats a localized badge showing active PATH shadow conflicts.
+    /// </summary>
+    /// <param name="count">Active non-ignored PATH conflict count.</param>
+    /// <returns>Localized badge label.</returns>
+    public static string FormatPathConflictsBadge(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("Overview_Badge_PathConflicts", $"{count} PATH shadow(s)", count)
+           ?? $"{count} PATH shadow(s)";
+
+    /// <summary>
+    /// Formats a localized badge showing pending Checkup baseline reminders.
+    /// </summary>
+    /// <param name="count">Pending Checkup warning/error count.</param>
+    /// <returns>Localized badge label.</returns>
+    public static string FormatBaselinesBadge(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("Overview_Badge_Baselines", $"{count} baseline alert(s)", count)
+           ?? $"{count} baseline alert(s)";
+
+    /// <summary>
+    /// Formats a localized section heading with the updatable Scoop app count.
+    /// </summary>
+    /// <param name="count">Regular updatable Scoop app count.</param>
+    /// <returns>Localized heading string.</returns>
+    public static string FormatUpdatableSectionHeading(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("Overview_UpdatableApps_HeadingFormat", $"Updatable Scoop Apps ({count})", count)
+           ?? $"Updatable Scoop Apps ({count})";
+
+    /// <summary>
+    /// Formats a version transition label (<c>old → new</c>) for updatable Scoop app rows.
+    /// </summary>
+    /// <param name="currentVersion">Currently installed version.</param>
+    /// <param name="latestVersion">Latest catalog version.</param>
+    /// <returns>Concise version arrow string.</returns>
+    public static string FormatVersionTransition(string? currentVersion, string? latestVersion)
+        => string.IsNullOrWhiteSpace(latestVersion)
+            ? currentVersion ?? string.Empty
+            : $"{currentVersion} → {latestVersion}";
 }

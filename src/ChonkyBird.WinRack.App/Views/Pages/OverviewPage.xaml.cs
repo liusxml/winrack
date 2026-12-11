@@ -1,3 +1,7 @@
+using ChonkyBird.WinRack.App.Services;
+using ChonkyBird.WinRack.App.Views.Dialogs;
+using ChonkyBird.WinRack.Core.Scoop.Models;
+using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.ViewModels.Overview;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -6,12 +10,14 @@ using Microsoft.UI.Xaml.Controls;
 namespace ChonkyBird.WinRack.App.Views.Pages;
 
 /// <summary>
-/// Strictly offline workstation Overview dashboard displaying Scoop apps, <c>vfox</c> SDKs,
-/// Win+R shortcuts, Checkup/PATH health, and unified proxy alignment.
+/// Strictly offline-first workstation Overview cockpit displaying terminal readiness, KPI metrics,
+/// global SDK quick switching (<c>vfox use -g</c>), updatable Scoop applications, and cross-domain health todos.
 /// </summary>
 public sealed partial class OverviewPage : Page, IRefreshablePage
 {
     private readonly IServiceScope _serviceScope;
+    private readonly DialogService _dialogService;
+    private readonly ILocalizationService _localization;
     private bool _disposed;
 
     /// <summary>
@@ -21,6 +27,8 @@ public sealed partial class OverviewPage : Page, IRefreshablePage
     {
         _serviceScope = App.CurrentInstance.Services.CreateScope();
         ViewModel = _serviceScope.ServiceProvider.GetRequiredService<OverviewViewModel>();
+        _dialogService = _serviceScope.ServiceProvider.GetRequiredService<DialogService>();
+        _localization = _serviceScope.ServiceProvider.GetRequiredService<ILocalizationService>();
 
         InitializeComponent();
         Loaded += OnPageLoaded;
@@ -61,17 +69,81 @@ public sealed partial class OverviewPage : Page, IRefreshablePage
 
     private void OnAttentionActionClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: OverviewAttentionItem item })
+        if (!_disposed && sender is FrameworkElement { Tag: OverviewAttentionItem item })
         {
             ViewModel.InvokeAttentionItemCommand.Execute(item);
         }
     }
 
-    private void OnRuntimeChipClick(object sender, RoutedEventArgs e)
+    private void OnSdkNameClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: OverviewRuntimeChip chip })
+        if (!_disposed && sender is FrameworkElement { Tag: string sdkName })
         {
-            ViewModel.OpenRuntimeChipCommand.Execute(chip);
+            ViewModel.OpenSdkByNameCommand.Execute(sdkName);
+        }
+    }
+
+    private void OnSdkVersionComboSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_disposed ||
+            sender is not ComboBox { Tag: OverviewSdkQuickSwitchItem item, SelectedItem: OverviewSdkVersionOption option })
+        {
+            return;
+        }
+
+        if (string.Equals(option.VersionValue, item.ActiveGlobalVersion, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var request = new OverviewSdkSwitchRequest(item.SdkName, option.VersionValue);
+        if (ViewModel.SwitchGlobalSdkVersionCommand.CanExecute(request))
+        {
+            _ = ViewModel.SwitchGlobalSdkVersionCommand.ExecuteAsync(request);
+        }
+    }
+
+    private void OnUpdateSingleAppClick(object sender, RoutedEventArgs e)
+    {
+        if (!_disposed &&
+            sender is FrameworkElement { Tag: ScoopInstalledApp app } &&
+            ViewModel.UpdateSingleAppCommand.CanExecute(app))
+        {
+            _ = ViewModel.UpdateSingleAppCommand.ExecuteAsync(app);
+        }
+    }
+
+    private async void OnExportTomlClick(object sender, RoutedEventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var dialogViewModel = ViewModel.CreateExportTomlDialogViewModel();
+        if (dialogViewModel is null)
+        {
+            return;
+        }
+
+        while (!_disposed)
+        {
+            var result = await _dialogService.ShowContentDialogAsync(
+                () => new ExportVfoxTomlDialog(dialogViewModel, _localization)).ConfigureAwait(true);
+            if (_disposed || result != ContentDialogResult.Primary)
+            {
+                return;
+            }
+
+            if (await dialogViewModel.ExportAsync().ConfigureAwait(true))
+            {
+                if (!_disposed && dialogViewModel.LastResult is { } exported)
+                {
+                    ViewModel.ReportExportSuccess(exported);
+                }
+
+                return;
+            }
         }
     }
 }

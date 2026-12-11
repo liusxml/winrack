@@ -1762,10 +1762,10 @@
     <value>Show or hide live command output and recent task history</value>
   </data>
   <data name="OverviewTitleText.Text" xml:space="preserve">
-    <value>Workstation Overview</value>
+    <value>Workbench Overview</value>
   </data>
   <data name="OverviewSubtitleText.Text" xml:space="preserve">
-    <value>Offline local snapshot across Scoop apps, vfox SDKs, Win+R shortcuts, and environment health.</value>
+    <value>Offline local snapshot across Scoop apps, vfox SDKs, Quick Launch aliases, and environment health.</value>
   </data>
   <data name="OverviewRefreshButtonText.Text" xml:space="preserve">
     <value>Refresh</value>
@@ -1774,22 +1774,22 @@
     <value>Scoop Apps</value>
   </data>
   <data name="OverviewKpiSdksLabel.Text" xml:space="preserve">
-    <value>vfox SDKs</value>
+    <value>vfox Runtimes</value>
   </data>
   <data name="OverviewKpiRunLabel.Text" xml:space="preserve">
-    <value>Win+R Shortcuts</value>
+    <value>Quick Launch</value>
   </data>
   <data name="OverviewKpiHealthLabel.Text" xml:space="preserve">
-    <value>Environment Health</value>
+    <value>Environment &amp; PATH</value>
   </data>
   <data name="OverviewHealthAllPassBadge.Text" xml:space="preserve">
     <value>All checks passing</value>
   </data>
   <data name="OverviewAttentionHeading.Text" xml:space="preserve">
-    <value>Attention &amp; Recommended Actions</value>
+    <value>Health &amp; Configuration Todos</value>
   </data>
   <data name="OverviewAllClearTitle.Text" xml:space="preserve">
-    <value>Workstation is in good shape</value>
+    <value>No PATH conflicts, pending baselines, or broken shortcuts.</value>
   </data>
   <data name="OverviewAllClearSubtitle.Text" xml:space="preserve">
     <value>No proxy mismatches, PATH conflicts, broken shortcuts, or Checkup warnings detected.</value>
@@ -3410,5 +3410,134 @@
   </data>
   <data name="TerminalCopyPathButton.Content" xml:space="preserve">
     <value>Copy Path</value>
+  </data>
+  <data name="OverviewSyncBucketsButtonText.Text" xml:space="preserve">
+    <value>Sync Buckets</value>
+  </data>
+  <data name="OverviewFullDiagnosticsButtonText.Text" xml:space="preserve">
+    <value>Full Diagnostics</value>
+  </data>
+  <data name="OverviewTerminalStripHeading.Text" xml:space="preserve">
+    <value>Environment</value>
+  </data>
+  <data name="OverviewWtSnippetButton.Content" xml:space="preserve">
+    <value>WT Snippet</value>
+  </data>
+  <data name="OverviewKpiAppsUnit.Text" xml:space="preserve">
+    <value>installed</value>
+  </data>
+  <data name="OverviewKpiAppsUpToDateBadge.Text" xml:space="preserve">
+    <value>All up to date</value>
+  </data>
+  <data name="OverviewKpiSdksUnit.Text" xml:space="preserve">
+    <value>SDKs</value>
+  </data>
+  <data name="OverviewKpiRunUnit.Text" xml:space="preserve">
+    <value>aliases</value>
+  </data>
+  <data name="OverviewKpiRunPathReadyBadge.Text" xml:space="preserve">
+    <value>PATH ready</value>
+  </data>
+  <data name="OverviewKpiRunPathUnregisteredBadge.Text" xml:space="preserve">
+    <value>PATH not set</value>
+  </data>
+  <data name="OverviewKpiHealthUnit.Text" xml:space="preserve">
+    <value>attention</value>
+  </data>
+  <data name="OverviewKpiPathClearBadge.Text" xml:space="preserve">
+    <value>PATH clear</value>
+  </data>
+  <data name="OverviewSdkQuickSwitchHeading.Text" xml:space="preserve">
+    <value>Global SDK Quick Switch (vfox use -g)</value>
+  </data>
+  <data name="OverviewExportTomlButtonText.Text" xml:space="preserve">
+    <value>Export .vfox.toml</value>
+  </data>
+  <data name="OverviewUpdateAllAppsButton.Content" xml:space="preserve">
+    <value>Update All</value>
+  </data>
+  <data name="OverviewUpdatableAppsEmptyText.Text" xml:space="preserve">
+    <value>All regular Scoop applications are up to date.</value>
+  </data>
+  <data name="OverviewUpdateOneAppButton.Content" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="OverviewTodoUacBadge.Text" xml:space="preserve">
+    <value>UAC</value>
+  </data>
+  <data name="Overview_Badge_GlobalSdks" xml:space="preserve">
+    <value>{0} active global</value>
+  </data>
+  <data name="Overview_Badge_PathConflicts" xml:space="preserve">
+    <value>{0} PATH shadow(s)</value>
+  </data>
+  <data name="Overview_Badge_Baselines" xml:space="preserve">
+    <value>{0} baseline alert(s)</value>
+  </data>
+  <data name="Overview_UpdatableApps_HeadingFormat" xml:space="preserve">
+    <value>Updatable Scoop Apps ({0})</value>
+  </data>
+  <data name="Overview_Strip_WtMissing" xml:space="preserve">
+    <value>WT · Not installed</value>
+  </data>
+  <data name="Overview_Strip_WtDefault" xml:space="preserve">
+    <value>WT · Default terminal</value>
+  </data>
+  <data name="Overview_Strip_WtInstalled" xml:space="preserve">
+    <value>WT · Installed</value>
+  </data>
+  <data name="Overview_Strip_PwshMissing" xml:space="preserve">
+    <value>PowerShell 5.1 only</value>
+  </data>
+  <data name="Overview_Strip_ScoopMissing" xml:space="preserve">
+    <value>Scoop · Not detected</value>
+  </data>
+  <data name="Overview_Strip_VfoxMissing" xml:space="preserve">
+    <value>vfox · Not detected</value>
+  </data>
+  <data name="Overview_Strip_VfoxScoopFormat" xml:space="preserve">
+    <value>vfox {0} · Scoop</value>
+  </data>
+  <data name="Overview_SdkSwitch_UnsetOption" xml:space="preserve">
+    <value>-- Unset global (unuse -g) --</value>
+  </data>
+  <data name="Overview_SdkSwitch_InactiveBadge" xml:space="preserve">
+    <value>Inactive</value>
+  </data>
+  <data name="Overview_SdkSwitch_LinkedSuffix" xml:space="preserve">
+    <value>(linked)</value>
+  </data>
+  <data name="Overview_SdkSwitch_ComboAccessibleName" xml:space="preserve">
+    <value>Select global version for {0}</value>
+  </data>
+  <data name="Overview_Status_BucketsSynced" xml:space="preserve">
+    <value>Synced local Scoop bucket catalogs.</value>
+  </data>
+  <data name="Overview_Status_AppUpdated" xml:space="preserve">
+    <value>Updated {0}.</value>
+  </data>
+  <data name="Overview_Status_AppsUpdated" xml:space="preserve">
+    <value>Completed Scoop application updates.</value>
+  </data>
+  <data name="Overview_Status_SdkUnset" xml:space="preserve">
+    <value>Unset global {0} version.</value>
+  </data>
+  <data name="Overview_Status_SdkSwitched" xml:space="preserve">
+    <value>Switched global {0} to {1}.</value>
+  </data>
+  <data name="Overview_Status_SdkSwitchedBroadcast" xml:space="preserve">
+    <value>Switched global {0} to {1} (WM_SETTINGCHANGE broadcast sent).</value>
+  </data>
+  <data name="Overview_Todo_PathConflict_Title" xml:space="preserve">
+    <value>Command '{0}' shadowed on PATH</value>
+  </data>
+  <data name="Overview_Todo_PathConflict_Subtitle" xml:space="preserve">
+    <value>{0} takes precedence over the managed version.</value>
+  </data>
+  <data name="Overview_Todo_Action_Fix" xml:space="preserve">
+    <value>Go fix</value>
+  </data>
+  <data name="Task_SyncBucketsTitle" xml:space="preserve">
+    <value>Syncing Scoop buckets</value>
   </data>
 </root>
