@@ -48,7 +48,7 @@ public sealed partial class LocalizationResourceParityTests
     [GeneratedRegex(@"\{(?:ThemeResource|StaticResource)\s+(?<key>WinRack[A-Za-z0-9_]+)\}", RegexOptions.CultureInvariant)]
     private static partial Regex WinRackThemeResourceRegex();
 
-    [GeneratedRegex(@"(?:GetStringOrFallback|FormatOrFallback|GetString|Format)\s*\(\s*""(?<key>[A-Za-z0-9_]+)""", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:GetStringOrFallback|FormatOrFallback|GetString|Format)\s*\(\s*""(?<key>[A-Za-z0-9_.]+)""", RegexOptions.CultureInvariant)]
     private static partial Regex ResourceLookupRegex();
 
     [Fact]

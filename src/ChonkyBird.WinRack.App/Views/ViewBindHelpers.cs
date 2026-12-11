@@ -879,4 +879,75 @@ public static class ViewBindHelpers
             _ => stage.ToString(),
         };
     }
+
+    private static readonly char[] SdkTreePrefixChars = [' ', '\t', '|', '│', '├', '└', '─', '┬', '•', '*', '>', '-'];
+
+    /// <summary>
+    /// Formats a clean optional subtitle for an installed vfox SDK version row by stripping raw CLI tree-drawing
+    /// characters and hiding labels that merely repeat the version number or active-global marker.
+    /// </summary>
+    /// <param name="rawLabel">Raw trimmed CLI label captured from <c>vfox ls</c>.</param>
+    /// <param name="version">Normalized SDK version already displayed as the primary row title.</param>
+    /// <returns>Cleaned extra metadata text, or <see cref="string.Empty"/> when nothing meaningful remains.</returns>
+    public static string FormatSdkVersionSubtitle(string? rawLabel, string? version)
+    {
+        if (string.IsNullOrWhiteSpace(rawLabel))
+        {
+            return string.Empty;
+        }
+
+        var cleaned = rawLabel.TrimStart(SdkTreePrefixChars).Trim();
+        if (cleaned.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        var normalizedVersion = (version ?? string.Empty).Trim();
+        if (normalizedVersion.Length == 0)
+        {
+            return cleaned;
+        }
+
+        var withoutLeadingV = cleaned.StartsWith('v') || cleaned.StartsWith('V')
+            ? cleaned[1..]
+            : cleaned;
+        if (string.Equals(cleaned, normalizedVersion, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(withoutLeadingV, normalizedVersion, StringComparison.OrdinalIgnoreCase))
+        {
+            return string.Empty;
+        }
+
+        // Suppress redundant active-marker suffixes because the row already renders a localized Global pill.
+        string? remainder = null;
+        if (cleaned.StartsWith(normalizedVersion, StringComparison.OrdinalIgnoreCase))
+        {
+            remainder = cleaned[normalizedVersion.Length..].Trim();
+        }
+        else if (withoutLeadingV.StartsWith(normalizedVersion, StringComparison.OrdinalIgnoreCase))
+        {
+            remainder = withoutLeadingV[normalizedVersion.Length..].Trim();
+        }
+
+        if (remainder is not null &&
+            (string.Equals(remainder, "<- current", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(remainder, "(current)", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(remainder, "(global)", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(remainder, "[global]", StringComparison.OrdinalIgnoreCase)))
+        {
+            return string.Empty;
+        }
+
+        return cleaned;
+    }
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when <see cref="FormatSdkVersionSubtitle"/> produces non-empty metadata.
+    /// </summary>
+    /// <param name="rawLabel">Raw trimmed CLI label captured from <c>vfox ls</c>.</param>
+    /// <param name="version">Normalized SDK version already displayed as the primary row title.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenSdkVersionSubtitleNonEmpty(string? rawLabel, string? version)
+        => string.IsNullOrWhiteSpace(FormatSdkVersionSubtitle(rawLabel, version))
+            ? Visibility.Collapsed
+            : Visibility.Visible;
 }

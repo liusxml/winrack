@@ -326,7 +326,7 @@
                 <UniformGridLayout
                   ItemsStretch="Fill"
                   MinColumnSpacing="10"
-                  MinItemHeight="116"
+                  MinItemHeight="144"
                   MinItemWidth="280"
                   MinRowSpacing="10" />
               </ItemsRepeater.Layout>
@@ -367,9 +367,12 @@
                         </Grid>
                         <TextBlock
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                          MaxLines="3"
                           Style="{ThemeResource CaptionTextBlockStyle}"
                           Text="{x:Bind Description}"
-                          TextWrapping="WrapWholeWords" />
+                          TextTrimming="CharacterEllipsis"
+                          TextWrapping="WrapWholeWords"
+                          ToolTipService.ToolTip="{x:Bind Description}" />
                       </StackPanel>
 
                       <StackPanel

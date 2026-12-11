@@ -940,7 +940,7 @@
     <value>筛选已安装 SDK 或版本号... (Ctrl+F)</value>
   </data>
   <data name="SdksPageTitle.Text" xml:space="preserve">
-    <value>SDKs 运行时管理</value>
+    <value>SDK 运行时管理</value>
   </data>
   <data name="SdksPluginAddButton.Content" xml:space="preserve">
     <value>添加</value>
@@ -2218,7 +2218,7 @@
     <value>前往 Run 检查</value>
   </data>
   <data name="Sdks_Conflict_ActionApps" xml:space="preserve">
-    <value>前往 Apps 检查</value>
+    <value>前往应用检查</value>
   </data>
   <data name="Sdks_Conflict_ActionPathSettings" xml:space="preserve">
     <value>查看 PATH 策略</value>

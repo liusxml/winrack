@@ -10,7 +10,7 @@
   CloseButtonText="Close"
   DefaultButton="None"
   Title="Quick Jump &amp; Search">
-  <Grid MinWidth="520" MaxWidth="620" RowSpacing="12">
+  <Grid MinWidth="460" MaxWidth="500" RowSpacing="12">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
@@ -39,12 +39,19 @@
         IsItemClickEnabled="True"
         ItemClick="OnResultItemClick"
         ItemsSource="{x:Bind ViewModel.Results, Mode=OneWay}"
+        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
         SelectedItem="{x:Bind ViewModel.SelectedResult, Mode=TwoWay}"
         SelectionMode="Single"
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasResults), Mode=OneWay}">
+        <ListView.ItemContainerStyle>
+          <Style TargetType="ListViewItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="0" />
+          </Style>
+        </ListView.ItemContainerStyle>
         <ListView.ItemTemplate>
           <DataTemplate x:DataType="shell:GlobalSearchResultItem">
-            <Grid Padding="4,8" ColumnSpacing="10">
+            <Grid Padding="10,8" ColumnSpacing="10">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -82,16 +89,19 @@
 
               <Border
                 Grid.Column="2"
+                MaxWidth="140"
                 Padding="8,2"
                 VerticalAlignment="Center"
                 Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
+                ToolTipService.ToolTip="{x:Bind BadgeText}"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(BadgeText)}">
                 <TextBlock
                   FontFamily="Cascadia Mono, Consolas"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind BadgeText}" />
+                  Text="{x:Bind BadgeText}"
+                  TextTrimming="CharacterEllipsis" />
               </Border>
             </Grid>
           </DataTemplate>
