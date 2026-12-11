@@ -82,7 +82,7 @@
     <value>操作已取消。</value>
   </data>
   <data name="CliUsageHeader" xml:space="preserve">
-    <value>WinRack CLI - 同步开发环境与快捷启动命令行接口</value>
+    <value>WinRack CLI - 同步开发环境与快速启动命令行接口</value>
   </data>
   <data name="CliUsageCommands" xml:space="preserve">
     <value>用法：winrack &lt;command&gt; [--json]

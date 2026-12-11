@@ -3,6 +3,7 @@
   x:Class="ChonkyBird.WinRack.App.Views.Pages.OverviewPage"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:ChonkyBird.WinRack.App.Views.Controls"
   xmlns:overview="using:ChonkyBird.WinRack.Presentation.ViewModels.Overview"
   xmlns:scoop="using:ChonkyBird.WinRack.Core.Scoop.Models"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
@@ -620,12 +621,17 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <TextBlock
-              x:Uid="OverviewSdkQuickSwitchHeading"
-              Grid.Column="0"
-              VerticalAlignment="Center"
-              Style="{ThemeResource SubtitleTextBlockStyle}"
-              Text="Global SDK Quick Switch (vfox use -g)" />
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBlock
+                x:Uid="OverviewSdkQuickSwitchHeading"
+                VerticalAlignment="Center"
+                Style="{ThemeResource SubtitleTextBlockStyle}"
+                Text="Global SDK Quick Switch (vfox use -g)" />
+              <controls:HelpInfoButton
+                BodyKey="Help_Overview_SdkSwitch_Body"
+                HelpAutomationId="OverviewHelpSdkSwitchButton"
+                TitleKey="Help_Overview_SdkSwitch_Title" />
+            </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <Button

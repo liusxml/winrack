@@ -4,6 +4,7 @@
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:checkup="using:ChonkyBird.WinRack.Core.Scoop.Checkup"
+  xmlns:controls="using:ChonkyBird.WinRack.App.Views.Controls"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
   <Grid RowSpacing="10" Background="Transparent">
@@ -164,12 +165,17 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
               </Grid.ColumnDefinitions>
-              <TextBlock
-                x:Uid="AppsMaintenanceConfigHeading"
-                Grid.Column="0"
-                VerticalAlignment="Center"
-                Style="{ThemeResource BodyStrongTextBlockStyle}"
-                Text="Scoop Core Settings" />
+              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <TextBlock
+                  x:Uid="AppsMaintenanceConfigHeading"
+                  VerticalAlignment="Center"
+                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Text="Scoop Core Settings" />
+                <controls:HelpInfoButton
+                  BodyKey="Help_Apps_ScoopConfig_Body"
+                  HelpAutomationId="AppsHelpScoopConfigButton"
+                  TitleKey="Help_Apps_ScoopConfig_Title" />
+              </StackPanel>
               <Button
                 x:Uid="AppsMaintenanceSaveConfigButton"
                 Grid.Column="1"

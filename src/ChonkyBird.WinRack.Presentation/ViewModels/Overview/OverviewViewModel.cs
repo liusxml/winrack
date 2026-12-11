@@ -2007,7 +2007,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         return broadcastSucceeded
             ? loc.FormatOrFallback(
                 "Overview_Status_SdkSwitchedBroadcast",
-                $"Switched global {sdkName} to {targetVersion} (WM_SETTINGCHANGE broadcast sent).",
+                $"Switched global {sdkName} to {targetVersion} (environment update broadcasted).",
                 sdkName,
                 targetVersion)
             : loc.FormatOrFallback(
@@ -2160,7 +2160,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
 
         return loc.FormatOrFallback(
             "Overview_Terminal_SummaryFormat",
-            $"{wtLabel} · {pwshLabel} · {installedKitCount}/{totalKitCount} kit tools",
+            $"{wtLabel} · {pwshLabel} · {installedKitCount}/{totalKitCount} enhancements",
             wtLabel,
             pwshLabel,
             installedKitCount,

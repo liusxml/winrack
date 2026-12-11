@@ -95,7 +95,17 @@ $forbiddenTerms = @(
     [regex]::Unescape('\u7D0D\u7BA1'),
     [regex]::Unescape('\u56DE\u57F7'),
     [regex]::Unescape('\u4F5C\u696D\u7269\u4EF6'),
-    [regex]::Unescape('\u8A2D\u5B9A\u8207\u79FB\u8F49')
+    [regex]::Unescape('\u8A2D\u5B9A\u8207\u79FB\u8F49'),
+    'Terminal Productivity Kit',
+    'Install Missing (',
+    [regex]::Unescape('\u57FA\u7840\u7EC8\u7AEF\u5DE5\u5177'),
+    [regex]::Unescape('\u7EC8\u7AEF\u6548\u7387\u5957\u88C5'),
+    [regex]::Unescape('\u5B89\u88C5\u7F3A\u5931\u9879'),
+    [regex]::Unescape('\u5FEB\u6377\u542F\u52A8'),
+    [regex]::Unescape('\u57FA\u790E\u7D42\u7AEF\u6A5F\u5DE5\u5177'),
+    [regex]::Unescape('\u7D42\u7AEF\u6A5F\u5DE5\u5177\u7D44'),
+    [regex]::Unescape('\u7D42\u7AEF\u6A5F\u6548\u7387\u5957\u88DD'),
+    [regex]::Unescape('\u5B89\u88DD\u7F3A\u5C11\u9805')
 )
 
 $systemChromeNamesRegex = 'Minimize|Maximize|Close|System|Restore|' +
@@ -456,85 +466,93 @@ try {
     if (Test-ElementExists -Selector 'NavOverviewItem') {
         $detectedMode = 'Workbench'
 
-        Test-UiStep '01 Overview page' {
+        Test-UiStep '01 Overview cockpit page' {
             Invoke-Ui -Arguments @('invoke', 'NavOverviewItem') -Window $hwnd | Out-Null
             Start-Sleep -Milliseconds 500
             Invoke-Ui -Arguments @('wait-for', 'OverviewRefreshButton', '-p', 'IsEnabled', '--value', 'True', '-t', '10000') -Window $hwnd | Out-Null
             Start-Sleep -Milliseconds $StepDelayMs
-            Audit-CurrentPage -PageLabel 'Overview' | Out-Null
+            $overviewElements = @(Audit-CurrentPage -PageLabel 'Overview')
+            foreach ($expectedId in @('OverviewSyncBucketsButton', 'OverviewKpiAppsButton', 'OverviewTerminalManageButton')) {
+                if (-not (Test-ElementInTree -Elements $overviewElements -AutomationId $expectedId)) {
+                    throw "Expected Overview control '$expectedId' not found in live UIA tree."
+                }
+            }
             Save-UiScreenshot -FileName '01-overview.png'
         }
 
-        Test-UiStep '02 Terminal Tools page + Recommended settings.json modal' {
-            Invoke-Ui -Arguments @('invoke', 'NavTerminalItem') -Window $hwnd | Out-Null
-            Invoke-Ui -Arguments @('wait-for', 'TerminalRefreshButton', '-p', 'IsEnabled', '--value', 'True', '-t', '10000') -Window $hwnd | Out-Null
-            Start-Sleep -Milliseconds $StepDelayMs
-            Audit-CurrentPage -PageLabel 'TerminalTools' | Out-Null
-            Save-UiScreenshot -FileName '02-terminal.png'
-
-            Invoke-Ui -Arguments @('invoke', 'TerminalWtSnippetButton') -Window $hwnd | Out-Null
-            Invoke-DialogAuditAndCapture -PageLabel 'Dialog.WtSettingsSnippet' -FileName '03-terminal-wt-dialog.png'
-        }
-
-        Test-UiStep '03 Apps - Installed / Explore / Buckets / Maintenance' {
+        Test-UiStep '02 Apps - Installed / Explore / Buckets / Maintenance' {
             Invoke-Ui -Arguments @('invoke', 'NavAppsItem') -Window $hwnd | Out-Null
             Invoke-Ui -Arguments @('wait-for', 'AppsInstalledSearchBox', '-t', '6000') -Window $hwnd | Out-Null
             Start-Sleep -Milliseconds $StepDelayMs
 
             Invoke-LocalizedTab -Candidates @('Installed', '\u5DF2\u5B89\u88C5', '\u5DF2\u5B89\u88DD')
             Audit-CurrentPage -PageLabel 'Apps.Installed' | Out-Null
-            Save-UiScreenshot -FileName '04-apps-installed.png'
+            Save-UiScreenshot -FileName '02-apps-installed.png'
 
             Invoke-LocalizedTab -Candidates @('Explore', '\u63A2\u7D22\u5B89\u88C5', '\u63A2\u7D22\u5B89\u88DD')
             Audit-CurrentPage -PageLabel 'Apps.Explore' | Out-Null
-            Save-UiScreenshot -FileName '05-apps-explore.png'
+            Save-UiScreenshot -FileName '03-apps-explore.png'
 
             Invoke-LocalizedTab -Candidates @('Buckets', '\u8F6F\u4EF6\u6E90', '\u8EDF\u9AD4\u4F86\u6E90')
             Audit-CurrentPage -PageLabel 'Apps.Buckets' | Out-Null
-            Save-UiScreenshot -FileName '06-apps-buckets.png'
+            Save-UiScreenshot -FileName '04-apps-buckets.png'
 
             Invoke-LocalizedTab -Candidates @('Maintenance & Checkup', '\u7EF4\u62A4\u4E0E\u4F53\u68C0', '\u7DAD\u8B77\u8207\u5065\u6AA2')
             Start-Sleep -Milliseconds $StepDelayMs
             Audit-CurrentPage -PageLabel 'Apps.Maintenance' | Out-Null
-            Save-UiScreenshot -FileName '07-apps-maintenance.png'
+            Save-UiScreenshot -FileName '05-apps-maintenance.png'
         }
 
-        Test-UiStep '04 SDKs - Workbench / Diagnostics / Settings' {
+        Test-UiStep '03 SDKs - Workbench / Diagnostics / Settings & vfox Shell Hooks' {
             Invoke-Ui -Arguments @('invoke', 'NavSdksItem') -Window $hwnd | Out-Null
             Invoke-Ui -Arguments @('wait-for', 'WorkbenchSearchBox', '-t', '6000') -Window $hwnd | Out-Null
             Start-Sleep -Milliseconds $StepDelayMs
 
             Invoke-LocalizedTab -Candidates @('SDK Workbench', 'SDK \u5DE5\u4F5C\u53F0')
             Audit-CurrentPage -PageLabel 'Sdks.Workbench' | Out-Null
-            Save-UiScreenshot -FileName '08-sdks-workbench.png'
+            Save-UiScreenshot -FileName '06-sdks-workbench.png'
 
             Invoke-LocalizedTab -Candidates @('Diagnostics & PATH Conflicts', '\u8BCA\u65AD\u4E0E PATH \u51B2\u7A81', '\u8A3A\u65B7\u8207 PATH \u885D\u7A81')
             Audit-CurrentPage -PageLabel 'Sdks.Diagnostics' | Out-Null
-            Save-UiScreenshot -FileName '09-sdks-diagnostics.png'
+            Save-UiScreenshot -FileName '07-sdks-diagnostics.png'
 
             Invoke-LocalizedTab -Candidates @('Settings & Shell Hooks', '\u914D\u7F6E\u4E0E Shell \u7247\u6BB5', '\u8A2D\u5B9A\u8207 Shell \u7247\u6BB5')
-            Audit-CurrentPage -PageLabel 'Sdks.Settings' | Out-Null
-            Save-UiScreenshot -FileName '10-sdks-settings.png'
+            $sdksSettingsElements = @(Audit-CurrentPage -PageLabel 'Sdks.Settings')
+            if (-not (Test-ElementInTree -Elements $sdksSettingsElements -AutomationId 'SdksProfileCopyButton')) {
+                throw "Expected migrated vfox shell hook button 'SdksProfileCopyButton' not found on SDKs Settings tab."
+            }
+            Save-UiScreenshot -FileName '08-sdks-settings.png'
         }
 
-        Test-UiStep '05 Run (Win+R) page' {
+        Test-UiStep '04 Quick Launch (Win+R) page' {
             Invoke-Ui -Arguments @('invoke', 'NavRunItem') -Window $hwnd | Out-Null
             Start-Sleep -Milliseconds $StepDelayMs
             Audit-CurrentPage -PageLabel 'Run' | Out-Null
-            Save-UiScreenshot -FileName '11-run.png'
+            Save-UiScreenshot -FileName '09-run.png'
         }
 
-        Test-UiStep '06 AI & CLI - Reference / Audit Log' {
+        Test-UiStep '05 Terminal Tools page + Recommended settings.json modal' {
+            Invoke-Ui -Arguments @('invoke', 'NavTerminalItem') -Window $hwnd | Out-Null
+            Invoke-Ui -Arguments @('wait-for', 'TerminalRefreshButton', '-p', 'IsEnabled', '--value', 'True', '-t', '10000') -Window $hwnd | Out-Null
+            Start-Sleep -Milliseconds $StepDelayMs
+            Audit-CurrentPage -PageLabel 'TerminalTools' | Out-Null
+            Save-UiScreenshot -FileName '10-terminal.png'
+
+            Invoke-Ui -Arguments @('invoke', 'TerminalWtSnippetButton') -Window $hwnd | Out-Null
+            Invoke-DialogAuditAndCapture -PageLabel 'Dialog.WtSettingsSnippet' -FileName '11-terminal-wt-dialog.png'
+        }
+
+        Test-UiStep '06 WinRackMcp (Beta) - Reference / Audit Log' {
             Invoke-Ui -Arguments @('invoke', 'NavAiCliItem') -Window $hwnd | Out-Null
             Start-Sleep -Milliseconds $StepDelayMs
 
             Invoke-LocalizedTab -Candidates @('CLI & SKILL.md', 'CLI \u4E0E SKILL.md', 'CLI \u8207 SKILL.md')
-            Audit-CurrentPage -PageLabel 'AiCli.Reference' | Out-Null
-            Save-UiScreenshot -FileName '12-aicli-ref.png'
+            Audit-CurrentPage -PageLabel 'WinRackMcp.Reference' | Out-Null
+            Save-UiScreenshot -FileName '12-winrackmcp-ref.png'
 
             Invoke-LocalizedTab -Candidates @('Cross-Role Audit Log', '\u8DE8\u89D2\u8272\u5BA1\u8BA1\u65E5\u5FD7', '\u8DE8\u89D2\u8272\u7A3D\u6838\u8A18\u9304')
-            Audit-CurrentPage -PageLabel 'AiCli.AuditLog' | Out-Null
-            Save-UiScreenshot -FileName '13-aicli-audit.png'
+            Audit-CurrentPage -PageLabel 'WinRackMcp.AuditLog' | Out-Null
+            Save-UiScreenshot -FileName '13-winrackmcp-audit.png'
         }
 
         Test-UiStep '07 Settings page' {

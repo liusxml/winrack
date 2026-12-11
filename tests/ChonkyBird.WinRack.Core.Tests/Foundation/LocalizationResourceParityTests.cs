@@ -45,6 +45,9 @@ public sealed partial class LocalizationResourceParityTests
     [GeneratedRegex(@"x:Uid=""(?<uid>[A-Za-z0-9_]+)""", RegexOptions.CultureInvariant)]
     private static partial Regex XamlUidRegex();
 
+    [GeneratedRegex(@"(?:TitleKey|BodyKey|TooltipKey)=""(?<key>[A-Za-z0-9_.]+)""", RegexOptions.CultureInvariant)]
+    private static partial Regex XamlHelpInfoKeyRegex();
+
     [GeneratedRegex(@"\{(?:ThemeResource|StaticResource)\s+(?<key>WinRack[A-Za-z0-9_]+)\}", RegexOptions.CultureInvariant)]
     private static partial Regex WinRackThemeResourceRegex();
 
@@ -109,6 +112,14 @@ public sealed partial class LocalizationResourceParityTests
                 Assert.True(
                     baseline.Keys.Any(key => key.StartsWith(uidPrefix, StringComparison.Ordinal)),
                     $"Missing Resources.resw entries for x:Uid '{match.Groups["uid"].Value}' in '{Path.GetFileName(xamlFile)}'.");
+            }
+
+            foreach (Match match in XamlHelpInfoKeyRegex().Matches(content))
+            {
+                var resourceKey = match.Groups["key"].Value;
+                Assert.True(
+                    baseline.ContainsKey(resourceKey),
+                    $"Missing Resources.resw entry for HelpInfoButton key '{resourceKey}' in '{Path.GetFileName(xamlFile)}'.");
             }
         }
 

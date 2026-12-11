@@ -3,6 +3,7 @@
   x:Class="ChonkyBird.WinRack.App.Views.Pages.TerminalToolsPage"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:ChonkyBird.WinRack.App.Views.Controls"
   xmlns:terminal="using:ChonkyBird.WinRack.Presentation.ViewModels.Terminal"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
@@ -15,18 +16,12 @@
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <StackPanel Grid.Column="0" Spacing="4">
-          <TextBlock
-            x:Uid="TerminalPageTitle"
-            Style="{ThemeResource TitleTextBlockStyle}"
-            Text="Terminal Tools" />
-          <TextBlock
-            x:Uid="TerminalPageSubtitle"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource BodyTextBlockStyle}"
-            Text="Manage Windows Terminal, PowerShell 7, optional terminal productivity tools, and PowerShell $PROFILE startup configuration."
-            TextWrapping="WrapWholeWords" />
-        </StackPanel>
+        <TextBlock
+          x:Uid="TerminalPageTitle"
+          Grid.Column="0"
+          VerticalAlignment="Center"
+          Style="{ThemeResource TitleTextBlockStyle}"
+          Text="Terminal Tools" />
 
         <StackPanel
           Grid.Column="1"
@@ -63,17 +58,15 @@
 
       <!-- Section 1: Windows Terminal & PowerShell 7 -->
       <StackPanel x:Name="InfraSection" Spacing="10">
-        <StackPanel Spacing="2">
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <TextBlock
             x:Uid="TerminalSectionInfraHeading"
             Style="{ThemeResource SubtitleTextBlockStyle}"
-            Text="1. System Terminal Infrastructure (Official Microsoft Channels)" />
-          <TextBlock
-            x:Uid="TerminalSectionInfraHint"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
-            Text="Installed via Microsoft Store or official WinGet (never via Scoop) for automatic updates and native default terminal hosting."
-            TextWrapping="WrapWholeWords" />
+            Text="1. Core Terminal Apps" />
+          <controls:HelpInfoButton
+            BodyKey="Help_Terminal_Infra_Body"
+            HelpAutomationId="TerminalHelpInfraButton"
+            TitleKey="Help_Terminal_Infra_Title" />
         </StackPanel>
 
         <Grid ColumnSpacing="12">
@@ -202,10 +195,15 @@
                   <ColumnDefinition Width="*" />
                   <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock
-                  Grid.Column="0"
-                  Style="{ThemeResource BodyStrongTextBlockStyle}"
-                  Text="PowerShell 7 (pwsh)" />
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <TextBlock
+                    Style="{ThemeResource BodyStrongTextBlockStyle}"
+                    Text="PowerShell 7 (pwsh)" />
+                  <controls:HelpInfoButton
+                    BodyKey="Help_Terminal_Pwsh_Body"
+                    HelpAutomationId="TerminalHelpPwshButton"
+                    TitleKey="Help_Terminal_Pwsh_Title" />
+                </StackPanel>
                 <Border
                   Grid.Column="1"
                   Padding="8,2"
@@ -484,17 +482,15 @@
         BorderThickness="1"
         CornerRadius="{ThemeResource OverlayCornerRadius}">
         <StackPanel Spacing="12">
-          <StackPanel Spacing="3">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
             <TextBlock
               x:Uid="TerminalSectionProfileHeading"
               Style="{ThemeResource SubtitleTextBlockStyle}"
-              Text="3. PowerShell Startup Configuration ($PROFILE)" />
-            <TextBlock
-              x:Uid="TerminalSectionProfileHint"
-              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-              Style="{ThemeResource CaptionTextBlockStyle}"
-              Text="Manages PSReadLine, Starship, and zoxide inside WinRack's fenced $PROFILE block without overwriting vfox SDK activation."
-              TextWrapping="WrapWholeWords" />
+              Text="3. Terminal Startup Configuration ($PROFILE)" />
+            <controls:HelpInfoButton
+              BodyKey="Help_Terminal_Profile_Body"
+              HelpAutomationId="TerminalHelpProfileButton"
+              TitleKey="Help_Terminal_Profile_Title" />
           </StackPanel>
 
           <!-- Target path, badges, and terminal component checkboxes -->
@@ -584,40 +580,32 @@
               TextWrapping="WrapWholeWords" />
           </Border>
 
-          <!-- Footer Notes + Actions -->
-          <StackPanel Spacing="10">
-            <TextBlock
-              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-              Style="{ThemeResource CaptionTextBlockStyle}"
-              Text="{x:Bind ViewModel.ActiveShellNotes, Mode=OneWay}"
-              TextWrapping="WrapWholeWords" />
-
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button
-                x:Uid="TerminalProfileWriteButton"
-                AutomationProperties.AutomationId="TerminalProfileWriteButton"
-                Command="{x:Bind ViewModel.WriteManagedProfileCommand}"
-                Content="Write Managed Block"
-                Style="{ThemeResource AccentButtonStyle}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
-              <Button
-                x:Uid="TerminalProfileRemoveButton"
-                AutomationProperties.AutomationId="TerminalProfileRemoveButton"
-                Command="{x:Bind ViewModel.RemoveManagedProfileCommand}"
-                Content="Remove Managed Block"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenBothTrue(ViewModel.IsPowerShellTabSelected, ViewModel.HasManagedBlock), Mode=OneWay}" />
-              <Button
-                x:Uid="TerminalProfileCopyButton"
-                AutomationProperties.AutomationId="TerminalProfileCopyButton"
-                Command="{x:Bind ViewModel.CopyActiveSnippetCommand}"
-                Content="Copy Snippet" />
-              <Button
-                x:Uid="TerminalProfileRevealButton"
-                AutomationProperties.AutomationId="TerminalProfileRevealButton"
-                Command="{x:Bind ViewModel.RevealProfileFileCommand}"
-                Content="Reveal File"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
-            </StackPanel>
+          <!-- Actions -->
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button
+              x:Uid="TerminalProfileWriteButton"
+              AutomationProperties.AutomationId="TerminalProfileWriteButton"
+              Command="{x:Bind ViewModel.WriteManagedProfileCommand}"
+              Content="Write Managed Block"
+              Style="{ThemeResource AccentButtonStyle}"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
+            <Button
+              x:Uid="TerminalProfileRemoveButton"
+              AutomationProperties.AutomationId="TerminalProfileRemoveButton"
+              Command="{x:Bind ViewModel.RemoveManagedProfileCommand}"
+              Content="Remove Managed Block"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenBothTrue(ViewModel.IsPowerShellTabSelected, ViewModel.HasManagedBlock), Mode=OneWay}" />
+            <Button
+              x:Uid="TerminalProfileCopyButton"
+              AutomationProperties.AutomationId="TerminalProfileCopyButton"
+              Command="{x:Bind ViewModel.CopyActiveSnippetCommand}"
+              Content="Copy Snippet" />
+            <Button
+              x:Uid="TerminalProfileRevealButton"
+              AutomationProperties.AutomationId="TerminalProfileRevealButton"
+              Command="{x:Bind ViewModel.RevealProfileFileCommand}"
+              Content="Reveal File"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
           </StackPanel>
         </StackPanel>
       </Border>

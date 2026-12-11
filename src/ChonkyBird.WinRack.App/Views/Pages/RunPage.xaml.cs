@@ -40,7 +40,6 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage, I
         _localization = services.GetRequiredService<ILocalizationService>();
 
         _dropOverlayCaption = _localization.GetStringOrFallback("Run_Drop_Caption", "Add to WinRack Run");
-        UipiInfoTooltip = _localization.GetStringOrFallback("Run_Uipi_InfoTooltip", "Elevation & Win+R guidance");
         MoreActionsTooltip = _localization.GetStringOrFallback("Run_MoreActions_Tooltip", "More shortcut actions");
 
         InitializeComponent();
@@ -55,11 +54,6 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage, I
     /// Gets the transient <see cref="RunViewModel"/> backing this page.
     /// </summary>
     public RunViewModel ViewModel { get; }
-
-    /// <summary>
-    /// Gets localized tooltip and accessible label for the UIPI guidance flyout button.
-    /// </summary>
-    public string UipiInfoTooltip { get; }
 
     /// <summary>
     /// Gets localized tooltip and accessible label for the overflow menu button.
