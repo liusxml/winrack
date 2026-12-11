@@ -404,8 +404,8 @@
                             <TextBlock
                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                               Style="{ThemeResource CaptionTextBlockStyle}"
-                              Text="{x:Bind RawLabel}"
-                              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(RawLabel)}" />
+                              Text="{x:Bind views:ViewBindHelpers.FormatSdkVersionSubtitle(RawLabel, Version)}"
+                              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenSdkVersionSubtitleNonEmpty(RawLabel, Version)}" />
                           </StackPanel>
 
                           <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">

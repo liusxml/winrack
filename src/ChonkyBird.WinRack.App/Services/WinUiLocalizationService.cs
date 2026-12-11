@@ -57,17 +57,33 @@ public sealed class WinUiLocalizationService : ILocalizationService
             return resourceKey;
         }
 
+        var resolved = TryResolveKey(resourceKey);
+        if (string.IsNullOrEmpty(resolved) && resourceKey.Contains('.', StringComparison.Ordinal))
+        {
+            // MRT Core compiles dotted .resw x:Uid keys (e.g. Dialog.Title) into nested PRI paths (Dialog/Title).
+            resolved = TryResolveKey(resourceKey.Replace('.', '/'));
+        }
+
+        return string.IsNullOrEmpty(resolved) ? resourceKey : resolved;
+    }
+
+    private string? TryResolveKey(string lookupKey)
+    {
+        if (_resourcesMap is null)
+        {
+            return null;
+        }
+
         try
         {
             var candidate = _resourceContext is null
-                ? _resourcesMap.TryGetValue(resourceKey)
-                : _resourcesMap.TryGetValue(resourceKey, _resourceContext);
-            var resolved = candidate?.ValueAsString;
-            return string.IsNullOrEmpty(resolved) ? resourceKey : resolved;
+                ? _resourcesMap.TryGetValue(lookupKey)
+                : _resourcesMap.TryGetValue(lookupKey, _resourceContext);
+            return candidate?.ValueAsString;
         }
         catch (Exception ex) when (ex is COMException or ArgumentException)
         {
-            return resourceKey;
+            return null;
         }
     }
 
