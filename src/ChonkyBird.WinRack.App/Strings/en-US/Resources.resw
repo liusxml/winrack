@@ -295,10 +295,10 @@
     <value>Phase 4</value>
   </data>
   <data name="Placeholder_Run_Description" xml:space="preserve">
-    <value>Curated Win+R command launcher, icon picker, and classic Explorer context menu settings will arrive in Phase 2.</value>
+    <value>Win+R Quick Launch alias management, icon extraction, and classic context menu.</value>
   </data>
   <data name="Placeholder_Run_Title" xml:space="preserve">
-    <value>Win+R Launcher</value>
+    <value>Win+R Quick Launch</value>
   </data>
   <data name="Placeholder_Sdks_Description" xml:space="preserve">
     <value>Manage language runtimes, global defaults, and per-project .vfox.toml versions with vfox.</value>
@@ -367,7 +367,7 @@
     <value>Data &amp; Diagnostics</value>
   </data>
   <data name="SettingsLanguageCard.Description" xml:space="preserve">
-    <value>Select the UI language (click Save Settings, then restart WinRack to apply)</value>
+    <value>Choose display language (takes effect after restart).</value>
   </data>
   <data name="SettingsLanguageCard.Header" xml:space="preserve">
     <value>Display Language</value>
@@ -409,7 +409,7 @@
     <value>Configuration Rollback Snapshots</value>
   </data>
   <data name="SettingsThemeCard.Description" xml:space="preserve">
-    <value>Choose light, dark, or system Fluent theme</value>
+    <value>Choose Light, Dark, or match Windows.</value>
   </data>
   <data name="SettingsThemeCard.Header" xml:space="preserve">
     <value>Appearance Theme</value>
@@ -724,7 +724,7 @@
     <value>Working Directory</value>
   </data>
   <data name="RunDropHintText.Text" xml:space="preserve">
-    <value>Tip: Drag and drop .exe, .lnk, .url files or folders anywhere onto this page to register Win+R aliases.</value>
+    <value>Drag and drop apps, shortcuts, folders, or URLs here to add a Win+R alias.</value>
   </data>
   <data name="RunEmptyStateSubtitle.Text" xml:space="preserve">
     <value>Click "Add Alias..." or "Import Desktop...", or drop files and folders here to create instant Win+R launch aliases.</value>
@@ -748,7 +748,7 @@
     <value>Filter by source</value>
   </data>
   <data name="RunPageTitle.Text" xml:space="preserve">
-    <value>Win+R Launcher</value>
+    <value>Win+R Quick Launch</value>
   </data>
   <data name="RunReconcileButton.Content" xml:space="preserve">
     <value>Reconcile Dead Links</value>
@@ -973,7 +973,7 @@
     <value>Copy Snippet</value>
   </data>
   <data name="SdksSettingsCustomHomeHeading.Text" xml:space="preserve">
-    <value>Custom vfox Home (settings.json)</value>
+    <value>Custom vfox Home Directory</value>
   </data>
   <data name="SdksSettingsDiagnosticsIgnoreBox.Header" xml:space="preserve">
     <value>Diagnostics ignore rules (comma-separated)</value>
@@ -1030,13 +1030,13 @@
     <value>Save</value>
   </data>
   <data name="SdksSettingsShellHooksHeading.Text" xml:space="preserve">
-    <value>vfox Shell Integration ($PROFILE &amp; Multi-Shell)</value>
+    <value>vfox Shell Integration</value>
   </data>
   <data name="SdksSettingsShellHooksSubtext.Text" xml:space="preserve">
     <value>Write vfox activate pwsh into PowerShell $PROFILE (fenced &amp; backed up), or copy read-only activation snippets for Git Bash, Nushell, and CMD + Clink.</value>
   </data>
   <data name="SdksSettingsStorageHeading.Text" xml:space="preserve">
-    <value>SDK Storage Root (storage.sdkPath)</value>
+    <value>SDK Storage Directory</value>
   </data>
   <data name="SdksSettingsStoragePathBox.PlaceholderText" xml:space="preserve">
     <value>Local directory path for installed SDKs...</value>
@@ -1360,13 +1360,13 @@
     <value>Welcome to WinRack</value>
   </data>
   <data name="OnboardingSubtitle.Text" xml:space="preserve">
-    <value>Initialize Scoop, Windows prerequisites, and vfox safely. You can customize options, skip at any time, or review any warnings before entering the workbench.</value>
+    <value>Configure your local development environment step by step. You can skip at any time.</value>
   </data>
   <data name="OnboardingProxySectionTitle.Text" xml:space="preserve">
-    <value>Transient Network Proxy (Optional)</value>
+    <value>Download Proxy (Optional)</value>
   </data>
   <data name="OnboardingProxyTextBox.Header" xml:space="preserve">
-    <value>Proxy URL (HTTP / HTTPS / SOCKS)</value>
+    <value>Proxy URL</value>
   </data>
   <data name="OnboardingProxyTextBox.PlaceholderText" xml:space="preserve">
     <value>e.g. http://127.0.0.1:7890</value>
@@ -1378,19 +1378,19 @@
     <value>Core Tools &amp; Windows Prerequisites</value>
   </data>
   <data name="OnboardingInstallScoopCheckBox.Content" xml:space="preserve">
-    <value>Install Scoop automatically if missing (get.scoop.sh)</value>
+    <value>Auto-install Scoop if not installed</value>
   </data>
   <data name="OnboardingEnableLongPathsCheckBox.Content" xml:space="preserve">
-    <value>Enable Windows Long Paths (UAC elevation required if disabled)</value>
+    <value>Enable Windows Long Paths (UAC)</value>
   </data>
   <data name="OnboardingEnableDeveloperModeCheckBox.Content" xml:space="preserve">
-    <value>Enable Windows Developer Mode (UAC elevation required for symlinks)</value>
+    <value>Enable Windows Developer Mode (UAC)</value>
   </data>
   <data name="OnboardingInstallGitCheckBox.Content" xml:space="preserve">
-    <value>Install main/git via Scoop if Git is unavailable</value>
+    <value>Auto-install Git (main/git) if not installed</value>
   </data>
   <data name="OnboardingInstallVfoxCheckBox.Content" xml:space="preserve">
-    <value>Install vfox SDK manager via Scoop if missing</value>
+    <value>Auto-install vfox if not installed</value>
   </data>
   <data name="OnboardingUpgradeVfoxCheckBox.Content" xml:space="preserve">
     <value>Upgrade Scoop-managed vfox older than v1.1.0 automatically</value>
@@ -1546,7 +1546,7 @@
     <value>Lock-free inspection of installed apps, local Scoop catalog, vfox SDKs, audit history, and environment health.</value>
   </data>
   <data name="AiCli_Policy_L1_Title" xml:space="preserve">
-    <value>Allowlisted Shortcut Launch</value>
+    <value>Allowlisted Quick Launch</value>
   </data>
   <data name="AiCli_Policy_L1_Description" xml:space="preserve">
     <value>Launches only registered WinRack Run alias entries after rebuilding a clean environment block from the Windows Registry.</value>
@@ -1555,7 +1555,7 @@
     <value>Guarded Headless Mutations</value>
   </data>
   <data name="AiCli_Policy_L2_Description" xml:space="preserve">
-    <value>Requires domain locks and verifies official ScoopInstaller .git/config remotes; redirects developer runtimes from app install to sdk install.</value>
+    <value>Guarded by domain locks and official ScoopInstaller bucket verification; runtime installs route to sdk install.</value>
   </data>
   <data name="AiCli_Policy_L3_Title" xml:space="preserve">
     <value>Interactive Desktop Only (Blocked in CLI)</value>
@@ -1582,7 +1582,7 @@
     <value>Diagnostic Support Bundle</value>
   </data>
   <data name="SettingsSupportBundleCard.Description" xml:space="preserve">
-    <value>Exports a lock-free redacted ZIP with environment summary, diagnostics, sanitized configs, and bounded recent logs. Excludes shortcuts targets and raw audit entries.</value>
+    <value>Export a redacted diagnostic archive for troubleshooting.</value>
   </data>
   <data name="SettingsExportSupportBundleButton.Content" xml:space="preserve">
     <value>Export Support Bundle...</value>
@@ -1591,7 +1591,7 @@
     <value>Environment Setup Wizard</value>
   </data>
   <data name="SettingsOnboardingWizardCard.Description" xml:space="preserve">
-    <value>Re-open the 4-step guided initializer to inspect or apply Scoop, Long Paths, Developer Mode, vfox, and baseline optimizations.</value>
+    <value>Reopen the setup wizard to configure or complete your environment.</value>
   </data>
   <data name="SettingsRunOnboardingButton.Content" xml:space="preserve">
     <value>Open Setup Wizard</value>
@@ -1732,7 +1732,7 @@
     <value>Inspect vfox doctor findings and PATH executable shadowing</value>
   </data>
   <data name="GlobalSearch_Cmd_Run" xml:space="preserve">
-    <value>Win+R Launcher</value>
+    <value>Win+R Quick Launch</value>
   </data>
   <data name="GlobalSearch_Cmd_Run_Desc" xml:space="preserve">
     <value>Curate run/ aliases, reconcile health, and bind Scoop apps</value>
@@ -1951,7 +1951,7 @@
     <value>Uninstall &amp; Purge Data</value>
   </data>
   <data name="AppsInstalledShortcutCardHeading.Text" xml:space="preserve">
-    <value>Win+R Launcher Alias</value>
+    <value>Win+R Quick Launch Alias</value>
   </data>
   <data name="AppsInstalledShortcutUnboundText.Text" xml:space="preserve">
     <value>Not bound to a Win+R alias yet</value>
@@ -1975,7 +1975,7 @@
     <value>{0} package(s)</value>
   </data>
   <data name="AppsExplore_PostInstallPrompt" xml:space="preserve">
-    <value>Installed '{0}'. Bind a Win+R alias for instant launching?</value>
+    <value>Installed "{0}". Bind a Win+R Quick Launch alias now?</value>
   </data>
   <data name="AppsExploreBindRunButton.Content" xml:space="preserve">
     <value>Bind Win+R Alias</value>
@@ -2056,13 +2056,13 @@
     <value>Scoop Core Settings</value>
   </data>
   <data name="AppsMaintenanceAria2Toggle.Header" xml:space="preserve">
-    <value>Multi-connection downloads (aria2)</value>
+    <value>Multi-connection downloads</value>
   </data>
   <data name="AppsMaintenanceLessMsiToggle.Header" xml:space="preserve">
-    <value>Extract MSI installers with lessmsi (use_lessmsi)</value>
+    <value>Extract MSI with lessmsi</value>
   </data>
   <data name="AppsMaintenance7ZipToggle.Header" xml:space="preserve">
-    <value>Use external 7-Zip for extraction (use_external_7zip)</value>
+    <value>Use external 7-Zip</value>
   </data>
   <data name="AppsMaintenanceSaveConfigButton.Content" xml:space="preserve">
     <value>Save Scoop Settings</value>
@@ -2074,7 +2074,7 @@
     <value>Unified Network Proxy</value>
   </data>
   <data name="AppsMaintenanceProxyUnifiedHint.Text" xml:space="preserve">
-    <value>Scoop and vfox proxy settings are managed together in Settings.</value>
+    <value>Managed centrally in Settings.</value>
   </data>
   <data name="AppsMaintenanceOpenProxySettingsButton.Content" xml:space="preserve">
     <value>Configure in Settings</value>
@@ -2083,7 +2083,7 @@
     <value>Windows Defender Exclusion (Optional / Elevated)</value>
   </data>
   <data name="AppsMaintenanceDefenderWarningText.Text" xml:space="preserve">
-    <value>Excluding the Scoop directory can speed up package extraction, but real-time antivirus scanning will skip executables unpacked inside Scoop. Only apply if you understand the security trade-off.</value>
+    <value>Excluding the Scoop folder speeds up unpacking, but real-time antivirus scanning will skip executables extracted inside it. Apply only if you accept this trade-off.</value>
   </data>
   <data name="Sdks_MoreActions_Tooltip" xml:space="preserve">
     <value>More actions</value>
@@ -2173,7 +2173,7 @@
     <value>SDK Integrity &amp; PATH Shadow Diagnostics</value>
   </data>
   <data name="SdksDiagnosticsBannerSubtitle.Text" xml:space="preserve">
-    <value>Runs read-only vfox doctor checks alongside effective Windows PATH shadow conflict detection across System, Scoop, vfox, and WinRack Run.</value>
+    <value>Check vfox environment health and PATH shadow conflicts.</value>
   </data>
   <data name="SdksDoctorHealthyText.Text" xml:space="preserve">
     <value>All vfox doctor checks passed with no findings.</value>
@@ -2305,7 +2305,7 @@
     <value>Scoop &amp; vfox Proxy Control Center</value>
   </data>
   <data name="SettingsProxyCardSubtitle.Text" xml:space="preserve">
-    <value>Configure one proxy endpoint for both Scoop (config.json) and vfox (config.yaml) with automatic format conversion and rollback snapshots.</value>
+    <value>Manage and sync proxy settings for Scoop and vfox.</value>
   </data>
   <data name="SettingsProxyScoopStatusLabel.Text" xml:space="preserve">
     <value>Scoop (config.json)</value>
@@ -2380,13 +2380,13 @@
     <value>Run 4-Step Environment Setup Wizard</value>
   </data>
   <data name="GlobalSearch_Cmd_Onboarding_Desc" xml:space="preserve">
-    <value>Configure Terminal tools, Scoop, vfox, Win+R launcher, and $PROFILE step by step</value>
+    <value>Configure terminal tools, Scoop, vfox, Win+R Quick Launch &amp; $PROFILE</value>
   </data>
   <data name="GlobalSearch_Cmd_Terminal" xml:space="preserve">
     <value>Terminal Tools &amp; PowerShell $PROFILE</value>
   </data>
   <data name="GlobalSearch_Cmd_Terminal_Desc" xml:space="preserve">
-    <value>Windows Terminal, PowerShell 7, productivity kit, and PowerShell $PROFILE managed block</value>
+    <value>Windows Terminal, PowerShell 7, terminal enhancements &amp; $PROFILE</value>
   </data>
   <data name="OverviewTerminalHeading.Text" xml:space="preserve">
     <value>Terminal Tools</value>
@@ -2407,13 +2407,13 @@
     <value>PowerShell 7 missing</value>
   </data>
   <data name="Overview_Terminal_SummaryFormat" xml:space="preserve">
-    <value>{0} · {1} · {2}/{3} kit tools</value>
+    <value>{0} · {1} · {2}/{3} enhancements</value>
   </data>
   <data name="Overview_Alert_TerminalInfra_Title" xml:space="preserve">
-    <value>Terminal baseline tools incomplete</value>
+    <value>Recommended terminal tools available</value>
   </data>
   <data name="Overview_Alert_TerminalInfra_Subtitle" xml:space="preserve">
-    <value>Install Windows Terminal or PowerShell 7 via official Microsoft Store or WinGet in Terminal Tools.</value>
+    <value>Install Windows Terminal or PowerShell 7 from official channels in Terminal Tools.</value>
   </data>
   <data name="Settings_Trigger_PowerShellProfile" xml:space="preserve">
     <value>PowerShell $PROFILE</value>
@@ -2461,22 +2461,22 @@
     <value>Sync All Engines</value>
   </data>
   <data name="AppsMaintenanceAria2SplitCombo.Header" xml:space="preserve">
-    <value>Parallel connections (aria2-split)</value>
+    <value>Download splits</value>
   </data>
   <data name="AppsMaintenanceIsolatedPathToggle.Header" xml:space="preserve">
-    <value>Isolate Scoop PATH via SCOOP_PATH (use_isolated_path)</value>
+    <value>Isolated PATH variable</value>
   </data>
   <data name="AppsMaintenanceSqliteCacheToggle.Header" xml:space="preserve">
-    <value>Enable SQLite package index cache (use_sqlite_cache)</value>
+    <value>SQLite index cache</value>
   </data>
   <data name="AppsMaintenanceShowUpdateLogToggle.Header" xml:space="preserve">
-    <value>Show commit log during updates (show_update_log)</value>
+    <value>Show update commit log</value>
   </data>
   <data name="AppsMaintenanceAutostashToggle.Header" xml:space="preserve">
-    <value>Auto-stash bucket changes on conflict (autostash_on_conflict)</value>
+    <value>Auto-stash on bucket conflict</value>
   </data>
   <data name="AppsMaintenanceCatStyleToggle.Header" xml:space="preserve">
-    <value>Syntax-highlight manifests with bat (cat_style = full)</value>
+    <value>Manifest syntax highlighting</value>
   </data>
   <data name="AppsMaintenanceSyncProxyButton.Content" xml:space="preserve">
     <value>Sync from WinRack</value>
@@ -2512,13 +2512,13 @@
     <value>Optional HTTPS mirror prefix (leave blank for official GitHub)</value>
   </data>
   <data name="SdksSettingsGitignoreToggle.Header" xml:space="preserve">
-    <value>Auto-update .gitignore on pin (gitignore.enable)</value>
+    <value>Auto-update .gitignore</value>
   </data>
   <data name="SdksSettingsDiagnosticsOnUseToggle.Header" xml:space="preserve">
-    <value>Check PATH conflicts on version switch (diagnostics.onUse)</value>
+    <value>Check PATH conflicts on switch</value>
   </data>
   <data name="SdksSettingsTerminalJumpHint.Text" xml:space="preserve">
-    <value>PowerShell $PROFILE managed block and Git Bash / Nushell / CMD + Clink activation snippets are centrally managed in Terminal Tools.</value>
+    <value>Terminal enhancements and PowerShell $PROFILE hooks are managed in Terminal Tools.</value>
   </data>
   <data name="SdksSettingsOpenTerminalButton.Content" xml:space="preserve">
     <value>Open Terminal Tools</value>
@@ -2605,7 +2605,7 @@
     <value>Terminal Tools</value>
   </data>
   <data name="TerminalPageSubtitle.Text" xml:space="preserve">
-    <value>Manage Windows Terminal, PowerShell 7, optional terminal productivity tools, and PowerShell $PROFILE startup configuration.</value>
+    <value>Manage Windows Terminal, PowerShell 7, optional terminal enhancements, and PowerShell $PROFILE startup configuration.</value>
   </data>
   <data name="TerminalRefreshButtonText.Text" xml:space="preserve">
     <value>Re-detect</value>
@@ -2614,7 +2614,7 @@
     <value>Recommended settings.json...</value>
   </data>
   <data name="TerminalSectionInfraHeading.Text" xml:space="preserve">
-    <value>1. Core Terminal Apps (Windows Terminal &amp; PowerShell 7)</value>
+    <value>1. Core Terminal Apps</value>
   </data>
   <data name="TerminalSectionInfraHint.Text" xml:space="preserve">
     <value>Installed via Microsoft Store or official WinGet (never via Scoop) for automatic updates and native default terminal hosting.</value>
@@ -2635,16 +2635,16 @@
     <value>Copy Command</value>
   </data>
   <data name="TerminalPwshTelemetryToggle.Header" xml:space="preserve">
-    <value>Disable telemetry (POWERSHELL_TELEMETRY_OPTOUT=1)</value>
+    <value>Disable PowerShell telemetry</value>
   </data>
   <data name="TerminalPwshUpdateCheckToggle.Header" xml:space="preserve">
-    <value>LTS update notifications only (POWERSHELL_UPDATECHECK=LTS)</value>
+    <value>Check LTS updates only</value>
   </data>
   <data name="TerminalPwshSaveEnvButton.Content" xml:space="preserve">
     <value>Save Environment Variables</value>
   </data>
   <data name="TerminalSectionKitHeading.Text" xml:space="preserve">
-    <value>2. Terminal Productivity Kit (Optional)</value>
+    <value>2. Terminal Enhancements (Optional)</value>
   </data>
   <data name="TerminalKitAllInstalledBadge.Text" xml:space="preserve">
     <value>All 5 items installed</value>
@@ -2653,13 +2653,13 @@
     <value>Install</value>
   </data>
   <data name="TerminalStarshipPresetHeading.Text" xml:space="preserve">
-    <value>Official Starship Prompt Preset (starship preset)</value>
+    <value>Starship Official Preset</value>
   </data>
   <data name="TerminalStarshipApplyButton.Content" xml:space="preserve">
     <value>Apply Preset...</value>
   </data>
   <data name="TerminalSectionProfileHeading.Text" xml:space="preserve">
-    <value>3. PowerShell Startup Configuration ($PROFILE)</value>
+    <value>3. Terminal Startup Configuration ($PROFILE)</value>
   </data>
   <data name="TerminalSectionProfileHint.Text" xml:space="preserve">
     <value>Manages PSReadLine, Starship, and zoxide inside WinRack's fenced $PROFILE block without overwriting vfox SDK activation.</value>
@@ -2701,19 +2701,19 @@
     <value>Reveal File</value>
   </data>
   <data name="Terminal_Kit_Desc_Starship" xml:space="preserve">
-    <value>Cross-shell prompt displaying Git status and active runtime versions.</value>
+    <value>Cross-shell prompt showing Git and SDK versions.</value>
   </data>
   <data name="Terminal_Kit_Desc_Zoxide" xml:space="preserve">
-    <value>Smart directory jumper tracking frequently visited paths.</value>
+    <value>Smart directory jumper based on recent history.</value>
   </data>
   <data name="Terminal_Kit_Desc_Fzf" xml:space="preserve">
-    <value>Interactive command-line fuzzy finder for files and history.</value>
+    <value>Interactive command-line fuzzy finder.</value>
   </data>
   <data name="Terminal_Kit_Desc_Bat" xml:space="preserve">
-    <value>Syntax-highlighted file viewer integrated with Scoop cat_style.</value>
+    <value>Syntax-highlighted file viewer for the terminal.</value>
   </data>
   <data name="Terminal_Kit_Desc_JetBrainsMonoNf" xml:space="preserve">
-    <value>Monospace coding font patched with Nerd Font terminal glyphs.</value>
+    <value>Monospace coding font with Nerd Font glyphs.</value>
   </data>
   <data name="Terminal_Kit_NotInstalled" xml:space="preserve">
     <value>Not installed</value>
@@ -2722,7 +2722,7 @@
     <value>Installed</value>
   </data>
   <data name="Terminal_Kit_InstallMissingFormat" xml:space="preserve">
-    <value>Install Missing ({0})</value>
+    <value>Install All ({0})</value>
   </data>
   <data name="Terminal_Badge_WtMissing" xml:space="preserve">
     <value>wt.exe not detected</value>
@@ -2737,16 +2737,16 @@
     <value>Windows PowerShell 5.1 only</value>
   </data>
   <data name="Terminal_Wt_InstalledDesc" xml:space="preserve">
-    <value>Detected locally. Supports tabbed sessions, GPU-accelerated rendering, and default terminal hosting; WinRack never modifies settings.json automatically.</value>
+    <value>Modern multi-tab Windows terminal.</value>
   </data>
   <data name="Terminal_Wt_MissingDesc" xml:space="preserve">
-    <value>Recommended via Microsoft Store or official WinGet for native default terminal hosting and automatic updates.</value>
+    <value>Modern multi-tab Windows terminal (official Microsoft channel).</value>
   </data>
   <data name="Terminal_Pwsh_InstalledDesc" xml:space="preserve">
-    <value>Modern cross-platform PowerShell runtime with native UTF-8 support and modern completion. Updating Scoop-managed pwsh automatically routes via Windows PowerShell 5.1 to prevent file locking.</value>
+    <value>Cross-platform modern PowerShell with native UTF-8.</value>
   </data>
   <data name="Terminal_Pwsh_MissingDesc" xml:space="preserve">
-    <value>Recommended via Microsoft Store or official WinGet MSIX for native UTF-8 and modern completion features.</value>
+    <value>Cross-platform modern PowerShell (official Microsoft channel).</value>
   </data>
   <data name="Terminal_Profile_PathUnavailable" xml:space="preserve">
     <value>Unable to resolve local PowerShell $PROFILE path</value>
@@ -2782,7 +2782,7 @@
     <value>Installing PowerShell 7 via WinGet</value>
   </data>
   <data name="Terminal_Task_InstallKit" xml:space="preserve">
-    <value>Installing terminal kit ({0})</value>
+    <value>Installing terminal enhancements ({0})</value>
   </data>
   <data name="Terminal_Status_WtInstalled" xml:space="preserve">
     <value>Windows Terminal installation completed.</value>
@@ -2800,7 +2800,7 @@
     <value>Saved PowerShell user environment variables with a rollback snapshot.</value>
   </data>
   <data name="Terminal_Status_KitInstalled" xml:space="preserve">
-    <value>Installed terminal kit component(s): {0}.</value>
+    <value>Installed terminal enhancements: {0}.</value>
   </data>
   <data name="Terminal_Status_StarshipPresetApplied" xml:space="preserve">
     <value>Applied Starship preset '{0}' to {1}.</value>
@@ -2866,7 +2866,7 @@
     <value>Win+R · Optional Kit</value>
   </data>
   <data name="OnboardingStep1InfraHeading.Text" xml:space="preserve">
-    <value>1. Check Terminal Tools (Optional · Non-Blocking)</value>
+    <value>1. Terminal Tools (Optional)</value>
   </data>
   <data name="OnboardingStep1InfraDesc.Text" xml:space="preserve">
     <value>Installing official Windows Terminal and PowerShell 7 is recommended for the best experience. This step is optional and can be skipped.</value>
@@ -2875,7 +2875,7 @@
     <value>Re-detect</value>
   </data>
   <data name="OnboardingStep1WtCaption.Text" xml:space="preserve">
-    <value>Modern multi-tab terminal recommended via Microsoft Store or official WinGet for native default terminal hosting and automatic updates.</value>
+    <value>Modern multi-tab Windows terminal with GPU acceleration.</value>
   </data>
   <data name="OnboardingStep1WtSnippetButton.Content" xml:space="preserve">
     <value>Recommended settings.json...</value>
@@ -2890,13 +2890,13 @@
     <value>Copy Command</value>
   </data>
   <data name="OnboardingStep1PwshCaption.Text" xml:space="preserve">
-    <value>Cross-platform PowerShell runtime with native UTF-8 support and modern completion, recommended via Microsoft Store or official WinGet.</value>
+    <value>Cross-platform modern PowerShell with native UTF-8.</value>
   </data>
   <data name="OnboardingSocksProxyWarning.Message" xml:space="preserve">
     <value>Scoop and aria2 primarily support HTTP/HTTPS proxies natively. Consider providing your local proxy service's HTTP endpoint (for example http://127.0.0.1:7890).</value>
   </data>
   <data name="OnboardingSaveUnifiedProxyCheckBox.Content" xml:space="preserve">
-    <value>Save as WinRack unified proxy and synchronize to Scoop and vfox (Recommended)</value>
+    <value>Save as WinRack unified proxy (sync to Scoop and vfox)</value>
   </data>
   <data name="OnboardingSaveUnifiedProxyCaption.Text" xml:space="preserve">
     <value>Automatically syncs to Scoop and vfox config files; uncheck to apply only during this setup. Credentials are encrypted with Windows data protection (DPAPI) and never logged.</value>
@@ -2917,7 +2917,7 @@
     <value>Clear for official default (%USERPROFILE%\scoop)</value>
   </data>
   <data name="OnboardingStep2ScoopDirDefaultHint.Text" xml:space="preserve">
-    <value>Clear to use official default (%USERPROFILE%\scoop). Must reside on a local NTFS drive.</value>
+    <value>Requires a local NTFS volume; clear for official default.</value>
   </data>
   <data name="OnboardingStep2ScoopGlobalDirLabel.Text" xml:space="preserve">
     <value>Scoop Global Directory (Optional)</value>
@@ -2926,7 +2926,7 @@
     <value>Clear for official default (C:\ProgramData\scoop)</value>
   </data>
   <data name="OnboardingStep2ScoopGlobalDirDefaultHint.Text" xml:space="preserve">
-    <value>Clear to use official default (C:\ProgramData\scoop); used only for global installs.</value>
+    <value>Used for all-user global installs only; clear for default.</value>
   </data>
   <data name="OnboardingBrowseFolderButton.Content" xml:space="preserve">
     <value>Browse...</value>
@@ -2935,10 +2935,10 @@
     <value>Recommended Initialization Options</value>
   </data>
   <data name="OnboardingScoopDownloadBaselinesCheckBox.Content" xml:space="preserve">
-    <value>Configure multi-thread downloads (aria2), archive extractors, and extras bucket</value>
+    <value>Enable aria2 multi-connection, extract tools &amp; extras bucket</value>
   </data>
   <data name="OnboardingScoopPolishBaselineCheckBox.Content" xml:space="preserve">
-    <value>Enable isolated PATH (SCOOP_PATH), SQLite index cache, and concise update logs</value>
+    <value>Enable isolated PATH, SQLite cache &amp; concise update logs</value>
   </data>
   <data name="OnboardingStep2BaselinesNote.Text" xml:space="preserve">
     <value>Every configuration update records a rollback snapshot automatically. Windows Defender exclusions are never enabled by default.</value>
@@ -2953,7 +2953,7 @@
     <value>3. vfox Multi-Version SDK Runtime Manager (Optional)</value>
   </data>
   <data name="OnboardingStep3VfoxDesc.Text" xml:space="preserve">
-    <value>Install and switch Node.js, Java, Python, Go, and other SDK runtimes cleanly. Turn off to skip if not needed.</value>
+    <value>Multi-version runtime manager (Node.js / Java / Python / Go, etc.).</value>
   </data>
   <data name="OnboardingStep3EnableVfoxToggle.OnContent" xml:space="preserve">
     <value>Enable vfox</value>
@@ -2968,19 +2968,19 @@
     <value>Clear for official default (%USERPROFILE%\.vfox\sdks)</value>
   </data>
   <data name="OnboardingStep3VfoxSdkPathDefaultHint.Text" xml:space="preserve">
-    <value>Clear to use official default (%USERPROFILE%\.vfox\sdks). Keep as a sibling directory outside Scoop.</value>
+    <value>Clear for official default; keep outside your Scoop folder.</value>
   </data>
   <data name="OnboardingStep3VfoxDefaultsInfo.Message" xml:space="preserve">
     <value>Recommended official defaults will be applied automatically (baseline PATH mode and 24h remote version cache). You can adjust these anytime under SDKs → Settings &amp; Shell Hooks.</value>
   </data>
   <data name="OnboardingStep3VfoxAdvancedExpander.Header" xml:space="preserve">
-    <value>Advanced Options (Defaults recommended · expand for .nvmrc compatibility)</value>
+    <value>Advanced Options (defaults recommended)</value>
   </data>
   <data name="OnboardingStep3DisableLegacyCheckBox.Content" xml:space="preserve">
-    <value>Parse .vfox.toml only (disable legacy .nvmrc / .python-version scanning for faster directory switching)</value>
+    <value>Parse .vfox.toml only (skip .nvmrc / .python-version scanning)</value>
   </data>
   <data name="OnboardingStep3DiagOnUseCheckBox.Content" xml:space="preserve">
-    <value>Enable lightweight PATH shadow diagnostics on SDK switch (diagnostics.onUse)</value>
+    <value>Check PATH shadow conflicts on SDK switch</value>
   </data>
   <data name="OnboardingStep3VfoxSkippedHint.Text" xml:space="preserve">
     <value>vfox initialization is skipped. You can re-run this wizard or configure vfox anytime from the SDKs page.</value>
@@ -2992,28 +2992,28 @@
     <value>Next: Quick Launch →</value>
   </data>
   <data name="OnboardingStep4RunHeading.Text" xml:space="preserve">
-    <value>4. Win+R Quick Launch Setup (Zero Background Residency)</value>
+    <value>4. Win+R Quick Launch</value>
   </data>
   <data name="OnboardingStep4RunDesc.Text" xml:space="preserve">
     <value>Launch frequent apps, folders, and URLs via Windows Run (Win+R) short aliases with zero background residency after exit.</value>
   </data>
   <data name="OnboardingStep4RunPathCheckBox.Content" xml:space="preserve">
-    <value>Enable Win+R short alias launching (Recommended)</value>
+    <value>Enable Win+R Quick Launch (Recommended)</value>
   </data>
   <data name="OnboardingStep4RunPathCaption.Text" xml:space="preserve">
     <value>Adds WinRack's run/ folder to your user PATH so Win+R aliases work immediately (without altering system PATHEXT file-extension rules).</value>
   </data>
   <data name="OnboardingStep4ContextMenuCheckBox.Content" xml:space="preserve">
-    <value>Register classic context menu "Add to WinRack" (No admin required)</value>
+    <value>Add classic context menu "Add to WinRack"</value>
   </data>
   <data name="OnboardingStep4ContextMenuCaption.Text" xml:space="preserve">
     <value>Adds a classic right-click menu entry for files and folders (current user only, no admin needed). Uncheck to keep menus minimal.</value>
   </data>
   <data name="OnboardingStep4KitHeading.Text" xml:space="preserve">
-    <value>Optional: Terminal Productivity Kit (Unchecked by Default)</value>
+    <value>Optional: Terminal Enhancements (Unchecked by Default)</value>
   </data>
   <data name="OnboardingStep4KitDesc.Text" xml:space="preserve">
-    <value>Enhance terminal prompt, smart directory jumping, fuzzy search, syntax viewing, and Nerd Font glyphs.</value>
+    <value>Prompt theme, smart directory jump, fuzzy search, viewer &amp; Nerd Font.</value>
   </data>
   <data name="OnboardingStep4KitSourceCaption.Text" xml:space="preserve">
     <value>All components are installed from official Scoop buckets:</value>
@@ -3034,10 +3034,10 @@
     <value>JetBrainsMono Nerd Font — Coding font with terminal glyphs</value>
   </data>
   <data name="OnboardingStep4ProfileHeading.Text" xml:space="preserve">
-    <value>Automatic PowerShell Terminal Integration ($PROFILE)</value>
+    <value>PowerShell Terminal Integration ($PROFILE)</value>
   </data>
   <data name="OnboardingStep4AutoWriteProfileCheckBox.Content" xml:space="preserve">
-    <value>Write PowerShell $PROFILE managed block and configure CurrentUser RemoteSigned (Recommended)</value>
+    <value>Auto-configure PowerShell terminal integration (Recommended)</value>
   </data>
   <data name="OnboardingStep4AutoWriteProfileCaption.Text" xml:space="preserve">
     <value>Configures CurrentUser RemoteSigned (no admin needed) and writes only inside the WinRack managed block with an automatic rollback snapshot. Uncheck to copy manually after setup.</value>
@@ -3058,13 +3058,13 @@
     <value>PowerShell terminal integration is ready (reopen PowerShell to take effect)</value>
   </data>
   <data name="OnboardingDoneProfileAutoDesc.Text" xml:space="preserve">
-    <value>Configured CurrentUser script policy (no admin needed) and wrote WinRack's managed block to $PROFILE with a rollback snapshot.</value>
+    <value>Written via WinRack managed block in $PROFILE (backed up). Reopen PowerShell to take effect.</value>
   </data>
   <data name="OnboardingDoneProfileManualHeading.Text" xml:space="preserve">
     <value>Final optional step: enable terminal auto-activation</value>
   </data>
   <data name="OnboardingDoneProfileManualDesc.Text" xml:space="preserve">
-    <value>Manual setup was selected. Copy the generated snippet or let WinRack write its fenced managed block with automatic backup.</value>
+    <value>Copy the snippet below manually, or let WinRack write it safely anytime.</value>
   </data>
   <data name="OnboardingDoneWriteProfileButton.Content" xml:space="preserve">
     <value>Write Managed Block Now...</value>
@@ -3265,10 +3265,10 @@
     <value>Use a local NTFS drive with sufficient free space, or clean Scoop cache and old app versions.</value>
   </data>
   <data name="CheckupRule_PowerShellVersion_Hint" xml:space="preserve">
-    <value>Install or update PowerShell 7 from the Terminal Tools page via Microsoft Store or official WinGet.</value>
+    <value>Open Terminal Tools to install or upgrade PowerShell 7 via Microsoft Store or official WinGet.</value>
   </data>
   <data name="CheckupRule_WindowsTerminal_Hint" xml:space="preserve">
-    <value>Install Windows Terminal from the Terminal Tools page or set it as the default terminal in Windows Settings.</value>
+    <value>Open Terminal Tools to install Windows Terminal, or set it as the default terminal in Windows Settings.</value>
   </data>
   <data name="Maintenance_ExternalCheckupFailedFormat" xml:space="preserve">
     <value>Native "scoop checkup" failed {0}</value>
@@ -3526,7 +3526,7 @@
     <value>Switched global {0} to {1}.</value>
   </data>
   <data name="Overview_Status_SdkSwitchedBroadcast" xml:space="preserve">
-    <value>Switched global {0} to {1} (WM_SETTINGCHANGE broadcast sent).</value>
+    <value>Switched global {0} to {1} (environment update broadcasted).</value>
   </data>
   <data name="Overview_Todo_PathConflict_Title" xml:space="preserve">
     <value>Command '{0}' shadowed on PATH</value>
@@ -3554,5 +3554,113 @@
   </data>
   <data name="Overview_Strip_PwshUnavailable" xml:space="preserve">
     <value>PowerShell 7 · Unavailable</value>
+  </data>
+  <data name="Common_HelpInfoTooltip" xml:space="preserve">
+    <value>Learn more</value>
+  </data>
+  <data name="Help_Onboarding_Terminal_Title" xml:space="preserve">
+    <value>Why Official Microsoft Channels?</value>
+  </data>
+  <data name="Help_Onboarding_Terminal_Body" xml:space="preserve">
+    <value>Installing Windows Terminal and PowerShell 7 via Microsoft Store or official WinGet enables native default-terminal hosting and automatic updates. This step is completely optional and never blocks setup.</value>
+  </data>
+  <data name="Help_Onboarding_Proxy_Title" xml:space="preserve">
+    <value>Proxy Security &amp; Sync</value>
+  </data>
+  <data name="Help_Onboarding_Proxy_Body" xml:space="preserve">
+    <value>During setup, the proxy is passed only via child-process environment variables and is never written to logs or CLI arguments. If you save it as WinRack unified proxy, credentials are encrypted with Windows DPAPI (CurrentUser) and synced automatically to Scoop and vfox.</value>
+  </data>
+  <data name="Help_Onboarding_ScoopDirs_Title" xml:space="preserve">
+    <value>User vs. Global Scoop Directories</value>
+  </data>
+  <data name="Help_Onboarding_ScoopDirs_Body" xml:space="preserve">
+    <value>Scoop Root (-ScoopDir) stores regular user-installed apps (no admin needed). Scoop Global (-ScoopGlobalDir) is only used when installing apps with --global for all Windows users. Leave either field empty to use Scoop's official default path.</value>
+  </data>
+  <data name="Help_Onboarding_Baselines_Title" xml:space="preserve">
+    <value>Rollback Snapshots &amp; Defender Policy</value>
+  </data>
+  <data name="Help_Onboarding_Baselines_Body" xml:space="preserve">
+    <value>WinRack automatically captures a rollback snapshot before modifying Scoop configuration or Windows registry keys. Windows Defender folder exclusions involve a security trade-off and are never enabled automatically; you can configure them manually in Apps → Maintenance.</value>
+  </data>
+  <data name="Help_Onboarding_Vfox_Title" xml:space="preserve">
+    <value>Recommended vfox Defaults &amp; Options</value>
+  </data>
+  <data name="Help_Onboarding_Vfox_Body" xml:space="preserve">
+    <value>WinRack applies official vfox defaults automatically: baseline PATH ordering (path.mode=baseline) and 24-hour remote version caching. Advanced options let you skip legacy .nvmrc/.python-version files for faster cd switching and enable lightweight PATH conflict checks (diagnostics.onUse).</value>
+  </data>
+  <data name="Help_Onboarding_Run_Title" xml:space="preserve">
+    <value>Zero Background Residency &amp; Safe PATH</value>
+  </data>
+  <data name="Help_Onboarding_Run_Body" xml:space="preserve">
+    <value>WinRack adds only its managed run/ folder to your user PATH so Win+R aliases work natively even after WinRack closes—with zero background processes and without modifying system PATHEXT. The classic context menu registers for the current user only (no admin required).</value>
+  </data>
+  <data name="Help_Onboarding_Profile_Title" xml:space="preserve">
+    <value>Safe Fenced $PROFILE Block</value>
+  </data>
+  <data name="Help_Onboarding_Profile_Body" xml:space="preserve">
+    <value>Sets CurrentUser RemoteSigned execution policy (no admin needed) and appends only a fenced WinRack block (# &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt;) at the end of $PROFILE. Your existing profile content is untouched, a rollback snapshot is saved before writing, and you can remove the block anytime.</value>
+  </data>
+  <data name="Help_Terminal_Infra_Title" xml:space="preserve">
+    <value>Official Channels &amp; Non-Destructive Policy</value>
+  </data>
+  <data name="Help_Terminal_Infra_Body" xml:space="preserve">
+    <value>Windows Terminal and PowerShell 7 are installed via Microsoft Store or official WinGet (never Scoop) for native default-terminal hosting and automatic updates. WinRack never overwrites Windows Terminal settings.json automatically—use the snippet viewer to review and copy recommended settings.</value>
+  </data>
+  <data name="Help_Terminal_Pwsh_Title" xml:space="preserve">
+    <value>PowerShell 7 Environment Keys &amp; Safe Updates</value>
+  </data>
+  <data name="Help_Terminal_Pwsh_Body" xml:space="preserve">
+    <value>The toggles write user-level HKCU\Environment variables: POWERSHELL_TELEMETRY_OPTOUT=1 and POWERSHELL_UPDATECHECK=LTS. If PowerShell 7 was installed via Scoop, WinRack automatically routes updates through Windows PowerShell 5.1 so pwsh never locks itself.</value>
+  </data>
+  <data name="Help_Terminal_Profile_Title" xml:space="preserve">
+    <value>Managed Block Order &amp; Shell Boundaries</value>
+  </data>
+  <data name="Help_Terminal_Profile_Body" xml:space="preserve">
+    <value>WinRack assembles hooks in conflict-free order (PSReadLine → Starship → vfox → zoxide last) and updates only its fenced $PROFILE block after saving a rollback snapshot. Terminal enhancements and vfox SDK activation merge independently without overwriting each other. .bashrc, CMD AutoRun, and PATHEXT are never modified.</value>
+  </data>
+  <data name="Help_Overview_SdkSwitch_Title" xml:space="preserve">
+    <value>Global SDK Quick Switch (vfox use -g)</value>
+  </data>
+  <data name="Help_Overview_SdkSwitch_Body" xml:space="preserve">
+    <value>Selecting a version executes vfox use -g (or unuse -g) and broadcasts a Windows environment change notification so newly opened terminals pick up the new version immediately. Active terminal sessions can refresh via their shell hook or reopen.</value>
+  </data>
+  <data name="Help_Apps_ScoopConfig_Title" xml:space="preserve">
+    <value>Scoop config.json Keys Reference</value>
+  </data>
+  <data name="Help_Apps_ScoopConfig_Body" xml:space="preserve">
+    <value>Maps directly to Scoop's config.json keys: aria2-enabled &amp; aria2-split (multi-connection download), use_lessmsi (MSI extraction), use_external_7zip (use system 7z.exe), use_isolated_path (isolate shims into SCOOP_PATH), use_sqlite_cache (SQLite search cache), show_update_log (git commits on update), autostash_on_conflict (auto-stash dirty buckets), and cat_style=full (bat syntax highlighting).</value>
+  </data>
+  <data name="Help_Sdks_Diagnostics_Title" xml:space="preserve">
+    <value>Read-Only Diagnostics Scope</value>
+  </data>
+  <data name="Help_Sdks_Diagnostics_Body" xml:space="preserve">
+    <value>Runs vfox doctor in read-only mode and inspects your effective Windows PATH order across System/User directories, Scoop shims, vfox managed runtimes, and WinRack Quick Launch to highlight executable shadowing without modifying any files.</value>
+  </data>
+  <data name="Help_Sdks_Config_Title" xml:space="preserve">
+    <value>vfox config.yaml Keys &amp; PATH Modes</value>
+  </data>
+  <data name="Help_Sdks_Config_Body" xml:space="preserve">
+    <value>Edits ~/.vfox/config.yaml keys while preserving comments: storage.sdkPath, path.mode (baseline keeps post-activation paths like venvs ahead while putting system paths behind vfox; aggressive forces vfox first; legacy keeps pre-existing paths ahead), path.preserve, legacyVersionFile, registry.address, cache.availableHookDuration, github.baseUrl, gitignore.enable, and diagnostics.onUse.</value>
+  </data>
+  <data name="Help_Sdks_ShellHooks_Title" xml:space="preserve">
+    <value>Partial $PROFILE Merge &amp; Multi-Shell Policy</value>
+  </data>
+  <data name="Help_Sdks_ShellHooks_Body" xml:space="preserve">
+    <value>Writing or removing the vfox hook updates only the vfox activation line inside WinRack's fenced $PROFILE block (preserving PSReadLine, Starship, and zoxide configured in Terminal Tools) with an automatic rollback snapshot. Git Bash, Nushell, and CMD + Clink are read-only copyable snippets.</value>
+  </data>
+  <data name="Help_Settings_Proxy_Title" xml:space="preserve">
+    <value>Unified Proxy Security &amp; Format Conversion</value>
+  </data>
+  <data name="Help_Settings_Proxy_Body" xml:space="preserve">
+    <value>WinRack converts proxy formats automatically (stripping http:// for Scoop while keeping full URLs for vfox), saves a rollback snapshot, and writes under cross-process locks. Proxy credentials are encrypted with Windows DPAPI (CurrentUser) and are never passed via CLI arguments or written to unredacted logs.</value>
+  </data>
+  <data name="Help_Settings_SupportBundle_Title" xml:space="preserve">
+    <value>What Is Included &amp; Redacted</value>
+  </data>
+  <data name="Help_Settings_SupportBundle_Body" xml:space="preserve">
+    <value>Includes environment summary, doctor diagnostics, recent redacted logs (last 3 days, capped at 10 MB), and sanitized configs (DPAPI proxy ciphertext stripped). Excludes full environment variables, private shortcut targets, and raw audit rows. User profile paths are replaced with &lt;USERPROFILE&gt;.</value>
+  </data>
+  <data name="Help_Run_Uipi_Title" xml:space="preserve">
+    <value>Elevation &amp; Drag-and-Drop Notice</value>
   </data>
 </root>

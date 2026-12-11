@@ -295,10 +295,10 @@
     <value>第 4 阶段</value>
   </data>
   <data name="Placeholder_Run_Description" xml:space="preserve">
-    <value>Win+R 快捷启动项管理、图标提取及经典右键菜单功能将在第 2 阶段上线。</value>
+    <value>Win+R 快速启动项管理、图标提取及经典右键菜单功能。</value>
   </data>
   <data name="Placeholder_Run_Title" xml:space="preserve">
-    <value>Win+R 快捷启动</value>
+    <value>Win+R 快速启动</value>
   </data>
   <data name="Placeholder_Sdks_Description" xml:space="preserve">
     <value>通过 vfox 统一管理多版本语言运行时、全局默认版本与项目级 .vfox.toml。</value>
@@ -367,7 +367,7 @@
     <value>数据与诊断</value>
   </data>
   <data name="SettingsLanguageCard.Description" xml:space="preserve">
-    <value>选择界面显示语言（保存设置并重启 WinRack 后生效）</value>
+    <value>选择界面语言（重启后生效）。</value>
   </data>
   <data name="SettingsLanguageCard.Header" xml:space="preserve">
     <value>显示语言</value>
@@ -409,7 +409,7 @@
     <value>配置回滚快照</value>
   </data>
   <data name="SettingsThemeCard.Description" xml:space="preserve">
-    <value>选择浅色、深色或跟随 Windows 的 Fluent 主题</value>
+    <value>切换浅色、深色或跟随系统。</value>
   </data>
   <data name="SettingsThemeCard.Header" xml:space="preserve">
     <value>外观主题</value>
@@ -724,7 +724,7 @@
     <value>工作目录</value>
   </data>
   <data name="RunDropHintText.Text" xml:space="preserve">
-    <value>提示：可将 .exe、.lnk、.url 文件或文件夹直接拖放到此页面，快速创建 Win+R 别名。</value>
+    <value>支持直接拖放程序、快捷方式、文件夹或网址到此处添加 Win+R 别名。</value>
   </data>
   <data name="RunEmptyStateSubtitle.Text" xml:space="preserve">
     <value>点击“新增启动别名...”或“从桌面导入...”，或将文件/文件夹拖放到此处，即可创建 Win+R 启动别名。</value>
@@ -748,7 +748,7 @@
     <value>按来源筛选</value>
   </data>
   <data name="RunPageTitle.Text" xml:space="preserve">
-    <value>Win+R 快捷启动</value>
+    <value>Win+R 快速启动</value>
   </data>
   <data name="RunReconcileButton.Content" xml:space="preserve">
     <value>清理失效死链</value>
@@ -973,7 +973,7 @@
     <value>复制代码片段</value>
   </data>
   <data name="SdksSettingsCustomHomeHeading.Text" xml:space="preserve">
-    <value>自定义 vfox 主目录 (settings.json)</value>
+    <value>自定义 vfox 主目录</value>
   </data>
   <data name="SdksSettingsDiagnosticsIgnoreBox.Header" xml:space="preserve">
     <value>诊断忽略规则（逗号分隔）</value>
@@ -1030,13 +1030,13 @@
     <value>保存</value>
   </data>
   <data name="SdksSettingsShellHooksHeading.Text" xml:space="preserve">
-    <value>vfox Shell 集成（$PROFILE 安全写入与多 Shell 片段）</value>
+    <value>vfox Shell 集成</value>
   </data>
   <data name="SdksSettingsShellHooksSubtext.Text" xml:space="preserve">
     <value>PowerShell 支持授权后以围栏块安全写入 vfox activate pwsh（不覆盖终端工具配置）；Git Bash、Nushell 与 CMD + Clink 提供只读复制片段。</value>
   </data>
   <data name="SdksSettingsStorageHeading.Text" xml:space="preserve">
-    <value>SDK 安装根目录 (storage.sdkPath)</value>
+    <value>SDK 安装根目录</value>
   </data>
   <data name="SdksSettingsStoragePathBox.PlaceholderText" xml:space="preserve">
     <value>已安装 SDK 的本地存储目录...</value>
@@ -1360,13 +1360,13 @@
     <value>欢迎使用 WinRack</value>
   </data>
   <data name="OnboardingSubtitle.Text" xml:space="preserve">
-    <value>安全引导安装 Scoop、Windows 前置环境与 vfox。您可以自由勾选项、随时跳过或查看降级提示后进入工作台。</value>
+    <value>按步配置基础开发环境，可随时跳过。</value>
   </data>
   <data name="OnboardingProxySectionTitle.Text" xml:space="preserve">
-    <value>临时下载代理（可选）</value>
+    <value>下载代理（可选）</value>
   </data>
   <data name="OnboardingProxyTextBox.Header" xml:space="preserve">
-    <value>代理地址（HTTP / HTTPS / SOCKS）</value>
+    <value>代理地址</value>
   </data>
   <data name="OnboardingProxyTextBox.PlaceholderText" xml:space="preserve">
     <value>例如 http://127.0.0.1:7890</value>
@@ -1378,19 +1378,19 @@
     <value>核心工具与 Windows 系统前提</value>
   </data>
   <data name="OnboardingInstallScoopCheckBox.Content" xml:space="preserve">
-    <value>缺失时自动安装 Scoop（通过 get.scoop.sh 单次引导）</value>
+    <value>未安装时自动安装 Scoop</value>
   </data>
   <data name="OnboardingEnableLongPathsCheckBox.Content" xml:space="preserve">
-    <value>开启 Windows 长路径支持（若未开启将触发 UAC 提权）</value>
+    <value>开启 Windows 长路径支持（需管理员）</value>
   </data>
   <data name="OnboardingEnableDeveloperModeCheckBox.Content" xml:space="preserve">
-    <value>开启 Windows 开发者模式（用于安全符号链接，需 UAC 提权）</value>
+    <value>开启 Windows 开发者模式（需管理员）</value>
   </data>
   <data name="OnboardingInstallGitCheckBox.Content" xml:space="preserve">
-    <value>缺失 Git 时通过 Scoop 自动安装 main/git</value>
+    <value>未安装时自动安装 Git (main/git)</value>
   </data>
   <data name="OnboardingInstallVfoxCheckBox.Content" xml:space="preserve">
-    <value>缺失 vfox 时通过 Scoop 自动安装</value>
+    <value>未安装时自动安装 vfox</value>
   </data>
   <data name="OnboardingUpgradeVfoxCheckBox.Content" xml:space="preserve">
     <value>当 Scoop 托管的 vfox 低于 v1.1.0 时自动升级</value>
@@ -1546,7 +1546,7 @@
     <value>无锁读取已装软件、本地 Scoop 索引、vfox SDK、审计日志与系统健康状态。</value>
   </data>
   <data name="AiCli_Policy_L1_Title" xml:space="preserve">
-    <value>白名单快捷启动</value>
+    <value>白名单快速启动</value>
   </data>
   <data name="AiCli_Policy_L1_Description" xml:space="preserve">
     <value>仅允许启动已登记的 Run 短名别名，启动前从最新注册表重建干净环境变量块。</value>
@@ -1555,7 +1555,7 @@
     <value>受保护的无头变更操作</value>
   </data>
   <data name="AiCli_Policy_L2_Description" xml:space="preserve">
-    <value>受跨进程写锁约束并核验 ScoopInstaller 官方源 .git/config 远端地址；拦截 Scoop 装运行时并引导至 sdk install。</value>
+    <value>受跨进程写锁与 ScoopInstaller 官方源校验保护；运行时包安装自动引导至 sdk install。</value>
   </data>
   <data name="AiCli_Policy_L3_Title" xml:space="preserve">
     <value>仅限交互式桌面端（CLI 拒绝执行）</value>
@@ -1582,7 +1582,7 @@
     <value>脱敏诊断支持包</value>
   </data>
   <data name="SettingsSupportBundleCard.Description" xml:space="preserve">
-    <value>无锁导出经双重脱敏的诊断压缩包，包含环境概览、检查结论、脱敏配置与近期有限日志，不含快捷目标明细与原始审计行。</value>
+    <value>导出脱敏诊断压缩包，便于反馈排查。</value>
   </data>
   <data name="SettingsExportSupportBundleButton.Content" xml:space="preserve">
     <value>导出诊断包...</value>
@@ -1591,7 +1591,7 @@
     <value>环境初始化向导</value>
   </data>
   <data name="SettingsOnboardingWizardCard.Description" xml:space="preserve">
-    <value>随时重新打开四步初始化向导，补全 Scoop、长路径、开发者模式、vfox 与推荐基线优化。</value>
+    <value>重新打开初始化向导配置或补全基础环境。</value>
   </data>
   <data name="SettingsRunOnboardingButton.Content" xml:space="preserve">
     <value>打开初始化向导</value>
@@ -1732,7 +1732,7 @@
     <value>检查 vfox doctor 结果与 PATH 同名覆盖冲突</value>
   </data>
   <data name="GlobalSearch_Cmd_Run" xml:space="preserve">
-    <value>Win+R 快捷启动</value>
+    <value>Win+R 快速启动</value>
   </data>
   <data name="GlobalSearch_Cmd_Run_Desc" xml:space="preserve">
     <value>维护 run/ 快捷别名、健康修复与 Scoop 应用绑定</value>
@@ -1951,7 +1951,7 @@
     <value>卸载并清除数据 (--purge)</value>
   </data>
   <data name="AppsInstalledShortcutCardHeading.Text" xml:space="preserve">
-    <value>Win+R 快捷启动别名</value>
+    <value>Win+R 快速启动别名</value>
   </data>
   <data name="AppsInstalledShortcutUnboundText.Text" xml:space="preserve">
     <value>尚未绑定 Win+R 启动别名</value>
@@ -1975,7 +1975,7 @@
     <value>{0} 个软件包</value>
   </data>
   <data name="AppsExplore_PostInstallPrompt" xml:space="preserve">
-    <value>已安装“{0}”。是否前往 Win+R 为其绑定快捷启动别名？</value>
+    <value>已安装“{0}”。是否前往快速启动为其绑定 Win+R 别名？</value>
   </data>
   <data name="AppsExploreBindRunButton.Content" xml:space="preserve">
     <value>去绑定别名</value>
@@ -2056,13 +2056,13 @@
     <value>Scoop 核心配置</value>
   </data>
   <data name="AppsMaintenanceAria2Toggle.Header" xml:space="preserve">
-    <value>多线程下载加速 (aria2)</value>
+    <value>多线程下载加速</value>
   </data>
   <data name="AppsMaintenanceLessMsiToggle.Header" xml:space="preserve">
-    <value>使用 lessmsi 解包 MSI (use_lessmsi)</value>
+    <value>使用 lessmsi 解包 MSI</value>
   </data>
   <data name="AppsMaintenance7ZipToggle.Header" xml:space="preserve">
-    <value>使用外部 7-Zip 解压 (use_external_7zip)</value>
+    <value>使用外部 7-Zip 解压</value>
   </data>
   <data name="AppsMaintenanceSaveConfigButton.Content" xml:space="preserve">
     <value>保存 Scoop 配置</value>
@@ -2074,7 +2074,7 @@
     <value>统一网络代理</value>
   </data>
   <data name="AppsMaintenanceProxyUnifiedHint.Text" xml:space="preserve">
-    <value>Scoop 与 vfox 的代理设置已统一收敛至“设置”页管理。</value>
+    <value>由“设置”页统一管理。</value>
   </data>
   <data name="AppsMaintenanceOpenProxySettingsButton.Content" xml:space="preserve">
     <value>在设置中配置</value>
@@ -2083,7 +2083,7 @@
     <value>Windows Defender 排除项（可选 / 需管理员）</value>
   </data>
   <data name="AppsMaintenanceDefenderWarningText.Text" xml:space="preserve">
-    <value>将 Scoop 目录加入 Defender 排除项可加快软件解包速度，但实时防病毒扫描将跳过 Scoop 目录内解压的可执行文件。仅在您了解安全权衡时手动执行。</value>
+    <value>将 Scoop 目录加入排除项可加快解包，但实时防病毒将跳过其中解压的可执行文件。请仅在了解安全权衡时启用。</value>
   </data>
   <data name="Sdks_MoreActions_Tooltip" xml:space="preserve">
     <value>更多操作</value>
@@ -2173,7 +2173,7 @@
     <value>SDK 完整性与 PATH 遮蔽冲突诊断</value>
   </data>
   <data name="SdksDiagnosticsBannerSubtitle.Text" xml:space="preserve">
-    <value>只读执行 vfox doctor 体检，并分析系统、Scoop、vfox 与 WinRack Run 之间的有效 PATH 可执行文件遮蔽冲突。</value>
+    <value>检查 vfox 环境完整性与 PATH 同名遮蔽冲突。</value>
   </data>
   <data name="SdksDoctorHealthyText.Text" xml:space="preserve">
     <value>vfox doctor 检查全部通过，未发现异常。</value>
@@ -2305,7 +2305,7 @@
     <value>Scoop 与 vfox 代理控制中心</value>
   </data>
   <data name="SettingsProxyCardSubtitle.Text" xml:space="preserve">
-    <value>集中为 Scoop（config.json）与 vfox（config.yaml）配置统一代理地址，自动处理格式转换并生成回滚快照。</value>
+    <value>统一管理并同步 Scoop 与 vfox 代理设置。</value>
   </data>
   <data name="SettingsProxyScoopStatusLabel.Text" xml:space="preserve">
     <value>Scoop (config.json)</value>
@@ -2380,13 +2380,13 @@
     <value>打开 4 步环境初始化向导</value>
   </data>
   <data name="GlobalSearch_Cmd_Onboarding_Desc" xml:space="preserve">
-    <value>分步配置终端工具、Scoop、vfox、Win+R 快捷启动与 $PROFILE</value>
+    <value>分步配置终端工具、Scoop、vfox、Win+R 快速启动与 $PROFILE</value>
   </data>
   <data name="GlobalSearch_Cmd_Terminal" xml:space="preserve">
-    <value>基础终端工具与 PowerShell $PROFILE</value>
+    <value>终端工具与 PowerShell $PROFILE</value>
   </data>
   <data name="GlobalSearch_Cmd_Terminal_Desc" xml:space="preserve">
-    <value>Windows Terminal、PowerShell 7、终端效率套装与 $PROFILE 托管区块</value>
+    <value>Windows Terminal、PowerShell 7、终端增强工具与 $PROFILE</value>
   </data>
   <data name="OverviewTerminalHeading.Text" xml:space="preserve">
     <value>终端工具</value>
@@ -2407,13 +2407,13 @@
     <value>未检测到 PowerShell 7</value>
   </data>
   <data name="Overview_Terminal_SummaryFormat" xml:space="preserve">
-    <value>{0} · {1} · 效率套装 {2}/{3}</value>
+    <value>{0} · {1} · 增强工具 {2}/{3}</value>
   </data>
   <data name="Overview_Alert_TerminalInfra_Title" xml:space="preserve">
-    <value>系统基础终端工具未完整安装</value>
+    <value>推荐终端工具可安装</value>
   </data>
   <data name="Overview_Alert_TerminalInfra_Subtitle" xml:space="preserve">
-    <value>建议在“基础终端工具”中通过 Microsoft Store 或官方 WinGet 安装 Windows Terminal 与 PowerShell 7。</value>
+    <value>可在“终端工具”页通过官方渠道安装 Windows Terminal 或 PowerShell 7。</value>
   </data>
   <data name="Settings_Trigger_PowerShellProfile" xml:space="preserve">
     <value>PowerShell $PROFILE</value>
@@ -2461,22 +2461,22 @@
     <value>同步到 Scoop 与 vfox</value>
   </data>
   <data name="AppsMaintenanceAria2SplitCombo.Header" xml:space="preserve">
-    <value>并发分段数 (aria2-split)</value>
+    <value>并发分段数</value>
   </data>
   <data name="AppsMaintenanceIsolatedPathToggle.Header" xml:space="preserve">
-    <value>独立变量托管 PATH (use_isolated_path)</value>
+    <value>独立变量管理 PATH</value>
   </data>
   <data name="AppsMaintenanceSqliteCacheToggle.Header" xml:space="preserve">
-    <value>启用 SQLite 索引缓存 (use_sqlite_cache)</value>
+    <value>SQLite 索引缓存</value>
   </data>
   <data name="AppsMaintenanceShowUpdateLogToggle.Header" xml:space="preserve">
-    <value>更新时显示提交日志 (show_update_log)</value>
+    <value>更新时显示提交日志</value>
   </data>
   <data name="AppsMaintenanceAutostashToggle.Header" xml:space="preserve">
-    <value>软件源冲突时自动暂存 (autostash_on_conflict)</value>
+    <value>软件源冲突时自动暂存</value>
   </data>
   <data name="AppsMaintenanceCatStyleToggle.Header" xml:space="preserve">
-    <value>清单语法高亮显示 (cat_style = full)</value>
+    <value>清单语法高亮显示</value>
   </data>
   <data name="AppsMaintenanceSyncProxyButton.Content" xml:space="preserve">
     <value>从 WinRack 同步</value>
@@ -2512,16 +2512,16 @@
     <value>可选 HTTPS 镜像前缀（留空直连官方 GitHub）</value>
   </data>
   <data name="SdksSettingsGitignoreToggle.Header" xml:space="preserve">
-    <value>自动写入 .gitignore (gitignore.enable)</value>
+    <value>自动写入 .gitignore</value>
   </data>
   <data name="SdksSettingsDiagnosticsOnUseToggle.Header" xml:space="preserve">
-    <value>切换版本时检查 PATH 遮蔽 (diagnostics.onUse)</value>
+    <value>切换版本时检测 PATH 遮蔽</value>
   </data>
   <data name="SdksSettingsTerminalJumpHint.Text" xml:space="preserve">
-    <value>PowerShell $PROFILE 托管区块及 Git Bash / Nushell / CMD + Clink 激活片段已统一收口至“基础终端工具”页集中管理。</value>
+    <value>终端增强工具与 PowerShell $PROFILE 集成可在“终端工具”页管理。</value>
   </data>
   <data name="SdksSettingsOpenTerminalButton.Content" xml:space="preserve">
-    <value>前往基础终端工具</value>
+    <value>前往终端工具</value>
   </data>
   <data name="Sdks_Settings_StoragePathInvalid" xml:space="preserve">
     <value>SDK 存储根目录必须为有效的本地磁盘绝对路径。</value>
@@ -2605,7 +2605,7 @@
     <value>终端工具</value>
   </data>
   <data name="TerminalPageSubtitle.Text" xml:space="preserve">
-    <value>集中管理 Windows Terminal、PowerShell 7、可选终端效率套装与 PowerShell $PROFILE 启动配置。</value>
+    <value>管理 Windows Terminal、PowerShell 7、可选终端增强工具与 PowerShell $PROFILE 启动配置。</value>
   </data>
   <data name="TerminalRefreshButtonText.Text" xml:space="preserve">
     <value>重新检测</value>
@@ -2614,7 +2614,7 @@
     <value>查看推荐 settings.json...</value>
   </data>
   <data name="TerminalSectionInfraHeading.Text" xml:space="preserve">
-    <value>1. 核心终端组件（Windows Terminal 与 PowerShell 7）</value>
+    <value>1. 核心终端组件</value>
   </data>
   <data name="TerminalSectionInfraHint.Text" xml:space="preserve">
     <value>推荐通过 Microsoft Store 或官方 WinGet 安装，获取原生默认终端托管与自动更新。</value>
@@ -2635,16 +2635,16 @@
     <value>复制命令</value>
   </data>
   <data name="TerminalPwshTelemetryToggle.Header" xml:space="preserve">
-    <value>关闭 PowerShell 遥测 (POWERSHELL_TELEMETRY_OPTOUT=1)</value>
+    <value>关闭 PowerShell 遥测</value>
   </data>
   <data name="TerminalPwshUpdateCheckToggle.Header" xml:space="preserve">
-    <value>仅检查 LTS 更新通知 (POWERSHELL_UPDATECHECK=LTS)</value>
+    <value>仅检查 LTS 更新通知</value>
   </data>
   <data name="TerminalPwshSaveEnvButton.Content" xml:space="preserve">
     <value>保存环境变量</value>
   </data>
   <data name="TerminalSectionKitHeading.Text" xml:space="preserve">
-    <value>2. 终端效率套装（可选）</value>
+    <value>2. 终端增强工具（可选）</value>
   </data>
   <data name="TerminalKitAllInstalledBadge.Text" xml:space="preserve">
     <value>全部 5 项已安装</value>
@@ -2653,13 +2653,13 @@
     <value>安装</value>
   </data>
   <data name="TerminalStarshipPresetHeading.Text" xml:space="preserve">
-    <value>Starship 官方外观预设 (starship preset)</value>
+    <value>Starship 官方外观预设</value>
   </data>
   <data name="TerminalStarshipApplyButton.Content" xml:space="preserve">
     <value>套用预设...</value>
   </data>
   <data name="TerminalSectionProfileHeading.Text" xml:space="preserve">
-    <value>3. PowerShell 启动配置（$PROFILE）</value>
+    <value>3. 终端启动配置（$PROFILE）</value>
   </data>
   <data name="TerminalSectionProfileHint.Text" xml:space="preserve">
     <value>管理 PowerShell $PROFILE 中的 PSReadLine、Starship 与 zoxide 托管区块，不会覆盖 SDK 页中的 vfox 激活配置。</value>
@@ -2701,19 +2701,19 @@
     <value>定位文件</value>
   </data>
   <data name="Terminal_Kit_Desc_Starship" xml:space="preserve">
-    <value>跨 Shell 提示符工具，可显示 Git 状态与当前语言版本。</value>
+    <value>跨 Shell 提示符，显示 Git 与语言版本。</value>
   </data>
   <data name="Terminal_Kit_Desc_Zoxide" xml:space="preserve">
-    <value>智能目录跳转工具，记录常用工作路径并支持关键词快速切换。</value>
+    <value>智能目录跳转工具，按常用路径快速切换。</value>
   </data>
   <data name="Terminal_Kit_Desc_Fzf" xml:space="preserve">
-    <value>命令行交互式模糊搜索工具，适用于文件与历史命令检索。</value>
+    <value>命令行交互式模糊搜索工具。</value>
   </data>
   <data name="Terminal_Kit_Desc_Bat" xml:space="preserve">
-    <value>支持代码语法高亮的文件查看工具，可配合 Scoop cat_style 使用。</value>
+    <value>支持语法高亮的终端文件查看工具。</value>
   </data>
   <data name="Terminal_Kit_Desc_JetBrainsMonoNf" xml:space="preserve">
-    <value>包含 Nerd Font 终端图标字形的等宽编程字体。</value>
+    <value>含终端图标字形的等宽编程字体。</value>
   </data>
   <data name="Terminal_Kit_NotInstalled" xml:space="preserve">
     <value>未安装</value>
@@ -2722,7 +2722,7 @@
     <value>已安装</value>
   </data>
   <data name="Terminal_Kit_InstallMissingFormat" xml:space="preserve">
-    <value>安装缺失项 ({0})</value>
+    <value>全部安装 ({0})</value>
   </data>
   <data name="Terminal_Badge_WtMissing" xml:space="preserve">
     <value>未检测到 wt.exe</value>
@@ -2737,16 +2737,16 @@
     <value>仅检测到 Windows PowerShell 5.1</value>
   </data>
   <data name="Terminal_Wt_InstalledDesc" xml:space="preserve">
-    <value>已在本机检测到 Windows Terminal。支持多标签、GPU 加速渲染与系统默认终端；WinRack 不会自动覆写 settings.json。</value>
+    <value>现代多标签 Windows 终端。</value>
   </data>
   <data name="Terminal_Wt_MissingDesc" xml:space="preserve">
-    <value>推荐通过 Microsoft Store 或官方 WinGet 安装，获取原生默认终端托管与自动更新。</value>
+    <value>现代多标签 Windows 终端（官方渠道安装）。</value>
   </data>
   <data name="Terminal_Pwsh_InstalledDesc" xml:space="preserve">
-    <value>现代跨平台 PowerShell 引擎，原生支持 UTF-8 编码与现代补全特性。若 pwsh 由 Scoop 安装，更新时将自动经由 Windows PowerShell 5.1 路由以避免自身占锁。</value>
+    <value>跨平台现代 PowerShell 命令行引擎。</value>
   </data>
   <data name="Terminal_Pwsh_MissingDesc" xml:space="preserve">
-    <value>推荐通过 Microsoft Store 或官方 WinGet MSIX 安装，获得完整 UTF-8 与现代命令行体验。</value>
+    <value>跨平台现代 PowerShell（官方渠道安装）。</value>
   </data>
   <data name="Terminal_Profile_PathUnavailable" xml:space="preserve">
     <value>无法解析有效的本地 PowerShell $PROFILE 路径</value>
@@ -2782,7 +2782,7 @@
     <value>正在通过官方 WinGet 安装 PowerShell 7</value>
   </data>
   <data name="Terminal_Task_InstallKit" xml:space="preserve">
-    <value>正在安装终端效率套装 ({0})</value>
+    <value>正在安装终端增强工具 ({0})</value>
   </data>
   <data name="Terminal_Status_WtInstalled" xml:space="preserve">
     <value>Windows Terminal 安装已完成。</value>
@@ -2800,7 +2800,7 @@
     <value>已保存 PowerShell 用户环境变量，并生成配置回滚快照。</value>
   </data>
   <data name="Terminal_Status_KitInstalled" xml:space="preserve">
-    <value>已安装终端效率套装组件：{0}。</value>
+    <value>已安装终端增强工具：{0}。</value>
   </data>
   <data name="Terminal_Status_StarshipPresetApplied" xml:space="preserve">
     <value>已将 Starship 官方预设“{0}”套用至 {1}。</value>
@@ -2860,13 +2860,13 @@
     <value>多版本 SDK 目录</value>
   </data>
   <data name="OnboardingStep4PillTitle.Text" xml:space="preserve">
-    <value>快捷启动与完成</value>
+    <value>快速启动与完成</value>
   </data>
   <data name="OnboardingStep4PillSub.Text" xml:space="preserve">
     <value>Win+R · 可选增强</value>
   </data>
   <data name="OnboardingStep1InfraHeading.Text" xml:space="preserve">
-    <value>1. 检查基础终端工具（可选 · 非阻断）</value>
+    <value>1. 终端工具（可选）</value>
   </data>
   <data name="OnboardingStep1InfraDesc.Text" xml:space="preserve">
     <value>建议安装 Microsoft 官方终端与 PowerShell 7 以获得最佳交互体验；此步骤为可选项，可直接继续。</value>
@@ -2875,7 +2875,7 @@
     <value>重新检测</value>
   </data>
   <data name="OnboardingStep1WtCaption.Text" xml:space="preserve">
-    <value>现代多标签终端应用，推荐通过 Microsoft Store 或官方 WinGet 安装以支持原生默认终端托管与自动更新。</value>
+    <value>现代多标签 Windows 终端。</value>
   </data>
   <data name="OnboardingStep1WtSnippetButton.Content" xml:space="preserve">
     <value>查看推荐 settings.json...</value>
@@ -2890,13 +2890,13 @@
     <value>复制命令</value>
   </data>
   <data name="OnboardingStep1PwshCaption.Text" xml:space="preserve">
-    <value>新一代跨平台命令行引擎，原生支持 UTF-8 编码与现代补全特性，推荐通过 Microsoft Store 或官方 WinGet 安装。</value>
+    <value>跨平台现代 PowerShell 命令行引擎。</value>
   </data>
   <data name="OnboardingSocksProxyWarning.Message" xml:space="preserve">
     <value>提示：Scoop 与 aria2 原生主要支持 HTTP/HTTPS 代理，建议填写本地代理服务的 HTTP 端口（例如 http://127.0.0.1:7890）。</value>
   </data>
   <data name="OnboardingSaveUnifiedProxyCheckBox.Content" xml:space="preserve">
-    <value>同时保存为 WinRack 统一代理，并自动同步至 Scoop 与 vfox（推荐）</value>
+    <value>保存为 WinRack 统一代理（同步至 Scoop 与 vfox）</value>
   </data>
   <data name="OnboardingSaveUnifiedProxyCaption.Text" xml:space="preserve">
     <value>保存后将自动同步至 Scoop 与 vfox 配置文件；取消勾选则仅在本次初始化期间临时生效。认证凭据经 Windows 系统加密保护（DPAPI），不会经由命令行或日志泄露。</value>
@@ -2917,7 +2917,7 @@
     <value>清空走官方默认 (%USERPROFILE%\scoop)</value>
   </data>
   <data name="OnboardingStep2ScoopDirDefaultHint.Text" xml:space="preserve">
-    <value>清空走官方默认路径（%USERPROFILE%\scoop），须位于本地 NTFS 磁盘分区。</value>
+    <value>需本地 NTFS 分区；清空走官方默认路径。</value>
   </data>
   <data name="OnboardingStep2ScoopGlobalDirLabel.Text" xml:space="preserve">
     <value>Scoop 全局目录（可选）</value>
@@ -2926,7 +2926,7 @@
     <value>清空走官方默认 (C:\ProgramData\scoop)</value>
   </data>
   <data name="OnboardingStep2ScoopGlobalDirDefaultHint.Text" xml:space="preserve">
-    <value>清空走官方默认路径（C:\ProgramData\scoop），仅全用户全局安装时使用。</value>
+    <value>仅全用户全局安装时使用；清空走官方默认路径。</value>
   </data>
   <data name="OnboardingBrowseFolderButton.Content" xml:space="preserve">
     <value>浏览...</value>
@@ -2935,10 +2935,10 @@
     <value>推荐初始化选项（建议保持默认）</value>
   </data>
   <data name="OnboardingScoopDownloadBaselinesCheckBox.Content" xml:space="preserve">
-    <value>配置多线程下载（aria2）、常用归档解压工具与 extras 软件源</value>
+    <value>配置多线程下载、解压工具与 extras 软件源</value>
   </data>
   <data name="OnboardingScoopPolishBaselineCheckBox.Content" xml:space="preserve">
-    <value>启用隔离 PATH（SCOOP_PATH）、SQLite 索引缓存并精简更新日志</value>
+    <value>启用独立 PATH、SQLite 缓存并精简更新日志</value>
   </data>
   <data name="OnboardingStep2BaselinesNote.Text" xml:space="preserve">
     <value>说明：所有配置变更前均自动保存快照并支持随时回滚；Windows Defender 目录排除涉及安全权衡，默认不启用。</value>
@@ -2953,7 +2953,7 @@
     <value>3. vfox 多版本 SDK 运行时管理（可选）</value>
   </data>
   <data name="OnboardingStep3VfoxDesc.Text" xml:space="preserve">
-    <value>统一安装与切换 Node.js、Java、Python、Go 等多版本开发运行时；如无多版本开发需求可关闭跳过。</value>
+    <value>多版本语言运行时管理（Node.js / Java / Python / Go 等）。</value>
   </data>
   <data name="OnboardingStep3EnableVfoxToggle.OnContent" xml:space="preserve">
     <value>启用 vfox</value>
@@ -2968,19 +2968,19 @@
     <value>清空走官方默认 (%USERPROFILE%\.vfox\sdks)</value>
   </data>
   <data name="OnboardingStep3VfoxSdkPathDefaultHint.Text" xml:space="preserve">
-    <value>清空走官方默认路径（%USERPROFILE%\.vfox\sdks）；请与 Scoop 安装目录保持平级，禁止嵌套在 Scoop 目录内。</value>
+    <value>清空走默认路径；请勿嵌套在 Scoop 目录内。</value>
   </data>
   <data name="OnboardingStep3VfoxDefaultsInfo.Message" xml:space="preserve">
     <value>将自动应用官方推荐配置（优先使用 vfox 托管运行时，版本列表缓存 24 小时）。进入工作台后，可随时在“SDK → 配置与 Shell 片段”中修改。</value>
   </data>
   <data name="OnboardingStep3VfoxAdvancedExpander.Header" xml:space="preserve">
-    <value>高级选项（默认即可 · 需兼容 .nvmrc 等传统版本文件时展开）</value>
+    <value>高级选项（保持默认即可）</value>
   </data>
   <data name="OnboardingStep3DisableLegacyCheckBox.Content" xml:space="preserve">
-    <value>仅解析 .vfox.toml（关闭 .nvmrc / .python-version 等传统版本文件扫描，提升目录切换速度）</value>
+    <value>仅解析 .vfox.toml（跳过 .nvmrc 等传统版本文件）</value>
   </data>
   <data name="OnboardingStep3DiagOnUseCheckBox.Content" xml:space="preserve">
-    <value>切换 SDK 版本时自动检测 PATH 遮蔽冲突并提示（diagnostics.onUse）</value>
+    <value>切换 SDK 版本时自动检测 PATH 遮蔽冲突</value>
   </data>
   <data name="OnboardingStep3VfoxSkippedHint.Text" xml:space="preserve">
     <value>已跳过 vfox 初始化。后续如需管理多版本开发运行时，可随时重新运行向导或在工作台启用。</value>
@@ -2989,31 +2989,31 @@
     <value>← 上一步：Scoop</value>
   </data>
   <data name="OnboardingNextToRunButton.Content" xml:space="preserve">
-    <value>下一步：快捷启动 →</value>
+    <value>下一步：快速启动 →</value>
   </data>
   <data name="OnboardingStep4RunHeading.Text" xml:space="preserve">
-    <value>4. Win+R 快捷启动设置（无后台常驻）</value>
+    <value>4. Win+R 快速启动</value>
   </data>
   <data name="OnboardingStep4RunDesc.Text" xml:space="preserve">
     <value>通过 Windows 运行对话框（Win+R）输入短别名即可快速启动常用应用、目录或网址；退出 WinRack 后零后台常驻。</value>
   </data>
   <data name="OnboardingStep4RunPathCheckBox.Content" xml:space="preserve">
-    <value>启用 Win+R 短别名启动（推荐）</value>
+    <value>启用 Win+R 快速启动（推荐）</value>
   </data>
   <data name="OnboardingStep4RunPathCaption.Text" xml:space="preserve">
     <value>将 WinRack 的 run/ 目录加入用户 PATH，使 Win+R 启动别名直接生效（不会改动系统 PATHEXT 文件扩展名规则）。</value>
   </data>
   <data name="OnboardingStep4ContextMenuCheckBox.Content" xml:space="preserve">
-    <value>注册经典右键菜单“添加到 WinRack”（无需管理员权限）</value>
+    <value>添加经典右键菜单“添加到 WinRack”</value>
   </data>
   <data name="OnboardingStep4ContextMenuCaption.Text" xml:space="preserve">
     <value>在文件与文件夹的经典右键菜单中添加快捷入口（仅当前用户生效，无需管理员）；如需保持菜单精简可取消勾选。</value>
   </data>
   <data name="OnboardingStep4KitHeading.Text" xml:space="preserve">
-    <value>可选：终端效率套装（默认不勾选，按需展开）</value>
+    <value>终端增强工具（可选 · 默认不勾选）</value>
   </data>
   <data name="OnboardingStep4KitDesc.Text" xml:space="preserve">
-    <value>增强终端提示符、智能目录跳转、交互式模糊搜索与编程图标字体。</value>
+    <value>提示符美化、目录跳转、模糊搜索、高亮查看与图标字体。</value>
   </data>
   <data name="OnboardingStep4KitSourceCaption.Text" xml:space="preserve">
     <value>所有组件均来自 Scoop 官方软件源，可按需勾选：</value>
@@ -3034,10 +3034,10 @@
     <value>JetBrainsMono Nerd Font — 包含终端图标字形的等宽编程字体</value>
   </data>
   <data name="OnboardingStep4ProfileHeading.Text" xml:space="preserve">
-    <value>自动配置 PowerShell 终端集成（$PROFILE）</value>
+    <value>PowerShell 终端集成（$PROFILE）</value>
   </data>
   <data name="OnboardingStep4AutoWriteProfileCheckBox.Content" xml:space="preserve">
-    <value>自动写入 PowerShell $PROFILE 并配置当前用户脚本执行策略（推荐）</value>
+    <value>自动配置 PowerShell 终端集成（推荐）</value>
   </data>
   <data name="OnboardingStep4AutoWriteProfileCaption.Text" xml:space="preserve">
     <value>仅设置当前用户作用域 RemoteSigned 执行策略（无需管理员权限），并以独立的 WinRack 托管区块写入 $PROFILE 末尾；不覆盖原有内容，写入前自动保存回滚快照并支持随时移除。取消勾选则改为完成后手动复制。</value>
@@ -3058,13 +3058,13 @@
     <value>终端已自动配置就绪（重开 PowerShell 即可生效）</value>
   </data>
   <data name="OnboardingDoneProfileAutoDesc.Text" xml:space="preserve">
-    <value>已无需管理员权限开启当前用户脚本执行策略，并以独立 WinRack 托管区块写入 PowerShell 启动文件；原文件已保存回滚快照，随时可撤销还原。</value>
+    <value>已通过独立托管区块写入 $PROFILE（已备份），重开终端即可生效。</value>
   </data>
   <data name="OnboardingDoneProfileManualHeading.Text" xml:space="preserve">
     <value>最后一步（可选）：配置终端自动生效</value>
   </data>
   <data name="OnboardingDoneProfileManualDesc.Text" xml:space="preserve">
-    <value>您选择了手动配置，可复制片段自行粘贴，或随时改由 WinRack 安全写入（自动备份快照）。</value>
+    <value>可复制下方片段手动粘贴，或随时改由 WinRack 安全写入。</value>
   </data>
   <data name="OnboardingDoneWriteProfileButton.Content" xml:space="preserve">
     <value>立即写入 $PROFILE...</value>
@@ -3265,10 +3265,10 @@
     <value>请确保使用具备充足空间的本地 NTFS 磁盘，或清理 Scoop 缓存与旧版本目录。</value>
   </data>
   <data name="CheckupRule_PowerShellVersion_Hint" xml:space="preserve">
-    <value>建议前往“基础终端工具”页通过 Microsoft Store 或官方 WinGet 安装 / 升级 PowerShell 7。</value>
+    <value>建议前往“终端工具”页通过 Microsoft Store 或官方 WinGet 安装或升级 PowerShell 7。</value>
   </data>
   <data name="CheckupRule_WindowsTerminal_Hint" xml:space="preserve">
-    <value>建议前往“基础终端工具”页安装 Windows Terminal，或在 Windows 设置中将其设为默认终端。</value>
+    <value>建议前往“终端工具”页安装 Windows Terminal，或在 Windows 设置中将其设为默认终端。</value>
   </data>
   <data name="Maintenance_ExternalCheckupFailedFormat" xml:space="preserve">
     <value>原生 scoop checkup 执行失败 {0}</value>
@@ -3526,7 +3526,7 @@
     <value>已将全局 {0} 切换为 {1}。</value>
   </data>
   <data name="Overview_Status_SdkSwitchedBroadcast" xml:space="preserve">
-    <value>已将全局 {0} 切换为 {1}（已广播 WM_SETTINGCHANGE）。</value>
+    <value>已将全局 {0} 切换为 {1}（已通知系统环境变更）。</value>
   </data>
   <data name="Overview_Todo_PathConflict_Title" xml:space="preserve">
     <value>命令 {0} 存在 PATH 遮蔽</value>
@@ -3554,5 +3554,113 @@
   </data>
   <data name="Overview_Strip_PwshUnavailable" xml:space="preserve">
     <value>PowerShell 7 · 检测不可用</value>
+  </data>
+  <data name="Common_HelpInfoTooltip" xml:space="preserve">
+    <value>查看说明</value>
+  </data>
+  <data name="Help_Onboarding_Terminal_Title" xml:space="preserve">
+    <value>为何推荐官方渠道安装？</value>
+  </data>
+  <data name="Help_Onboarding_Terminal_Body" xml:space="preserve">
+    <value>通过 Microsoft Store 或官方 WinGet 安装 Windows Terminal 与 PowerShell 7，可获得原生默认终端托管与自动更新。此步骤为可选项，跳过不影响后续初始化。</value>
+  </data>
+  <data name="Help_Onboarding_Proxy_Title" xml:space="preserve">
+    <value>代理安全与同步机制</value>
+  </data>
+  <data name="Help_Onboarding_Proxy_Body" xml:space="preserve">
+    <value>初始化期间仅通过子进程环境变量临时传递，绝不写入日志或命令行参数。若勾选保存为统一代理，凭据经 Windows DPAPI（当前用户作用域）加密保存，并自动转换格式同步至 Scoop 与 vfox。</value>
+  </data>
+  <data name="Help_Onboarding_ScoopDirs_Title" xml:space="preserve">
+    <value>Scoop 用户目录与全局目录的区别</value>
+  </data>
+  <data name="Help_Onboarding_ScoopDirs_Body" xml:space="preserve">
+    <value>Scoop 主目录（-ScoopDir）用于存放日常用户级安装的应用（无需管理员权限）；Scoop 全局目录（-ScoopGlobalDir）仅在使用 --global 为全机用户安装软件时生效。清空输入框即沿用官方默认路径。</value>
+  </data>
+  <data name="Help_Onboarding_Baselines_Title" xml:space="preserve">
+    <value>配置回滚快照与 Defender 策略</value>
+  </data>
+  <data name="Help_Onboarding_Baselines_Body" xml:space="preserve">
+    <value>所有配置与注册表变更前均会自动创建回滚快照，可随时在“设置”页还原。Windows Defender 目录排除涉及安全权衡，向导默认绝不开启，如有需要可在“应用 → 维护与体检”中手动评估开启。</value>
+  </data>
+  <data name="Help_Onboarding_Vfox_Title" xml:space="preserve">
+    <value>vfox 推荐配置与高级选项说明</value>
+  </data>
+  <data name="Help_Onboarding_Vfox_Body" xml:space="preserve">
+    <value>默认自动应用官方推荐配置：优先解析 vfox 托管运行时（path.mode=baseline）并开启 24 小时版本列表缓存。高级选项支持跳过 .nvmrc 等传统版本文件以加速切目录，以及在切换版本时启用轻量 PATH 冲突提示（diagnostics.onUse）。</value>
+  </data>
+  <data name="Help_Onboarding_Run_Title" xml:space="preserve">
+    <value>零后台常驻与安全 PATH 机制</value>
+  </data>
+  <data name="Help_Onboarding_Run_Body" xml:space="preserve">
+    <value>WinRack 仅将自身 run/ 目录加入用户 PATH，退出软件后依然可通过 Win+R 秒开别名，零后台常驻且绝不改动系统 PATHEXT。经典右键菜单仅写入当前用户注册表，无需管理员权限且随时可一键清理。</value>
+  </data>
+  <data name="Help_Onboarding_Profile_Title" xml:space="preserve">
+    <value>$PROFILE 独立托管区块与回滚保障</value>
+  </data>
+  <data name="Help_Onboarding_Profile_Body" xml:space="preserve">
+    <value>仅开启当前用户作用域 RemoteSigned 脚本执行策略（无需管理员），并在 $PROFILE 末尾以独立围栏块（# &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt;）写入。不覆盖原有配置，写前自动保存快照，随时可一键移除。</value>
+  </data>
+  <data name="Help_Terminal_Infra_Title" xml:space="preserve">
+    <value>官方渠道与无侵入边界说明</value>
+  </data>
+  <data name="Help_Terminal_Infra_Body" xml:space="preserve">
+    <value>推荐经 Microsoft Store 或官方 WinGet 安装核心终端组件，以支持原生默认终端托管与自动更新。WinRack 绝不会自动覆写 Windows Terminal 的 settings.json，您可点击“查看推荐 settings.json...”按需复制。</value>
+  </data>
+  <data name="Help_Terminal_Pwsh_Title" xml:space="preserve">
+    <value>PowerShell 7 环境变量键与安全更新路由</value>
+  </data>
+  <data name="Help_Terminal_Pwsh_Body" xml:space="preserve">
+    <value>下方开关对应写入当前用户环境变量：POWERSHELL_TELEMETRY_OPTOUT=1（关闭遥测）与 POWERSHELL_UPDATECHECK=LTS（仅提醒 LTS 更新）。若 pwsh 由 Scoop 安装，更新时将自动经由 Windows PowerShell 5.1 执行以防自身文件占锁。</value>
+  </data>
+  <data name="Help_Terminal_Profile_Title" xml:space="preserve">
+    <value>围栏块加载顺序与多 Shell 边界</value>
+  </data>
+  <data name="Help_Terminal_Profile_Body" xml:space="preserve">
+    <value>按防冲突顺序拼接 PSReadLine → Starship → vfox → zoxide（置底），仅更新 $PROFILE 内的 WinRack 托管区块且写前自动备份。本页仅管理终端增强项，不会覆盖 SDK 页配置的 vfox 激活；WinRack 绝不修改 .bashrc、CMD AutoRun 或 PATHEXT。</value>
+  </data>
+  <data name="Help_Overview_SdkSwitch_Title" xml:space="preserve">
+    <value>全局 SDK 快速切换说明（vfox use -g）</value>
+  </data>
+  <data name="Help_Overview_SdkSwitch_Body" xml:space="preserve">
+    <value>在下拉框选择版本会执行 vfox use -g（或 unuse -g）并发送系统环境变更通知，新打开的终端将立即生效；已打开的终端窗口可通过 Shell Hook 刷新或重新打开生效。</value>
+  </data>
+  <data name="Help_Apps_ScoopConfig_Title" xml:space="preserve">
+    <value>Scoop config.json 对应配置键说明</value>
+  </data>
+  <data name="Help_Apps_ScoopConfig_Body" xml:space="preserve">
+    <value>对应写入 Scoop 官方 config.json 配置键：aria2-enabled / aria2-split（多线程下载与分段数）、use_lessmsi（lessmsi 解包 MSI）、use_external_7zip（改用系统外部 7z.exe）、use_isolated_path（独立 SCOOP_PATH 管理）、use_sqlite_cache（SQLite 索引缓存）、show_update_log（更新时显示提交日志）、autostash_on_conflict（源冲突自动暂存）、cat_style=full（配合 bat 高亮清单）。</value>
+  </data>
+  <data name="Help_Sdks_Diagnostics_Title" xml:space="preserve">
+    <value>只读诊断范围说明</value>
+  </data>
+  <data name="Help_Sdks_Diagnostics_Body" xml:space="preserve">
+    <value>以纯只读方式执行 vfox doctor，并按 Windows 有效 PATH 顺序比对系统/用户目录、Scoop、vfox 与 WinRack 快速启动，精准定位同名可执行文件遮蔽冲突，绝不静默修改任何文件。</value>
+  </data>
+  <data name="Help_Sdks_Config_Title" xml:space="preserve">
+    <value>vfox config.yaml 配置键与 PATH 模式说明</value>
+  </data>
+  <data name="Help_Sdks_Config_Body" xml:space="preserve">
+    <value>保留注释更新 ~/.vfox/config.yaml：storage.sdkPath（SDK 目录）、path.mode（baseline 为推荐默认，将系统路径后置并保留 venv 等新路径；aggressive 强制 vfox 置顶；legacy 保留原有前置系统路径）、path.preserve（前置保留目录）、legacyVersionFile、registry.address、cache.availableHookDuration、github.baseUrl、gitignore.enable 与 diagnostics.onUse。</value>
+  </data>
+  <data name="Help_Sdks_ShellHooks_Title" xml:space="preserve">
+    <value>$PROFILE 局部合并与多 Shell 边界</value>
+  </data>
+  <data name="Help_Sdks_ShellHooks_Body" xml:space="preserve">
+    <value>写入或移除 vfox 集成时，仅局部更新 $PROFILE 托管区块内的 vfox 激活语句（完整保留“终端工具”页已启用的 PSReadLine / Starship / zoxide），写前自动保存快照。Git Bash、Nushell 与 CMD + Clink 仅提供只读片段复制。</value>
+  </data>
+  <data name="Help_Settings_Proxy_Title" xml:space="preserve">
+    <value>统一代理加密与格式转换机制</value>
+  </data>
+  <data name="Help_Settings_Proxy_Body" xml:space="preserve">
+    <value>自动适配两端格式（Scoop 剥离 http:// 协议头，vfox 保留完整 URL），变更前创建回滚快照并在跨进程锁保护下原子写入。含账密凭据仅经 Windows DPAPI（当前用户）加密持久化，绝不经 CLI 参数或日志泄露。</value>
+  </data>
+  <data name="Help_Settings_SupportBundle_Title" xml:space="preserve">
+    <value>诊断包包含内容与脱敏说明</value>
+  </data>
+  <data name="Help_Settings_SupportBundle_Body" xml:space="preserve">
+    <value>包含环境摘要、体检结论、近 3 天脱敏日志（上限 10 MB）与脱敏配置（强制剥离代理加密密文）。默认排除全量系统环境变量、快捷方式私有路径与原始审计明细，并将用户目录替换为 &lt;USERPROFILE&gt;。</value>
+  </data>
+  <data name="Help_Run_Uipi_Title" xml:space="preserve">
+    <value>提权隔离与拖放提示</value>
   </data>
 </root>

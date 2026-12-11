@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+  x:Class="ChonkyBird.WinRack.App.Views.Controls.HelpInfoButton"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Button
+    x:Name="TriggerButton"
+    Width="24"
+    Height="24"
+    MinWidth="24"
+    MinHeight="24"
+    Padding="0"
+    VerticalAlignment="Center"
+    Background="Transparent"
+    BorderThickness="0"
+    CornerRadius="4">
+    <FontIcon
+      FontFamily="{ThemeResource SymbolThemeFontFamily}"
+      FontSize="13"
+      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+      Glyph="&#xE946;" />
+    <Button.Flyout>
+      <Flyout Placement="BottomEdgeAlignedLeft">
+        <StackPanel MaxWidth="340" Spacing="6">
+          <TextBlock
+            x:Name="TitleTextBlock"
+            Style="{ThemeResource BodyStrongTextBlockStyle}"
+            TextWrapping="WrapWholeWords" />
+          <TextBlock
+            x:Name="BodyTextBlock"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Style="{ThemeResource CaptionTextBlockStyle}"
+            TextWrapping="WrapWholeWords" />
+        </StackPanel>
+      </Flyout>
+    </Button.Flyout>
+  </Button>
+</UserControl>

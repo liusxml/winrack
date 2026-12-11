@@ -3,6 +3,7 @@
   x:Class="ChonkyBird.WinRack.App.Views.Pages.SdksPage"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:ChonkyBird.WinRack.App.Views.Controls"
   xmlns:diagModels="using:ChonkyBird.WinRack.Core.Orchestration.Diagnostics"
   xmlns:pages="using:ChonkyBird.WinRack.App.Views.Pages"
   xmlns:vfoxModels="using:ChonkyBird.WinRack.Core.Vfox.Models"
@@ -752,7 +753,13 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0" Spacing="4">
-              <TextBlock x:Uid="SdksDiagnosticsBannerTitle" Style="{ThemeResource SubtitleTextBlockStyle}" />
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <TextBlock x:Uid="SdksDiagnosticsBannerTitle" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                <controls:HelpInfoButton
+                  BodyKey="Help_Sdks_Diagnostics_Body"
+                  HelpAutomationId="SdksHelpDiagnosticsButton"
+                  TitleKey="Help_Sdks_Diagnostics_Title" />
+              </StackPanel>
               <TextBlock
                 x:Uid="SdksDiagnosticsBannerSubtitle"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -1139,7 +1146,13 @@
           BorderThickness="1"
           CornerRadius="8">
           <StackPanel Spacing="10">
-            <TextBlock x:Uid="SdksSettingsPathHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBlock x:Uid="SdksSettingsPathHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <controls:HelpInfoButton
+                BodyKey="Help_Sdks_Config_Body"
+                HelpAutomationId="SdksHelpConfigButton"
+                TitleKey="Help_Sdks_Config_Title" />
+            </StackPanel>
             <Grid ColumnSpacing="8">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="220" />
@@ -1262,13 +1275,12 @@
                 <ColumnDefinition Width="Auto" />
               </Grid.ColumnDefinitions>
 
-              <StackPanel Grid.Column="0" Spacing="3">
+              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                 <TextBlock x:Uid="SdksSettingsShellHooksHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                <TextBlock
-                  x:Uid="SdksSettingsShellHooksSubtext"
-                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
-                  TextWrapping="WrapWholeWords" />
+                <controls:HelpInfoButton
+                  BodyKey="Help_Sdks_ShellHooks_Body"
+                  HelpAutomationId="SdksHelpShellHooksButton"
+                  TitleKey="Help_Sdks_ShellHooks_Title" />
               </StackPanel>
 
               <SelectorBar
@@ -1343,40 +1355,32 @@
                 TextWrapping="WrapWholeWords" />
             </Border>
 
-            <!-- Footer Notes + Actions -->
-            <StackPanel Spacing="10">
-              <TextBlock
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="{x:Bind SettingsViewModel.ActiveShellNotes, Mode=OneWay}"
-                TextWrapping="WrapWholeWords" />
-
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button
-                  x:Uid="SdksProfileWriteButton"
-                  AutomationProperties.AutomationId="SdksProfileWriteButton"
-                  Command="{x:Bind SettingsViewModel.WriteVfoxProfileCommand}"
-                  Content="Write vfox Hook..."
-                  Style="{ThemeResource AccentButtonStyle}"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(SettingsViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
-                <Button
-                  x:Uid="SdksProfileRemoveButton"
-                  AutomationProperties.AutomationId="SdksProfileRemoveButton"
-                  Command="{x:Bind SettingsViewModel.RemoveVfoxProfileCommand}"
-                  Content="Remove vfox Hook"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenBothTrue(SettingsViewModel.IsPowerShellTabSelected, SettingsViewModel.HasVfoxManagedHook), Mode=OneWay}" />
-                <Button
-                  x:Uid="TerminalProfileCopyButton"
-                  AutomationProperties.AutomationId="SdksProfileCopyButton"
-                  Command="{x:Bind SettingsViewModel.CopyActiveShellSnippetCommand}"
-                  Content="Copy Snippet" />
-                <Button
-                  x:Uid="TerminalProfileRevealButton"
-                  AutomationProperties.AutomationId="SdksProfileRevealButton"
-                  Command="{x:Bind SettingsViewModel.RevealProfileFileCommand}"
-                  Content="Reveal File"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(SettingsViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
-              </StackPanel>
+            <!-- Actions -->
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button
+                x:Uid="SdksProfileWriteButton"
+                AutomationProperties.AutomationId="SdksProfileWriteButton"
+                Command="{x:Bind SettingsViewModel.WriteVfoxProfileCommand}"
+                Content="Write vfox Hook..."
+                Style="{ThemeResource AccentButtonStyle}"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(SettingsViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
+              <Button
+                x:Uid="SdksProfileRemoveButton"
+                AutomationProperties.AutomationId="SdksProfileRemoveButton"
+                Command="{x:Bind SettingsViewModel.RemoveVfoxProfileCommand}"
+                Content="Remove vfox Hook"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenBothTrue(SettingsViewModel.IsPowerShellTabSelected, SettingsViewModel.HasVfoxManagedHook), Mode=OneWay}" />
+              <Button
+                x:Uid="TerminalProfileCopyButton"
+                AutomationProperties.AutomationId="SdksProfileCopyButton"
+                Command="{x:Bind SettingsViewModel.CopyActiveShellSnippetCommand}"
+                Content="Copy Snippet" />
+              <Button
+                x:Uid="TerminalProfileRevealButton"
+                AutomationProperties.AutomationId="SdksProfileRevealButton"
+                Command="{x:Bind SettingsViewModel.RevealProfileFileCommand}"
+                Content="Reveal File"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(SettingsViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
             </StackPanel>
           </StackPanel>
         </Border>

@@ -52,7 +52,7 @@
 ### CUJ 1: 单主窗内嵌 4 步引导、目录自选与终端/Scoop/`vfox`/快速启动初始化
 
 *   **Given**: 一台未安装 Scoop 或缺少核心运行条件的 Windows 11/10 用户机，未开启长路径与开发者模式，用户首次启动 `WinRack.App.exe`。
-*   **When**: 用户在单主窗 `MainWindow` 全幅内嵌的 4 步按软件拆分向导（`OnboardingPage`，无独立次级引导窗口）中依次完成：步骤 1 终端工具（Windows Terminal / PowerShell 7 就绪检查与官方引导）与可选下载代理（可勾选保存并同步为 WinRack 统一代理） → 步骤 2 Scoop 目录（本地存在 NTFS `D:\` 且未装时预填 `D:\Applications\Scoop` / `D:\Applications\ScoopGlobal`，清空即走官方默认路径）与基线初始化项 → 步骤 3 `vfox` 开关、SDK 目录（`D:\Applications\vfox-sdks` 或清空走默认）与折叠高级优化项 → 步骤 4 `Win + R` 快速启动、折叠的 5 项可选终端效率套装与条件显隐的 PowerShell `$PROFILE` 围栏块写入确认，并启动执行。
+*   **When**: 用户在单主窗 `MainWindow` 全幅内嵌的 4 步按软件拆分向导（`OnboardingPage`，无独立次级引导窗口）中依次完成：步骤 1 终端工具（Windows Terminal / PowerShell 7 就绪检查与官方引导）与可选下载代理（可勾选保存并同步为 WinRack 统一代理） → 步骤 2 Scoop 目录（本地存在 NTFS `D:\` 且未装时预填 `D:\Applications\Scoop` / `D:\Applications\ScoopGlobal`，清空即走官方默认路径）与基线初始化项 → 步骤 3 `vfox` 开关、SDK 目录（`D:\Applications\vfox-sdks` 或清空走默认）与折叠高级优化项 → 步骤 4 `Win + R` 快速启动、折叠的 5 项可选终端增强工具与条件显隐的 PowerShell `$PROFILE` 围栏块写入确认，并启动执行。
 *   **Then**:
     *   向导先按需通过临时官方安装脚本（离散传参 `-ScoopDir` / `-ScoopGlobalDir`，结束后清理）安装 Scoop；随后**前置检查** Windows 长路径与开发者模式，通过受限权限 UAC 提权通道引导用户确认开启，以满足后续 `vfox` 创建目录符号链接的系统权限条件。
     *   若用户拒绝 UAC 提权或网络不可达，向导不阻断主窗口进入：`Apps` 与 `Run` 正常工作，`SDKs` 域明确降级展示未就绪原因与手动修复入口。
@@ -83,7 +83,7 @@
 *   **Then**:
     *   语言卡片高亮标注各语言当前全局版本；单次点击切换即同步更新全局设置并发送系统环境变更广播，提示用户根据自身是否启用 Shell Hook 选择重开终端或刷新会话；单版本「复制路径」经 `vfox info --json` 精确解析 `.Home` 目录写入剪贴板；修改 `storage.sdkPath` 时弹窗区分「仅修改配置」与「执行 `vfox migrate` 迁移现有 SDK」。
     *   `.vfox.toml` 生成器遵循“跨语言多选、同语言互斥”，并将本机短别名反解为精确版本号；导出遇目标目录已存在 `.vfox.toml` 时弹窗询问“仅增量合并 `[tools]`（保留原有注释与其他段落）”或“覆盖”。
-    *   诊断引擎合并 `vfox doctor` 原生输出与 Windows 有效 `PATH` 顺序枚举，定位压制 `vfox` 的同名 `java` 来源并给出修复指引（如卸载 Scoop 重复运行时、调整 `path.mode` 或 `vfox` 纳管），并引导至「基础终端工具」页完成显式确认的 PowerShell `$PROFILE` 围栏写入或多 Shell 只读片段复制。
+    *   诊断引擎合并 `vfox doctor` 原生输出与 Windows 有效 `PATH` 顺序枚举，定位压制 `vfox` 的同名 `java` 来源并给出修复指引（如卸载 Scoop 重复运行时、调整 `path.mode` 或 `vfox` 外部链接），并直接在 `SDKs` 页的「vfox Shell 集成」卡片内完成显式确认的 PowerShell `$PROFILE` 局部围栏合并（保留「终端工具」页已启用的 PSReadLine / Starship / zoxide）或多 Shell 只读片段复制。
 
 ### CUJ 5: 桌面端关闭状态下的无头命令行协同
 
@@ -94,14 +94,14 @@
     *   无头通过 Scoop 安装被划归为开发运行时的包时拒绝并提示改用 `sdk install`（但放行对已有 Scoop 运行时执行 `uninstall` 以便自动清理冲突）；尝试添加第三方源、未登记任意本地路径启动、跳过哈希校验或执行回滚等动作一律返回 `REQUIRES_INTERACTIVE_GUI` 并引导至桌面端确认。
     *   启动已登记可执行应用前从注册表重建环境块并合并白名单隔离变量；操作记录按进程角色写入脱敏审计日志；用户或工具按 `Ctrl+C` 退出时绑定作业对象立即结束关联子进程树。
 
-### CUJ 6: 存量 Scoop 优化检查、统一代理同步、桌面端 `AI & CLI` 管理与多版本快照回滚
+### CUJ 6: 存量 Scoop 优化检查、统一代理同步、桌面端 `WinRackMcp (Beta)` 管理与多版本快照回滚
 
-*   **Given**: 已装 Scoop 但尚未开启加速下载与归档/MSI 解压工具的存量用户，在桌面端查看优化检查建议、在设置页配置统一网络代理、进入 `AI & CLI` 页面导出 `SKILL.md`，或需要撤回早先一次配置（含 `$PROFILE` 或 `starship.toml`）更改。
-*   **When**: 用户在优化列表勾选条目启用优化并对不适用项点选“不再提醒”；在设置页切换统一代理模式并点击「一键同步到 Scoop 与 vfox」；在 `AI & CLI` 页复制 `SKILL.md` 并检索审计记录；随后在设置页回滚列表选取更早快照执行还原。
+*   **Given**: 已装 Scoop 但尚未开启加速下载与归档/MSI 解压工具的存量用户，在桌面端查看优化检查建议、在设置页配置统一网络代理、进入 `WinRackMcp (Beta)` 页面导出 `SKILL.md`，或需要撤回早先一次配置（含 `$PROFILE` 或 `starship.toml`）更改。
+*   **When**: 用户在优化列表勾选条目启用优化并对不适用项点选“忽略”（已忽略项显示“恢复”，已通过项仅展示“已就绪”徽章）；在设置页切换统一代理模式并点击「一键同步到 Scoop 与 vfox」；在 `WinRackMcp (Beta)` 页复制 `SKILL.md` 并检索审计记录；随后在设置页回滚列表选取更早快照执行还原。
 *   **Then**:
     *   所有优化均在用户显式点击前不改写既有配置文件，忽略条目持久保存不再弹窗提示。
-    *   统一网络代理按 `Settings → Scoop → Vfox` 锁序将 DPAPI 加密持久化后的代理偏好自动格式转换并直写 Scoop/vfox 配置文件（零命令行凭据泄露），且 Scoop 与 `vfox` 配置页均展示同步状态徽章与「从 WinRack 同步」入口。
-    *   `AI & CLI` 页面准确展示 `winrack.exe` 就绪状态与策略规则，并能将不同进程角色产生的审计日志按时间归并展示。
+    *   统一网络代理按 `Settings → Scoop → Vfox` 锁序将 DPAPI 加密持久化后的代理偏好自动格式转换并直写 Scoop/vfox 配置文件（零命令行凭据泄露），且 Scoop 与 `vfox` 配置页均展示同步状态徽章与「从 WinRack 同步」入口（概览页不再重复占位展示独立代理卡片）。
+    *   `WinRackMcp (Beta)` 页面准确展示 `winrack.exe` 就绪状态与策略规则，并能将不同进程角色产生的审计日志按时间归并展示。
     *   回滚前对比目标配置（含 JSON、YAML、文本文件 `$PROFILE`/`starship.toml` 与受管注册表键值）自快照生成后是否被外部工具改动，若有外部新变更则明确弹出确认警告，经确认后仅恢复快照涵括内容（原不存在的文件在回滚时干净删除，并清楚声明已下载/卸载的软件本体不受回滚覆盖）。
 
 ## Technical Plan (Architecture)
@@ -148,7 +148,7 @@ Tests:
 
 **工程与域隔离边界（由 `Architecture.Tests` 的 `ArchUnitNET` 规则强制验证）**：
 *   `WinRack.Core`、`WinRack.Presentation` 与 `WinRack.Cli` 不得引用 WinUI / `WindowsAppSDK`；`WinRack.Core` 与 `WinRack.Cli` 不得引用 `CommunityToolkit.Mvvm` 或视图层。
-*   `WinRack.Core` 内部划分为三个互不依赖的业务领域命名空间（`Scoop`、`Vfox`、`Launcher`），彼此零直接引用，跨领域协同全部收敛于 `Orchestration`；与产品顶层的 5 个功能工作区（`基础终端工具`、`Apps`、`SDKs`、`Run`、`AI & CLI`，辅以 `概览` 与 `设置`）及基础层中的 4 个并发锁域（`Settings`、`Scoop`、`Vfox`、`Launcher`）各自保持清晰职责对应。
+*   `WinRack.Core` 内部划分为三个互不依赖的业务领域命名空间（`Scoop`、`Vfox`、`Launcher`），彼此零直接引用，跨领域协同全部收敛于 `Orchestration`；与产品顶层的 5 个功能工作区（`Apps`、`SDKs`、`快速启动 (Run)`、`终端工具 (Terminal)`、`WinRackMcp (Beta)`，辅以 `概览` 与 `设置`）及基础层中的 4 个并发锁域（`Settings`、`Scoop`、`Vfox`、`Launcher`）各自保持清晰职责对应。
 *   `WinRack.Cli` 严禁引用或解析 GUI 专属 `L3` 编排服务（`ManagedProfileWriter`、`DetachedSelfUpdateLauncher`、`TerminalInfraInspector`、`AppUpdateCoordinator`），由 `Architecture.Tests` 强制守卫。
 *   视图层禁止多参数协调门面代创建子视图模型（`Presentation` 层 `*ViewModel` 命名禁止包含 `Coordinator` 或 `Facade`），各子页面与弹窗视图模型经依赖注入直接装配。
 
@@ -161,7 +161,7 @@ Tests:
 *   **共享进程作业隔离与环境重建**：通用进程执行器绑定 Win32 Job Object 确保退出与中断不遗留子进程；环境重建器先通过系统 API 从最新系统/用户及易失注册表重建并展开变量，再仅叠加进程白名单内的测试/代理与会话变量，统一服务于需要最新环境变量的内部编排与受管可执行文件启动。
 *   **全局未捕获异常兜底与配置自愈**：桌面端、命令行与提权工作进程统一挂载顶层与全局未捕获异常钩子，经脱敏刷盘落日志（命令行 `--json` 仍返回合法 JSON 错误信封、提权端优先删令牌并回传错误帧）；本地配置文件损坏或遇更高版本 Schema 时保留 `.corrupt-*.bak` 备份并阻断盲目覆写；桌面主窗关闭前拦截在途任务并经作业对象有序回收资源。
 
-### 3. 五功能工作区垂直架构（`基础终端工具` / `Apps` / `SDKs` / `Run` / `AI & CLI`）
+### 3. 五功能工作区垂直架构（`Apps` / `SDKs` / `快速启动` / `终端工具` / `WinRackMcp (Beta)`）
 
 #### 3.1 Apps 域（`Core.Scoop` & `Apps` 视图）
 *   兼容 Scoop v0.6.0 与旧版双格式元数据及目录联接解析；采用紧凑本地编译索引缓存目录清单，读取前仅解析本地桶实际 Git 引用（兼容分支符号引用、`packed-refs`、worktree 与非 Git 本地目录文件时间戳）执行按桶增量更新。
@@ -170,7 +170,7 @@ Tests:
 
 #### 3.2 SDKs 域（`Core.Vfox` & `SDKs` 视图）
 *   直接构建面向 `vfox.exe`（要求 `>= v1.1.0`）的薄封装具体服务，所有写命令直传精确版本并关闭标准输入防止交互卡死。若已有 `vfox` 非 Scoop 安装则仅在 Scoop 内置引导外提醒升级，由 Scoop 安装的版本统一经 Scoop 更新。
-*   视图覆盖当前全局高亮与单击切换（连带系统环境广播与终端提示）、插件源与版本装卸（支持 `--use` 与 `--as`）、单版本精确目录复制（`vfox info --json` 解析 `.Home`）、`vfox migrate` 存储目录迁移、`vfox link --detect`/`link` 纳管、短别名管理、`vfox doctor --json` 集成与多 Shell 片段指引（PowerShell `$PROFILE` 写入入口收敛至「基础终端工具」页）。
+*   视图覆盖当前全局高亮与单击切换（连带系统环境广播与终端提示）、插件源与版本装卸（支持 `--use` 与 `--as`）、单版本精确目录复制（`vfox info --json` 解析 `.Home`）、`vfox migrate` 存储目录迁移、`vfox link --detect`/`link` 外部链接、短别名管理、`vfox doctor --json` 集成与内置的「vfox Shell 集成」卡片（支持显式确认的 PowerShell `$PROFILE` 局部围栏合并，与「终端工具」页的 PSReadLine/Starship/zoxide 互不覆盖，同时提供 Git Bash / Nushell / CMD + Clink 只读片段复制）。
 *   `config.yaml` 采用 `VYaml` 只读解析展示全量核心配置（含 `cache.availableHookDuration`、`gitignore.enable`、`diagnostics.onUse`、`github.baseUrl` 及默认留空的 `path.preserve`）；写入无凭据项优先调用原生 `vfox config` 保留注释，同步含凭据的统一代理则通过轻量按行更新直改目标行+原子替写（避免命令行明文泄露账号密码）。`.vfox.toml` 生成器采用 `Tomlyn` 语法树支持跨语言多选、同语言互斥、反解精确版本及对既有文件的保留注释增量合并。
 
 #### 3.3 Run 域（`Core.Launcher` & `Run` 视图）
@@ -178,19 +178,19 @@ Tests:
 *   创建别名强制校验系统保留词黑名单与系统/用户 `PATH` 遮蔽；明确分离只读状态检查（`doctor`）与托管清理（`reconcile`，仅按清单删除已失效的 `ScoopManaged` 条目，不触碰非托管手工文件）。
 *   用户态经典右键菜单显式限定仅单选触发并安全处理磁盘根目录引号转义；多文件批量添入统一由 Run 页拖拽区承载；安装卸载弹窗均支持直接绑定与清理快捷启动。
 
-#### 3.4 AI & CLI 域（`Core.Orchestration`、`WinRack.Cli` & `AI & CLI` 视图）
+#### 3.4 WinRackMcp (Beta) 域（`Core.Orchestration`、`WinRack.Cli` & `AiCliPage` 视图）
 *   **同步无头与权限边界**：v1 命令行全同步执行，无头白名单除校验官方三源名称（`main`/`extras`/`versions`）外，须校验本地 `.git/config` 的 `origin` URL 确认为官方 `ScoopInstaller` 仓库，降低通过改写配置目录名或恶意本地源绕过策略的风险；同时面向 `PackageDomainClassifier` 仅拦截 `app install` 引导至 `vfox`，允许 `app uninstall` / `update` 以支持无头自动清理被诊断出的冲突包。
 *   **环境诊断与冷机引导顺序**：按 Windows 有效 `PATH` 顺序枚举同名程序来源并合并 `vfox doctor --json`；冷机引导坚持在安装或首次使用 `vfox` 前引导完成长路径与开发者模式前置 UAC 开启。
-*   **桌面 `AI & CLI` 视图**：提供 `winrack.exe` 命令行就绪检查、`SKILL.md` 文件导出与复制、无头 `L0`–`L3` 策略说明，以及按时间归并排序的三角色脱敏审计日志查阅。
+*   **桌面 `WinRackMcp (Beta)` 视图**：提供 `winrack.exe` 命令行就绪检查、`SKILL.md` 文件导出与复制、无头 `L0`–`L3` 策略说明，以及按时间归并排序的三角色脱敏审计日志查阅。
 
-#### 3.5 基础终端工具、统一代理中心与更新占锁协调（`Core.Orchestration`）
-*   **基础终端工具（`Core.Orchestration.Terminal` & `TerminalToolsPage`）**：提供 Windows Terminal 与 PowerShell 7 只读探测及封闭双 ID（`Microsoft.WindowsTerminal`、`Microsoft.PowerShell`）WinGet / Microsoft Store 引导、PowerShell 官方环境变量开关、5 项可选终端效率套装（`starship`、`zoxide`、`fzf`、`bat`、`jetbrains-mono-nerd-font`）与 Starship 官方预设套用（覆写前留 `TextFile` 快照）；PowerShell `$PROFILE` 写入采用 `CompositeProfileSnippetGenerator`（严格按 `PSReadLine → Starship → vfox → zoxide` 顺序拼接）与 GUI 专属 `ManagedProfileWriter`（独立围栏块 `# >>> WinRack managed block >>>`、免管理员 `CurrentUser` `RemoteSigned`、GPO 锁定温和降级、围栏外去重、`TextFile` 快照与一键移除）。
+#### 3.5 终端工具、统一代理中心与更新占锁协调（`Core.Orchestration`）
+*   **终端工具（`Core.Orchestration.Terminal` & `TerminalToolsPage`）**：提供 Windows Terminal 与 PowerShell 7 只读探测、完整可执行路径展示与一键复制及封闭双 ID（`Microsoft.WindowsTerminal`、`Microsoft.PowerShell`）WinGet / Microsoft Store 引导、PowerShell 官方环境变量开关、5 项可选终端增强工具（`starship`、`zoxide`、`fzf`、`bat`、`jetbrains-mono-nerd-font`）与 Starship 官方预设套用（覆写前留快照）；PowerShell `$PROFILE` 写入采用 `CompositeProfileSnippetGenerator`（严格按 `PSReadLine → Starship → vfox → zoxide` 顺序拼接）与 GUI 专属 `ManagedProfileWriter`（独立围栏块 `# >>> WinRack managed block >>>`、支持局部组件更新以实现「终端工具」页与「SDK」页互不覆盖、免管理员 `CurrentUser` `RemoteSigned`、GPO 锁定温和降级、围栏外去重、写前快照与一键移除）。
 *   **WinRack 统一网络代理中心（`Core.Orchestration.Proxy`）**：在 `settings.json` 持久化 `跟随系统 / 直连 / 自定义` 代理偏好（含凭据时经 `Win32DataProtectionInterop` 调用 Windows DPAPI 当前用户作用域加密，零新增 NuGet 依赖），按 `Settings → Scoop → Vfox` 锁序自动执行格式转换（Scoop 剥离 `http://` 协议头、vfox 保留完整 URL、SOCKS5 兼容性警示），并支持 Scoop/vfox 配置页查看同步状态、一键从 WinRack 同步或独立覆盖。
 *   **按需进程占锁协调与脱离式自更新（`Core.Orchestration.Updates`）**：`RunningAppProcessInspector` 严格按需经 `Win32ProcessQueryInterop`（`QueryFullProcessImageNameW`，单次 ~2–5 ms，绝不后台轮询）定位占用 `<ScoopRoot>\apps\<app>\` 的进程；`AppUpdateCoordinator`（P1）在点击更新时优先更新空闲软件，再弹窗引导对占用应用执行优雅 `CloseMainWindow` → 更新 → 按 `current` 联接自动重开（严禁开启 `ignore_running_processes`）；`DetachedSelfUpdateLauncher`（P2，仅注册于 `ProcessRole.Gui`）负责 Scoop 目录内 `WinRack` 自身的一次性短命脱离进程升级。
 
 ### 4. 桌面端壳层与三语国际化
 
-*   **单主窗两态桌面壳层（`WinRack.App` + `WinRack.Presentation`）**：采用「概览 + 五功能工作区（基础终端工具 / Apps / SDKs / Run / AI & CLI）+ 底部设置与任务日志抽屉」导航结构；取消独立 `OnboardingWindow`，改由 `MainWindow` 通过 `IsOnboardingFullScreen` 两态切换承载首次冷启动全幅 4 步内嵌向导 `OnboardingPage`（冷启动态隐藏侧栏、全局搜索与底部任务抽屉，复用同一 `TitleBar`、Mica/Acrylic 材质、`FilePickerService`、`DialogService` 与 `AppWindow.Closing` 在途任务拦截）。Windows 11 默认采用 Mica 材质，兼容 Windows 10 19041+ 时回退至亚克力或主题纯色笔刷，全界面自动适配浅色、深色与系统高对比度字典。通过 `AppInstance` 单实例标识并经线程池卸载重负载激活转发，避免界面卡死；主窗口最小尺寸 `960 × 640`，恢复窗口位置时按 `DisplayArea` 校验当前可见工作区防多屏断连越界；全界面纯图标控件配齐本地化 `AutomationProperties.Name` 与 `ToolTip`，统一支持 `Ctrl+F`、`F5` 与 `Esc` 快捷键。
+*   **单主窗两态桌面壳层与可操作概览驾驶舱（`WinRack.App` + `WinRack.Presentation`）**：采用「概览 + 五功能工作区（`应用` / `SDK` / `快速启动` / `终端工具` / `WinRackMcp (Beta)`）+ 底部设置与任务日志抽屉」导航结构；概览页采用一站式可操作驾驶舱布局（顶部环境就绪胶囊条 → 4 列 KPI 卡片 → 全宽 4 列「全局 SDK 快速切换（`vfox use -g`）」与 `.vfox.toml` 导出 → 底部 50/50「待更新 Scoop 应用（直连 P1 占锁协调更新）」与「跨领域健康与配置待办」双栏，移除独立代理占位卡片）；全应用统一采用区块级 `HelpInfoButton`（`ⓘ` 知识库气泡）收纳底层配置键、安全机制与技术原理说明，并采用固定占位高度 `ProgressBar` 与原位集合同步消除刷新抖动。取消独立 `OnboardingWindow`，改由 `MainWindow` 通过 `IsOnboardingFullScreen` 两态切换承载首次冷启动全幅 4 步内嵌向导 `OnboardingPage`（冷启动态隐藏侧栏、全局搜索与底部任务抽屉，复用同一 `TitleBar`、Mica/Acrylic 材质、`FilePickerService`、`DialogService` 与 `AppWindow.Closing` 在途任务拦截）。Windows 11 默认采用 Mica 材质，兼容 Windows 10 19041+ 时回退至亚克力或主题纯色笔刷，全界面自动适配浅色、深色与系统高对比度字典。通过 `AppInstance` 单实例标识并经线程池卸载重负载激活转发，避免界面卡死；主窗口最小尺寸 `960 × 640`，恢复窗口位置时按 `DisplayArea` 校验当前可见工作区防多屏断连越界；全界面纯图标控件配齐本地化 `AutomationProperties.Name` 与 `ToolTip`，统一支持 `Ctrl+F`、`F5` 与 `Esc` 快捷键。
 *   **共享三语体系**：错误码说明及跨端共用提示文本收敛于 `WinRack.Core` 内置 `zh-CN`/`en-US`/`zh-TW` `.resx` 资源，由共享运行时的 `WinRack.Cli` 与 `WinRack.Presentation` 共同零反射读取；桌面界面专属文案留存 `.resw`，启动 XAML 前同步读取 `settings.json` 重设首选项语言，并在打包期裁剪非三语系统 `.mui` 区域目录；命令行启动前同步读取 `settings.json` 设置 `CultureInfo.CurrentUICulture`，并强制无 BOM UTF-8 标准输出编码以防中文系统代码页乱码或 BOM 破坏 JSON 解析；并在 CI 单元测试中强制校验三语 `.resx` 与 `.resw` 键集合完全一致。
 
 ## Alternatives Considered

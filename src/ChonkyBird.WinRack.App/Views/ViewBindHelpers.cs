@@ -744,10 +744,10 @@ public static class ViewBindHelpers
     /// Formats a localized batch-install label for missing optional terminal kit components.
     /// </summary>
     /// <param name="missingCount">Number of missing kit components.</param>
-    /// <returns>Localized CTA label such as <c>Install Missing (3)</c>.</returns>
+    /// <returns>Localized CTA label such as <c>Install All (3)</c>.</returns>
     public static string FormatMissingKitLabel(int missingCount)
-        => TryGetLocalizationService()?.FormatOrFallback("Terminal_Kit_InstallMissingFormat", $"Install Missing ({missingCount})", missingCount)
-           ?? $"Install Missing ({missingCount})";
+        => TryGetLocalizationService()?.FormatOrFallback("Terminal_Kit_InstallMissingFormat", $"Install All ({missingCount})", missingCount)
+           ?? $"Install All ({missingCount})";
 
     /// <summary>
     /// Formats a localized synchronization badge label for a proxy engine target.
