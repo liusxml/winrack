@@ -676,40 +676,105 @@ public sealed class TerminalToolsAndProxyViewModelTests
 
         vm.CopyPowerShell7PathCommand.Execute(null);
         Assert.Equal(pwshPath, clipboard.LastCopiedText);
+
+        // Removing terminal hooks when vfox is also present in the managed block uses partial merge and handles failures.
+        var stubWriter = new StubManagedProfileWriter(profilePath)
+        {
+            HasManagedBlock = true,
+            ManagedComponents = [CompositeProfileSnippetGenerator.ComponentPsReadLine, CompositeProfileSnippetGenerator.ComponentVfox],
+        };
+        var partialClipboard = new FakeClipboardService();
+        using var partialVm = new TerminalToolsViewModel(
+            new StubTerminalInfraInspector(snapshot with { WindowsTerminalPath = null, PowerShell7Path = null }),
+            stubWriter,
+            new StubStarshipPresetApplier(Path.Combine(sandbox.RootDirectory, "starship.toml")),
+            new ShellHookSnippetProvider(),
+            drawer,
+            dialog,
+            partialClipboard,
+            launcher,
+            localizer,
+            dispatcher);
+
+        await partialVm.LoadCommand.ExecuteAsync(null);
+        Assert.Null(partialVm.WindowsTerminalPath);
+        Assert.Null(partialVm.PowerShell7Path);
+        partialVm.CopyWindowsTerminalPathCommand.Execute(null);
+        partialVm.CopyPowerShell7PathCommand.Execute(null);
+        Assert.Null(partialClipboard.LastCopiedText);
+
+        dialog.NextConfirmationResult = true;
+        await partialVm.RemoveManagedProfileCommand.ExecuteAsync(null);
+        Assert.NotNull(partialVm.StatusMessage);
+
+        stubWriter.HasManagedBlock = true;
+        stubWriter.ManagedComponents = [CompositeProfileSnippetGenerator.ComponentStarship, CompositeProfileSnippetGenerator.ComponentVfox];
+        await partialVm.LoadCommand.ExecuteAsync(null);
+        stubWriter.ShouldFail = true;
+        await partialVm.RemoveManagedProfileCommand.ExecuteAsync(null);
+        Assert.True(partialVm.HasErrorBanner);
     }
 
     [Fact]
     public void ErrorCodeLocalizerLocalizesStandardCheckupRuleSummaries()
     {
         var localization = new FakeLocalizationService();
-        localization.SetResource("CheckupSummary_LongPaths_Pass", "Windows 长路径支持已开启。");
-        localization.SetResource("CheckupSummary_ScoopPolish_AttentionFormat", "以下推荐体验配置待启用：{0}。");
-        localization.SetResource("CheckupSummary_MissingTools_Format", "未安装的核心工具：{0}。");
-        localization.SetResource("CheckupSummary_DeveloperMode_PolicyLocked", "Windows 开发者模式受系统组策略限制，无法修改。");
+        localization.SetResource("CheckupSummary_Aria2_Pass", "aria2 pass");
+        localization.SetResource("CheckupSummary_ExtractTools_Pass", "extract pass");
+        localization.SetResource("CheckupSummary_ScoopPolish_Pass", "polish pass");
+        localization.SetResource("CheckupSummary_ExtrasBucket_Pass", "extras pass");
+        localization.SetResource("CheckupSummary_LongPaths_Pass", "longpaths pass");
+        localization.SetResource("CheckupSummary_DeveloperMode_Pass", "devmode pass");
+        localization.SetResource("CheckupSummary_CoreTools_Pass", "core pass");
+        localization.SetResource("CheckupSummary_WindowsTerminal_Pass", "wt pass");
+        localization.SetResource("CheckupSummary_ScoopUnavailable", "scoop unavailable");
+        localization.SetResource("CheckupSummary_Aria2_Attention", "aria2 attention");
+        localization.SetResource("CheckupSummary_ExtractTools_ConfigAttention", "extract config attention");
+        localization.SetResource("CheckupSummary_ExtractTools_AttentionFormat", "extract missing: {0}");
+        localization.SetResource("CheckupSummary_ScoopPolish_AttentionFormat", "polish attention: {0}");
+        localization.SetResource("CheckupSummary_ExtrasBucket_Missing", "extras missing");
+        localization.SetResource("CheckupSummary_LongPaths_Disabled", "longpaths disabled");
+        localization.SetResource("CheckupSummary_DeveloperMode_Disabled", "devmode disabled");
+        localization.SetResource("CheckupSummary_DeveloperMode_PolicyLocked", "devmode locked");
+        localization.SetResource("CheckupSummary_MissingTools_Format", "missing tools: {0}");
+        localization.SetResource("CheckupSummary_WindowsTerminal_Missing", "wt missing");
+        localization.SetResource("CheckupSummary_WindowsTerminal_NotDefault", "wt not default");
 
         var localizer = new ErrorCodeLocalizer(localization);
+        const Core.Scoop.Checkup.CheckupSeverity pass = Core.Scoop.Checkup.CheckupSeverity.Pass;
+        const Core.Scoop.Checkup.CheckupSeverity warn = Core.Scoop.Checkup.CheckupSeverity.Warning;
 
-        Assert.Equal(
-            "Windows 长路径支持已开启。",
-            localizer.GetCheckupRuleSummary("baseline.long-paths", Core.Scoop.Checkup.CheckupSeverity.Pass, "NTFS LongPathsEnabled is set to 1."));
-        Assert.Equal(
-            "以下推荐体验配置待启用：use_isolated_path=true, show_update_log=false。",
-            localizer.GetCheckupRuleSummary(
-                "baseline.scoop-polish",
-                Core.Scoop.Checkup.CheckupSeverity.Warning,
-                "Scoop usability polish keys need attention: use_isolated_path=true, show_update_log=false."));
-        Assert.Equal(
-            "未安装的核心工具：lessmsi, dark。",
-            localizer.GetCheckupRuleSummary(
-                "health.core-tools",
-                Core.Scoop.Checkup.CheckupSeverity.Warning,
-                "Missing core tools: lessmsi, dark."));
-        Assert.Equal(
-            "Windows 开发者模式受系统组策略限制，无法修改。",
-            localizer.GetCheckupRuleSummary(
-                "baseline.developer-mode",
-                Core.Scoop.Checkup.CheckupSeverity.PolicyLocked,
-                "Windows Developer Mode is disabled and locked by system Group Policy (GPO)."));
+        // Guard & Pass mappings
+        Assert.Equal("raw", localizer.GetCheckupRuleSummary(string.Empty, pass, "raw"));
+        Assert.Equal(string.Empty, localizer.GetCheckupRuleSummary("baseline.aria2", pass, string.Empty));
+        Assert.Equal("aria2 pass", localizer.GetCheckupRuleSummary("baseline.aria2", pass, "ok"));
+        Assert.Equal("extract pass", localizer.GetCheckupRuleSummary("baseline.extract-tools", pass, "ok"));
+        Assert.Equal("polish pass", localizer.GetCheckupRuleSummary("baseline.scoop-polish", pass, "ok"));
+        Assert.Equal("extras pass", localizer.GetCheckupRuleSummary("baseline.extras-bucket", pass, "ok"));
+        Assert.Equal("longpaths pass", localizer.GetCheckupRuleSummary("baseline.long-paths", pass, "ok"));
+        Assert.Equal("devmode pass", localizer.GetCheckupRuleSummary("baseline.developer-mode", pass, "ok"));
+        Assert.Equal("core pass", localizer.GetCheckupRuleSummary("health.core-tools", pass, "ok"));
+        Assert.Equal("wt pass", localizer.GetCheckupRuleSummary("health.windows-terminal", pass, "ok"));
+        Assert.Equal("fallback pass", localizer.GetCheckupRuleSummary("health.unknown", pass, "fallback pass"));
+
+        // Non-Pass mappings
+        Assert.Equal("devmode locked", localizer.GetCheckupRuleSummary("baseline.developer-mode", Core.Scoop.Checkup.CheckupSeverity.PolicyLocked, "locked"));
+        Assert.Equal("missing tools: lessmsi, dark", localizer.GetCheckupRuleSummary("health.core-tools", warn, "Missing core tools: lessmsi, dark."));
+        Assert.Equal("polish attention: show_update_log=false", localizer.GetCheckupRuleSummary("baseline.scoop-polish", warn, "Scoop usability polish keys need attention: show_update_log=false."));
+        Assert.Equal("extract missing: lessmsi", localizer.GetCheckupRuleSummary("baseline.extract-tools", warn, "Missing tools: lessmsi. use_lessmsi is not enabled."));
+        Assert.Equal("extract missing: dark", localizer.GetCheckupRuleSummary("baseline.extract-tools", warn, "Missing tools: dark"));
+        Assert.Equal("scoop unavailable", localizer.GetCheckupRuleSummary("baseline.aria2", warn, "Scoop is unavailable."));
+        Assert.Equal("aria2 attention", localizer.GetCheckupRuleSummary("baseline.aria2", warn, "aria2 is not installed."));
+        Assert.Equal("config could not be parsed", localizer.GetCheckupRuleSummary("baseline.aria2", warn, "config could not be parsed"));
+        Assert.Equal("scoop unavailable", localizer.GetCheckupRuleSummary("baseline.extract-tools", warn, "Scoop is unavailable."));
+        Assert.Equal("extract config attention", localizer.GetCheckupRuleSummary("baseline.extract-tools", warn, "use_lessmsi is disabled."));
+        Assert.Equal("config could not be parsed", localizer.GetCheckupRuleSummary("baseline.extract-tools", warn, "config could not be parsed"));
+        Assert.Equal("extras missing", localizer.GetCheckupRuleSummary("baseline.extras-bucket", warn, "extras bucket is not added yet."));
+        Assert.Equal("longpaths disabled", localizer.GetCheckupRuleSummary("baseline.long-paths", warn, "NTFS LongPathsEnabled is disabled."));
+        Assert.Equal("devmode disabled", localizer.GetCheckupRuleSummary("baseline.developer-mode", warn, "Developer Mode is disabled."));
+        Assert.Equal("wt missing", localizer.GetCheckupRuleSummary("health.windows-terminal", warn, "Windows Terminal was not found."));
+        Assert.Equal("wt not default", localizer.GetCheckupRuleSummary("health.windows-terminal", warn, "Default terminal delegates to another host."));
+        Assert.Equal("unmapped warn", localizer.GetCheckupRuleSummary("health.disk-health", warn, "unmapped warn"));
     }
 
     private sealed class StubTerminalInfraInspector(TerminalInfraSnapshot initialSnapshot) : ITerminalInfraInspector
@@ -776,7 +841,9 @@ public sealed class TerminalToolsAndProxyViewModelTests
 
     private sealed class StubManagedProfileWriter(string profilePath) : IManagedProfileWriter
     {
-        public bool HasManagedBlock { get; private set; }
+        public bool HasManagedBlock { get; set; }
+
+        public IReadOnlyList<string>? ManagedComponents { get; set; }
 
         public bool ShouldFail { get; set; }
 
@@ -797,7 +864,8 @@ public sealed class TerminalToolsAndProxyViewModelTests
                     FileExists: File.Exists(profilePath),
                     HasManagedBlock: HasManagedBlock,
                     DetectedExternalComponents: [],
-                    ExecutionPolicyStatus: NextPolicyStatus)));
+                    ExecutionPolicyStatus: NextPolicyStatus,
+                    ManagedComponents: ManagedComponents)));
 
         public ValueTask<WinRackResult<ManagedProfileWriteResult>> WriteManagedBlockAsync(
             ProfileSnippetSelection selection,
