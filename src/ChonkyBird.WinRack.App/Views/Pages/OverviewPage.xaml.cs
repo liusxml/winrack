@@ -83,10 +83,10 @@ public sealed partial class OverviewPage : Page, IRefreshablePage
         }
     }
 
-    private void OnSdkVersionComboSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private async void OnSdkVersionComboSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_disposed ||
-            sender is not ComboBox { Tag: OverviewSdkQuickSwitchItem item, SelectedItem: OverviewSdkVersionOption option })
+            sender is not ComboBox { Tag: OverviewSdkQuickSwitchItem item, SelectedItem: OverviewSdkVersionOption option } combo)
         {
             return;
         }
@@ -97,9 +97,19 @@ public sealed partial class OverviewPage : Page, IRefreshablePage
         }
 
         var request = new OverviewSdkSwitchRequest(item.SdkName, option.VersionValue);
-        if (ViewModel.SwitchGlobalSdkVersionCommand.CanExecute(request))
+        if (!ViewModel.SwitchGlobalSdkVersionCommand.CanExecute(request))
         {
-            _ = ViewModel.SwitchGlobalSdkVersionCommand.ExecuteAsync(request);
+            combo.SelectedItem = item.SelectedOption;
+            return;
+        }
+
+        await ViewModel.SwitchGlobalSdkVersionCommand.ExecuteAsync(request).ConfigureAwait(true);
+
+        if (!_disposed &&
+            ReferenceEquals(combo.Tag, item) &&
+            !ReferenceEquals(combo.SelectedItem, item.SelectedOption))
+        {
+            combo.SelectedItem = item.SelectedOption;
         }
     }
 

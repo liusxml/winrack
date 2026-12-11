@@ -465,11 +465,12 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
                 return;
             }
 
-            if (plan.OccupiedApps.Count > 0)
+            var scopedPlan = CoordinatedAppUpdateRunner.PartitionScopedPlan([app], plan);
+            if (scopedPlan.ScopedOccupied.Count > 0)
             {
                 var updated = await PresentOccupiedAppsDialogAsync(
                     safeUpdatedApps: [],
-                    plan.OccupiedApps,
+                    scopedPlan.ScopedOccupied,
                     containsWinRackSelf: false,
                     cancellationToken).ConfigureAwait(false);
                 if (updated)
@@ -551,7 +552,10 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
             return false;
         }
 
-        var candidateNames = selectedCandidates.Select(static app => app.Name).ToArray();
+        var candidateNames = selectedCandidates
+            .Select(static app => app.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
         var analyzeResult = await _updateCoordinator!
             .AnalyzeUpdateBatchAsync(candidateNames, cancellationToken)
             .ConfigureAwait(false);
@@ -563,22 +567,33 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
             return true;
         }
 
-        var safeUpdatedApps = await ExecuteIdleBatchUpdatesAsync(plan.ReadyToUpdateApps, selectedCandidates, cancellationToken)
+        var scopedPlan = CoordinatedAppUpdateRunner.PartitionScopedPlan(selectedCandidates, plan);
+        var idleOutcome = await ExecuteIdleBatchUpdatesAsync(scopedPlan.IdleCandidates, cancellationToken)
             .ConfigureAwait(false);
 
         var occupiedUpdated = false;
-        if (plan.OccupiedApps.Count > 0)
+        if (scopedPlan.ScopedOccupied.Count > 0)
         {
             occupiedUpdated = await PresentOccupiedAppsDialogAsync(
-                safeUpdatedApps,
-                plan.OccupiedApps,
+                idleOutcome.SucceededApps,
+                scopedPlan.ScopedOccupied,
                 plan.ContainsWinRackSelf,
                 cancellationToken).ConfigureAwait(false);
         }
 
-        if (safeUpdatedApps.Count > 0 || occupiedUpdated)
+        if (idleOutcome.SucceededApps.Count > 0 || occupiedUpdated)
         {
             await RefreshWorkspaceBestEffortAsync(cancellationToken).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(idleOutcome.ErrorMessage))
+            {
+                await _uiDispatcher.EnqueueAsync(() =>
+                {
+                    if (!_disposed && string.IsNullOrWhiteSpace(ErrorBanner))
+                    {
+                        ErrorBanner = idleOutcome.ErrorMessage;
+                    }
+                }).ConfigureAwait(false);
+            }
         }
 
         if (plan.ContainsWinRackSelf && _selfUpdateLauncher is not null)
@@ -660,12 +675,11 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         return updateUserOnly ? candidates : null;
     }
 
-    private Task<List<string>> ExecuteIdleBatchUpdatesAsync(
-        IReadOnlyList<string> readyToUpdateApps,
-        IReadOnlyList<ScoopInstalledApp> candidates,
+    private Task<IdleBatchExecutionOutcome> ExecuteIdleBatchUpdatesAsync(
+        IReadOnlyList<ScoopInstalledApp> idleCandidates,
         CancellationToken cancellationToken)
         => _updateCoordinator is null
-            ? Task.FromResult(new List<string>())
+            ? Task.FromResult(new IdleBatchExecutionOutcome([], [], null))
             : CoordinatedAppUpdateRunner.ExecuteIdleBatchUpdatesAsync(
                 _updateCoordinator,
                 _commandExecutor,
@@ -673,8 +687,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
                 _taskDrawer,
                 _uiDispatcher,
                 _errorCodeLocalizer,
-                readyToUpdateApps,
-                candidates,
+                idleCandidates,
                 error => ErrorBanner = error,
                 cancellationToken);
 

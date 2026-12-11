@@ -3540,4 +3540,19 @@
   <data name="Task_SyncBucketsTitle" xml:space="preserve">
     <value>Syncing Scoop buckets</value>
   </data>
+  <data name="Overview_SelfUpdate_ManualSummary" xml:space="preserve">
+    <value>WinRack v{0} → v{1} is available in Scoop. Close WinRack and run 'scoop update winrack' from an external terminal to update.</value>
+  </data>
+  <data name="OverviewManualWinRackUpdateButton.Content" xml:space="preserve">
+    <value>View in Apps</value>
+  </data>
+  <data name="Overview_Error_BucketsSyncedStaleCatalog" xml:space="preserve">
+    <value>Scoop buckets synced, but reloading the local catalog failed (displayed apps may be stale): {0}</value>
+  </data>
+  <data name="Overview_Strip_WtUnavailable" xml:space="preserve">
+    <value>WT · Unavailable</value>
+  </data>
+  <data name="Overview_Strip_PwshUnavailable" xml:space="preserve">
+    <value>PowerShell 7 · Unavailable</value>
+  </data>
 </root>

@@ -3540,4 +3540,19 @@
   <data name="Task_SyncBucketsTitle" xml:space="preserve">
     <value>同步 Scoop 软件源</value>
   </data>
+  <data name="Overview_SelfUpdate_ManualSummary" xml:space="preserve">
+    <value>Scoop 检测到 WinRack v{0} → v{1} 新版本。请先关闭 WinRack，再在外部终端运行 scoop update winrack 完成更新。</value>
+  </data>
+  <data name="OverviewManualWinRackUpdateButton.Content" xml:space="preserve">
+    <value>前往应用页</value>
+  </data>
+  <data name="Overview_Error_BucketsSyncedStaleCatalog" xml:space="preserve">
+    <value>Scoop 软件源已同步，但刷新本地目录失败（当前显示列表可能已过期）：{0}</value>
+  </data>
+  <data name="Overview_Strip_WtUnavailable" xml:space="preserve">
+    <value>WT · 检测不可用</value>
+  </data>
+  <data name="Overview_Strip_PwshUnavailable" xml:space="preserve">
+    <value>PowerShell 7 · 检测不可用</value>
+  </data>
 </root>

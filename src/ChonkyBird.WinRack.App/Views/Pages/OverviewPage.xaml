@@ -73,27 +73,53 @@
         BorderBrush="{ThemeResource WinRackCardBorderBrush}"
         BorderThickness="1"
         CornerRadius="{ThemeResource OverlayCornerRadius}">
-        <Grid ColumnSpacing="12">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-          </Grid.ColumnDefinitions>
+        <Grid RowSpacing="8">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
 
-          <TextBlock
-            x:Uid="OverviewTerminalStripHeading"
-            Grid.Column="0"
-            VerticalAlignment="Center"
-            Style="{ThemeResource BodyStrongTextBlockStyle}"
-            Text="Environment" />
+          <Grid Grid.Row="0" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
 
-          <StackPanel
-            Grid.Column="1"
-            Orientation="Horizontal"
-            Spacing="6"
-            VerticalAlignment="Center">
-            <!-- Windows Terminal Pill (Ready / Missing) -->
+            <TextBlock
+              x:Uid="OverviewTerminalStripHeading"
+              Grid.Column="0"
+              VerticalAlignment="Center"
+              Style="{ThemeResource BodyStrongTextBlockStyle}"
+              Text="Environment" />
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <Button
+                x:Uid="OverviewTerminalManageButton"
+                Padding="10,4"
+                AutomationProperties.AutomationId="OverviewTerminalManageButton"
+                Command="{x:Bind ViewModel.OpenTerminalToolsCommand}"
+                Content="Terminal Tools" />
+              <Button
+                x:Uid="OverviewWtSnippetButton"
+                Padding="10,4"
+                AutomationProperties.AutomationId="OverviewWtSnippetButton"
+                Command="{x:Bind ViewModel.OpenWtSnippetDialogCommand}"
+                Content="WT Snippet"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.CanOpenWtSnippet), Mode=OneWay}" />
+            </StackPanel>
+          </Grid>
+
+          <Grid Grid.Row="1" ColumnSpacing="6">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Windows Terminal Pill (Ready / Missing / Unavailable) -->
             <Border
+              Grid.Column="0"
               Padding="8,3"
               Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
@@ -106,20 +132,33 @@
                 Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}" />
             </Border>
             <Border
+              Grid.Column="0"
               Padding="8,3"
               Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}"
-              Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.WtPillReady), Mode=OneWay}">
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.WtPillMissing), Mode=OneWay}">
               <TextBlock
                 Foreground="{ThemeResource WinRackWarningTextBrush}"
                 Style="{ThemeResource CaptionTextBlockStyle}"
                 Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}" />
             </Border>
-
-            <!-- PowerShell 7 Pill (Ready / Missing) -->
             <Border
+              Grid.Column="0"
+              Padding="8,3"
+              Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+              CornerRadius="{ThemeResource ControlCornerRadius}"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.WtPillUnavailable), Mode=OneWay}">
+              <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}" />
+            </Border>
+
+            <!-- PowerShell 7 Pill (Ready / Missing / Unavailable) -->
+            <Border
+              Grid.Column="1"
               Padding="8,3"
               Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
@@ -132,21 +171,34 @@
                 Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}" />
             </Border>
             <Border
+              Grid.Column="1"
               Padding="8,3"
               Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}"
-              Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.PwshPillReady), Mode=OneWay}">
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.PwshPillMissing), Mode=OneWay}">
               <TextBlock
                 Foreground="{ThemeResource WinRackWarningTextBrush}"
                 Style="{ThemeResource CaptionTextBlockStyle}"
                 Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}" />
             </Border>
-
-            <!-- Scoop Root Pill -->
             <Border
-              MaxWidth="195"
+              Grid.Column="1"
+              Padding="8,3"
+              Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+              CornerRadius="{ThemeResource ControlCornerRadius}"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.PwshPillUnavailable), Mode=OneWay}">
+              <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}" />
+            </Border>
+
+            <!-- Scoop Root Pill (trims smoothly to available column width) -->
+            <Border
+              Grid.Column="2"
+              HorizontalAlignment="Left"
               Padding="8,3"
               Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
               CornerRadius="{ThemeResource ControlCornerRadius}"
@@ -160,6 +212,7 @@
 
             <!-- vfox Pill (Ready / Missing) -->
             <Border
+              Grid.Column="3"
               Padding="8,3"
               Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
@@ -172,6 +225,7 @@
                 Text="{x:Bind ViewModel.VfoxPillText, Mode=OneWay}" />
             </Border>
             <Border
+              Grid.Column="3"
               Padding="8,3"
               Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
               CornerRadius="{ThemeResource ControlCornerRadius}"
@@ -181,34 +235,18 @@
                 Style="{ThemeResource CaptionTextBlockStyle}"
                 Text="{x:Bind ViewModel.VfoxPillText, Mode=OneWay}" />
             </Border>
-          </StackPanel>
-
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-            <Button
-              x:Uid="OverviewTerminalManageButton"
-              Padding="10,4"
-              AutomationProperties.AutomationId="OverviewTerminalManageButton"
-              Command="{x:Bind ViewModel.OpenTerminalToolsCommand}"
-              Content="Terminal Tools" />
-            <Button
-              x:Uid="OverviewWtSnippetButton"
-              Padding="10,4"
-              AutomationProperties.AutomationId="OverviewWtSnippetButton"
-              Command="{x:Bind ViewModel.OpenWtSnippetDialogCommand}"
-              Content="WT Snippet"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.CanOpenWtSnippet), Mode=OneWay}" />
-          </StackPanel>
+          </Grid>
         </Grid>
       </Border>
 
-      <!-- Conditional WinRack P2 Detached Self-Update Strip -->
+      <!-- Conditional WinRack P2 Detached Self-Update / Manual Update Strip -->
       <Border
         Padding="14,12"
         Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
         BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
         BorderThickness="1"
         CornerRadius="{ThemeResource OverlayCornerRadius}"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasSelfUpdateAvailable), Mode=OneWay}">
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasAnyWinRackUpdateAvailable), Mode=OneWay}">
         <Grid ColumnSpacing="12">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
@@ -236,13 +274,20 @@
               TextWrapping="WrapWholeWords" />
           </StackPanel>
 
-          <Button
-            x:Uid="OverviewSelfUpdateButton"
-            Grid.Column="2"
-            VerticalAlignment="Center"
-            AutomationProperties.AutomationId="OverviewSelfUpdateButton"
-            Command="{x:Bind ViewModel.OpenSelfUpdateDialogCommand}"
-            Style="{ThemeResource AccentButtonStyle}" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Button
+              x:Uid="OverviewSelfUpdateButton"
+              AutomationProperties.AutomationId="OverviewSelfUpdateButton"
+              Command="{x:Bind ViewModel.OpenSelfUpdateDialogCommand}"
+              Style="{ThemeResource AccentButtonStyle}"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasSelfUpdateAvailable), Mode=OneWay}" />
+            <Button
+              x:Uid="OverviewManualWinRackUpdateButton"
+              AutomationProperties.AutomationId="OverviewManualWinRackUpdateButton"
+              Command="{x:Bind ViewModel.OpenAppsUpdatesCommand}"
+              Content="View in Apps"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasManualWinRackUpdateAvailable), Mode=OneWay}" />
+          </StackPanel>
         </Grid>
       </Border>
 
@@ -301,11 +346,11 @@
                 BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.NormalUpdatableAppsCount), Mode=OneWay}">
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.UpdatableAppsCount), Mode=OneWay}">
                 <TextBlock
                   Foreground="{ThemeResource WinRackAccentTextBrush}"
                   Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind views:ViewBindHelpers.FormatUpdatesBadge(ViewModel.NormalUpdatableAppsCount), Mode=OneWay}" />
+                  Text="{x:Bind views:ViewBindHelpers.FormatUpdatesBadge(ViewModel.UpdatableAppsCount), Mode=OneWay}" />
               </Border>
               <Border
                 Padding="8,2"
@@ -313,7 +358,7 @@
                 BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenZero(ViewModel.NormalUpdatableAppsCount), Mode=OneWay}">
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenZero(ViewModel.UpdatableAppsCount), Mode=OneWay}">
                 <TextBlock
                   x:Uid="OverviewKpiAppsUpToDateBadge"
                   Foreground="{ThemeResource WinRackSuccessTextBrush}"
@@ -686,6 +731,7 @@
                       AutomationProperties.Name="{x:Bind ComboAccessibleName}"
                       FontFamily="Cascadia Mono, Consolas"
                       FontSize="12"
+                      IsEnabled="{x:Bind IsInteractionEnabled, Mode=OneWay}"
                       ItemsSource="{x:Bind VersionOptions}"
                       SelectedItem="{x:Bind SelectedOption}"
                       SelectionChanged="OnSdkVersionComboSelectionChanged"

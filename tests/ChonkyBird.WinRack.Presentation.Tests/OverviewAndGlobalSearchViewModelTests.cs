@@ -12,6 +12,7 @@ using ChonkyBird.WinRack.Core.Orchestration.Proxy;
 using ChonkyBird.WinRack.Core.Orchestration.Terminal;
 using ChonkyBird.WinRack.Core.Orchestration.Updates;
 using ChonkyBird.WinRack.Core.Scoop.Checkup;
+using ChonkyBird.WinRack.Core.Scoop.Execution;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Core.Vfox.Abstractions;
 using ChonkyBird.WinRack.Core.Vfox.Config;
@@ -292,12 +293,13 @@ public sealed class OverviewAndGlobalSearchViewModelTests
                     WinRackDataDirectory: sandbox.DataHomeDirectory),
                 [
                     new CheckupItemResult("baseline.aria2", CheckupRuleCategory.Baseline, "aria2", "ok", CheckupSeverity.Pass, false, false),
+                    new CheckupItemResult("baseline.wt-default", CheckupRuleCategory.Baseline, "WT Default", "WT installed but not default.", CheckupSeverity.Info, RequiresElevation: false, CanAutoFix: false),
                     new CheckupItemResult("baseline.long-paths", CheckupRuleCategory.Baseline, "Long Paths", "NTFS LongPathsEnabled is disabled.", CheckupSeverity.Warning, RequiresElevation: true, CanAutoFix: true),
                     new CheckupItemResult("health.core-tools", CheckupRuleCategory.SystemHealth, "Core Tools", "Missing core tools: dark.", CheckupSeverity.Error, RequiresElevation: false, CanAutoFix: true),
                 ],
                 [],
                 PassCount: 1,
-                WarningCount: 1,
+                WarningCount: 2,
                 ErrorCount: 1,
                 DismissedCount: 0)),
         };
@@ -392,6 +394,13 @@ public sealed class OverviewAndGlobalSearchViewModelTests
         Assert.Equal(2, vm.PendingCheckupIssuesCount);
         Assert.Equal(3, vm.HealthIssuesCount);
 
+        // Manual WinRack update is surfaced when detached self-update is unavailable, while excluded from bulk feed.
+        Assert.False(vm.HasSelfUpdateAvailable);
+        Assert.True(vm.HasManualWinRackUpdateAvailable);
+        Assert.True(vm.HasAnyWinRackUpdateAvailable);
+        Assert.Contains("scoop update winrack", vm.SelfUpdateSummary, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(3, vm.UpdatableAppsCount);
+
         // Regular updatable apps exclude winrack self-app.
         Assert.Equal(2, vm.NormalUpdatableAppsCount);
         Assert.Contains(vm.NormalUpdatableApps, static a => a.Name == "ripgrep");
@@ -482,8 +491,48 @@ public sealed class OverviewAndGlobalSearchViewModelTests
         Assert.Contains(sandbox.ReadCapturedScoopCommands(), static c => c.Contains("update fd --global", StringComparison.Ordinal));
 
         // Second refresh preserves unchanged quick-switcher items without recreating them.
+        var nodeTileBeforeRefresh = vm.SdkQuickSwitchers.Single(static t => t.SdkName == "nodejs");
         await vm.RefreshCommand.ExecuteAsync(null);
         Assert.Equal(2, vm.SdkQuickSwitchers.Count);
+        Assert.Same(nodeTileBeforeRefresh, vm.SdkQuickSwitchers.Single(static t => t.SdkName == "nodejs"));
+
+        // Scoped occupancy: global ripgrep running must not block idle user ripgrep or show global in dialog.
+        dialog.CustomDialogsShown.Clear();
+        updateCoordinator.LastIdleBatch.Clear();
+        updateCoordinator.NextPlan = new AppUpdateBatchPlan(
+            [],
+            [new RunningAppOccupancy("ripgrep", IsGlobalScope: true, [new RunningAppProcessMatch(5678, "rg.exe", @"C:\GlobalScoop\apps\ripgrep\current\rg.exe", true, false, false)], false, false)],
+            false);
+        await vm.UpdateSingleAppCommand.ExecuteAsync(userRg);
+        Assert.Contains("ripgrep", updateCoordinator.LastIdleBatch);
+        Assert.DoesNotContain(dialog.CustomDialogsShown, static d => d is RunningAppsUpdateDialogViewModel);
+
+        // Partial idle batch failure preserves ErrorBanner across Overview reload and suppresses completion banner.
+        updateCoordinator.NextPlan = null;
+        updateCoordinator.NextIdleFailure = ("fd", new WinRackFailure(WinRackErrorCode.GeneralError, "Simulated fd update failure"));
+        await vm.UpdateSingleAppCommand.ExecuteAsync(userRg);
+        Assert.True(vm.HasErrorBanner);
+        Assert.False(vm.HasStatusMessage);
+        updateCoordinator.NextIdleFailure = null;
+
+        // Failed SDK switch preserves ErrorBanner across reconciliation reload.
+        vfoxService.NextUseFailure = new WinRackFailure(WinRackErrorCode.GeneralError, "Simulated vfox use failure");
+        await vm.SwitchGlobalSdkVersionCommand.ExecuteAsync(new OverviewSdkSwitchRequest("nodejs", "18.20.4"));
+        Assert.True(vm.HasErrorBanner);
+        Assert.False(vm.HasStatusMessage);
+        vfoxService.NextUseFailure = null;
+
+        // Elevated Update All with both idle user and idle global installs of the same package updates both independently.
+        var globalRgDir = Path.Combine(sandbox.ScoopGlobalRoot, "apps", "ripgrep", "14.0.0");
+        Directory.CreateDirectory(globalRgDir);
+        await File.WriteAllTextAsync(Path.Combine(globalRgDir, "install.json"), """{"bucket":"main","architecture":"64bit"}""", ct);
+        await File.WriteAllTextAsync(Path.Combine(globalRgDir, "manifest.json"), """{"version":"14.0.0","description":"ripgrep global"}""", ct);
+        await vm.RefreshCommand.ExecuteAsync(null);
+        elevated = true;
+        updateCoordinator.LastIdleBatch.Clear();
+        await vm.UpdateAllAppsCommand.ExecuteAsync(null);
+        Assert.Contains("ripgrep", updateCoordinator.LastIdleBatch);
+        Assert.Contains(sandbox.ReadCapturedScoopCommands(), static c => c.Contains("update ripgrep --global", StringComparison.Ordinal));
 
         // Exercise fallback update path (no coordinator), non-default WT / Scoop pwsh / missing tools pills, and Aggressive/Legacy path modes.
         await File.WriteAllTextAsync(Path.Combine(vfoxHome, "config.yaml"), "path:\n  mode: aggressive\n", ct);
@@ -528,7 +577,7 @@ public sealed class OverviewAndGlobalSearchViewModelTests
         Assert.Equal(AppPageKey.Apps, navigation.CurrentPage);
 
         // Fallback single-app update without coordinator uses ScoopCommandExecutor directly.
-        var fallbackRg = fallbackVm.NormalUpdatableApps.Single(static a => a.Name == "ripgrep");
+        var fallbackRg = fallbackVm.NormalUpdatableApps.Single(static a => a.Name == "ripgrep" && a.Scope == ScoopScope.User);
         await fallbackVm.UpdateSingleAppCommand.ExecuteAsync(fallbackRg);
         Assert.Contains(sandbox.ReadCapturedScoopCommands(), static c => c.Contains("update ripgrep", StringComparison.Ordinal));
 
@@ -562,12 +611,86 @@ public sealed class OverviewAndGlobalSearchViewModelTests
             vfoxConfigStore: vfoxConfigStore);
 
         await directVm.LoadCommand.ExecuteAsync(null);
+        Assert.True(directVm.HasTerminalStatus);
         Assert.False(directVm.WtPillReady);
+        Assert.True(directVm.WtPillMissing);
+        Assert.False(directVm.WtPillUnavailable);
         Assert.False(directVm.PwshPillReady);
+        Assert.True(directVm.PwshPillMissing);
         Assert.Equal("path.mode: legacy", directVm.VfoxPathModeDisplay);
         Assert.Contains(directVm.AttentionItems, static a => a.TargetPage == AppPageKey.Terminal);
         await directVm.SwitchGlobalSdkVersionCommand.ExecuteAsync(new OverviewSdkSwitchRequest("nodejs", "20.11.0"));
         Assert.True(directVm.HasStatusMessage);
+
+        // Terminal probe failure surfaces an unavailable pill rather than falsely claiming tools are missing.
+        using var unavailableTermVm = new OverviewViewModel(
+            sandbox.WorkspaceStore,
+            vfoxResolver,
+            vfoxService,
+            sandbox.ShortcutCatalogService,
+            checkupEngine,
+            conflictAnalyzer,
+            proxyService,
+            sandbox.SettingsStore,
+            navigation,
+            localizer,
+            dispatcher,
+            terminalInfraInspector: new FailingOverviewTerminalInspector());
+        await unavailableTermVm.LoadCommand.ExecuteAsync(null);
+        Assert.False(unavailableTermVm.HasTerminalStatus);
+        Assert.False(unavailableTermVm.WtPillReady);
+        Assert.False(unavailableTermVm.WtPillMissing);
+        Assert.True(unavailableTermVm.WtPillUnavailable);
+        Assert.Contains("Unavailable", unavailableTermVm.WtPillText, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Unavailable", unavailableTermVm.PwshPillText, StringComparison.OrdinalIgnoreCase);
+
+        // Executor-only batch partial progress refreshes Overview while preserving the failed app's error.
+        var partialExecutor = new SequenceScoopCommandExecutor([0, 1]);
+        using var partialFallbackVm = new OverviewViewModel(
+            sandbox.WorkspaceStore,
+            vfoxResolver,
+            vfoxService,
+            sandbox.ShortcutCatalogService,
+            checkupEngine,
+            conflictAnalyzer,
+            proxyService,
+            sandbox.SettingsStore,
+            navigation,
+            localizer,
+            dispatcher,
+            dialogService: dialog,
+            taskDrawer: drawer,
+            scoopCommandExecutor: partialExecutor,
+            isProcessElevated: () => true);
+        await partialFallbackVm.LoadCommand.ExecuteAsync(null);
+        await partialFallbackVm.UpdateAllAppsCommand.ExecuteAsync(null);
+        Assert.True(partialFallbackVm.HasErrorBanner);
+        Assert.False(partialFallbackVm.HasStatusMessage);
+        Assert.Equal(2, partialExecutor.Invocations.Count);
+
+        // Bucket sync succeeds but post-sync settings reload fails -> stale-catalog error shown and no false success status.
+        var settingsFilePath = sandbox.PathProvider.SettingsFilePath;
+        using var staleSyncVm = new OverviewViewModel(
+            sandbox.WorkspaceStore,
+            vfoxResolver,
+            vfoxService,
+            sandbox.ShortcutCatalogService,
+            checkupEngine,
+            conflictAnalyzer,
+            proxyService,
+            sandbox.SettingsStore,
+            navigation,
+            localizer,
+            dispatcher,
+            taskDrawer: drawer,
+            scoopCommandExecutor: new SequenceScoopCommandExecutor(
+                [0],
+                onExecute: () => File.WriteAllText(settingsFilePath, """{"schemaVersion":999}""")));
+        await staleSyncVm.LoadCommand.ExecuteAsync(null);
+        await staleSyncVm.SyncBucketsCommand.ExecuteAsync(null);
+        Assert.True(staleSyncVm.HasErrorBanner);
+        Assert.False(staleSyncVm.HasStatusMessage);
+        Assert.Contains("stale", staleSyncVm.ErrorBanner ?? string.Empty, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -719,6 +842,8 @@ public sealed class OverviewAndGlobalSearchViewModelTests
 
         public string? LastUnusedGlobal { get; private set; }
 
+        public WinRackFailure? NextUseFailure { get; set; }
+
         public ValueTask<WinRackResult<VfoxEnvironmentInfo>> ProbeEnvironmentAsync(CancellationToken cancellationToken = default)
             => ValueTask.FromResult(WinRackResult.Fail<VfoxEnvironmentInfo>(WinRackErrorCode.GeneralError));
 
@@ -752,6 +877,11 @@ public sealed class OverviewAndGlobalSearchViewModelTests
         public ValueTask<WinRackResult<VfoxCommandResult>> UseGlobalVersionAsync(string sdkName, string version, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
         {
             LastUsedGlobal = (sdkName, version);
+            if (NextUseFailure is { } failure)
+            {
+                return ValueTask.FromResult(WinRackResult.Fail<VfoxCommandResult>(failure.Code, failure.Detail, failure.Parameters));
+            }
+
             return ValueTask.FromResult(WinRackResult.Ok(new VfoxCommandResult(0, string.Empty, string.Empty, EnvironmentBroadcastSucceeded: true)));
         }
 
@@ -842,6 +972,8 @@ public sealed class OverviewAndGlobalSearchViewModelTests
 
         public AppUpdateBatchPlan? NextPlan { get; set; }
 
+        public (string AppName, WinRackFailure Failure)? NextIdleFailure { get; set; }
+
         public ValueTask<WinRackResult<AppUpdateBatchPlan>> AnalyzeUpdateBatchAsync(
             IReadOnlyList<string> targetAppNames,
             CancellationToken cancellationToken = default)
@@ -855,8 +987,14 @@ public sealed class OverviewAndGlobalSearchViewModelTests
         {
             LastIdleBatch.Clear();
             LastIdleBatch.AddRange(idleApps);
+            var failed = new Dictionary<string, WinRackFailure>(StringComparer.OrdinalIgnoreCase);
+            if (NextIdleFailure is { } nextFail)
+            {
+                failed[nextFail.AppName] = nextFail.Failure;
+            }
+
             return ValueTask.FromResult(WinRackResult.Ok(
-                new IdleBatchUpdateResult(idleApps, new Dictionary<string, WinRackFailure>(StringComparer.OrdinalIgnoreCase))));
+                new IdleBatchUpdateResult(idleApps, failed)));
         }
 
         public ValueTask<WinRackResult<OccupiedAppUpdateResult>> CoordinateOccupiedAppUpdateAsync(
@@ -865,5 +1003,51 @@ public sealed class OverviewAndGlobalSearchViewModelTests
             CancellationToken cancellationToken = default)
             => ValueTask.FromResult(WinRackResult.Ok(
                 new OccupiedAppUpdateResult(request.AppName, true, 1, 0, [])));
+    }
+
+    private sealed class FailingOverviewTerminalInspector : ITerminalInfraInspector
+    {
+        public ValueTask<WinRackResult<TerminalInfraSnapshot>> InspectAsync(CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Fail<TerminalInfraSnapshot>(WinRackErrorCode.GeneralError, "Probe failed"));
+
+        public ValueTask<WinRackResult<PowerShellEnvironmentSettings>> SetPowerShellEnvironmentSettingsAsync(
+            PowerShellEnvironmentSettings settings,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(settings));
+
+        public ValueTask<WinRackResult<ProcessExecutionResult>> BootstrapWithWinGetAsync(
+            TerminalWinGetBootstrapTarget target,
+            Action<ProcessOutputLine>? onOutputLine = null,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Fail<ProcessExecutionResult>(WinRackErrorCode.GeneralError));
+
+        public ValueTask<WinRackResult> InstallKitPackagesAsync(
+            IReadOnlyList<string> packageNames,
+            Action<ProcessOutputLine>? onOutputLine = null,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Fail(WinRackErrorCode.GeneralError));
+    }
+
+    private sealed class SequenceScoopCommandExecutor(IReadOnlyList<int> exitCodes, Action? onExecute = null) : IScoopCommandExecutor
+    {
+        private int _index;
+
+        public List<IReadOnlyList<string>> Invocations { get; } = [];
+
+        public ValueTask<WinRackResult<ScoopCommandExecutionResult>> ExecuteAsync(
+            IReadOnlyList<string> scoopArguments,
+            ScoopCommandExecutionOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            Invocations.Add(scoopArguments);
+            onExecute?.Invoke();
+            var code = _index < exitCodes.Count ? exitCodes[_index++] : 0;
+            return ValueTask.FromResult(WinRackResult.Ok(
+                new ScoopCommandExecutionResult(
+                    code,
+                    string.Empty,
+                    code == 0 ? string.Empty : "Simulated failure",
+                    TimeSpan.FromMilliseconds(5))));
+        }
     }
 }

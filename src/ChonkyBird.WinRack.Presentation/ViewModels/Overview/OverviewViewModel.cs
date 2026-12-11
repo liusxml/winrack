@@ -93,20 +93,72 @@ public sealed record OverviewSdkVersionOption(
 /// <summary>
 /// Represents a single installed SDK tile in the Overview global quick-switcher grid (<c>vfox use -g</c>).
 /// </summary>
-/// <param name="SdkName">SDK plugin identifier (for example <c>nodejs</c> or <c>python</c>).</param>
-/// <param name="ActiveGlobalVersion">Currently active global version, or <see langword="null"/> when unset.</param>
-/// <param name="ActiveBadgeText">Compact badge label shown on the tile header (for example <c>v20.11.0</c> or localized unset text).</param>
-/// <param name="VersionOptions">Selectable options including unset and all locally installed versions.</param>
-/// <param name="SelectedOption">Initial option matching <paramref name="ActiveGlobalVersion"/>.</param>
-/// <param name="ComboAccessibleName">Localized UI Automation name for the version selector.</param>
-public sealed record OverviewSdkQuickSwitchItem(
-    string SdkName,
-    string? ActiveGlobalVersion,
-    string ActiveBadgeText,
-    IReadOnlyList<OverviewSdkVersionOption> VersionOptions,
-    OverviewSdkVersionOption SelectedOption,
-    string ComboAccessibleName)
+public sealed partial class OverviewSdkQuickSwitchItem : ObservableObject
 {
+    /// <summary>
+    /// Initializes a new <see cref="OverviewSdkQuickSwitchItem"/>.
+    /// </summary>
+    /// <param name="sdkName">SDK plugin identifier (for example <c>nodejs</c> or <c>python</c>).</param>
+    /// <param name="activeGlobalVersion">Currently active global version, or <see langword="null"/> when unset.</param>
+    /// <param name="activeBadgeText">Compact badge label shown on the tile header (for example <c>v20.11.0</c> or localized unset text).</param>
+    /// <param name="versionOptions">Selectable options including unset and all locally installed versions.</param>
+    /// <param name="selectedOption">Initial option matching <paramref name="activeGlobalVersion"/>.</param>
+    /// <param name="comboAccessibleName">Localized UI Automation name for the version selector.</param>
+    /// <param name="isInteractionEnabled"><see langword="true"/> when switching versions is currently allowed.</param>
+    public OverviewSdkQuickSwitchItem(
+        string sdkName,
+        string? activeGlobalVersion,
+        string activeBadgeText,
+        IReadOnlyList<OverviewSdkVersionOption> versionOptions,
+        OverviewSdkVersionOption selectedOption,
+        string comboAccessibleName,
+        bool isInteractionEnabled = true)
+    {
+        SdkName = sdkName;
+        ActiveGlobalVersion = activeGlobalVersion;
+        ActiveBadgeText = activeBadgeText;
+        VersionOptions = versionOptions;
+        SelectedOption = selectedOption;
+        ComboAccessibleName = comboAccessibleName;
+        IsInteractionEnabled = isInteractionEnabled;
+    }
+
+    /// <summary>
+    /// Gets the SDK plugin identifier.
+    /// </summary>
+    public string SdkName { get; }
+
+    /// <summary>
+    /// Gets the currently active global version, or <see langword="null"/> when unset.
+    /// </summary>
+    public string? ActiveGlobalVersion { get; }
+
+    /// <summary>
+    /// Gets the compact badge label shown on the tile header.
+    /// </summary>
+    public string ActiveBadgeText { get; }
+
+    /// <summary>
+    /// Gets selectable options including unset and all locally installed versions.
+    /// </summary>
+    public IReadOnlyList<OverviewSdkVersionOption> VersionOptions { get; }
+
+    /// <summary>
+    /// Gets the authoritative option matching <see cref="ActiveGlobalVersion"/>.
+    /// </summary>
+    public OverviewSdkVersionOption SelectedOption { get; }
+
+    /// <summary>
+    /// Gets the localized UI Automation name for the version selector.
+    /// </summary>
+    public string ComboAccessibleName { get; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the tile's version selector is currently interactive.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsInteractionEnabled { get; set; }
+
     /// <summary>
     /// Gets a value indicating whether a global version is currently active for this SDK.
     /// </summary>
@@ -278,6 +330,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         VfoxPillText = string.Empty;
         VfoxPillReady = false;
         HasSelfUpdateAvailable = false;
+        HasManualWinRackUpdateAvailable = false;
         SelfUpdateSummary = string.Empty;
         HasAttentionItems = false;
         HasActiveRuntimes = false;
@@ -498,6 +551,10 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     /// Gets a value indicating whether terminal infrastructure inspection data is available.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WtPillMissing))]
+    [NotifyPropertyChangedFor(nameof(WtPillUnavailable))]
+    [NotifyPropertyChangedFor(nameof(PwshPillMissing))]
+    [NotifyPropertyChangedFor(nameof(PwshPillUnavailable))]
     public partial bool HasTerminalStatus { get; set; }
 
     /// <summary>
@@ -522,7 +579,18 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     /// Gets a value indicating whether Windows Terminal is installed locally.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WtPillMissing))]
     public partial bool WtPillReady { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether terminal probing succeeded and confirmed Windows Terminal is not installed.
+    /// </summary>
+    public bool WtPillMissing => HasTerminalStatus && !WtPillReady;
+
+    /// <summary>
+    /// Gets a value indicating whether terminal probing failed or is unavailable.
+    /// </summary>
+    public bool WtPillUnavailable => !HasTerminalStatus;
 
     /// <summary>
     /// Gets the compact PowerShell 7 status badge displayed in the top readiness strip.
@@ -534,7 +602,18 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     /// Gets a value indicating whether PowerShell 7 is installed locally.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PwshPillMissing))]
     public partial bool PwshPillReady { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether terminal probing succeeded and confirmed PowerShell 7 is not installed.
+    /// </summary>
+    public bool PwshPillMissing => HasTerminalStatus && !PwshPillReady;
+
+    /// <summary>
+    /// Gets a value indicating whether PowerShell 7 probing failed or is unavailable.
+    /// </summary>
+    public bool PwshPillUnavailable => !HasTerminalStatus;
 
     /// <summary>
     /// Gets the compact Scoop root status badge displayed in the top readiness strip.
@@ -564,7 +643,21 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     /// Gets a value indicating whether Scoop detected an update for WinRack itself and detached self-update is eligible.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAnyWinRackUpdateAvailable))]
     public partial bool HasSelfUpdateAvailable { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether Scoop detected an update for WinRack itself but detached self-update is unavailable,
+    /// requiring a manual external terminal update.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAnyWinRackUpdateAvailable))]
+    public partial bool HasManualWinRackUpdateAvailable { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether a WinRack self-update is available via either detached or manual update flow.
+    /// </summary>
+    public bool HasAnyWinRackUpdateAvailable => HasSelfUpdateAvailable || HasManualWinRackUpdateAvailable;
 
     /// <summary>
     /// Gets a localized summary describing the available WinRack detached self-update transition.
@@ -676,6 +769,22 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         }
     }
 
+    partial void OnIsBusyChanged(bool value)
+    {
+        if (!_isInitializing)
+        {
+            UpdateSdkQuickSwitcherInteractionState();
+        }
+    }
+
+    partial void OnVfoxDetectedChanged(bool value)
+    {
+        if (!_isInitializing)
+        {
+            UpdateSdkQuickSwitcherInteractionState();
+        }
+    }
+
     partial void OnErrorBannerChanged(string? value)
     {
         if (!_isInitializing)
@@ -689,6 +798,15 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         if (!_isInitializing)
         {
             OnPropertyChanged(nameof(HasStatusMessage));
+        }
+    }
+
+    private void UpdateSdkQuickSwitcherInteractionState()
+    {
+        var enabled = !IsBusy && VfoxDetected;
+        foreach (var tile in SdkQuickSwitchers)
+        {
+            tile.IsInteractionEnabled = enabled;
         }
     }
 
@@ -723,6 +841,8 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
                 "Task_SyncBucketsTitle",
                 "Syncing Scoop buckets");
             var argsResult = ScoopCommandBuilder.BuildUpdateArgs();
+            var catalogRefreshed = false;
+            string? runnerError = null;
             var ok = await ScoopCommandTaskRunner.ExecuteWriteAndRefreshAsync(
                 _taskDrawer,
                 _scoopCommandExecutor,
@@ -735,22 +855,47 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
                 refreshAfterSuccess: true,
                 forceRefreshCatalog: true,
                 () => _disposed,
-                error => ErrorBanner = error,
-                _ => { },
+                error =>
+                {
+                    runnerError = error;
+                    ErrorBanner = error;
+                },
+                _ => catalogRefreshed = true,
                 cancellationToken).ConfigureAwait(false);
 
             if (ok && !_disposed)
             {
-                await LoadCoreAsync(forceRefresh: false, cancellationToken).ConfigureAwait(false);
-                await _uiDispatcher.EnqueueAsync(() =>
+                if (catalogRefreshed && string.IsNullOrWhiteSpace(runnerError))
                 {
-                    if (!_disposed)
+                    await LoadCoreAsync(forceRefresh: false, cancellationToken).ConfigureAwait(false);
+                    await _uiDispatcher.EnqueueAsync(() =>
                     {
-                        StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
-                            "Overview_Status_BucketsSynced",
-                            "Synced local Scoop bucket catalogs.");
-                    }
-                }).ConfigureAwait(false);
+                        if (!_disposed && string.IsNullOrWhiteSpace(ErrorBanner))
+                        {
+                            StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                                "Overview_Status_BucketsSynced",
+                                "Synced local Scoop bucket catalogs.");
+                        }
+                    }).ConfigureAwait(false);
+                }
+                else
+                {
+                    var detail = string.IsNullOrWhiteSpace(runnerError)
+                        ? _errorCodeLocalizer.FormatFailure(new WinRackFailure(WinRackErrorCode.GeneralError))
+                        : runnerError;
+                    var staleNotice = _errorCodeLocalizer.Localization.FormatOrFallback(
+                        "Overview_Error_BucketsSyncedStaleCatalog",
+                        $"Scoop buckets synced, but reloading the local catalog failed (displayed apps may be stale): {detail}",
+                        detail);
+                    await _uiDispatcher.EnqueueAsync(() =>
+                    {
+                        if (!_disposed)
+                        {
+                            StatusMessage = null;
+                            ErrorBanner = staleNotice;
+                        }
+                    }).ConfigureAwait(false);
+                }
             }
         }
         catch (OperationCanceledException)
@@ -788,13 +933,30 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         await SetBusyAsync(true, clearMessages: true).ConfigureAwait(false);
         try
         {
-            var updatedAny = await ExecuteCoordinatedUpdatesAsync([app], cancellationToken).ConfigureAwait(false);
-            if (updatedAny && !_disposed)
+            var outcome = await ExecuteCoordinatedUpdatesAsync([app], cancellationToken).ConfigureAwait(false);
+            if (outcome.UpdatedAny && !_disposed)
             {
-                await LoadCoreAsync(forceRefresh: true, cancellationToken).ConfigureAwait(false);
+                await LoadCoreAsync(forceRefresh: !outcome.WorkspaceAlreadyRefreshed, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (!_disposed)
+            {
                 await _uiDispatcher.EnqueueAsync(() =>
                 {
-                    if (!_disposed && string.IsNullOrWhiteSpace(ErrorBanner))
+                    if (_disposed)
+                    {
+                        return;
+                    }
+
+                    if (outcome.HadFailures)
+                    {
+                        StatusMessage = null;
+                        if (!string.IsNullOrWhiteSpace(outcome.ErrorMessage))
+                        {
+                            ErrorBanner = outcome.ErrorMessage;
+                        }
+                    }
+                    else if (outcome.UpdatedAny && string.IsNullOrWhiteSpace(ErrorBanner))
                     {
                         StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
                             "Overview_Status_AppUpdated",
@@ -842,13 +1004,30 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         await SetBusyAsync(true, clearMessages: true).ConfigureAwait(false);
         try
         {
-            var updatedAny = await ExecuteCoordinatedUpdatesAsync(candidates, cancellationToken).ConfigureAwait(false);
-            if (updatedAny && !_disposed)
+            var outcome = await ExecuteCoordinatedUpdatesAsync(candidates, cancellationToken).ConfigureAwait(false);
+            if (outcome.UpdatedAny && !_disposed)
             {
-                await LoadCoreAsync(forceRefresh: true, cancellationToken).ConfigureAwait(false);
+                await LoadCoreAsync(forceRefresh: !outcome.WorkspaceAlreadyRefreshed, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (!_disposed)
+            {
                 await _uiDispatcher.EnqueueAsync(() =>
                 {
-                    if (!_disposed && string.IsNullOrWhiteSpace(ErrorBanner))
+                    if (_disposed)
+                    {
+                        return;
+                    }
+
+                    if (outcome.HadFailures)
+                    {
+                        StatusMessage = null;
+                        if (!string.IsNullOrWhiteSpace(outcome.ErrorMessage))
+                        {
+                            ErrorBanner = outcome.ErrorMessage;
+                        }
+                    }
+                    else if (outcome.UpdatedAny && string.IsNullOrWhiteSpace(ErrorBanner))
                     {
                         StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
                             "Overview_Status_AppsUpdated",
@@ -899,6 +1078,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
                 : $"vfox use -g {sdkName}@{targetVersion}";
 
             WinRackResult<VfoxCommandResult> commandOutcome;
+            string? switchError = null;
             if (_taskDrawer is not null)
             {
                 var drawerOutcome = await VfoxTaskExecutionHelper.RunDrawerCommandAsync(
@@ -908,7 +1088,11 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
                         ? _vfoxService.UnuseGlobalVersionAsync(sdkName, onLine, ct)
                         : _vfoxService.UseGlobalVersionAsync(sdkName, targetVersion, onLine, ct),
                     () => _disposed,
-                    error => ErrorBanner = error,
+                    error =>
+                    {
+                        switchError = error;
+                        ErrorBanner = error;
+                    },
                     _uiDispatcher,
                     _errorCodeLocalizer,
                     cancellationToken,
@@ -924,11 +1108,12 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
                     : await _vfoxService.UseGlobalVersionAsync(sdkName, targetVersion, cancellationToken: cancellationToken).ConfigureAwait(false);
                 if (commandOutcome.TryGetFailure(out var directFailure))
                 {
+                    switchError = _errorCodeLocalizer.FormatFailure(directFailure);
                     await _uiDispatcher.EnqueueAsync(() =>
                     {
                         if (!_disposed)
                         {
-                            ErrorBanner = _errorCodeLocalizer.FormatFailure(directFailure);
+                            ErrorBanner = switchError;
                         }
                     }).ConfigureAwait(false);
                 }
@@ -940,16 +1125,33 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
                 await LoadCoreAsync(forceRefresh: false, cancellationToken).ConfigureAwait(false);
             }
 
-            if (commandOutcome.TryGetSuccess(out var cmdResult) && !_disposed)
+            if (!_disposed)
             {
-                var message = FormatGlobalSwitchStatus(sdkName, targetVersion, cmdResult.EnvironmentBroadcastSucceeded, _errorCodeLocalizer.Localization);
-                await _uiDispatcher.EnqueueAsync(() =>
+                if (commandOutcome.TryGetSuccess(out var cmdResult))
                 {
-                    if (!_disposed)
+                    var message = FormatGlobalSwitchStatus(sdkName, targetVersion, cmdResult.EnvironmentBroadcastSucceeded, _errorCodeLocalizer.Localization);
+                    await _uiDispatcher.EnqueueAsync(() =>
                     {
-                        StatusMessage = message;
-                    }
-                }).ConfigureAwait(false);
+                        if (!_disposed)
+                        {
+                            StatusMessage = message;
+                        }
+                    }).ConfigureAwait(false);
+                }
+                else
+                {
+                    var preservedError = string.IsNullOrWhiteSpace(switchError)
+                        ? _errorCodeLocalizer.FormatFailure(new WinRackFailure(WinRackErrorCode.GeneralError))
+                        : switchError;
+                    await _uiDispatcher.EnqueueAsync(() =>
+                    {
+                        if (!_disposed)
+                        {
+                            StatusMessage = null;
+                            ErrorBanner = preservedError;
+                        }
+                    }).ConfigureAwait(false);
+                }
             }
         }
         catch (OperationCanceledException)
@@ -974,7 +1176,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
     private void OpenSmartApps()
         => _navigationService.NavigateTo(
             AppPageKey.Apps,
-            new AppsNavigationRequest(AppsSubTab.Installed, FilterUpdatesOnly: NormalUpdatableAppsCount > 0));
+            new AppsNavigationRequest(AppsSubTab.Installed, FilterUpdatesOnly: UpdatableAppsCount > 0));
 
     [RelayCommand]
     private void OpenAppsExplore()
@@ -1143,13 +1345,19 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         return userApps;
     }
 
-    private async Task<bool> ExecuteCoordinatedUpdatesAsync(
+    private sealed record CoordinatedUpdateOutcome(
+        bool UpdatedAny,
+        bool HadFailures,
+        string? ErrorMessage,
+        bool WorkspaceAlreadyRefreshed);
+
+    private async Task<CoordinatedUpdateOutcome> ExecuteCoordinatedUpdatesAsync(
         List<ScoopInstalledApp> candidates,
         CancellationToken cancellationToken)
     {
         if (_taskDrawer is null)
         {
-            return false;
+            return new CoordinatedUpdateOutcome(false, false, null, false);
         }
 
         if (_updateCoordinator is not null)
@@ -1159,7 +1367,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
 
         if (_scoopCommandExecutor is null)
         {
-            return false;
+            return new CoordinatedUpdateOutcome(false, false, null, false);
         }
 
         var commands = new List<IReadOnlyList<string>>(candidates.Count);
@@ -1169,9 +1377,9 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             if (!argsRes.TryGetSuccess(out var args))
             {
                 argsRes.TryGetFailure(out var argsFailure);
-                await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(argsFailure))
-                    .ConfigureAwait(false);
-                return false;
+                var errorText = _errorCodeLocalizer.FormatFailure(argsFailure);
+                await _uiDispatcher.EnqueueAsync(() => ErrorBanner = errorText).ConfigureAwait(false);
+                return new CoordinatedUpdateOutcome(false, true, errorText, false);
             }
 
             commands.Add(args);
@@ -1181,7 +1389,9 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             ? _errorCodeLocalizer.Localization.FormatOrFallback("Task_UpdateAppTitle", $"Updating {candidates[0].Name}", candidates[0].Name)
             : _errorCodeLocalizer.Localization.FormatOrFallback("Task_UpdateIdleBatchTitle", $"Updating {candidates.Count} Scoop app(s)", candidates.Count);
 
-        return await ScoopCommandTaskRunner.ExecuteWriteSequenceAndRefreshAsync(
+        var refreshedWorkspace = false;
+        string? batchError = null;
+        var ok = await ScoopCommandTaskRunner.ExecuteWriteSequenceAndRefreshAsync(
             _taskDrawer,
             _scoopCommandExecutor,
             _scoopWorkspaceStore,
@@ -1190,44 +1400,57 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             _errorCodeLocalizer,
             title,
             commands,
-            refreshAfterSuccess: false,
-            forceRefreshCatalog: false,
+            refreshAfterSuccess: true,
+            forceRefreshCatalog: true,
             () => _disposed,
-            error => ErrorBanner = error,
-            _ => { },
+            error =>
+            {
+                batchError = error;
+                ErrorBanner = error;
+            },
+            _ => refreshedWorkspace = true,
             cancellationToken).ConfigureAwait(false);
+
+        return new CoordinatedUpdateOutcome(
+            UpdatedAny: ok || refreshedWorkspace,
+            HadFailures: !ok || !string.IsNullOrWhiteSpace(batchError),
+            ErrorMessage: batchError,
+            WorkspaceAlreadyRefreshed: refreshedWorkspace);
     }
 
-    private async Task<bool> ExecuteWithUpdateCoordinatorAsync(
+    private async Task<CoordinatedUpdateOutcome> ExecuteWithUpdateCoordinatorAsync(
         List<ScoopInstalledApp> candidates,
         CancellationToken cancellationToken)
     {
-        var candidateNames = candidates.Select(static a => a.Name).ToArray();
+        var candidateNames = candidates
+            .Select(static a => a.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
         var analyzeResult = await _updateCoordinator!
             .AnalyzeUpdateBatchAsync(candidateNames, cancellationToken)
             .ConfigureAwait(false);
         if (!analyzeResult.TryGetSuccess(out var plan))
         {
             analyzeResult.TryGetFailure(out var failure);
-            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = _errorCodeLocalizer.FormatFailure(failure))
-                .ConfigureAwait(false);
-            return false;
+            var errorText = _errorCodeLocalizer.FormatFailure(failure);
+            await _uiDispatcher.EnqueueAsync(() => ErrorBanner = errorText).ConfigureAwait(false);
+            return new CoordinatedUpdateOutcome(false, true, errorText, false);
         }
 
-        var safeUpdatedApps = await CoordinatedAppUpdateRunner.ExecuteIdleBatchUpdatesAsync(
+        var scopedPlan = CoordinatedAppUpdateRunner.PartitionScopedPlan(candidates, plan);
+        var idleOutcome = await CoordinatedAppUpdateRunner.ExecuteIdleBatchUpdatesAsync(
             _updateCoordinator,
             _scoopCommandExecutor,
             _settingsStore,
             _taskDrawer!,
             _uiDispatcher,
             _errorCodeLocalizer,
-            plan.ReadyToUpdateApps,
-            candidates,
+            scopedPlan.IdleCandidates,
             error => ErrorBanner = error,
             cancellationToken).ConfigureAwait(false);
 
         var occupiedUpdated = false;
-        if (plan.OccupiedApps.Count > 0 && _dialogService is not null)
+        if (scopedPlan.ScopedOccupied.Count > 0 && _dialogService is not null)
         {
             var catalog = _cachedAllInstalledApps.Count > 0 ? _cachedAllInstalledApps : candidates;
             occupiedUpdated = await CoordinatedAppUpdateRunner.PresentOccupiedAppsDialogAsync(
@@ -1236,13 +1459,17 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
                 _uiDispatcher,
                 _errorCodeLocalizer,
                 catalog,
-                safeUpdatedApps,
-                plan.OccupiedApps,
+                idleOutcome.SucceededApps,
+                scopedPlan.ScopedOccupied,
                 plan.ContainsWinRackSelf,
                 cancellationToken).ConfigureAwait(false);
         }
 
-        return safeUpdatedApps.Count > 0 || occupiedUpdated;
+        return new CoordinatedUpdateOutcome(
+            UpdatedAny: idleOutcome.SucceededApps.Count > 0 || occupiedUpdated,
+            HadFailures: idleOutcome.HasFailures,
+            ErrorMessage: idleOutcome.ErrorMessage,
+            WorkspaceAlreadyRefreshed: false);
     }
 
     private async Task LoadCoreAsync(bool forceRefresh, CancellationToken externalCancellationToken)
@@ -1269,17 +1496,16 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             generation = Interlocked.Increment(ref _loadGeneration);
         }
 
-        await _uiDispatcher.EnqueueAsync(() =>
-        {
-            if (!_disposed && generation == Volatile.Read(ref _loadGeneration))
-            {
-                IsLoading = true;
-                ErrorBanner = null;
-            }
-        }).ConfigureAwait(false);
-
         try
         {
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                if (!_disposed && generation == Volatile.Read(ref _loadGeneration))
+                {
+                    IsLoading = true;
+                    ErrorBanner = null;
+                }
+            }).ConfigureAwait(false);
             var settingsResult = await _settingsStore.LoadAsync(token).ConfigureAwait(false);
             var settings = settingsResult.TryGetSuccess(out var loadedSettings) ? loadedSettings.Settings : null;
 
@@ -1483,9 +1709,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         var brokenShortcuts = shortcutsCount - healthyShortcuts;
 
         var checkupPassed = checkupReport?.PassCount ?? 0;
-        var checkupWarnings = checkupReport?.WarningCount ?? 0;
-        var checkupErrors = checkupReport?.ErrorCount ?? 0;
-        var pendingCheckupIssues = checkupWarnings + checkupErrors;
+        var pendingCheckupIssues = checkupReport?.Items.Count(IsActionableCheckupIssue) ?? 0;
         var checkupTotal = checkupReport is null
             ? 0
             : checkupReport.Items.Count(static i => !i.IsDismissed);
@@ -1513,15 +1737,30 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         var vfoxPillText = FormatVfoxPill(vfoxEnv, vfoxDetected, vfoxVersionDisplay, loc);
 
         var hasSelfUpdate = winRackUpdatableApp is not null && selfUpdateEligibility?.IsEligible == true;
+        var hasManualWinRackUpdate = winRackUpdatableApp is not null && !hasSelfUpdate;
         var selfUpdateCurrent = winRackUpdatableApp?.Version;
         var selfUpdateLatest = winRackUpdatableApp?.LatestVersion;
-        var selfUpdateSummary = hasSelfUpdate
-            ? loc.FormatOrFallback(
+        string selfUpdateSummary;
+        if (hasSelfUpdate)
+        {
+            selfUpdateSummary = loc.FormatOrFallback(
                 "Overview_SelfUpdate_Summary",
                 $"WinRack v{selfUpdateCurrent} → v{selfUpdateLatest} is available via Scoop detached self-update.",
                 selfUpdateCurrent ?? string.Empty,
-                selfUpdateLatest ?? string.Empty)
-            : string.Empty;
+                selfUpdateLatest ?? string.Empty);
+        }
+        else if (hasManualWinRackUpdate)
+        {
+            selfUpdateSummary = loc.FormatOrFallback(
+                "Overview_SelfUpdate_ManualSummary",
+                $"WinRack v{selfUpdateCurrent} → v{selfUpdateLatest} is available in Scoop. Close WinRack and run 'scoop update winrack' from an external terminal to update.",
+                selfUpdateCurrent ?? string.Empty,
+                selfUpdateLatest ?? string.Empty);
+        }
+        else
+        {
+            selfUpdateSummary = string.Empty;
+        }
 
         var attentionItems = BuildAttentionItems(
             activeConflictsList,
@@ -1575,6 +1814,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             vfoxPillText,
             vfoxDetected,
             hasSelfUpdate,
+            hasManualWinRackUpdate,
             selfUpdateSummary,
             selfUpdateCurrent,
             selfUpdateLatest,
@@ -1630,6 +1870,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         VfoxPillText = p.VfoxPillText;
         VfoxPillReady = p.VfoxPillReady;
         HasSelfUpdateAvailable = p.HasSelfUpdateAvailable;
+        HasManualWinRackUpdateAvailable = p.HasManualWinRackUpdateAvailable;
         SelfUpdateSummary = p.SelfUpdateSummary;
         _selfUpdateCurrentVersion = p.SelfUpdateCurrentVersion;
         _selfUpdateLatestVersion = p.SelfUpdateLatestVersion;
@@ -1639,6 +1880,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         HasActiveRuntimes = ActiveRuntimes.Count > 0;
 
         SyncQuickSwitchers(SdkQuickSwitchers, p.QuickSwitchers);
+        UpdateSdkQuickSwitcherInteractionState();
 
         SyncCollection(NormalUpdatableApps, p.NormalUpdatableApps);
         HasNormalUpdatableApps = NormalUpdatableApps.Count > 0;
@@ -1785,7 +2027,12 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
 
     private static (string Text, bool Ready) FormatWtPill(TerminalInfraSnapshot? snapshot, ILocalizationService loc)
     {
-        if (snapshot is null || !snapshot.WindowsTerminalInstalled)
+        if (snapshot is null)
+        {
+            return (loc.GetStringOrFallback("Overview_Strip_WtUnavailable", "WT · Unavailable"), false);
+        }
+
+        if (!snapshot.WindowsTerminalInstalled)
         {
             return (loc.GetStringOrFallback("Overview_Strip_WtMissing", "WT · Not installed"), false);
         }
@@ -1797,7 +2044,12 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
 
     private static (string Text, bool Ready) FormatPwshPill(TerminalInfraSnapshot? snapshot, ILocalizationService loc)
     {
-        if (snapshot is null || !snapshot.PowerShell7Installed)
+        if (snapshot is null)
+        {
+            return (loc.GetStringOrFallback("Overview_Strip_PwshUnavailable", "PowerShell 7 · Unavailable"), false);
+        }
+
+        if (!snapshot.PowerShell7Installed)
         {
             return (loc.GetStringOrFallback("Overview_Strip_PwshMissing", "PowerShell 5.1 only"), false);
         }
@@ -1915,6 +2167,9 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             totalKitCount);
     }
 
+    private static bool IsActionableCheckupIssue(CheckupItemResult item)
+        => !item.IsDismissed && item.Severity is CheckupSeverity.Warning or CheckupSeverity.Error;
+
     private static List<OverviewAttentionItem> BuildAttentionItems(
         List<PathShadowConflict> activeConflicts,
         CheckupReport? checkupReport,
@@ -1951,7 +2206,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         {
             foreach (var rule in checkupReport.Items)
             {
-                if (rule.IsDismissed || rule.Severity is not (CheckupSeverity.Warning or CheckupSeverity.Error))
+                if (!IsActionableCheckupIssue(rule))
                 {
                     continue;
                 }
@@ -2089,6 +2344,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         string VfoxPillText,
         bool VfoxPillReady,
         bool HasSelfUpdateAvailable,
+        bool HasManualWinRackUpdateAvailable,
         string SelfUpdateSummary,
         string? SelfUpdateCurrentVersion,
         string? SelfUpdateLatestVersion,
