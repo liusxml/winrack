@@ -117,6 +117,21 @@ public sealed record ProfileSnippetSelection(
     bool IncludeZoxide = false);
 
 /// <summary>
+/// Represents a partial update applied to WinRack's PowerShell <c>$PROFILE</c> fenced block.
+/// Any <see langword="null"/> field preserves the component's existing state inside the managed block so
+/// Terminal Tools and SDK settings can update their own hooks independently without clobbering each other.
+/// </summary>
+/// <param name="IncludePsReadLine">Optional override for <c>PSReadLine</c> inclusion; <see langword="null"/> preserves existing state.</param>
+/// <param name="IncludeStarship">Optional override for <c>Starship</c> inclusion; <see langword="null"/> preserves existing state.</param>
+/// <param name="IncludeVfox">Optional override for <c>vfox</c> inclusion; <see langword="null"/> preserves existing state.</param>
+/// <param name="IncludeZoxide">Optional override for <c>zoxide</c> inclusion; <see langword="null"/> preserves existing state.</param>
+public sealed record ProfileSnippetPatch(
+    bool? IncludePsReadLine = null,
+    bool? IncludeStarship = null,
+    bool? IncludeVfox = null,
+    bool? IncludeZoxide = null);
+
+/// <summary>
 /// Read-only inspection result describing the current user's PowerShell <c>$PROFILE</c> state and execution policy.
 /// </summary>
 /// <param name="ProfilePathResolved"><see langword="true"/> when a local drive-rooted <c>$PROFILE</c> path was resolved.</param>
@@ -127,6 +142,7 @@ public sealed record ProfileSnippetSelection(
 /// <param name="ExecutionPolicyStatus">Current PowerShell execution policy readiness status.</param>
 /// <param name="RawExecutionPolicySummary">Optional concise scope summary from <c>Get-ExecutionPolicy -List</c>.</param>
 /// <param name="ManagedBlockContent">Exact WinRack fenced block text currently present in <c>$PROFILE</c>, if any.</param>
+/// <param name="ManagedComponents">Ordered component tokens (<c>psreadline</c>, <c>starship</c>, <c>vfox</c>, <c>zoxide</c>) currently configured inside WinRack's fenced block.</param>
 public sealed record ManagedProfileStatus(
     bool ProfilePathResolved,
     string? ProfilePath,
@@ -135,7 +151,8 @@ public sealed record ManagedProfileStatus(
     IReadOnlyList<string> DetectedExternalComponents,
     PowerShellExecutionPolicyStatus ExecutionPolicyStatus,
     string? RawExecutionPolicySummary = null,
-    string? ManagedBlockContent = null);
+    string? ManagedBlockContent = null,
+    IReadOnlyList<string>? ManagedComponents = null);
 
 /// <summary>
 /// Captures the outcome of writing WinRack's fenced managed block into PowerShell <c>$PROFILE</c>.
@@ -148,6 +165,7 @@ public sealed record ManagedProfileStatus(
 /// <param name="ExecutionPolicyStatus">Resulting execution policy status.</param>
 /// <param name="SnapshotId">Recorded <see cref="Foundation.Persistence.IChangeJournal"/> rollback snapshot identifier, if configured.</param>
 /// <param name="WarningMessage">Optional non-fatal warning (for example when Group Policy restricts execution policy).</param>
+/// <param name="BlockRemoved"><see langword="true"/> when clearing all remaining components removed the existing fenced block.</param>
 public sealed record ManagedProfileWriteResult(
     string ProfilePath,
     bool FileCreated,
@@ -156,7 +174,8 @@ public sealed record ManagedProfileWriteResult(
     IReadOnlyList<string> SkippedDuplicateComponents,
     PowerShellExecutionPolicyStatus ExecutionPolicyStatus,
     string? SnapshotId,
-    string? WarningMessage = null);
+    string? WarningMessage = null,
+    bool BlockRemoved = false);
 
 /// <summary>
 /// Captures the outcome of removing WinRack's fenced managed block from PowerShell <c>$PROFILE</c>.

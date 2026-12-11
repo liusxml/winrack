@@ -265,13 +265,13 @@
     <value>Applied fix for "{0}".</value>
   </data>
   <data name="NavAiCliItem.Content" xml:space="preserve">
-    <value>AI &amp; CLI</value>
+    <value>WinRackMcp</value>
   </data>
   <data name="NavAppsItem.Content" xml:space="preserve">
     <value>Apps</value>
   </data>
   <data name="NavRunItem.Content" xml:space="preserve">
-    <value>Win+R</value>
+    <value>Quick Launch</value>
   </data>
   <data name="NavSdksItem.Content" xml:space="preserve">
     <value>SDKs</value>
@@ -1030,10 +1030,10 @@
     <value>Save</value>
   </data>
   <data name="SdksSettingsShellHooksHeading.Text" xml:space="preserve">
-    <value>Shell Profile Activation Snippets (Read-Only)</value>
+    <value>vfox Shell Integration ($PROFILE &amp; Multi-Shell)</value>
   </data>
   <data name="SdksSettingsShellHooksSubtext.Text" xml:space="preserve">
-    <value>WinRack never modifies PowerShell $PROFILE, ~/.bashrc, or CMD AutoRun automatically. Copy and paste if desired.</value>
+    <value>Write vfox activate pwsh into PowerShell $PROFILE (fenced &amp; backed up), or copy read-only activation snippets for Git Bash, Nushell, and CMD + Clink.</value>
   </data>
   <data name="SdksSettingsStorageHeading.Text" xml:space="preserve">
     <value>SDK Storage Root (storage.sdkPath)</value>
@@ -1456,7 +1456,7 @@
     <value>Step 4 · Scoop Baselines</value>
   </data>
   <data name="AiCliPageTitle.Text" xml:space="preserve">
-    <value>AI &amp; CLI</value>
+    <value>WinRackMcp</value>
   </data>
   <data name="AiCliRefreshButton.Content" xml:space="preserve">
     <value>Refresh</value>
@@ -1738,7 +1738,7 @@
     <value>Curate run/ aliases, reconcile health, and bind Scoop apps</value>
   </data>
   <data name="GlobalSearch_Cmd_AiCli" xml:space="preserve">
-    <value>AI &amp; CLI Reference / Audit Log</value>
+    <value>WinRackMcp (Beta) / Audit Log</value>
   </data>
   <data name="GlobalSearch_Cmd_AiCli_Desc" xml:space="preserve">
     <value>Inspect CLI tiers, SKILL.md, diagnostic support bundles, and audit log</value>
@@ -2659,10 +2659,10 @@
     <value>Apply Preset...</value>
   </data>
   <data name="TerminalSectionProfileHeading.Text" xml:space="preserve">
-    <value>3. Terminal Startup Configuration ($PROFILE &amp; Multi-Shell Snippets)</value>
+    <value>3. PowerShell Startup Configuration ($PROFILE)</value>
   </data>
   <data name="TerminalSectionProfileHint.Text" xml:space="preserve">
-    <value>Strictly orders PSReadLine → Starship → vfox → zoxide. PowerShell supports explicit opt-in fenced block writes with automatic backup; other shells provide read-only snippets.</value>
+    <value>Manages PSReadLine, Starship, and zoxide inside WinRack's fenced $PROFILE block without overwriting vfox SDK activation.</value>
   </data>
   <data name="TerminalShellTabPwsh.Text" xml:space="preserve">
     <value>PowerShell 7 ($PROFILE)</value>
@@ -2686,7 +2686,7 @@
     <value>3. vfox activate pwsh</value>
   </data>
   <data name="TerminalProfileOptZoxide.Content" xml:space="preserve">
-    <value>4. zoxide init (last)</value>
+    <value>3. zoxide init (last)</value>
   </data>
   <data name="TerminalProfileWriteButton.Content" xml:space="preserve">
     <value>Write Managed Block...</value>
@@ -2830,10 +2830,10 @@
     <value>Overwrite {0} with the official Starship '{1}' preset? WinRack saves a rollback snapshot before writing.</value>
   </data>
   <data name="Terminal_Profile_RemoveConfirmTitle" xml:space="preserve">
-    <value>Remove WinRack Managed Block</value>
+    <value>Remove Terminal Startup Hooks</value>
   </data>
   <data name="Terminal_Profile_RemoveConfirmMessage" xml:space="preserve">
-    <value>Remove only WinRack's managed block from "{0}"? All other lines remain untouched, and a rollback snapshot is saved first.</value>
+    <value>Remove WinRack's terminal startup hooks from "{0}"? Your own profile lines (and any vfox SDK activation) remain untouched, and a rollback snapshot is saved first.</value>
   </data>
   <data name="OnboardingRerunHeading.Text" xml:space="preserve">
     <value>Re-run Environment Setup Wizard</value>
@@ -3281,5 +3281,134 @@
   </data>
   <data name="Overview_Terminal_PwshVersionFormat" xml:space="preserve">
     <value>PowerShell 7 v{0}</value>
+  </data>
+  <data name="AppsMaintenance_Rule_Ignore" xml:space="preserve">
+    <value>Ignore</value>
+  </data>
+  <data name="AppsMaintenance_Rule_Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="AppsMaintenanceRuleDismissedBadge.Text" xml:space="preserve">
+    <value>Ignored</value>
+  </data>
+  <data name="AppsMaintenanceRulePassBadge.Text" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="AiCliBetaBadge.Text" xml:space="preserve">
+    <value>Beta</value>
+  </data>
+  <data name="CheckupSummary_Aria2_Attention" xml:space="preserve">
+    <value>aria2 is not installed or not enabled in Scoop config.json.</value>
+  </data>
+  <data name="CheckupSummary_Aria2_ParamsAttention" xml:space="preserve">
+    <value>aria2 download parameters differ from WinRack's recommended 8-connection 1M split baseline.</value>
+  </data>
+  <data name="CheckupSummary_Aria2_Pass" xml:space="preserve">
+    <value>aria2 multi-connection download is installed and active.</value>
+  </data>
+  <data name="CheckupSummary_CoreTools_Pass" xml:space="preserve">
+    <value>All core Scoop tools and cache directory are healthy.</value>
+  </data>
+  <data name="CheckupSummary_DeveloperMode_Disabled" xml:space="preserve">
+    <value>Windows Developer Mode is disabled; creating symlinks may require elevation.</value>
+  </data>
+  <data name="CheckupSummary_DeveloperMode_Pass" xml:space="preserve">
+    <value>Windows Developer Mode is enabled; non-elevated symlinks are permitted.</value>
+  </data>
+  <data name="CheckupSummary_DeveloperMode_PolicyLocked" xml:space="preserve">
+    <value>Windows Developer Mode is disabled and locked by Group Policy.</value>
+  </data>
+  <data name="CheckupSummary_ExtractTools_AttentionFormat" xml:space="preserve">
+    <value>Uninstalled extractors: {0}.</value>
+  </data>
+  <data name="CheckupSummary_ExtractTools_ConfigAttention" xml:space="preserve">
+    <value>Scoop extractor settings need attention (enable use_lessmsi and disable use_external_7zip).</value>
+  </data>
+  <data name="CheckupSummary_ExtractTools_External7ZipOverride" xml:space="preserve">
+    <value>use_external_7zip=true overrides Scoop-managed 7zip.</value>
+  </data>
+  <data name="CheckupSummary_ExtractTools_UseLessMsiDisabled" xml:space="preserve">
+    <value>use_lessmsi is not enabled.</value>
+  </data>
+  <data name="Terminal_Status_ProfileTerminalHooksRemoved" xml:space="preserve">
+    <value>Removed terminal tool hooks from PowerShell $PROFILE (other WinRack hooks preserved).</value>
+  </data>
+  <data name="CheckupSummary_ExtractTools_Pass" xml:space="preserve">
+    <value>All archive extractors are installed and use_lessmsi is active.</value>
+  </data>
+  <data name="CheckupSummary_ExtrasBucket_Missing" xml:space="preserve">
+    <value>Official extras bucket is not added yet.</value>
+  </data>
+  <data name="CheckupSummary_ExtrasBucket_Pass" xml:space="preserve">
+    <value>Official extras bucket is configured.</value>
+  </data>
+  <data name="CheckupSummary_LongPaths_Disabled" xml:space="preserve">
+    <value>Windows long paths are disabled; deep package trees may hit 260-char path errors.</value>
+  </data>
+  <data name="CheckupSummary_LongPaths_Pass" xml:space="preserve">
+    <value>Windows NTFS long paths are enabled.</value>
+  </data>
+  <data name="CheckupSummary_MissingTools_Format" xml:space="preserve">
+    <value>Uninstalled core tools: {0}.</value>
+  </data>
+  <data name="CheckupSummary_ScoopPolish_AttentionFormat" xml:space="preserve">
+    <value>Recommended Scoop settings not yet applied: {0}.</value>
+  </data>
+  <data name="CheckupSummary_ScoopPolish_Pass" xml:space="preserve">
+    <value>Recommended Scoop optimization settings are active.</value>
+  </data>
+  <data name="CheckupSummary_ScoopUnavailable" xml:space="preserve">
+    <value>Scoop user installation is not detected yet.</value>
+  </data>
+  <data name="CheckupSummary_WindowsTerminal_Missing" xml:space="preserve">
+    <value>Windows Terminal (wt.exe) was not detected locally.</value>
+  </data>
+  <data name="CheckupSummary_WindowsTerminal_NotDefault" xml:space="preserve">
+    <value>Windows Terminal is installed, but not set as the Windows default terminal.</value>
+  </data>
+  <data name="CheckupSummary_WindowsTerminal_Pass" xml:space="preserve">
+    <value>Windows Terminal is installed and set as the default terminal.</value>
+  </data>
+  <data name="Sdks_Profile_PwshNotes" xml:space="preserve">
+    <value>Writes only the vfox activation hook inside WinRack's fenced $PROFILE block while preserving your own lines and terminal enhancements.</value>
+  </data>
+  <data name="Sdks_Profile_RemoveConfirmMessage" xml:space="preserve">
+    <value>Remove vfox activation from "{0}"? Your own profile lines and terminal hooks remain intact, and a rollback snapshot is saved first.</value>
+  </data>
+  <data name="Sdks_Profile_RemoveConfirmTitle" xml:space="preserve">
+    <value>Remove vfox activation hook</value>
+  </data>
+  <data name="Sdks_Profile_SnippetCopied" xml:space="preserve">
+    <value>Copied vfox shell activation snippet to clipboard.</value>
+  </data>
+  <data name="Sdks_Profile_VfoxAbsent" xml:space="preserve">
+    <value>vfox hook not written</value>
+  </data>
+  <data name="Sdks_Profile_VfoxExternal" xml:space="preserve">
+    <value>Configured externally</value>
+  </data>
+  <data name="Sdks_Profile_VfoxManaged" xml:space="preserve">
+    <value>vfox hook active</value>
+  </data>
+  <data name="Sdks_Profile_VfoxRemoved" xml:space="preserve">
+    <value>Removed vfox activation from PowerShell $PROFILE (rollback snapshot saved).</value>
+  </data>
+  <data name="Sdks_Profile_VfoxWritten" xml:space="preserve">
+    <value>Saved vfox activation in PowerShell $PROFILE (rollback snapshot saved).</value>
+  </data>
+  <data name="SdksProfileRemoveButton.Content" xml:space="preserve">
+    <value>Remove vfox Hook</value>
+  </data>
+  <data name="SdksProfileWriteButton.Content" xml:space="preserve">
+    <value>Write vfox Hook...</value>
+  </data>
+  <data name="Terminal_Status_CopiedPwshPath" xml:space="preserve">
+    <value>Copied PowerShell 7 path: {0}</value>
+  </data>
+  <data name="Terminal_Status_CopiedWtPath" xml:space="preserve">
+    <value>Copied Windows Terminal path: {0}</value>
+  </data>
+  <data name="TerminalCopyPathButton.Content" xml:space="preserve">
+    <value>Copy Path</value>
   </data>
 </root>

@@ -42,6 +42,7 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
     private bool _pluginsLoaded;
     private bool _settingsLoaded;
     private bool _isSyncingCombos;
+    private bool _isSyncingVfoxShell;
     private bool _overviewSubscribed;
     private bool _settingsSubscribed;
     private bool _pluginsSubscribed;
@@ -80,6 +81,7 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
 
         InitializeComponent();
         SyncSettingsCombos();
+        SyncVfoxShellSelector(SettingsViewModel.SelectedShellTab);
         OverviewViewModel.InventoryChanged += OnOverviewInventoryChanged;
         _overviewSubscribed = true;
         SettingsViewModel.PropertyChanged += OnSettingsViewModelPropertyChanged;
@@ -556,5 +558,41 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
         }
 
         SettingsViewModel.LegacyVersionFileStrategy = option.Value;
+    }
+
+    private void OnVfoxShellSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (_isSyncingVfoxShell || sender.SelectedItem?.Tag is not string tag)
+        {
+            return;
+        }
+
+        var shellKind = tag switch
+        {
+            "GitBash" => ShellHookKind.GitBash,
+            "Nushell" => ShellHookKind.Nushell,
+            "CmdClink" => ShellHookKind.CmdClink,
+            _ => ShellHookKind.PowerShell,
+        };
+        SettingsViewModel.SelectShellTabCommand.Execute(shellKind);
+    }
+
+    private void SyncVfoxShellSelector(ShellHookKind shellKind)
+    {
+        _isSyncingVfoxShell = true;
+        try
+        {
+            var expectedTag = shellKind.ToString();
+            var match = VfoxShellSelectorBar.Items
+                .FirstOrDefault(item => string.Equals(item.Tag as string, expectedTag, StringComparison.Ordinal));
+            if (match is not null)
+            {
+                VfoxShellSelectorBar.SelectedItem = match;
+            }
+        }
+        finally
+        {
+            _isSyncingVfoxShell = false;
+        }
     }
 }

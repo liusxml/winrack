@@ -120,8 +120,9 @@
 
       <ProgressBar
         Grid.Row="1"
-        IsIndeterminate="True"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(PluginsViewModel.IsLoading), Mode=OneWay}" />
+        Height="4"
+        IsIndeterminate="{x:Bind PluginsViewModel.IsLoading, Mode=OneWay}"
+        Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(PluginsViewModel.IsLoading), Mode=OneWay}" />
 
       <Grid Grid.Row="2" ColumnSpacing="16">
         <Grid.ColumnDefinitions>
@@ -472,8 +473,9 @@
 
                 <ProgressBar
                   Grid.Row="1"
-                  IsIndeterminate="True"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(PluginsViewModel.IsSearchingVersions), Mode=OneWay}" />
+                  Height="4"
+                  IsIndeterminate="{x:Bind PluginsViewModel.IsSearchingVersions, Mode=OneWay}"
+                  Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(PluginsViewModel.IsSearchingVersions), Mode=OneWay}" />
 
                 <Grid Grid.Row="2" ColumnSpacing="8">
                   <Grid.ColumnDefinitions>
@@ -648,8 +650,9 @@
                   </Grid>
 
                   <ProgressBar
-                    IsIndeterminate="True"
-                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(PluginsViewModel.IsDetectingExternal), Mode=OneWay}" />
+                    Height="4"
+                    IsIndeterminate="{x:Bind PluginsViewModel.IsDetectingExternal, Mode=OneWay}"
+                    Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(PluginsViewModel.IsDetectingExternal), Mode=OneWay}" />
 
                   <ItemsRepeater ItemsSource="{x:Bind PluginsViewModel.DetectedCandidates, Mode=OneWay}">
                     <ItemsRepeater.Layout>
@@ -771,8 +774,9 @@
         </Border>
 
         <ProgressBar
-          IsIndeterminate="True"
-          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(OverviewViewModel.IsDoctorRunning), Mode=OneWay}" />
+          Height="4"
+          IsIndeterminate="{x:Bind OverviewViewModel.IsDoctorRunning, Mode=OneWay}"
+          Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(OverviewViewModel.IsDoctorRunning), Mode=OneWay}" />
 
         <InfoBar
           IsClosable="False"
@@ -1244,38 +1248,137 @@
           </StackPanel>
         </Border>
 
-        <!-- Shell Activation Navigation Card (Centralized in Terminal Tools) -->
+        <!-- vfox Shell Activation Integration (PowerShell $PROFILE partial merge + Multi-Shell read-only snippets) -->
         <Border
-          Padding="14"
+          Padding="16"
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
           CornerRadius="8">
-          <Grid ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+          <StackPanel Spacing="12">
+            <Grid ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0" Spacing="4">
-              <TextBlock x:Uid="SdksSettingsShellHooksHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <StackPanel Grid.Column="0" Spacing="3">
+                <TextBlock x:Uid="SdksSettingsShellHooksHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <TextBlock
+                  x:Uid="SdksSettingsShellHooksSubtext"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  TextWrapping="WrapWholeWords" />
+              </StackPanel>
+
+              <SelectorBar
+                x:Name="VfoxShellSelectorBar"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                SelectionChanged="OnVfoxShellSelectionChanged">
+                <SelectorBarItem x:Uid="TerminalShellTabPwsh" IsSelected="True" Tag="PowerShell" Text="PowerShell 7" />
+                <SelectorBarItem x:Uid="TerminalShellTabGitBash" Tag="GitBash" Text="Git Bash" />
+                <SelectorBarItem x:Uid="TerminalShellTabNushell" Tag="Nushell" Text="Nushell" />
+                <SelectorBarItem x:Uid="TerminalShellTabCmdClink" Tag="CmdClink" Text="CMD + Clink" />
+              </SelectorBar>
+            </Grid>
+
+            <!-- PowerShell-only target path and badges -->
+            <Border
+              Padding="10,8"
+              Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="{ThemeResource ControlCornerRadius}"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(SettingsViewModel.IsPowerShellTabSelected), Mode=OneWay}">
+              <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock
+                  Grid.Column="0"
+                  VerticalAlignment="Center"
+                  FontFamily="Cascadia Mono, Consolas"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  IsTextSelectionEnabled="True"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="{x:Bind SettingsViewModel.ProfilePathDisplay, Mode=OneWay}"
+                  TextTrimming="CharacterEllipsis" />
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Border
+                    Padding="7,2"
+                    Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                    CornerRadius="4">
+                    <TextBlock
+                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Text="{x:Bind SettingsViewModel.VfoxProfileBadgeText, Mode=OneWay}" />
+                  </Border>
+                  <Border
+                    Padding="7,2"
+                    Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                    CornerRadius="4">
+                    <TextBlock
+                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Text="{x:Bind SettingsViewModel.ExecutionPolicyBadgeText, Mode=OneWay}" />
+                  </Border>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <!-- Live vfox Snippet Preview -->
+            <Border
+              Padding="12"
+              Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="{ThemeResource ControlCornerRadius}">
               <TextBlock
-                x:Uid="SdksSettingsTerminalJumpHint"
+                FontFamily="Cascadia Mono, Consolas"
+                IsTextSelectionEnabled="True"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind SettingsViewModel.ActiveShellSnippetPreview, Mode=OneWay}"
+                TextWrapping="WrapWholeWords" />
+            </Border>
+
+            <!-- Footer Notes + Actions -->
+            <StackPanel Spacing="10">
+              <TextBlock
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="PowerShell $PROFILE managed block and Git Bash / Nushell / CMD + Clink activation snippets are centrally managed in Terminal Tools."
+                Text="{x:Bind SettingsViewModel.ActiveShellNotes, Mode=OneWay}"
                 TextWrapping="WrapWholeWords" />
-            </StackPanel>
 
-            <Button
-              x:Uid="SdksSettingsOpenTerminalButton"
-              Grid.Column="1"
-              VerticalAlignment="Center"
-              AutomationProperties.AutomationId="SdksSettingsOpenTerminalButton"
-              Command="{x:Bind SettingsViewModel.OpenTerminalToolsCommand}"
-              Content="Open Terminal Tools"
-              Style="{ThemeResource AccentButtonStyle}" />
-          </Grid>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button
+                  x:Uid="SdksProfileWriteButton"
+                  AutomationProperties.AutomationId="SdksProfileWriteButton"
+                  Command="{x:Bind SettingsViewModel.WriteVfoxProfileCommand}"
+                  Content="Write vfox Hook..."
+                  Style="{ThemeResource AccentButtonStyle}"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(SettingsViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
+                <Button
+                  x:Uid="SdksProfileRemoveButton"
+                  AutomationProperties.AutomationId="SdksProfileRemoveButton"
+                  Command="{x:Bind SettingsViewModel.RemoveVfoxProfileCommand}"
+                  Content="Remove vfox Hook"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenBothTrue(SettingsViewModel.IsPowerShellTabSelected, SettingsViewModel.HasVfoxManagedHook), Mode=OneWay}" />
+                <Button
+                  x:Uid="TerminalProfileCopyButton"
+                  AutomationProperties.AutomationId="SdksProfileCopyButton"
+                  Command="{x:Bind SettingsViewModel.CopyActiveShellSnippetCommand}"
+                  Content="Copy Snippet" />
+                <Button
+                  x:Uid="TerminalProfileRevealButton"
+                  AutomationProperties.AutomationId="SdksProfileRevealButton"
+                  Command="{x:Bind SettingsViewModel.RevealProfileFileCommand}"
+                  Content="Reveal File"
+                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(SettingsViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
         </Border>
       </StackPanel>
     </ScrollViewer>

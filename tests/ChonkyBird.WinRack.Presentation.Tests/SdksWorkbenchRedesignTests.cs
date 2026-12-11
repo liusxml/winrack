@@ -3,6 +3,7 @@ using ChonkyBird.WinRack.Core.Foundation.Execution;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
 using ChonkyBird.WinRack.Core.Orchestration.Proxy;
+using ChonkyBird.WinRack.Core.Orchestration.Terminal;
 using ChonkyBird.WinRack.Core.Scoop.Config;
 using ChonkyBird.WinRack.Core.Vfox.Abstractions;
 using ChonkyBird.WinRack.Core.Vfox.Config;
@@ -278,6 +279,288 @@ public sealed class SdksWorkbenchRedesignTests
         Assert.Equal(AppPageKey.Settings, navigation.CurrentPage);
         var settingsParam = Assert.IsType<SettingsNavigationRequest>(navigation.CurrentParameter);
         Assert.Equal("proxy", settingsParam.FocusSection);
+    }
+
+    [Fact]
+    public async Task VfoxSettingsViewModelManagesVfoxProfileHookPreservingTerminalHooksAndSwitchesShellTabs()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        var localization = new FakeLocalizationService();
+        var localizer = new ErrorCodeLocalizer(localization);
+        var picker = new FakeFilePickerService();
+        var navigation = new FakeNavigationService();
+        var dispatcher = new InlineUiDispatcher();
+        var clipboard = new FakeClipboardService();
+        var launcher = new FakeShellLauncher();
+        var dialog = new FakeDialogService
+        {
+            NextConfirmationResult = true,
+            CustomDialogHandler = (_, _) => Task.FromResult<object?>(true),
+        };
+        using var drawer = new TaskDrawerViewModel(dispatcher, clipboard, localizer, sandbox.TimeProvider);
+
+        var vfoxHome = Path.Combine(sandbox.UserProfileDirectory, ".vfox");
+        Directory.CreateDirectory(vfoxHome);
+        var resolver = new StubSdksVfoxPathResolver(new VfoxEnvironmentInfo(
+            VfoxHome: vfoxHome,
+            HomeSource: VfoxHomeSource.DefaultDotVfox,
+            HasBothDotVfoxAndLegacyHome: false,
+            ExecutablePath: @"C:\tools\vfox.exe",
+            ExecutableSource: VfoxExecutableSource.Path,
+            Version: new VfoxSemVer(1, 1, 0),
+            IsVersionSupported: true,
+            IsScoopManaged: true,
+            ConfigFilePath: Path.Combine(vfoxHome, "config.yaml")));
+        var runner = new VfoxCommandRunner(
+            resolver,
+            sandbox.ProcessRunner,
+            sandbox.LockManager,
+            sandbox.SettingsStore,
+            timeProvider: sandbox.TimeProvider,
+            useFreshEnvironment: false);
+        var configStore = new VfoxConfigStore(
+            resolver,
+            runner,
+            sandbox.LockManager,
+            AtomicFileWriter.Default,
+            sandbox.SettingsStore,
+            sandbox.ChangeJournal,
+            timeProvider: sandbox.TimeProvider);
+        var scoopConfigStore = new ScoopConfigStore(sandbox.ScoopPathResolver, sandbox.LockManager, AtomicFileWriter.Default, sandbox.ChangeJournal);
+
+        var profilePath = Path.Combine(sandbox.UserProfileDirectory, "Documents", "PowerShell", "Microsoft.PowerShell_profile.ps1");
+        Directory.CreateDirectory(Path.GetDirectoryName(profilePath)!);
+        var initialBlock = CompositeProfileSnippetGenerator.GenerateManagedBlock(
+            new ProfileSnippetSelection(IncludePsReadLine: true, IncludeStarship: false, IncludeVfox: false, IncludeZoxide: true));
+        await File.WriteAllTextAsync(profilePath, initialBlock + "\n", ct);
+
+        var policyProcessRunner = new StubPolicyProcessRunner(
+            "MachinePolicy=Undefined\nUserPolicy=Undefined\nCurrentUser=RemoteSigned\n");
+
+        var profileWriter = new ManagedProfileWriter(
+            policyProcessRunner,
+            AtomicFileWriter.Default,
+            sandbox.ChangeJournal,
+            timeProvider: sandbox.TimeProvider,
+            profilePathResolverOverride: _ => ValueTask.FromResult(WinRackResult.Ok(profilePath)));
+
+        using var vm = new VfoxSettingsViewModel(
+            configStore,
+            resolver,
+            new ShellHookSnippetProvider(),
+            sandbox.SettingsStore,
+            scoopConfigStore,
+            drawer,
+            picker,
+            clipboard,
+            localizer,
+            dispatcher,
+            unifiedProxyService: null,
+            navigationService: navigation,
+            vfoxService: null,
+            dialogService: dialog,
+            profileWriter: profileWriter,
+            shellLauncher: launcher);
+
+        await vm.LoadCommand.ExecuteAsync(null);
+        Assert.True(vm.ProfilePathResolved);
+        Assert.False(vm.HasVfoxManagedHook);
+        Assert.True(vm.CanWriteVfoxProfile);
+        Assert.False(vm.CanRemoveVfoxProfile);
+
+        // Write vfox hook -> preserves PSReadLine and zoxide in strict order.
+        await vm.WriteVfoxProfileCommand.ExecuteAsync(null);
+        Assert.True(vm.HasVfoxManagedHook);
+        Assert.True(vm.CanRemoveVfoxProfile);
+        var contentAfterWrite = await File.ReadAllTextAsync(profilePath, ct);
+        Assert.Contains("Set-PSReadLineOption", contentAfterWrite, StringComparison.Ordinal);
+        Assert.Contains("vfox activate pwsh", contentAfterWrite, StringComparison.Ordinal);
+        Assert.Contains("zoxide init powershell", contentAfterWrite, StringComparison.Ordinal);
+
+        // Switch to Git Bash, Nushell, and CMD tabs -> read-only snippet preview and copy.
+        vm.SelectShellTabCommand.Execute(ShellHookKind.GitBash);
+        Assert.False(vm.IsPowerShellTabSelected);
+        Assert.Contains("vfox activate", vm.ActiveShellSnippetPreview, StringComparison.OrdinalIgnoreCase);
+        vm.CopyActiveShellSnippetCommand.Execute(null);
+        Assert.Equal(vm.ActiveShellSnippetPreview, clipboard.LastCopiedText);
+
+        vm.SelectShellTabCommand.Execute(ShellHookKind.Nushell);
+        Assert.False(string.IsNullOrWhiteSpace(vm.ActiveShellSnippetPreview));
+        vm.SelectShellTabCommand.Execute(ShellHookKind.CmdClink);
+        Assert.False(string.IsNullOrWhiteSpace(vm.ActiveShellNotes));
+
+        // Reveal existing profile file in Explorer.
+        vm.RevealProfileFileCommand.Execute(null);
+        Assert.Contains(profilePath, launcher.RevealedPaths);
+
+        // Switch back to PowerShell and cancel removal first -> keeps vfox hook.
+        vm.SelectShellTabCommand.Execute(ShellHookKind.PowerShell);
+        dialog.NextConfirmationResult = false;
+        await vm.RemoveVfoxProfileCommand.ExecuteAsync(null);
+        Assert.True(vm.HasVfoxManagedHook);
+
+        // Confirm removal -> PSReadLine + zoxide stay intact.
+        dialog.NextConfirmationResult = true;
+        await vm.RemoveVfoxProfileCommand.ExecuteAsync(null);
+        Assert.False(vm.HasVfoxManagedHook);
+        var contentAfterRemove = await File.ReadAllTextAsync(profilePath, ct);
+        Assert.Contains("Set-PSReadLineOption", contentAfterRemove, StringComparison.Ordinal);
+        Assert.DoesNotContain("vfox activate pwsh", contentAfterRemove, StringComparison.Ordinal);
+        Assert.Contains("zoxide init powershell", contentAfterRemove, StringComparison.Ordinal);
+
+        // Cancel write confirmation -> stays absent.
+        dialog.CustomDialogHandler = null;
+        dialog.NextCustomResult = false;
+        await vm.WriteVfoxProfileCommand.ExecuteAsync(null);
+        Assert.False(vm.HasVfoxManagedHook);
+
+        // Exercise external vfox status, GPO/Updated/Pending execution policy badges, parent-dir reveal, duplicate/warning write, and writer failures.
+        var missingProfilePath = Path.Combine(sandbox.RootDirectory, "missing-dir-parent", "Microsoft.PowerShell_profile.ps1");
+        Directory.CreateDirectory(Path.GetDirectoryName(missingProfilePath)!);
+        var stubProfileWriter = new StubVfoxProfileWriter(missingProfilePath)
+        {
+            NextStatus = new ManagedProfileStatus(
+                ProfilePathResolved: true,
+                ProfilePath: missingProfilePath,
+                FileExists: false,
+                HasManagedBlock: false,
+                DetectedExternalComponents: [CompositeProfileSnippetGenerator.ComponentVfox],
+                ExecutionPolicyStatus: PowerShellExecutionPolicyStatus.LockedByGroupPolicy,
+                ManagedComponents: []),
+        };
+        using var edgeVm = new VfoxSettingsViewModel(
+            configStore,
+            resolver,
+            new ShellHookSnippetProvider(),
+            sandbox.SettingsStore,
+            scoopConfigStore,
+            drawer,
+            picker,
+            clipboard,
+            localizer,
+            dispatcher,
+            unifiedProxyService: null,
+            navigationService: navigation,
+            vfoxService: null,
+            dialogService: dialog,
+            profileWriter: stubProfileWriter,
+            shellLauncher: launcher);
+
+        await edgeVm.LoadCommand.ExecuteAsync(null);
+        Assert.False(edgeVm.HasVfoxManagedHook);
+        Assert.Contains("externally", edgeVm.VfoxProfileBadgeText, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Group Policy", edgeVm.ExecutionPolicyBadgeText, StringComparison.OrdinalIgnoreCase);
+
+        // Parent directory reveal when profile file does not exist yet.
+        edgeVm.RevealProfileFileCommand.Execute(null);
+        Assert.Contains(Path.GetDirectoryName(missingProfilePath)!, launcher.RevealedPaths);
+
+        // Write with skipped duplicate + warning message + UpdatedCurrentUser status.
+        dialog.NextCustomResult = true;
+        stubProfileWriter.NextWriteResult = WinRackResult.Ok(new ManagedProfileWriteResult(
+            missingProfilePath,
+            FileCreated: true,
+            BlockInserted: true,
+            BlockUpdated: false,
+            SkippedDuplicateComponents: [CompositeProfileSnippetGenerator.ComponentVfox],
+            ExecutionPolicyStatus: PowerShellExecutionPolicyStatus.UpdatedCurrentUser,
+            SnapshotId: "snap-dup",
+            WarningMessage: "GPO notice"));
+        stubProfileWriter.NextStatus = stubProfileWriter.NextStatus with
+        {
+            HasManagedBlock = true,
+            ExecutionPolicyStatus = PowerShellExecutionPolicyStatus.UpdatedCurrentUser,
+            ManagedComponents = [CompositeProfileSnippetGenerator.ComponentPsReadLine, CompositeProfileSnippetGenerator.ComponentStarship, CompositeProfileSnippetGenerator.ComponentVfox, CompositeProfileSnippetGenerator.ComponentZoxide],
+        };
+        await edgeVm.WriteVfoxProfileCommand.ExecuteAsync(null);
+        Assert.Contains("GPO notice", edgeVm.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("RemoteSigned", edgeVm.ExecutionPolicyBadgeText, StringComparison.Ordinal);
+
+        // Writer failure on write and remove surfaces ErrorBanner.
+        stubProfileWriter.NextWriteResult = WinRackResult.Fail<ManagedProfileWriteResult>(WinRackErrorCode.GeneralError, "disk error");
+        await edgeVm.WriteVfoxProfileCommand.ExecuteAsync(null);
+        Assert.True(edgeVm.HasErrorBanner);
+
+        dialog.NextConfirmationResult = true;
+        await edgeVm.RemoveVfoxProfileCommand.ExecuteAsync(null);
+        Assert.True(edgeVm.HasErrorBanner);
+
+        // Unknown policy badge fallback.
+        stubProfileWriter.NextStatus = stubProfileWriter.NextStatus with
+        {
+            ExecutionPolicyStatus = PowerShellExecutionPolicyStatus.Unknown,
+        };
+        await edgeVm.LoadCommand.ExecuteAsync(null);
+        Assert.Contains("no admin", edgeVm.ExecutionPolicyBadgeText, StringComparison.OrdinalIgnoreCase);
+
+        // Profile inspection failure surfaces ErrorBanner and invalidates stale capabilities, then recovers on next load.
+        stubProfileWriter.NextInspectFailure = new WinRackFailure(WinRackErrorCode.ValidationFailed, "profile exceeds 1 MiB");
+        await edgeVm.LoadCommand.ExecuteAsync(null);
+        Assert.True(edgeVm.HasErrorBanner);
+        Assert.False(edgeVm.ProfilePathResolved);
+        Assert.False(edgeVm.HasVfoxManagedHook);
+
+        stubProfileWriter.NextInspectFailure = null;
+        await edgeVm.LoadCommand.ExecuteAsync(null);
+        Assert.True(edgeVm.ProfilePathResolved);
+        Assert.True(edgeVm.HasVfoxManagedHook);
+    }
+
+    private sealed class StubVfoxProfileWriter(string profilePath) : IManagedProfileWriter
+    {
+        public WinRackFailure? NextInspectFailure { get; set; }
+
+        public ManagedProfileStatus NextStatus { get; set; } = new(
+            ProfilePathResolved: true,
+            ProfilePath: profilePath,
+            FileExists: false,
+            HasManagedBlock: false,
+            DetectedExternalComponents: [],
+            ExecutionPolicyStatus: PowerShellExecutionPolicyStatus.AlreadyReady,
+            ManagedComponents: []);
+
+        public WinRackResult<ManagedProfileWriteResult> NextWriteResult { get; set; } = WinRackResult.Ok(
+            new ManagedProfileWriteResult(
+                profilePath,
+                FileCreated: true,
+                BlockInserted: true,
+                BlockUpdated: false,
+                SkippedDuplicateComponents: [],
+                ExecutionPolicyStatus: PowerShellExecutionPolicyStatus.AlreadyReady,
+                SnapshotId: "snap-1"));
+
+        public ValueTask<WinRackResult<ManagedProfileStatus>> InspectAsync(CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(NextInspectFailure is { } fail
+                ? WinRackResult.Fail<ManagedProfileStatus>(fail.Code, fail.Detail, fail.Parameters)
+                : WinRackResult.Ok(NextStatus));
+
+        public ValueTask<WinRackResult<ManagedProfileWriteResult>> WriteManagedBlockAsync(
+            ProfileSnippetSelection selection,
+            bool ensureExecutionPolicy = true,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(NextWriteResult);
+
+        public ValueTask<WinRackResult<ManagedProfileWriteResult>> UpdateManagedComponentsAsync(
+            ProfileSnippetPatch patch,
+            bool ensureExecutionPolicy = true,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(NextWriteResult);
+
+        public ValueTask<WinRackResult<ManagedProfileRemoveResult>> RemoveManagedBlockAsync(CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileRemoveResult(profilePath, true, "snap-rm")));
+    }
+
+    private sealed class StubPolicyProcessRunner(string stdout) : IProcessRunner
+    {
+        public ValueTask<WinRackResult<ProcessExecutionResult>> RunAsync(
+            ProcessExecutionRequest request,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(new ProcessExecutionResult(
+                0,
+                stdout,
+                string.Empty,
+                TimeSpan.FromMilliseconds(5))));
     }
 
     private sealed class StubSdksVfoxPathResolver(VfoxEnvironmentInfo env) : IVfoxPathResolver

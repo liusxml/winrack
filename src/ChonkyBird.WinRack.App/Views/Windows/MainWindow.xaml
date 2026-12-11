@@ -290,15 +290,6 @@
           </NavigationViewItem.Icon>
         </NavigationViewItem>
         <NavigationViewItem
-          x:Uid="NavTerminalItem"
-          AutomationProperties.AutomationId="NavTerminalItem"
-          Content="Terminal Tools"
-          Tag="Terminal">
-          <NavigationViewItem.Icon>
-            <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE756;" />
-          </NavigationViewItem.Icon>
-        </NavigationViewItem>
-        <NavigationViewItem
           x:Uid="NavAppsItem"
           AutomationProperties.AutomationId="NavAppsItem"
           Tag="Apps">
@@ -328,12 +319,39 @@
           </NavigationViewItem.Icon>
         </NavigationViewItem>
         <NavigationViewItem
-          x:Uid="NavAiCliItem"
+          x:Uid="NavTerminalItem"
+          AutomationProperties.AutomationId="NavTerminalItem"
+          Content="Terminal Tools"
+          Tag="Terminal">
+          <NavigationViewItem.Icon>
+            <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE756;" />
+          </NavigationViewItem.Icon>
+        </NavigationViewItem>
+        <NavigationViewItem
           AutomationProperties.AutomationId="NavAiCliItem"
+          AutomationProperties.Name="{x:Bind NavAiCliAccessibleName}"
           Tag="AiCli">
           <NavigationViewItem.Icon>
             <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE99A;" />
           </NavigationViewItem.Icon>
+          <NavigationViewItem.Content>
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBlock VerticalAlignment="Center" Text="{x:Bind NavAiCliLabel}" />
+              <Border
+                Padding="5,1"
+                VerticalAlignment="Center"
+                Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
+                BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="4">
+                <TextBlock
+                  FontSize="10"
+                  FontWeight="SemiBold"
+                  Foreground="{ThemeResource WinRackAccentTextBrush}"
+                  Text="{x:Bind NavAiCliBetaLabel}" />
+              </Border>
+            </StackPanel>
+          </NavigationViewItem.Content>
         </NavigationViewItem>
       </NavigationView.MenuItems>
 

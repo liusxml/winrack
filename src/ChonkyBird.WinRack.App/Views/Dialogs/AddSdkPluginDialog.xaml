@@ -38,8 +38,9 @@
 
     <ProgressBar
       Grid.Row="2"
-      IsIndeterminate="True"
-      Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsFetchingCatalog), Mode=OneWay}" />
+      Height="4"
+      IsIndeterminate="{x:Bind ViewModel.IsFetchingCatalog, Mode=OneWay}"
+      Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(ViewModel.IsFetchingCatalog), Mode=OneWay}" />
 
     <!-- Mode 1: Official Registry Catalog -->
     <Grid x:Name="RegistryPanel" Grid.Row="3" RowSpacing="10">

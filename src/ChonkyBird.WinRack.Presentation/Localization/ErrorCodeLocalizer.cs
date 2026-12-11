@@ -114,6 +114,135 @@ public sealed class ErrorCodeLocalizer
         return Localization.GetStringOrFallback(resourceKey, fallbackHint);
     }
 
+    /// <summary>
+    /// Resolves a localized human-readable summary for a canonical Checkup rule evaluation result,
+    /// translating standard pass/warning/error summaries while preserving dynamic details.
+    /// </summary>
+    /// <param name="ruleId">Canonical Checkup rule identifier.</param>
+    /// <param name="severity">Evaluated severity for the rule.</param>
+    /// <param name="fallbackSummary">Default diagnostic summary returned by <c>Core</c>.</param>
+    /// <returns>Localized summary string or <paramref name="fallbackSummary"/> when unmapped.</returns>
+    public string GetCheckupRuleSummary(string ruleId, CheckupSeverity severity, string fallbackSummary)
+    {
+        if (string.IsNullOrWhiteSpace(ruleId) || string.IsNullOrWhiteSpace(fallbackSummary))
+        {
+            return fallbackSummary;
+        }
+
+        if (severity == CheckupSeverity.Pass)
+        {
+            return LocalizePassSummary(ruleId, fallbackSummary);
+        }
+
+        return LocalizeNonPassSummary(ruleId, severity, fallbackSummary);
+    }
+
+    private string LocalizePassSummary(string ruleId, string fallbackSummary) => ruleId.ToLowerInvariant() switch
+    {
+        "baseline.aria2" => Localization.GetStringOrFallback("CheckupSummary_Aria2_Pass", fallbackSummary),
+        "baseline.extract-tools" => Localization.GetStringOrFallback("CheckupSummary_ExtractTools_Pass", fallbackSummary),
+        "baseline.scoop-polish" => Localization.GetStringOrFallback("CheckupSummary_ScoopPolish_Pass", fallbackSummary),
+        "baseline.extras-bucket" => Localization.GetStringOrFallback("CheckupSummary_ExtrasBucket_Pass", fallbackSummary),
+        "baseline.long-paths" => Localization.GetStringOrFallback("CheckupSummary_LongPaths_Pass", fallbackSummary),
+        "baseline.developer-mode" => Localization.GetStringOrFallback("CheckupSummary_DeveloperMode_Pass", fallbackSummary),
+        "health.core-tools" => Localization.GetStringOrFallback("CheckupSummary_CoreTools_Pass", fallbackSummary),
+        "health.windows-terminal" => Localization.GetStringOrFallback("CheckupSummary_WindowsTerminal_Pass", fallbackSummary),
+        _ => fallbackSummary,
+    };
+
+    private string LocalizeNonPassSummary(string ruleId, CheckupSeverity severity, string fallbackSummary)
+    {
+        if (severity == CheckupSeverity.PolicyLocked)
+        {
+            return Localization.GetStringOrFallback("CheckupSummary_DeveloperMode_PolicyLocked", fallbackSummary);
+        }
+
+        if (fallbackSummary.StartsWith("Missing core tools: ", StringComparison.Ordinal))
+        {
+            var tools = fallbackSummary["Missing core tools: ".Length..].TrimEnd('.');
+            return Localization.FormatOrFallback("CheckupSummary_MissingTools_Format", fallbackSummary, tools);
+        }
+
+        if (fallbackSummary.StartsWith("Scoop usability polish keys need attention: ", StringComparison.Ordinal))
+        {
+            var keys = fallbackSummary["Scoop usability polish keys need attention: ".Length..].TrimEnd('.');
+            return Localization.FormatOrFallback("CheckupSummary_ScoopPolish_AttentionFormat", fallbackSummary, keys);
+        }
+
+        if (string.Equals(ruleId, "baseline.extract-tools", StringComparison.OrdinalIgnoreCase))
+        {
+            return LocalizeExtractToolsNonPassSummary(fallbackSummary);
+        }
+
+        return ruleId.ToLowerInvariant() switch
+        {
+            "baseline.aria2" when fallbackSummary.Contains("unavailable", StringComparison.OrdinalIgnoreCase)
+                => Localization.GetStringOrFallback("CheckupSummary_ScoopUnavailable", fallbackSummary),
+            "baseline.aria2" when fallbackSummary.Contains("parameters differ", StringComparison.OrdinalIgnoreCase)
+                => Localization.GetStringOrFallback("CheckupSummary_Aria2_ParamsAttention", fallbackSummary),
+            "baseline.aria2" when !fallbackSummary.Contains("could not be parsed", StringComparison.OrdinalIgnoreCase)
+                => Localization.GetStringOrFallback("CheckupSummary_Aria2_Attention", fallbackSummary),
+            "baseline.extras-bucket" when fallbackSummary.Contains("not added yet", StringComparison.OrdinalIgnoreCase)
+                => Localization.GetStringOrFallback("CheckupSummary_ExtrasBucket_Missing", fallbackSummary),
+            "baseline.long-paths" when fallbackSummary.Contains("disabled", StringComparison.OrdinalIgnoreCase)
+                => Localization.GetStringOrFallback("CheckupSummary_LongPaths_Disabled", fallbackSummary),
+            "baseline.developer-mode" when fallbackSummary.Contains("disabled", StringComparison.OrdinalIgnoreCase)
+                => Localization.GetStringOrFallback("CheckupSummary_DeveloperMode_Disabled", fallbackSummary),
+            "health.windows-terminal" when fallbackSummary.Contains("not found", StringComparison.OrdinalIgnoreCase)
+                => Localization.GetStringOrFallback("CheckupSummary_WindowsTerminal_Missing", fallbackSummary),
+            "health.windows-terminal" when fallbackSummary.Contains("another host", StringComparison.OrdinalIgnoreCase)
+                => Localization.GetStringOrFallback("CheckupSummary_WindowsTerminal_NotDefault", fallbackSummary),
+            _ => fallbackSummary,
+        };
+    }
+
+    private string LocalizeExtractToolsNonPassSummary(string fallbackSummary)
+    {
+        if (fallbackSummary.Contains("unavailable", StringComparison.OrdinalIgnoreCase))
+        {
+            return Localization.GetStringOrFallback("CheckupSummary_ScoopUnavailable", fallbackSummary);
+        }
+
+        if (fallbackSummary.Contains("could not be parsed", StringComparison.OrdinalIgnoreCase))
+        {
+            return fallbackSummary;
+        }
+
+        var parts = new List<string>(3);
+        if (fallbackSummary.StartsWith("Missing tools: ", StringComparison.Ordinal))
+        {
+            var detail = ExtractBeforeFirstPeriod(fallbackSummary["Missing tools: ".Length..]);
+            parts.Add(Localization.FormatOrFallback(
+                "CheckupSummary_ExtractTools_AttentionFormat",
+                $"Uninstalled extractors: {detail}.",
+                detail));
+        }
+
+        if (fallbackSummary.Contains("use_lessmsi is not enabled", StringComparison.OrdinalIgnoreCase))
+        {
+            parts.Add(Localization.GetStringOrFallback(
+                "CheckupSummary_ExtractTools_UseLessMsiDisabled",
+                "use_lessmsi is not enabled."));
+        }
+
+        if (fallbackSummary.Contains("use_external_7zip=true", StringComparison.OrdinalIgnoreCase))
+        {
+            parts.Add(Localization.GetStringOrFallback(
+                "CheckupSummary_ExtractTools_External7ZipOverride",
+                "use_external_7zip=true overrides Scoop-managed 7zip."));
+        }
+
+        return parts.Count > 0
+            ? string.Join(" ", parts)
+            : Localization.GetStringOrFallback("CheckupSummary_ExtractTools_ConfigAttention", fallbackSummary);
+    }
+
+    private static string ExtractBeforeFirstPeriod(string text)
+    {
+        var idx = text.IndexOf('.');
+        return idx > 0 ? text[..idx].Trim() : text.Trim();
+    }
+
     private CultureInfo ResolveEffectiveCulture()
         => Localization.CurrentLanguage.ResolveCulture();
 

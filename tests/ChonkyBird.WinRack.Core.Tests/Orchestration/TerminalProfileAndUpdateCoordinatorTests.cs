@@ -105,7 +105,7 @@ public sealed class TerminalProfileAndUpdateCoordinatorTests
             return new ProcessExecutionResult(0, profilePath, string.Empty, TimeSpan.FromMilliseconds(5));
         });
 
-        var writer = new ManagedProfileWriter(
+        using var writer = new ManagedProfileWriter(
             runner,
             AtomicFileWriter.Default,
             journal,
@@ -202,6 +202,158 @@ public sealed class TerminalProfileAndUpdateCoordinatorTests
         var uncRes = await uncWriter.WriteManagedBlockAsync(new ProfileSnippetSelection(IncludePsReadLine: true), cancellationToken: ct);
         Assert.True(uncRes.TryGetFailure(out var uncFail));
         Assert.Equal(WinRackErrorCode.ValidationFailed, uncFail.Code);
+    }
+
+    [Fact]
+    public async Task ManagedProfileWriterPartialUpdatesPreserveOtherDomainHooksAndOrder()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider(allowCustomHome: true);
+        paths.EnsureDirectoriesExist();
+
+        var lockManager = new FileCrossProcessLockManager(paths, ProcessRole.Gui, sandbox.TimeProvider);
+        var journal = new FileChangeJournal(paths, AtomicFileWriter.Default, sandbox.TimeProvider, lockManager: lockManager);
+        var audit = new JsonlAuditLogWriter(paths, ProcessRole.Gui, sandbox.TimeProvider);
+        var profilePath = Path.Combine(sandbox.UserProfileDirectory, "Documents", "PowerShell", "Microsoft.PowerShell_profile.ps1");
+
+        var runner = new DelegateProcessRunner(_ => new ProcessExecutionResult(
+            0,
+            "MachinePolicy=Undefined\nUserPolicy=Undefined\nCurrentUser=RemoteSigned\n",
+            string.Empty,
+            TimeSpan.FromMilliseconds(5)));
+
+        using var writer = new ManagedProfileWriter(
+            runner,
+            AtomicFileWriter.Default,
+            journal,
+            audit,
+            sandbox.TimeProvider,
+            profilePathResolverOverride: _ => ValueTask.FromResult(WinRackResult.Ok(profilePath)));
+
+        // 1. Terminal Tools writes PSReadLine + zoxide (leaving vfox untouched).
+        var termWrite = await writer.UpdateManagedComponentsAsync(
+            new ProfileSnippetPatch(IncludePsReadLine: true, IncludeStarship: false, IncludeZoxide: true),
+            ensureExecutionPolicy: true,
+            cancellationToken: ct);
+        Assert.True(termWrite.TryGetSuccess(out var termOutcome));
+        Assert.True(termOutcome.BlockInserted);
+        Assert.False(termOutcome.BlockRemoved);
+
+        // 2. SDK settings enables vfox -> preserves PSReadLine + zoxide and inserts vfox strictly before zoxide.
+        var vfoxEnable = await writer.UpdateManagedComponentsAsync(
+            new ProfileSnippetPatch(IncludeVfox: true),
+            ensureExecutionPolicy: true,
+            cancellationToken: ct);
+        Assert.True(vfoxEnable.TryGetSuccess(out var vfoxEnableOutcome));
+        Assert.True(vfoxEnableOutcome.BlockUpdated);
+        Assert.False(vfoxEnableOutcome.BlockRemoved);
+
+        var textWithVfox = await File.ReadAllTextAsync(profilePath, ct);
+        var idxPs = textWithVfox.IndexOf("Set-PSReadLineOption", StringComparison.Ordinal);
+        var idxVfox = textWithVfox.IndexOf("vfox activate pwsh", StringComparison.Ordinal);
+        var idxZox = textWithVfox.IndexOf("zoxide init powershell", StringComparison.Ordinal);
+        Assert.True(idxPs >= 0 && idxVfox > idxPs && idxZox > idxVfox);
+
+        var inspectMid = await writer.InspectAsync(ct);
+        Assert.True(inspectMid.TryGetSuccess(out var midStatus));
+        Assert.Equal(["psreadline", "vfox", "zoxide"], midStatus.ManagedComponents);
+
+        // 3. Terminal Tools toggles Starship on and zoxide off -> preserves vfox inside the fence!
+        var termUpdate = await writer.UpdateManagedComponentsAsync(
+            new ProfileSnippetPatch(IncludePsReadLine: true, IncludeStarship: true, IncludeZoxide: false),
+            ensureExecutionPolicy: true,
+            cancellationToken: ct);
+        Assert.True(termUpdate.TryGetSuccess(out var termUpdateOutcome));
+        Assert.True(termUpdateOutcome.BlockUpdated);
+
+        var textAfterTermUpdate = await File.ReadAllTextAsync(profilePath, ct);
+        Assert.Contains("starship init powershell", textAfterTermUpdate, StringComparison.Ordinal);
+        Assert.Contains("vfox activate pwsh", textAfterTermUpdate, StringComparison.Ordinal);
+        Assert.DoesNotContain("zoxide init powershell", textAfterTermUpdate, StringComparison.Ordinal);
+
+        // 4. SDK settings removes vfox -> preserves PSReadLine + Starship.
+        var vfoxDisable = await writer.UpdateManagedComponentsAsync(
+            new ProfileSnippetPatch(IncludeVfox: false),
+            ensureExecutionPolicy: false,
+            cancellationToken: ct);
+        Assert.True(vfoxDisable.TryGetSuccess(out var vfoxDisableOutcome));
+        Assert.True(vfoxDisableOutcome.BlockUpdated);
+        Assert.False(vfoxDisableOutcome.BlockRemoved);
+
+        var textAfterVfoxDisable = await File.ReadAllTextAsync(profilePath, ct);
+        Assert.Contains("Set-PSReadLineOption", textAfterVfoxDisable, StringComparison.Ordinal);
+        Assert.Contains("starship init powershell", textAfterVfoxDisable, StringComparison.Ordinal);
+        Assert.DoesNotContain("vfox activate pwsh", textAfterVfoxDisable, StringComparison.Ordinal);
+
+        // 5. Terminal Tools clears remaining terminal hooks -> removes entire managed block cleanly.
+        var clearAll = await writer.UpdateManagedComponentsAsync(
+            new ProfileSnippetPatch(IncludePsReadLine: false, IncludeStarship: false, IncludeZoxide: false),
+            ensureExecutionPolicy: false,
+            cancellationToken: ct);
+        Assert.True(clearAll.TryGetSuccess(out var clearAllOutcome));
+        Assert.True(clearAllOutcome.BlockRemoved);
+        Assert.NotNull(clearAllOutcome.SnapshotId);
+        // 6. Overlapping concurrent updates serialize via _writeGate and preserve both Starship and vfox hooks.
+        var firstPolicyStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirstPolicy = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var callCount = 0;
+        var gatedRunner = new AsyncDelegateProcessRunner(async (_, token) =>
+        {
+            if (Interlocked.Increment(ref callCount) == 1)
+            {
+                firstPolicyStarted.TrySetResult();
+                await releaseFirstPolicy.Task.WaitAsync(token);
+            }
+
+            return new ProcessExecutionResult(
+                0,
+                "MachinePolicy=Undefined\nUserPolicy=Undefined\nCurrentUser=RemoteSigned\n",
+                string.Empty,
+                TimeSpan.FromMilliseconds(5));
+        });
+
+        using var concurrentWriter = new ManagedProfileWriter(
+            gatedRunner,
+            AtomicFileWriter.Default,
+            journal,
+            audit,
+            sandbox.TimeProvider,
+            profilePathResolverOverride: _ => ValueTask.FromResult(WinRackResult.Ok(profilePath)));
+
+        var firstWrite = Task.Run(
+            async () => await concurrentWriter.UpdateManagedComponentsAsync(
+                new ProfileSnippetPatch(IncludeStarship: true),
+                ensureExecutionPolicy: true,
+                cancellationToken: ct),
+            ct);
+        await firstPolicyStarted.Task.WaitAsync(ct);
+
+        var secondWrite = Task.Run(
+            async () => await concurrentWriter.UpdateManagedComponentsAsync(
+                new ProfileSnippetPatch(IncludeVfox: true),
+                ensureExecutionPolicy: true,
+                cancellationToken: ct),
+            ct);
+        releaseFirstPolicy.TrySetResult();
+
+        var firstResult = await firstWrite;
+        var secondResult = await secondWrite;
+        Assert.True(firstResult.IsSuccess);
+        Assert.True(secondResult.IsSuccess);
+
+        var mergedText = await File.ReadAllTextAsync(profilePath, ct);
+        Assert.Contains("starship init powershell", mergedText, StringComparison.Ordinal);
+        Assert.Contains("vfox activate pwsh", mergedText, StringComparison.Ordinal);
+    }
+
+    private sealed class AsyncDelegateProcessRunner(
+        Func<ProcessExecutionRequest, CancellationToken, Task<ProcessExecutionResult>> handler) : IProcessRunner
+    {
+        public async ValueTask<WinRackResult<ProcessExecutionResult>> RunAsync(
+            ProcessExecutionRequest request,
+            CancellationToken cancellationToken = default)
+            => WinRackResult.Ok(await handler(request, cancellationToken).ConfigureAwait(false));
     }
 
     [Fact]

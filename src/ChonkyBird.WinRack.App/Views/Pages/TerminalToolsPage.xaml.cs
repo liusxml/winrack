@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using ChonkyBird.WinRack.Core.Vfox.Models;
 using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.Terminal;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,7 +16,6 @@ public sealed partial class TerminalToolsPage : Page, IRefreshablePage, IDeepLin
 {
     private readonly IServiceScope _serviceScope;
     private TerminalNavigationRequest? _pendingRequest;
-    private bool _isSyncingShellSelector;
     private bool _isSyncingStarshipPreset;
     private bool _subscribed;
     private bool _disposed;
@@ -98,7 +96,6 @@ public sealed partial class TerminalToolsPage : Page, IRefreshablePage, IDeepLin
             _subscribed = true;
         }
 
-        SyncShellSelector(ViewModel.SelectedShellTab);
         SyncStarshipPresetSelection();
         if (ViewModel.LoadCommand.CanExecute(null))
         {
@@ -175,42 +172,6 @@ public sealed partial class TerminalToolsPage : Page, IRefreshablePage, IDeepLin
             !string.Equals(ViewModel.SelectedStarshipPreset, preset, StringComparison.Ordinal))
         {
             ViewModel.SelectedStarshipPreset = preset;
-        }
-    }
-
-    private void OnShellSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
-    {
-        if (_isSyncingShellSelector || sender.SelectedItem?.Tag is not string tag)
-        {
-            return;
-        }
-
-        var shellKind = tag switch
-        {
-            "GitBash" => ShellHookKind.GitBash,
-            "Nushell" => ShellHookKind.Nushell,
-            "CmdClink" => ShellHookKind.CmdClink,
-            _ => ShellHookKind.PowerShell,
-        };
-        ViewModel.SelectShellTabCommand.Execute(shellKind);
-    }
-
-    private void SyncShellSelector(ShellHookKind shellKind)
-    {
-        _isSyncingShellSelector = true;
-        try
-        {
-            var expectedTag = shellKind.ToString();
-            var match = ShellSelectorBar.Items
-                .FirstOrDefault(item => string.Equals(item.Tag as string, expectedTag, StringComparison.Ordinal));
-            if (match is not null)
-            {
-                ShellSelectorBar.SelectedItem = match;
-            }
-        }
-        finally
-        {
-            _isSyncingShellSelector = false;
         }
     }
 }

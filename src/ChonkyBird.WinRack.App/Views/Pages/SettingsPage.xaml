@@ -13,8 +13,9 @@
       <TextBlock x:Uid="SettingsPageTitle" Style="{ThemeResource TitleTextBlockStyle}" />
 
       <ProgressBar
-        IsIndeterminate="True"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsBusy), Mode=OneWay}" />
+        Height="4"
+        IsIndeterminate="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+        Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(ViewModel.IsBusy), Mode=OneWay}" />
 
       <InfoBar
         IsClosable="False"

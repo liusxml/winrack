@@ -24,7 +24,7 @@ namespace ChonkyBird.WinRack.Presentation.ViewModels.Apps;
 /// Scoop core configuration (<c>aria2</c>, <c>use_lessmsi</c>, <c>use_external_7zip</c>),
 /// disk/cache cleanup metrics, read-only unified proxy status, and the standalone manual Windows Defender exclusion button.
 /// </summary>
-public sealed partial class AppsMaintenanceViewModel : ObservableObject
+public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDisposable
 {
     private readonly ICheckupEngine _checkupEngine;
     private readonly IScoopCommandExecutor _commandExecutor;
@@ -39,6 +39,10 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
     private readonly ScoopConfigStore? _scoopConfigStore;
     private readonly IUnifiedProxyService? _unifiedProxyService;
     private readonly INavigationService? _navigationService;
+    private readonly Lock _checkupSync = new();
+    private CancellationTokenSource? _checkupCts;
+    private long _checkupGeneration;
+    private bool _disposed;
 
     /// <summary>
     /// Initializes a new <see cref="AppsMaintenanceViewModel"/>.
@@ -105,6 +109,10 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
         CacheFileCount = 0;
         OldVersionDirectoryCount = 0;
         AppsWithOldVersionsCount = 0;
+        if (_workspaceStore?.CurrentSnapshot?.StorageMetrics is { } initialStorage)
+        {
+            ApplyStorageMetrics(initialStorage);
+        }
         Aria2Enabled = false;
         Aria2SplitCount = 8;
         UseLessMsi = false;
@@ -149,6 +157,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSyncProxyFromWinRack))]
     [NotifyCanExecuteChangedFor(nameof(SyncProxyFromWinRackCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RunCheckupCommand))]
     public partial bool IsRunningCheckup { get; set; }
 
     /// <summary>
@@ -308,33 +317,71 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
     [ObservableProperty]
     public partial string? ErrorBanner { get; set; }
 
-    [RelayCommand]
+    private bool CanRunCheckup() => !IsRunningCheckup;
+
+    [RelayCommand(CanExecute = nameof(CanRunCheckup))]
     private async Task RunCheckupAsync(CancellationToken cancellationToken = default)
     {
+        CancellationTokenSource runCts;
+        CancellationToken token;
+        long generation;
+        lock (_checkupSync)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (_checkupCts is { } previousCts)
+            {
+                _checkupCts = null;
+                previousCts.Cancel();
+            }
+
+            runCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            token = runCts.Token;
+            _checkupCts = runCts;
+            generation = Interlocked.Increment(ref _checkupGeneration);
+        }
+
         await _uiDispatcher.EnqueueAsync(() =>
         {
-            IsRunningCheckup = true;
-            ErrorBanner = null;
+            if (generation == Volatile.Read(ref _checkupGeneration))
+            {
+                IsRunningCheckup = true;
+                ErrorBanner = null;
+            }
         }).ConfigureAwait(false);
 
         var includeExternal = IncludeExternalScoopCheckup;
 
         try
         {
-            var result = await Task.Run(
-                () => _checkupEngine.RunAsync(includeExternal, cancellationToken).AsTask(),
-                cancellationToken).ConfigureAwait(false);
+            var checkupTask = Task.Run(
+                () => _checkupEngine.RunAsync(includeExternal, token).AsTask(),
+                token);
+            var storageTask = LoadStorageMetricsBestEffortAsync(forceRefresh: false, token);
+            var scoopConfigTask = _scoopConfigStore is not null
+                ? Task.Run(() => (WinRackResult<ScoopConfigSnapshot>?)_scoopConfigStore.ReadConfig(), token)
+                : Task.FromResult<WinRackResult<ScoopConfigSnapshot>?>(null);
+            var proxyStateTask = _unifiedProxyService is not null
+                ? ReadProxyStateNullableAsync(_unifiedProxyService, token)
+                : Task.FromResult<WinRackResult<UnifiedProxySnapshot>?>(null);
 
-            var storageMetrics = await LoadStorageMetricsBestEffortAsync(forceRefresh: false, cancellationToken).ConfigureAwait(false);
-            var scoopConfig = _scoopConfigStore is not null
-                ? await Task.Run(() => _scoopConfigStore.ReadConfig(), cancellationToken).ConfigureAwait(false)
-                : (WinRackResult<ScoopConfigSnapshot>?)null;
-            var proxyState = _unifiedProxyService is not null
-                ? await _unifiedProxyService.ReadStateAsync(cancellationToken).ConfigureAwait(false)
-                : (WinRackResult<UnifiedProxySnapshot>?)null;
+            await Task.WhenAll(checkupTask, storageTask, scoopConfigTask, proxyStateTask).ConfigureAwait(false);
+
+            var result = await checkupTask.ConfigureAwait(false);
+            var storageMetrics = await storageTask.ConfigureAwait(false);
+            var scoopConfig = await scoopConfigTask.ConfigureAwait(false);
+            var proxyState = await proxyStateTask.ConfigureAwait(false);
 
             await _uiDispatcher.EnqueueAsync(() =>
             {
+                if (generation != Volatile.Read(ref _checkupGeneration))
+                {
+                    return;
+                }
+
                 if (result.TryGetSuccess(out var report))
                 {
                     ApplyReport(report);
@@ -367,13 +414,34 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            // Ignore user-initiated cancellation.
+            // Ignore user-initiated or superseded cancellation.
         }
         finally
         {
-            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() => IsRunningCheckup = false).ConfigureAwait(false);
+            lock (_checkupSync)
+            {
+                if (ReferenceEquals(_checkupCts, runCts))
+                {
+                    _checkupCts = null;
+                }
+
+                runCts.Dispose();
+            }
+
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
+            {
+                if (generation == Volatile.Read(ref _checkupGeneration))
+                {
+                    IsRunningCheckup = false;
+                }
+            }).ConfigureAwait(false);
         }
     }
+
+    private static async Task<WinRackResult<UnifiedProxySnapshot>?> ReadProxyStateNullableAsync(
+        IUnifiedProxyService proxyService,
+        CancellationToken cancellationToken)
+        => await proxyService.ReadStateAsync(cancellationToken).ConfigureAwait(false);
 
     [RelayCommand]
     private async Task SaveScoopConfigAsync(CancellationToken cancellationToken = default)
@@ -731,26 +799,28 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
 
     private void ApplyReport(CheckupReport report)
     {
-        BaselineItems.Clear();
-        SystemHealthItems.Clear();
-        ExternalNotices.Clear();
+        var nextBaseline = new List<CheckupItemResult>(report.Items.Count);
+        var nextSystemHealth = new List<CheckupItemResult>(report.Items.Count);
+        var nextNotices = new List<CheckupOutputNotice>(report.ExternalCheckupNotices.Count);
 
         foreach (var item in report.Items)
         {
             var localizedTitle = _errorCodeLocalizer.GetCheckupRuleTitle(item.RuleId, item.Title);
+            var localizedSummary = _errorCodeLocalizer.GetCheckupRuleSummary(item.RuleId, item.Severity, item.Summary);
             var localizedHint = _errorCodeLocalizer.GetCheckupRuleRemediation(item.RuleId, item.Severity, item.RemediationHint);
             var displayItem = string.Equals(localizedTitle, item.Title, StringComparison.Ordinal) &&
+                              string.Equals(localizedSummary, item.Summary, StringComparison.Ordinal) &&
                               string.Equals(localizedHint, item.RemediationHint, StringComparison.Ordinal)
                 ? item
-                : item with { Title = localizedTitle, RemediationHint = localizedHint };
+                : item with { Title = localizedTitle, Summary = localizedSummary, RemediationHint = localizedHint };
 
             if (displayItem.Category == CheckupRuleCategory.Baseline)
             {
-                BaselineItems.Add(displayItem);
+                nextBaseline.Add(displayItem);
             }
             else
             {
-                SystemHealthItems.Add(displayItem);
+                nextSystemHealth.Add(displayItem);
             }
         }
 
@@ -766,12 +836,58 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject
                         notice.Message[externalFailedPrefix.Length..]),
                 }
                 : notice;
-            ExternalNotices.Add(displayNotice);
+            nextNotices.Add(displayNotice);
         }
+
+        SyncItems(BaselineItems, nextBaseline);
+        SyncItems(SystemHealthItems, nextSystemHealth);
+        SyncItems(ExternalNotices, nextNotices);
 
         PassCount = report.PassCount;
         WarningCount = report.WarningCount;
         ErrorCount = report.ErrorCount;
         DismissedCount = report.DismissedCount;
+    }
+
+    private static void SyncItems<T>(ObservableCollection<T> target, List<T> next)
+    {
+        var overlap = Math.Min(target.Count, next.Count);
+        for (var i = 0; i < overlap; i++)
+        {
+            if (!EqualityComparer<T>.Default.Equals(target[i], next[i]))
+            {
+                target[i] = next[i];
+            }
+        }
+
+        while (target.Count > next.Count)
+        {
+            target.RemoveAt(target.Count - 1);
+        }
+
+        for (var i = overlap; i < next.Count; i++)
+        {
+            target.Add(next[i]);
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        lock (_checkupSync)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            Interlocked.Increment(ref _checkupGeneration);
+            if (_checkupCts is { } activeCts)
+            {
+                _checkupCts = null;
+                activeCts.Cancel();
+            }
+        }
     }
 }

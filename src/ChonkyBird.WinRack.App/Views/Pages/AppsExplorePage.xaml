@@ -71,8 +71,9 @@
 
     <ProgressBar
       Grid.Row="1"
-      IsIndeterminate="True"
-      Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsLoading), Mode=OneWay}" />
+      Height="4"
+      IsIndeterminate="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+      Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(ViewModel.IsLoading), Mode=OneWay}" />
 
     <!-- Post-Install Win+R Binding Prompt -->
     <InfoBar

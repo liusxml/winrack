@@ -41,18 +41,13 @@
               <TextBlock x:Uid="TerminalRefreshButtonText" Text="Re-detect" />
             </StackPanel>
           </Button>
-          <Button
-            x:Uid="TerminalWtSnippetButton"
-            AutomationProperties.AutomationId="TerminalWtSnippetButton"
-            Command="{x:Bind ViewModel.OpenWtSnippetDialogCommand}"
-            Content="WT Recommended Config"
-            Style="{ThemeResource AccentButtonStyle}" />
         </StackPanel>
       </Grid>
 
       <ProgressBar
-        IsIndeterminate="True"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenAnyTrue(ViewModel.IsLoading, ViewModel.IsBusy), Mode=OneWay}" />
+        Height="4"
+        IsIndeterminate="{x:Bind views:ViewBindHelpers.AnyTrue(ViewModel.IsLoading, ViewModel.IsBusy), Mode=OneWay}"
+        Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenAnyTrue(ViewModel.IsLoading, ViewModel.IsBusy), Mode=OneWay}" />
 
       <InfoBar
         IsClosable="False"
@@ -139,14 +134,31 @@
                 Text="{x:Bind ViewModel.WindowsTerminalDescription, Mode=OneWay}"
                 TextWrapping="WrapWholeWords" />
 
-              <TextBlock
-                FontFamily="Cascadia Mono, Consolas"
-                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                IsTextSelectionEnabled="True"
-                Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="{x:Bind ViewModel.WindowsTerminalPath, Mode=OneWay}"
-                TextTrimming="CharacterEllipsis"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.WindowsTerminalPath), Mode=OneWay}" />
+              <Grid
+                ColumnSpacing="8"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.WindowsTerminalPath), Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                  Grid.Column="0"
+                  VerticalAlignment="Center"
+                  FontFamily="Cascadia Mono, Consolas"
+                  Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                  IsTextSelectionEnabled="True"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="{x:Bind ViewModel.WindowsTerminalPath, Mode=OneWay}"
+                  TextTrimming="CharacterEllipsis"
+                  ToolTipService.ToolTip="{x:Bind ViewModel.WindowsTerminalPath, Mode=OneWay}" />
+                <Button
+                  x:Uid="TerminalCopyPathButton"
+                  Grid.Column="1"
+                  Padding="8,3"
+                  AutomationProperties.AutomationId="TerminalWtCopyPathButton"
+                  Command="{x:Bind ViewModel.CopyWindowsTerminalPathCommand}"
+                  Content="Copy Path" />
+              </Grid>
 
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button
@@ -158,11 +170,9 @@
                   Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.WindowsTerminalInstalled), Mode=OneWay}" />
                 <Button
                   x:Uid="TerminalWtViewSnippetButton"
-                  AutomationProperties.AutomationId="TerminalWtViewSnippetButton"
+                  AutomationProperties.AutomationId="TerminalWtSnippetButton"
                   Command="{x:Bind ViewModel.OpenWtSnippetDialogCommand}"
-                  Content="View settings.json Snippet"
-                  Style="{ThemeResource AccentButtonStyle}"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.WindowsTerminalInstalled), Mode=OneWay}" />
+                  Content="View settings.json Snippet" />
                 <Button
                   x:Uid="TerminalOpenStoreButton"
                   AutomationProperties.AutomationId="TerminalWtStoreButton"
@@ -229,6 +239,32 @@
                 Style="{ThemeResource CaptionTextBlockStyle}"
                 Text="{x:Bind ViewModel.PowerShell7Description, Mode=OneWay}"
                 TextWrapping="WrapWholeWords" />
+
+              <Grid
+                ColumnSpacing="8"
+                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.PowerShell7Path), Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                  Grid.Column="0"
+                  VerticalAlignment="Center"
+                  FontFamily="Cascadia Mono, Consolas"
+                  Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                  IsTextSelectionEnabled="True"
+                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Text="{x:Bind ViewModel.PowerShell7Path, Mode=OneWay}"
+                  TextTrimming="CharacterEllipsis"
+                  ToolTipService.ToolTip="{x:Bind ViewModel.PowerShell7Path, Mode=OneWay}" />
+                <Button
+                  x:Uid="TerminalCopyPathButton"
+                  Grid.Column="1"
+                  Padding="8,3"
+                  AutomationProperties.AutomationId="TerminalPwshCopyPathButton"
+                  Command="{x:Bind ViewModel.CopyPowerShell7PathCommand}"
+                  Content="Copy Path" />
+              </Grid>
 
               <!-- When not installed: WinGet / Store / Copy -->
               <StackPanel
@@ -439,7 +475,7 @@
         </Border>
       </StackPanel>
 
-      <!-- Section 3: PowerShell $PROFILE Safe Managed Writer & Multi-Shell Snippets -->
+      <!-- Section 3: PowerShell $PROFILE Safe Managed Writer (Terminal Enhancements) -->
       <Border
         x:Name="ProfileSection"
         Padding="18"
@@ -448,41 +484,21 @@
         BorderThickness="1"
         CornerRadius="{ThemeResource OverlayCornerRadius}">
         <StackPanel Spacing="12">
-          <Grid ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+          <StackPanel Spacing="3">
+            <TextBlock
+              x:Uid="TerminalSectionProfileHeading"
+              Style="{ThemeResource SubtitleTextBlockStyle}"
+              Text="3. PowerShell Startup Configuration ($PROFILE)" />
+            <TextBlock
+              x:Uid="TerminalSectionProfileHint"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+              Style="{ThemeResource CaptionTextBlockStyle}"
+              Text="Manages PSReadLine, Starship, and zoxide inside WinRack's fenced $PROFILE block without overwriting vfox SDK activation."
+              TextWrapping="WrapWholeWords" />
+          </StackPanel>
 
-            <StackPanel Grid.Column="0" Spacing="3">
-              <TextBlock
-                x:Uid="TerminalSectionProfileHeading"
-                Style="{ThemeResource SubtitleTextBlockStyle}"
-                Text="3. Terminal Startup Configuration ($PROFILE &amp; Multi-Shell Snippets)" />
-              <TextBlock
-                x:Uid="TerminalSectionProfileHint"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="Strictly orders PSReadLine → Starship → vfox → zoxide. PowerShell supports explicit opt-in fenced block writes with automatic backup; other shells provide read-only snippets."
-                TextWrapping="WrapWholeWords" />
-            </StackPanel>
-
-            <SelectorBar
-              x:Name="ShellSelectorBar"
-              Grid.Column="1"
-              VerticalAlignment="Center"
-              SelectionChanged="OnShellSelectionChanged">
-              <SelectorBarItem x:Uid="TerminalShellTabPwsh" IsSelected="True" Tag="PowerShell" Text="PowerShell 7" />
-              <SelectorBarItem x:Uid="TerminalShellTabGitBash" Tag="GitBash" Text="Git Bash" />
-              <SelectorBarItem x:Uid="TerminalShellTabNushell" Tag="Nushell" Text="Nushell" />
-              <SelectorBarItem x:Uid="TerminalShellTabCmdClink" Tag="CmdClink" Text="CMD + Clink" />
-            </SelectorBar>
-          </Grid>
-
-          <!-- PowerShell-only target path, badges, and component checkboxes -->
-          <StackPanel
-            Spacing="10"
-            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsPowerShellTabSelected), Mode=OneWay}">
+          <!-- Target path, badges, and terminal component checkboxes -->
+          <StackPanel Spacing="10">
             <Border
               Padding="10,8"
               Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
@@ -530,38 +546,25 @@
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
               </Grid.ColumnDefinitions>
-              <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-              </Grid.RowDefinitions>
               <CheckBox
                 x:Uid="TerminalProfileOptPsReadLine"
-                Grid.Row="0"
                 Grid.Column="0"
                 AutomationProperties.AutomationId="TerminalProfileOptPsReadLine"
                 Content="1. PSReadLine Prediction"
                 IsChecked="{x:Bind ViewModel.IncludePsReadLine, Mode=TwoWay}" />
               <CheckBox
                 x:Uid="TerminalProfileOptStarship"
-                Grid.Row="0"
                 Grid.Column="1"
                 AutomationProperties.AutomationId="TerminalProfileOptStarship"
                 Content="2. Starship Prompt"
                 IsChecked="{x:Bind ViewModel.IncludeStarship, Mode=TwoWay}" />
               <CheckBox
-                x:Uid="TerminalProfileOptVfox"
-                Grid.Row="1"
-                Grid.Column="0"
-                AutomationProperties.AutomationId="TerminalProfileOptVfox"
-                Content="3. vfox activate pwsh"
-                IsChecked="{x:Bind ViewModel.IncludeVfox, Mode=TwoWay}" />
-              <CheckBox
                 x:Uid="TerminalProfileOptZoxide"
-                Grid.Row="1"
-                Grid.Column="1"
+                Grid.Column="2"
                 AutomationProperties.AutomationId="TerminalProfileOptZoxide"
-                Content="4. zoxide init (last)"
+                Content="3. zoxide init (last)"
                 IsChecked="{x:Bind ViewModel.IncludeZoxide, Mode=TwoWay}" />
             </Grid>
           </StackPanel>
