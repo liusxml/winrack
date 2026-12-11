@@ -141,15 +141,34 @@ function Get-PropString {
     return ''
 }
 
-function Audit-CurrentPage {
-    param([Parameter(Mandatory)][string]$PageLabel)
-    $raw = (Invoke-Ui -Arguments @('inspect', '--depth', '10', '--json') -Window $hwnd) -join "`n"
+function Get-LiveUiElements {
+    param(
+        [Parameter(Mandatory)][string]$ContextLabel,
+        [int]$Depth = 10
+    )
+    $raw = (Invoke-Ui -Arguments @('inspect', '--depth', "$Depth", '--json') -Window $hwnd) -join "`n"
     $inspection = $raw | ConvertFrom-Json
     $windowNodes = @($inspection.windows | ForEach-Object { $_.elements })
     $all = @(Get-TreeElements -Nodes $windowNodes)
     if ($all.Count -eq 0) {
-        throw "Inspection returned no UIA elements on '$PageLabel'."
+        throw "Inspection returned no UIA elements on '$ContextLabel'."
     }
+    return $all
+}
+
+function Test-ElementInTree {
+    param(
+        [Parameter(Mandatory)][object[]]$Elements,
+        [Parameter(Mandatory)][string]$AutomationId
+    )
+    return (@($Elements | Where-Object {
+        (Get-PropString -Object $_ -PropertyName 'automationId') -eq $AutomationId
+    }).Count -gt 0)
+}
+
+function Audit-CurrentPage {
+    param([Parameter(Mandatory)][string]$PageLabel)
+    $all = @(Get-LiveUiElements -ContextLabel $PageLabel -Depth 10)
 
     foreach ($el in $all) {
         $elName = Get-PropString -Object $el -PropertyName 'name'
@@ -333,13 +352,12 @@ function Invoke-DialogAuditAndCapture {
 }
 
 function Test-ElementExists {
-    param([Parameter(Mandatory)][string]$Selector)
-    try {
-        Invoke-Ui -Arguments @('wait-for', $Selector, '-t', '1200') -Window $hwnd | Out-Null
-        return $true
-    } catch {
-        return $false
-    }
+    param(
+        [Parameter(Mandatory)][string]$Selector,
+        [int]$Depth = 12
+    )
+    $elements = @(Get-LiveUiElements -ContextLabel "Probe:$Selector" -Depth $Depth)
+    return Test-ElementInTree -Elements $elements -AutomationId $Selector
 }
 
 function Test-UiStep {
@@ -546,14 +564,20 @@ try {
         Test-UiStep '01 Onboarding Step 1 (Terminal Tools) + optional WT Snippet modal' {
             Invoke-Ui -Arguments @('invoke', 'OnboardingStep1Pill') -Window $hwnd | Out-Null
             Start-Sleep -Milliseconds $StepDelayMs
-            Audit-CurrentPage -PageLabel 'Onboarding.Step1' | Out-Null
+            $step1Elements = @(Audit-CurrentPage -PageLabel 'Onboarding.Step1')
             Save-UiScreenshot -FileName '01-onboarding-step1.png'
 
-            if (Test-ElementExists -Selector 'OnboardingStep1WtSnippetButton') {
+            if (Test-ElementInTree -Elements $step1Elements -AutomationId 'OnboardingStep1WtSnippetButton') {
                 Invoke-Ui -Arguments @('invoke', 'OnboardingStep1WtSnippetButton') -Window $hwnd | Out-Null
                 Invoke-DialogAuditAndCapture -PageLabel 'Dialog.OnboardingWtSettingsSnippet' -FileName '02-onboarding-wt-dialog.png'
-            } else {
+            } elseif (Test-ElementInTree -Elements $step1Elements -AutomationId 'OnboardingStep1WtWinGetButton') {
+                $staleWtDialogShot = Join-Path $resolvedOutputDir '02-onboarding-wt-dialog.png'
+                if (Test-Path -LiteralPath $staleWtDialogShot) {
+                    Remove-Item -LiteralPath $staleWtDialogShot -Force
+                }
                 Write-Host '   [INFO] Windows Terminal not installed in target; skipping optional WT snippet modal.' -ForegroundColor DarkGray
+            } else {
+                throw 'Could not determine Windows Terminal state on Onboarding Step 1: neither OnboardingStep1WtSnippetButton nor OnboardingStep1WtWinGetButton was present in the UIA tree.'
             }
         }
 
