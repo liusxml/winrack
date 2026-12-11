@@ -628,6 +628,90 @@ public sealed class TerminalToolsAndProxyViewModelTests
         vm.CopyActiveSnippetCommand.Execute(null);
     }
 
+    [Fact]
+    public async Task TerminalToolsViewModelCopiesDetectedWindowsTerminalAndPowerShell7Paths()
+    {
+        using var sandbox = new PresentationSandbox();
+        var localizer = new ErrorCodeLocalizer(new FakeLocalizationService());
+        var dispatcher = new InlineUiDispatcher();
+        var clipboard = new FakeClipboardService();
+        var dialog = new FakeDialogService();
+        var launcher = new FakeShellLauncher();
+        using var drawer = new TaskDrawerViewModel(dispatcher, clipboard, localizer, sandbox.TimeProvider);
+
+        const string wtPath = @"C:\Users\demo\AppData\Local\Microsoft\WindowsApps\wt.exe";
+        const string pwshPath = @"C:\Program Files\PowerShell\7\pwsh.exe";
+        var snapshot = new TerminalInfraSnapshot(
+            WindowsTerminalInstalled: true,
+            WindowsTerminalPath: wtPath,
+            IsDefaultTerminalConfigured: true,
+            PowerShell7Installed: true,
+            PowerShell7Path: pwshPath,
+            PowerShell7Version: "7.6.11",
+            IsPowerShell7ScoopManaged: false,
+            WinGetAvailable: true,
+            WinGetPath: @"C:\Windows\System32\winget.exe",
+            KitComponents: [],
+            EnvironmentSettings: new PowerShellEnvironmentSettings(false, false));
+
+        var profilePath = Path.Combine(sandbox.RootDirectory, "Microsoft.PowerShell_profile.ps1");
+        using var vm = new TerminalToolsViewModel(
+            new StubTerminalInfraInspector(snapshot),
+            new StubManagedProfileWriter(profilePath),
+            new StubStarshipPresetApplier(Path.Combine(sandbox.RootDirectory, "starship.toml")),
+            new ShellHookSnippetProvider(),
+            drawer,
+            dialog,
+            clipboard,
+            launcher,
+            localizer,
+            dispatcher);
+
+        await vm.LoadCommand.ExecuteAsync(null);
+        Assert.Equal(wtPath, vm.WindowsTerminalPath);
+        Assert.Equal(pwshPath, vm.PowerShell7Path);
+
+        vm.CopyWindowsTerminalPathCommand.Execute(null);
+        Assert.Equal(wtPath, clipboard.LastCopiedText);
+
+        vm.CopyPowerShell7PathCommand.Execute(null);
+        Assert.Equal(pwshPath, clipboard.LastCopiedText);
+    }
+
+    [Fact]
+    public void ErrorCodeLocalizerLocalizesStandardCheckupRuleSummaries()
+    {
+        var localization = new FakeLocalizationService();
+        localization.SetResource("CheckupSummary_LongPaths_Pass", "Windows 长路径支持已开启。");
+        localization.SetResource("CheckupSummary_ScoopPolish_AttentionFormat", "以下推荐体验配置待启用：{0}。");
+        localization.SetResource("CheckupSummary_MissingTools_Format", "未安装的核心工具：{0}。");
+        localization.SetResource("CheckupSummary_DeveloperMode_PolicyLocked", "Windows 开发者模式受系统组策略限制，无法修改。");
+
+        var localizer = new ErrorCodeLocalizer(localization);
+
+        Assert.Equal(
+            "Windows 长路径支持已开启。",
+            localizer.GetCheckupRuleSummary("baseline.long-paths", Core.Scoop.Checkup.CheckupSeverity.Pass, "NTFS LongPathsEnabled is set to 1."));
+        Assert.Equal(
+            "以下推荐体验配置待启用：use_isolated_path=true, show_update_log=false。",
+            localizer.GetCheckupRuleSummary(
+                "baseline.scoop-polish",
+                Core.Scoop.Checkup.CheckupSeverity.Warning,
+                "Scoop usability polish keys need attention: use_isolated_path=true, show_update_log=false."));
+        Assert.Equal(
+            "未安装的核心工具：lessmsi, dark。",
+            localizer.GetCheckupRuleSummary(
+                "health.core-tools",
+                Core.Scoop.Checkup.CheckupSeverity.Warning,
+                "Missing core tools: lessmsi, dark."));
+        Assert.Equal(
+            "Windows 开发者模式受系统组策略限制，无法修改。",
+            localizer.GetCheckupRuleSummary(
+                "baseline.developer-mode",
+                Core.Scoop.Checkup.CheckupSeverity.PolicyLocked,
+                "Windows Developer Mode is disabled and locked by system Group Policy (GPO)."));
+    }
+
     private sealed class StubTerminalInfraInspector(TerminalInfraSnapshot initialSnapshot) : ITerminalInfraInspector
     {
         private TerminalInfraSnapshot _snapshot = initialSnapshot;
@@ -737,6 +821,19 @@ public sealed class TerminalToolsAndProxyViewModelTests
                 SnapshotId: "snap-1",
                 WarningMessage: NextWarningMessage)));
         }
+
+        public ValueTask<WinRackResult<ManagedProfileWriteResult>> UpdateManagedComponentsAsync(
+            ProfileSnippetPatch patch,
+            bool ensureExecutionPolicy = true,
+            CancellationToken cancellationToken = default)
+            => WriteManagedBlockAsync(
+                new ProfileSnippetSelection(
+                    IncludePsReadLine: patch.IncludePsReadLine ?? false,
+                    IncludeStarship: patch.IncludeStarship ?? false,
+                    IncludeVfox: patch.IncludeVfox ?? false,
+                    IncludeZoxide: patch.IncludeZoxide ?? false),
+                ensureExecutionPolicy,
+                cancellationToken);
 
         public ValueTask<WinRackResult<ManagedProfileRemoveResult>> RemoveManagedBlockAsync(CancellationToken cancellationToken = default)
         {

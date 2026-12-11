@@ -31,6 +31,20 @@ public interface IManagedProfileWriter
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Partially updates a subset of components inside WinRack's PowerShell <c>$PROFILE</c> fenced block while
+    /// preserving any untouched components owned by other domains (for example keeping <c>vfox</c> when editing
+    /// terminal hooks, or keeping terminal hooks when toggling <c>vfox</c>).
+    /// </summary>
+    /// <param name="patch">Partial component overrides; <see langword="null"/> fields preserve existing managed state.</param>
+    /// <param name="ensureExecutionPolicy">When <see langword="true"/>, checks and optionally sets non-admin <c>CurrentUser</c> <c>RemoteSigned</c>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Detailed write/removal result or structured failure.</returns>
+    ValueTask<WinRackResult<ManagedProfileWriteResult>> UpdateManagedComponentsAsync(
+        ProfileSnippetPatch patch,
+        bool ensureExecutionPolicy = true,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Removes only WinRack's fenced managed block from PowerShell <c>$PROFILE</c> while preserving all other user
     /// lines, recording a pre-change <see cref="Foundation.Persistence.SnapshotTargetKind.TextFile"/> snapshot first.
     /// </summary>

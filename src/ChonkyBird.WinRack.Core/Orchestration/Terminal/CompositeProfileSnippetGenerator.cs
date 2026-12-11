@@ -146,7 +146,69 @@ public static class CompositeProfileSnippetGenerator
 
         var lines = SplitLines(profileContent);
         var hasBlock = TryFindManagedBlockLineRange(lines, out var startIdx, out var endIdx);
+        return ScanComponents(lines, i => !hasBlock || i < startIdx || i > endIdx);
+    }
 
+    /// <summary>
+    /// Scans lines inside WinRack's fenced block in <paramref name="profileContent"/> and reports component tokens
+    /// currently managed by WinRack.
+    /// </summary>
+    /// <param name="profileContent">Existing PowerShell <c>$PROFILE</c> content.</param>
+    /// <returns>Ordered list of component tokens inside WinRack's fenced block, or empty when no fenced block exists.</returns>
+    public static IReadOnlyList<string> DetectManagedComponents(string? profileContent)
+    {
+        if (string.IsNullOrWhiteSpace(profileContent))
+        {
+            return [];
+        }
+
+        var lines = SplitLines(profileContent);
+        if (!TryFindManagedBlockLineRange(lines, out var startIdx, out var endIdx))
+        {
+            return [];
+        }
+
+        return ScanComponents(lines, i => i > startIdx && i < endIdx);
+    }
+
+    /// <summary>
+    /// Parses the component flags currently present inside WinRack's fenced block in <paramref name="profileContent"/>.
+    /// </summary>
+    /// <param name="profileContent">Existing PowerShell <c>$PROFILE</c> content.</param>
+    /// <returns>A <see cref="ProfileSnippetSelection"/> reflecting components currently managed inside the fence.</returns>
+    public static ProfileSnippetSelection ParseManagedSelection(string? profileContent)
+    {
+        var components = DetectManagedComponents(profileContent);
+        return new ProfileSnippetSelection(
+            IncludePsReadLine: components.Contains(ComponentPsReadLine, StringComparer.OrdinalIgnoreCase),
+            IncludeStarship: components.Contains(ComponentStarship, StringComparer.OrdinalIgnoreCase),
+            IncludeVfox: components.Contains(ComponentVfox, StringComparer.OrdinalIgnoreCase),
+            IncludeZoxide: components.Contains(ComponentZoxide, StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Merges a partial <see cref="ProfileSnippetPatch"/> over an existing <see cref="ProfileSnippetSelection"/>,
+    /// preserving any component whose patch value is <see langword="null"/>.
+    /// </summary>
+    /// <param name="existing">Existing managed selection parsed from <c>$PROFILE</c>.</param>
+    /// <param name="patch">Partial overrides for one domain's components.</param>
+    /// <returns>Combined selection ready for ordered block generation.</returns>
+    public static ProfileSnippetSelection MergeSelection(
+        ProfileSnippetSelection existing,
+        ProfileSnippetPatch patch)
+    {
+        ArgumentNullException.ThrowIfNull(existing);
+        ArgumentNullException.ThrowIfNull(patch);
+
+        return new ProfileSnippetSelection(
+            IncludePsReadLine: patch.IncludePsReadLine ?? existing.IncludePsReadLine,
+            IncludeStarship: patch.IncludeStarship ?? existing.IncludeStarship,
+            IncludeVfox: patch.IncludeVfox ?? existing.IncludeVfox,
+            IncludeZoxide: patch.IncludeZoxide ?? existing.IncludeZoxide);
+    }
+
+    private static List<string> ScanComponents(List<string> lines, Func<int, bool> shouldInspectLine)
+    {
         var hasPsReadLine = false;
         var hasStarship = false;
         var hasVfox = false;
@@ -154,7 +216,7 @@ public static class CompositeProfileSnippetGenerator
 
         for (var i = 0; i < lines.Count; i++)
         {
-            if (hasBlock && i >= startIdx && i <= endIdx)
+            if (!shouldInspectLine(i))
             {
                 continue;
             }

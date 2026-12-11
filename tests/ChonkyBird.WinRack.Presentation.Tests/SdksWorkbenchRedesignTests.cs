@@ -3,6 +3,7 @@ using ChonkyBird.WinRack.Core.Foundation.Execution;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
 using ChonkyBird.WinRack.Core.Orchestration.Proxy;
+using ChonkyBird.WinRack.Core.Orchestration.Terminal;
 using ChonkyBird.WinRack.Core.Scoop.Config;
 using ChonkyBird.WinRack.Core.Vfox.Abstractions;
 using ChonkyBird.WinRack.Core.Vfox.Config;
@@ -278,6 +279,132 @@ public sealed class SdksWorkbenchRedesignTests
         Assert.Equal(AppPageKey.Settings, navigation.CurrentPage);
         var settingsParam = Assert.IsType<SettingsNavigationRequest>(navigation.CurrentParameter);
         Assert.Equal("proxy", settingsParam.FocusSection);
+    }
+
+    [Fact]
+    public async Task VfoxSettingsViewModelManagesVfoxProfileHookPreservingTerminalHooksAndSwitchesShellTabs()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        var localization = new FakeLocalizationService();
+        var localizer = new ErrorCodeLocalizer(localization);
+        var picker = new FakeFilePickerService();
+        var navigation = new FakeNavigationService();
+        var dispatcher = new InlineUiDispatcher();
+        var clipboard = new FakeClipboardService();
+        var launcher = new FakeShellLauncher();
+        var dialog = new FakeDialogService
+        {
+            NextConfirmationResult = true,
+            CustomDialogHandler = (_, _) => Task.FromResult<object?>(true),
+        };
+        using var drawer = new TaskDrawerViewModel(dispatcher, clipboard, localizer, sandbox.TimeProvider);
+
+        var vfoxHome = Path.Combine(sandbox.UserProfileDirectory, ".vfox");
+        Directory.CreateDirectory(vfoxHome);
+        var resolver = new StubSdksVfoxPathResolver(new VfoxEnvironmentInfo(
+            VfoxHome: vfoxHome,
+            HomeSource: VfoxHomeSource.DefaultDotVfox,
+            HasBothDotVfoxAndLegacyHome: false,
+            ExecutablePath: @"C:\tools\vfox.exe",
+            ExecutableSource: VfoxExecutableSource.Path,
+            Version: new VfoxSemVer(1, 1, 0),
+            IsVersionSupported: true,
+            IsScoopManaged: true,
+            ConfigFilePath: Path.Combine(vfoxHome, "config.yaml")));
+        var runner = new VfoxCommandRunner(
+            resolver,
+            sandbox.ProcessRunner,
+            sandbox.LockManager,
+            sandbox.SettingsStore,
+            timeProvider: sandbox.TimeProvider,
+            useFreshEnvironment: false);
+        var configStore = new VfoxConfigStore(
+            resolver,
+            runner,
+            sandbox.LockManager,
+            AtomicFileWriter.Default,
+            sandbox.SettingsStore,
+            sandbox.ChangeJournal,
+            timeProvider: sandbox.TimeProvider);
+        var scoopConfigStore = new ScoopConfigStore(sandbox.ScoopPathResolver, sandbox.LockManager, AtomicFileWriter.Default, sandbox.ChangeJournal);
+
+        var profilePath = Path.Combine(sandbox.UserProfileDirectory, "Documents", "PowerShell", "Microsoft.PowerShell_profile.ps1");
+        Directory.CreateDirectory(Path.GetDirectoryName(profilePath)!);
+        var initialBlock = CompositeProfileSnippetGenerator.GenerateManagedBlock(
+            new ProfileSnippetSelection(IncludePsReadLine: true, IncludeStarship: false, IncludeVfox: false, IncludeZoxide: true));
+        await File.WriteAllTextAsync(profilePath, initialBlock + "\n", ct);
+
+        var policyProcessRunner = new StubPolicyProcessRunner(
+            "MachinePolicy=Undefined\nUserPolicy=Undefined\nCurrentUser=RemoteSigned\n");
+
+        var profileWriter = new ManagedProfileWriter(
+            policyProcessRunner,
+            AtomicFileWriter.Default,
+            sandbox.ChangeJournal,
+            timeProvider: sandbox.TimeProvider,
+            profilePathResolverOverride: _ => ValueTask.FromResult(WinRackResult.Ok(profilePath)));
+
+        using var vm = new VfoxSettingsViewModel(
+            configStore,
+            resolver,
+            new ShellHookSnippetProvider(),
+            sandbox.SettingsStore,
+            scoopConfigStore,
+            drawer,
+            picker,
+            clipboard,
+            localizer,
+            dispatcher,
+            unifiedProxyService: null,
+            navigationService: navigation,
+            vfoxService: null,
+            dialogService: dialog,
+            profileWriter: profileWriter,
+            shellLauncher: launcher);
+
+        await vm.LoadCommand.ExecuteAsync(null);
+        Assert.True(vm.ProfilePathResolved);
+        Assert.False(vm.HasVfoxManagedHook);
+        Assert.True(vm.CanWriteVfoxProfile);
+        Assert.False(vm.CanRemoveVfoxProfile);
+
+        // Write vfox hook -> preserves PSReadLine and zoxide in strict order.
+        await vm.WriteVfoxProfileCommand.ExecuteAsync(null);
+        Assert.True(vm.HasVfoxManagedHook);
+        Assert.True(vm.CanRemoveVfoxProfile);
+        var contentAfterWrite = await File.ReadAllTextAsync(profilePath, ct);
+        Assert.Contains("Set-PSReadLineOption", contentAfterWrite, StringComparison.Ordinal);
+        Assert.Contains("vfox activate pwsh", contentAfterWrite, StringComparison.Ordinal);
+        Assert.Contains("zoxide init powershell", contentAfterWrite, StringComparison.Ordinal);
+
+        // Switch to Git Bash tab -> read-only snippet preview and copy.
+        vm.SelectShellTabCommand.Execute(ShellHookKind.GitBash);
+        Assert.False(vm.IsPowerShellTabSelected);
+        Assert.Contains("vfox activate", vm.ActiveShellSnippetPreview, StringComparison.OrdinalIgnoreCase);
+        vm.CopyActiveShellSnippetCommand.Execute(null);
+        Assert.Equal(vm.ActiveShellSnippetPreview, clipboard.LastCopiedText);
+
+        // Switch back to PowerShell and remove only vfox -> PSReadLine + zoxide stay intact.
+        vm.SelectShellTabCommand.Execute(ShellHookKind.PowerShell);
+        await vm.RemoveVfoxProfileCommand.ExecuteAsync(null);
+        Assert.False(vm.HasVfoxManagedHook);
+        var contentAfterRemove = await File.ReadAllTextAsync(profilePath, ct);
+        Assert.Contains("Set-PSReadLineOption", contentAfterRemove, StringComparison.Ordinal);
+        Assert.DoesNotContain("vfox activate pwsh", contentAfterRemove, StringComparison.Ordinal);
+        Assert.Contains("zoxide init powershell", contentAfterRemove, StringComparison.Ordinal);
+    }
+
+    private sealed class StubPolicyProcessRunner(string stdout) : IProcessRunner
+    {
+        public ValueTask<WinRackResult<ProcessExecutionResult>> RunAsync(
+            ProcessExecutionRequest request,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(new ProcessExecutionResult(
+                0,
+                stdout,
+                string.Empty,
+                TimeSpan.FromMilliseconds(5))));
     }
 
     private sealed class StubSdksVfoxPathResolver(VfoxEnvironmentInfo env) : IVfoxPathResolver

@@ -473,6 +473,13 @@ public sealed class OnboardingAndAiCliViewModelTests
             => ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileWriteResult(
                 CurrentProfilePath ?? string.Empty, true, true, false, externalComponents ?? [], PowerShellExecutionPolicyStatus.AlreadyReady, "snap-1")));
 
+        public ValueTask<WinRackResult<ManagedProfileWriteResult>> UpdateManagedComponentsAsync(
+            ProfileSnippetPatch patch,
+            bool ensureExecutionPolicy = true,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileWriteResult(
+                CurrentProfilePath ?? string.Empty, true, true, false, externalComponents ?? [], PowerShellExecutionPolicyStatus.AlreadyReady, "snap-1")));
+
         public ValueTask<WinRackResult<ManagedProfileRemoveResult>> RemoveManagedBlockAsync(CancellationToken cancellationToken = default)
             => ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileRemoveResult(CurrentProfilePath ?? string.Empty, true, "snap-2")));
     }

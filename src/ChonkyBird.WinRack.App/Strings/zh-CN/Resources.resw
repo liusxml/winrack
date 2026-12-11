@@ -265,13 +265,13 @@
     <value>已完成“{0}”的修复。</value>
   </data>
   <data name="NavAiCliItem.Content" xml:space="preserve">
-    <value>AI 与 CLI</value>
+    <value>WinRackMcp</value>
   </data>
   <data name="NavAppsItem.Content" xml:space="preserve">
     <value>应用</value>
   </data>
   <data name="NavRunItem.Content" xml:space="preserve">
-    <value>快捷启动</value>
+    <value>快速启动</value>
   </data>
   <data name="NavSdksItem.Content" xml:space="preserve">
     <value>SDK</value>
@@ -1030,10 +1030,10 @@
     <value>保存</value>
   </data>
   <data name="SdksSettingsShellHooksHeading.Text" xml:space="preserve">
-    <value>终端 Shell 激活片段 (只读引导)</value>
+    <value>vfox Shell 集成（$PROFILE 安全写入与多 Shell 片段）</value>
   </data>
   <data name="SdksSettingsShellHooksSubtext.Text" xml:space="preserve">
-    <value>WinRack 严禁自动修改 PowerShell $PROFILE、~/.bashrc 或 CMD AutoRun；如需目录级自动切换请按需手动复制。</value>
+    <value>PowerShell 支持授权后以围栏块安全写入 vfox activate pwsh（不覆盖终端工具配置）；Git Bash、Nushell 与 CMD + Clink 提供只读复制片段。</value>
   </data>
   <data name="SdksSettingsStorageHeading.Text" xml:space="preserve">
     <value>SDK 安装根目录 (storage.sdkPath)</value>
@@ -1456,7 +1456,7 @@
     <value>步骤 4 · Scoop 优化基线</value>
   </data>
   <data name="AiCliPageTitle.Text" xml:space="preserve">
-    <value>AI 与 CLI</value>
+    <value>WinRackMcp</value>
   </data>
   <data name="AiCliRefreshButton.Content" xml:space="preserve">
     <value>刷新</value>
@@ -1738,7 +1738,7 @@
     <value>维护 run/ 快捷别名、健康修复与 Scoop 应用绑定</value>
   </data>
   <data name="GlobalSearch_Cmd_AiCli" xml:space="preserve">
-    <value>AI 与 CLI 参考 / 审计日志</value>
+    <value>WinRackMcp (Beta) / 审计日志</value>
   </data>
   <data name="GlobalSearch_Cmd_AiCli_Desc" xml:space="preserve">
     <value>查看 CLI 安全层级、SKILL.md、脱敏诊断支持包与审计日志</value>
@@ -2374,7 +2374,7 @@
     <value>关闭</value>
   </data>
   <data name="NavTerminalItem.Content" xml:space="preserve">
-    <value>基础终端工具</value>
+    <value>终端工具</value>
   </data>
   <data name="GlobalSearch_Cmd_Onboarding" xml:space="preserve">
     <value>打开 4 步环境初始化向导</value>
@@ -2389,7 +2389,7 @@
     <value>Windows Terminal、PowerShell 7、终端效率套装与 $PROFILE 托管区块</value>
   </data>
   <data name="OverviewTerminalHeading.Text" xml:space="preserve">
-    <value>基础终端工具</value>
+    <value>终端工具</value>
   </data>
   <data name="OverviewTerminalManageButton.Content" xml:space="preserve">
     <value>管理终端工具</value>
@@ -2602,7 +2602,7 @@
     <value>已复制 Windows Terminal 推荐 settings.json 片段到剪贴板。</value>
   </data>
   <data name="TerminalPageTitle.Text" xml:space="preserve">
-    <value>基础终端工具</value>
+    <value>终端工具</value>
   </data>
   <data name="TerminalPageSubtitle.Text" xml:space="preserve">
     <value>集中管理 Windows Terminal、PowerShell 7、可选终端效率套装与 PowerShell $PROFILE 启动配置。</value>
@@ -2659,10 +2659,10 @@
     <value>套用预设...</value>
   </data>
   <data name="TerminalSectionProfileHeading.Text" xml:space="preserve">
-    <value>3. 终端启动配置（PowerShell $PROFILE 安全写入与多 Shell 片段）</value>
+    <value>3. PowerShell 启动配置（$PROFILE）</value>
   </data>
   <data name="TerminalSectionProfileHint.Text" xml:space="preserve">
-    <value>按防冲突顺序拼接 PSReadLine → Starship → vfox → zoxide 置底；PowerShell 支持授权后以围栏块安全写入（写前备份），其他 Shell 提供只读复制。</value>
+    <value>管理 PowerShell $PROFILE 中的 PSReadLine、Starship 与 zoxide 托管区块，不会覆盖 SDK 页中的 vfox 激活配置。</value>
   </data>
   <data name="TerminalShellTabPwsh.Text" xml:space="preserve">
     <value>PowerShell 7 ($PROFILE)</value>
@@ -2686,7 +2686,7 @@
     <value>3. vfox activate pwsh</value>
   </data>
   <data name="TerminalProfileOptZoxide.Content" xml:space="preserve">
-    <value>4. zoxide init（置底）</value>
+    <value>3. zoxide init（置底）</value>
   </data>
   <data name="TerminalProfileWriteButton.Content" xml:space="preserve">
     <value>写入托管区块...</value>
@@ -3281,5 +3281,119 @@
   </data>
   <data name="Overview_Terminal_PwshVersionFormat" xml:space="preserve">
     <value>PowerShell 7 v{0}</value>
+  </data>
+  <data name="AppsMaintenance_Rule_Ignore" xml:space="preserve">
+    <value>忽略</value>
+  </data>
+  <data name="AppsMaintenance_Rule_Restore" xml:space="preserve">
+    <value>恢复</value>
+  </data>
+  <data name="AppsMaintenanceRuleDismissedBadge.Text" xml:space="preserve">
+    <value>已忽略</value>
+  </data>
+  <data name="AppsMaintenanceRulePassBadge.Text" xml:space="preserve">
+    <value>已就绪</value>
+  </data>
+  <data name="CheckupSummary_Aria2_Attention" xml:space="preserve">
+    <value>尚未安装 aria2 或未在 Scoop config.json 中启用多线程加速。</value>
+  </data>
+  <data name="CheckupSummary_Aria2_Pass" xml:space="preserve">
+    <value>aria2 多线程下载已安装并启用。</value>
+  </data>
+  <data name="CheckupSummary_CoreTools_Pass" xml:space="preserve">
+    <value>Scoop 核心工具与缓存目录均正常。</value>
+  </data>
+  <data name="CheckupSummary_DeveloperMode_Disabled" xml:space="preserve">
+    <value>Windows 开发者模式尚未开启，创建符号链接可能需要管理员授权。</value>
+  </data>
+  <data name="CheckupSummary_DeveloperMode_Pass" xml:space="preserve">
+    <value>Windows 开发者模式已开启，支持免管理员创建符号链接。</value>
+  </data>
+  <data name="CheckupSummary_DeveloperMode_PolicyLocked" xml:space="preserve">
+    <value>Windows 开发者模式受系统组策略限制，无法修改。</value>
+  </data>
+  <data name="CheckupSummary_ExtractTools_AttentionFormat" xml:space="preserve">
+    <value>未安装的解压工具：{0}。</value>
+  </data>
+  <data name="CheckupSummary_ExtractTools_ConfigAttention" xml:space="preserve">
+    <value>Scoop 解压配置待优化（建议启用 use_lessmsi 并关闭 use_external_7zip）。</value>
+  </data>
+  <data name="CheckupSummary_ExtractTools_Pass" xml:space="preserve">
+    <value>归档与 MSI 解压工具已就绪，且已启用 lessmsi 解包。</value>
+  </data>
+  <data name="CheckupSummary_ExtrasBucket_Missing" xml:space="preserve">
+    <value>尚未添加官方 extras 软件源。</value>
+  </data>
+  <data name="CheckupSummary_ExtrasBucket_Pass" xml:space="preserve">
+    <value>官方 extras 软件源已添加。</value>
+  </data>
+  <data name="CheckupSummary_LongPaths_Disabled" xml:space="preserve">
+    <value>Windows 长路径尚未开启，深层依赖目录可能触发 260 字符路径报错。</value>
+  </data>
+  <data name="CheckupSummary_LongPaths_Pass" xml:space="preserve">
+    <value>Windows 长路径支持已开启。</value>
+  </data>
+  <data name="CheckupSummary_MissingTools_Format" xml:space="preserve">
+    <value>未安装的核心工具：{0}。</value>
+  </data>
+  <data name="CheckupSummary_ScoopPolish_AttentionFormat" xml:space="preserve">
+    <value>以下推荐体验配置待启用：{0}。</value>
+  </data>
+  <data name="CheckupSummary_ScoopPolish_Pass" xml:space="preserve">
+    <value>Scoop 官方推荐体验优化配置均已生效。</value>
+  </data>
+  <data name="CheckupSummary_ScoopUnavailable" xml:space="preserve">
+    <value>尚未检测到当前用户的 Scoop 安装目录。</value>
+  </data>
+  <data name="CheckupSummary_WindowsTerminal_Missing" xml:space="preserve">
+    <value>本机尚未检测到 Windows Terminal（wt.exe）。</value>
+  </data>
+  <data name="CheckupSummary_WindowsTerminal_NotDefault" xml:space="preserve">
+    <value>Windows Terminal 已安装，但尚未设为系统默认终端。</value>
+  </data>
+  <data name="CheckupSummary_WindowsTerminal_Pass" xml:space="preserve">
+    <value>Windows Terminal 已安装并设为系统默认终端。</value>
+  </data>
+  <data name="Sdks_Profile_PwshNotes" xml:space="preserve">
+    <value>仅在 $PROFILE 的 WinRack 托管区块中更新 vfox 激活项，完整保留原有内容与终端增强配置。</value>
+  </data>
+  <data name="Sdks_Profile_RemoveConfirmMessage" xml:space="preserve">
+    <value>确定仅从“{0}”中移除 vfox 激活项吗？您原有的脚本内容与终端增强配置会完整保留，移除前会自动保存回滚快照。</value>
+  </data>
+  <data name="Sdks_Profile_RemoveConfirmTitle" xml:space="preserve">
+    <value>移除 vfox 激活项</value>
+  </data>
+  <data name="Sdks_Profile_SnippetCopied" xml:space="preserve">
+    <value>已复制 vfox Shell 激活代码片段到剪贴板。</value>
+  </data>
+  <data name="Sdks_Profile_VfoxAbsent" xml:space="preserve">
+    <value>尚未写入 vfox 激活项</value>
+  </data>
+  <data name="Sdks_Profile_VfoxExternal" xml:space="preserve">
+    <value>已在外部配置</value>
+  </data>
+  <data name="Sdks_Profile_VfoxManaged" xml:space="preserve">
+    <value>已写入 vfox 激活项</value>
+  </data>
+  <data name="Sdks_Profile_VfoxRemoved" xml:space="preserve">
+    <value>已从 PowerShell $PROFILE 中移除 vfox 激活项（其余配置完整保留，已保存回滚快照）。</value>
+  </data>
+  <data name="Sdks_Profile_VfoxWritten" xml:space="preserve">
+    <value>已将 vfox 激活项写入 PowerShell $PROFILE（已保存回滚快照）。</value>
+  </data>
+  <data name="SdksProfileRemoveButton.Content" xml:space="preserve">
+    <value>移除 vfox 激活项</value>
+  </data>
+  <data name="SdksProfileWriteButton.Content" xml:space="preserve">
+    <value>写入 vfox 激活项...</value>
+  </data>
+  <data name="Terminal_Status_CopiedPwshPath" xml:space="preserve">
+    <value>已复制 PowerShell 7 路径：{0}</value>
+  </data>
+  <data name="Terminal_Status_CopiedWtPath" xml:space="preserve">
+    <value>已复制 Windows Terminal 路径：{0}</value>
+  </data>
+  <data name="TerminalCopyPathButton.Content" xml:space="preserve">
+    <value>复制路径</value>
   </data>
 </root>

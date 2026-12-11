@@ -950,4 +950,71 @@ public static class ViewBindHelpers
         => string.IsNullOrWhiteSpace(FormatSdkVersionSubtitle(rawLabel, version))
             ? Visibility.Collapsed
             : Visibility.Visible;
+
+    /// <summary>
+    /// Returns <c>1.0</c> when <paramref name="value"/> is <see langword="true"/> and <c>0.0</c> otherwise,
+    /// allowing indeterminate progress bars to occupy a constant height without causing layout shifts.
+    /// </summary>
+    /// <param name="value">Loading or busy flag.</param>
+    /// <returns><c>1.0</c> when active; <c>0.0</c> when idle.</returns>
+    public static double OpacityWhenTrue(bool value)
+        => value ? 1.0 : 0.0;
+
+    /// <summary>
+    /// Returns <c>1.0</c> when either <paramref name="first"/> or <paramref name="second"/> is <see langword="true"/>;
+    /// otherwise <c>0.0</c>.
+    /// </summary>
+    /// <param name="first">First active state flag.</param>
+    /// <param name="second">Second active state flag.</param>
+    /// <returns><c>1.0</c> when either flag is true; <c>0.0</c> otherwise.</returns>
+    public static double OpacityWhenAnyTrue(bool first, bool second)
+        => first || second ? 1.0 : 0.0;
+
+    /// <summary>
+    /// Returns <see langword="true"/> when either <paramref name="first"/> or <paramref name="second"/> is <see langword="true"/>.
+    /// </summary>
+    /// <param name="first">First boolean value.</param>
+    /// <param name="second">Second boolean value.</param>
+    /// <returns>Logical OR result.</returns>
+    public static bool AnyTrue(bool first, bool second)
+        => first || second;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when a Checkup rule is currently passing.
+    /// </summary>
+    /// <param name="severity">Evaluated Checkup severity.</param>
+    /// <returns><see cref="Visibility.Visible"/> when <see cref="CheckupSeverity.Pass"/>; otherwise <see cref="Visibility.Collapsed"/>.</returns>
+    public static Visibility VisibleWhenCheckupPass(CheckupSeverity severity)
+        => severity == CheckupSeverity.Pass ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Collapsed"/> when a Checkup rule is passing; otherwise <see cref="Visibility.Visible"/>.
+    /// </summary>
+    /// <param name="severity">Evaluated Checkup severity.</param>
+    /// <returns>Visibility hiding dismiss/restore controls for passing rules.</returns>
+    public static Visibility CollapsedWhenCheckupPass(CheckupSeverity severity)
+        => severity == CheckupSeverity.Pass ? Visibility.Collapsed : Visibility.Visible;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> only when an automatic fix is currently actionable for a Checkup rule.
+    /// </summary>
+    /// <param name="canAutoFix">Whether auto-fix is supported for the rule.</param>
+    /// <param name="isDismissed">Whether the rule is currently dismissed.</param>
+    /// <param name="severity">Current rule evaluation severity.</param>
+    /// <returns><see cref="Visibility.Visible"/> when actionable; otherwise <see cref="Visibility.Collapsed"/>.</returns>
+    public static Visibility VisibleWhenCanAutoFixRule(bool canAutoFix, bool isDismissed, CheckupSeverity severity)
+        => CanAutoFixRule(canAutoFix, isDismissed, severity) ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Formats the localized action button label for dismissing or restoring a baseline Checkup rule.
+    /// </summary>
+    /// <param name="isDismissed">Whether the rule is currently dismissed.</param>
+    /// <returns>Localized <c>Restore</c> when dismissed, or <c>Ignore</c> when active.</returns>
+    public static string FormatCheckupDismissLabel(bool isDismissed)
+    {
+        var localization = TryGetLocalizationService();
+        return isDismissed
+            ? localization?.GetStringOrFallback("AppsMaintenance_Rule_Restore", "Restore") ?? "Restore"
+            : localization?.GetStringOrFallback("AppsMaintenance_Rule_Ignore", "Ignore") ?? "Ignore";
+    }
 }

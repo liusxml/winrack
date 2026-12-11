@@ -12,15 +12,18 @@ namespace ChonkyBird.WinRack.App.Views.Pages;
 /// </summary>
 public sealed partial class AppsMaintenancePage : Page, IRefreshablePage
 {
+    private readonly IServiceScope _serviceScope;
     private bool _isSyncingAria2Split;
     private bool _subscribed;
+    private bool _disposed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AppsMaintenancePage"/> class.
     /// </summary>
     public AppsMaintenancePage()
     {
-        ViewModel = App.CurrentInstance.Services.GetRequiredService<AppsMaintenanceViewModel>();
+        _serviceScope = App.CurrentInstance.Services.CreateScope();
+        ViewModel = _serviceScope.ServiceProvider.GetRequiredService<AppsMaintenanceViewModel>();
         InitializeComponent();
         SyncAria2SplitSelection();
         Loaded += OnPageLoaded;
@@ -28,18 +31,23 @@ public sealed partial class AppsMaintenancePage : Page, IRefreshablePage
     }
 
     /// <summary>
-    /// Gets the singleton Maintenance ViewModel backing this page.
+    /// Gets the scoped Maintenance ViewModel backing this page.
     /// </summary>
     public AppsMaintenanceViewModel ViewModel { get; }
 
     /// <inheritdoc />
     public Task RefreshAsync()
-        => ViewModel.RunCheckupCommand.CanExecute(null)
+        => !_disposed && ViewModel.RunCheckupCommand.CanExecute(null)
             ? ViewModel.RunCheckupCommand.ExecuteAsync(null)
             : Task.CompletedTask;
 
     private void OnPageLoaded(object sender, RoutedEventArgs e)
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         if (!_subscribed)
         {
             ViewModel.PropertyChanged += OnViewModelPropertyChanged;
@@ -63,6 +71,13 @@ public sealed partial class AppsMaintenancePage : Page, IRefreshablePage
         {
             ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _subscribed = false;
+        }
+
+        if (!_disposed)
+        {
+            _disposed = true;
+            ViewModel.RunCheckupCommand.Cancel();
+            _serviceScope.Dispose();
         }
     }
 

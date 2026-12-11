@@ -636,6 +636,12 @@ public sealed class BootstrapSlice6Tests
             CancellationToken cancellationToken = default)
             => ValueTask.FromResult(WinRackResult.Fail<ManagedProfileWriteResult>(WinRackErrorCode.GeneralError, "profile write fail"));
 
+        public ValueTask<WinRackResult<ManagedProfileWriteResult>> UpdateManagedComponentsAsync(
+            ProfileSnippetPatch patch,
+            bool ensureExecutionPolicy = true,
+            CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Fail<ManagedProfileWriteResult>(WinRackErrorCode.GeneralError, "profile write fail"));
+
         public ValueTask<WinRackResult<ManagedProfileRemoveResult>> RemoveManagedBlockAsync(CancellationToken cancellationToken = default)
             => ValueTask.FromResult(WinRackResult.Fail<ManagedProfileRemoveResult>(WinRackErrorCode.GeneralError, "remove fail"));
     }

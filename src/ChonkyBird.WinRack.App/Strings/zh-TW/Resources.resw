@@ -265,7 +265,7 @@
     <value>已套用「{0}」的修復。</value>
   </data>
   <data name="NavAiCliItem.Content" xml:space="preserve">
-    <value>AI 與 CLI</value>
+    <value>WinRackMcp</value>
   </data>
   <data name="NavAppsItem.Content" xml:space="preserve">
     <value>應用程式</value>
@@ -1030,10 +1030,10 @@
     <value>儲存</value>
   </data>
   <data name="SdksSettingsShellHooksHeading.Text" xml:space="preserve">
-    <value>終端機 Shell 啟用片段 (唯讀引導)</value>
+    <value>vfox Shell 整合（$PROFILE 安全寫入與多 Shell 片段）</value>
   </data>
   <data name="SdksSettingsShellHooksSubtext.Text" xml:space="preserve">
-    <value>WinRack 嚴禁自動修改 PowerShell $PROFILE、~/.bashrc 或 CMD AutoRun；如需目錄級自動切換請依需手動複製。</value>
+    <value>PowerShell 支援授權後以圍欄區塊安全寫入 vfox activate pwsh（不覆蓋終端工具設定）；Git Bash、Nushell 與 CMD + Clink 提供唯讀複製片段。</value>
   </data>
   <data name="SdksSettingsStorageHeading.Text" xml:space="preserve">
     <value>SDK 安裝根目錄 (storage.sdkPath)</value>
@@ -1456,7 +1456,7 @@
     <value>步驟 4 · Scoop 最佳化基線</value>
   </data>
   <data name="AiCliPageTitle.Text" xml:space="preserve">
-    <value>AI 與 CLI</value>
+    <value>WinRackMcp</value>
   </data>
   <data name="AiCliRefreshButton.Content" xml:space="preserve">
     <value>重新整理</value>
@@ -1738,7 +1738,7 @@
     <value>維護 run/ 捷徑別名、健康修復與 Scoop 應用綁定</value>
   </data>
   <data name="GlobalSearch_Cmd_AiCli" xml:space="preserve">
-    <value>AI 與 CLI 參考 / 稽核記錄</value>
+    <value>WinRackMcp (Beta) / 稽核記錄</value>
   </data>
   <data name="GlobalSearch_Cmd_AiCli_Desc" xml:space="preserve">
     <value>檢視 CLI 安全層級、SKILL.md、診斷支援封裝與稽核記錄</value>
@@ -2374,7 +2374,7 @@
     <value>關閉</value>
   </data>
   <data name="NavTerminalItem.Content" xml:space="preserve">
-    <value>基礎終端機工具</value>
+    <value>終端工具</value>
   </data>
   <data name="GlobalSearch_Cmd_Onboarding" xml:space="preserve">
     <value>開啟 4 步環境初始化精靈</value>
@@ -2389,7 +2389,7 @@
     <value>Windows Terminal、PowerShell 7、終端機工具組與 $PROFILE 受管區塊</value>
   </data>
   <data name="OverviewTerminalHeading.Text" xml:space="preserve">
-    <value>基礎終端機工具</value>
+    <value>終端工具</value>
   </data>
   <data name="OverviewTerminalManageButton.Content" xml:space="preserve">
     <value>管理終端機工具</value>
@@ -2602,7 +2602,7 @@
     <value>已複製 Windows Terminal 建議 settings.json 片段至剪貼簿。</value>
   </data>
   <data name="TerminalPageTitle.Text" xml:space="preserve">
-    <value>基礎終端機工具</value>
+    <value>終端工具</value>
   </data>
   <data name="TerminalPageSubtitle.Text" xml:space="preserve">
     <value>集中管理 Windows Terminal、PowerShell 7、選用終端機效率套裝與 PowerShell $PROFILE 啟動設定。</value>
@@ -2659,10 +2659,10 @@
     <value>套用預設...</value>
   </data>
   <data name="TerminalSectionProfileHeading.Text" xml:space="preserve">
-    <value>3. 終端機啟動設定（PowerShell $PROFILE 安全寫入與多 Shell 片段）</value>
+    <value>3. PowerShell 啟動設定（$PROFILE）</value>
   </data>
   <data name="TerminalSectionProfileHint.Text" xml:space="preserve">
-    <value>依防衝突順序組合 PSReadLine → Starship → vfox → zoxide 置底；PowerShell 支援授權後以圍欄區塊安全寫入（寫前備份），其他 Shell 提供唯讀複製。</value>
+    <value>管理 PowerShell $PROFILE 中的 PSReadLine、Starship 與 zoxide 託管區塊，不會覆蓋 SDK 頁中的 vfox 啟用設定。</value>
   </data>
   <data name="TerminalShellTabPwsh.Text" xml:space="preserve">
     <value>PowerShell 7 ($PROFILE)</value>
@@ -2686,7 +2686,7 @@
     <value>3. vfox activate pwsh</value>
   </data>
   <data name="TerminalProfileOptZoxide.Content" xml:space="preserve">
-    <value>4. zoxide init（置底）</value>
+    <value>3. zoxide init（置底）</value>
   </data>
   <data name="TerminalProfileWriteButton.Content" xml:space="preserve">
     <value>寫入受管區塊...</value>
@@ -3281,5 +3281,119 @@
   </data>
   <data name="Overview_Terminal_PwshVersionFormat" xml:space="preserve">
     <value>PowerShell 7 v{0}</value>
+  </data>
+  <data name="AppsMaintenance_Rule_Ignore" xml:space="preserve">
+    <value>忽略</value>
+  </data>
+  <data name="AppsMaintenance_Rule_Restore" xml:space="preserve">
+    <value>恢復</value>
+  </data>
+  <data name="AppsMaintenanceRuleDismissedBadge.Text" xml:space="preserve">
+    <value>已忽略</value>
+  </data>
+  <data name="AppsMaintenanceRulePassBadge.Text" xml:space="preserve">
+    <value>已就緒</value>
+  </data>
+  <data name="CheckupSummary_Aria2_Attention" xml:space="preserve">
+    <value>尚未安裝 aria2 或未在 Scoop config.json 中啟用多執行緒加速。</value>
+  </data>
+  <data name="CheckupSummary_Aria2_Pass" xml:space="preserve">
+    <value>aria2 多執行緒下載已安裝並啟用。</value>
+  </data>
+  <data name="CheckupSummary_CoreTools_Pass" xml:space="preserve">
+    <value>Scoop 核心工具與快取目錄均正常。</value>
+  </data>
+  <data name="CheckupSummary_DeveloperMode_Disabled" xml:space="preserve">
+    <value>Windows 開發人員模式尚未開啟，建立符號連結可能需要管理員授權。</value>
+  </data>
+  <data name="CheckupSummary_DeveloperMode_Pass" xml:space="preserve">
+    <value>Windows 開發人員模式已開啟，支援免管理員建立符號連結。</value>
+  </data>
+  <data name="CheckupSummary_DeveloperMode_PolicyLocked" xml:space="preserve">
+    <value>Windows 開發人員模式受系統群組原則限制，無法修改。</value>
+  </data>
+  <data name="CheckupSummary_ExtractTools_AttentionFormat" xml:space="preserve">
+    <value>未安裝的解壓工具：{0}。</value>
+  </data>
+  <data name="CheckupSummary_ExtractTools_ConfigAttention" xml:space="preserve">
+    <value>Scoop 解壓設定待最佳化（建議啟用 use_lessmsi 並關閉 use_external_7zip）。</value>
+  </data>
+  <data name="CheckupSummary_ExtractTools_Pass" xml:space="preserve">
+    <value>歸檔與 MSI 解壓工具已就緒，且已啟用 lessmsi 解包。</value>
+  </data>
+  <data name="CheckupSummary_ExtrasBucket_Missing" xml:space="preserve">
+    <value>尚未新增官方 extras 軟體來源。</value>
+  </data>
+  <data name="CheckupSummary_ExtrasBucket_Pass" xml:space="preserve">
+    <value>官方 extras 軟體來源已新增。</value>
+  </data>
+  <data name="CheckupSummary_LongPaths_Disabled" xml:space="preserve">
+    <value>Windows 長路徑尚未開啟，深層相依目錄可能觸發 260 字元路徑錯誤。</value>
+  </data>
+  <data name="CheckupSummary_LongPaths_Pass" xml:space="preserve">
+    <value>Windows 長路徑支援已開啟。</value>
+  </data>
+  <data name="CheckupSummary_MissingTools_Format" xml:space="preserve">
+    <value>未安裝的核心工具：{0}。</value>
+  </data>
+  <data name="CheckupSummary_ScoopPolish_AttentionFormat" xml:space="preserve">
+    <value>以下建議體驗設定待啟用：{0}。</value>
+  </data>
+  <data name="CheckupSummary_ScoopPolish_Pass" xml:space="preserve">
+    <value>Scoop 官方建議體驗最佳化設定均已生效。</value>
+  </data>
+  <data name="CheckupSummary_ScoopUnavailable" xml:space="preserve">
+    <value>尚未偵測到目前使用者的 Scoop 安裝目錄。</value>
+  </data>
+  <data name="CheckupSummary_WindowsTerminal_Missing" xml:space="preserve">
+    <value>本機尚未偵測到 Windows Terminal（wt.exe）。</value>
+  </data>
+  <data name="CheckupSummary_WindowsTerminal_NotDefault" xml:space="preserve">
+    <value>Windows Terminal 已安裝，但尚未設為系統預設終端。</value>
+  </data>
+  <data name="CheckupSummary_WindowsTerminal_Pass" xml:space="preserve">
+    <value>Windows Terminal 已安裝並設為系統預設終端。</value>
+  </data>
+  <data name="Sdks_Profile_PwshNotes" xml:space="preserve">
+    <value>僅在 $PROFILE 的 WinRack 託管區塊中更新 vfox 啟用項，完整保留原有內容與終端增強設定。</value>
+  </data>
+  <data name="Sdks_Profile_RemoveConfirmMessage" xml:space="preserve">
+    <value>確定僅從「{0}」中移除 vfox 啟用項嗎？您原有的腳本內容與終端增強設定會完整保留，移除前會自動儲存還原快照。</value>
+  </data>
+  <data name="Sdks_Profile_RemoveConfirmTitle" xml:space="preserve">
+    <value>移除 vfox 啟用項</value>
+  </data>
+  <data name="Sdks_Profile_SnippetCopied" xml:space="preserve">
+    <value>已複製 vfox Shell 啟用程式碼片段到剪貼簿。</value>
+  </data>
+  <data name="Sdks_Profile_VfoxAbsent" xml:space="preserve">
+    <value>尚未寫入 vfox 啟用項</value>
+  </data>
+  <data name="Sdks_Profile_VfoxExternal" xml:space="preserve">
+    <value>已在外部設定</value>
+  </data>
+  <data name="Sdks_Profile_VfoxManaged" xml:space="preserve">
+    <value>已寫入 vfox 啟用項</value>
+  </data>
+  <data name="Sdks_Profile_VfoxRemoved" xml:space="preserve">
+    <value>已從 PowerShell $PROFILE 中移除 vfox 啟用項（其餘設定完整保留，已儲存還原快照）。</value>
+  </data>
+  <data name="Sdks_Profile_VfoxWritten" xml:space="preserve">
+    <value>已將 vfox 啟用項寫入 PowerShell $PROFILE（已儲存還原快照）。</value>
+  </data>
+  <data name="SdksProfileRemoveButton.Content" xml:space="preserve">
+    <value>移除 vfox 啟用項</value>
+  </data>
+  <data name="SdksProfileWriteButton.Content" xml:space="preserve">
+    <value>寫入 vfox 啟用項...</value>
+  </data>
+  <data name="Terminal_Status_CopiedPwshPath" xml:space="preserve">
+    <value>已複製 PowerShell 7 路徑：{0}</value>
+  </data>
+  <data name="Terminal_Status_CopiedWtPath" xml:space="preserve">
+    <value>已複製 Windows Terminal 路徑：{0}</value>
+  </data>
+  <data name="TerminalCopyPathButton.Content" xml:space="preserve">
+    <value>複製路徑</value>
   </data>
 </root>

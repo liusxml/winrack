@@ -104,13 +104,12 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
     private readonly IShellLauncher _shellLauncher;
     private readonly ErrorCodeLocalizer _errorCodeLocalizer;
     private readonly IUiDispatcher _uiDispatcher;
-    private readonly IVfoxPathResolver? _vfoxPathResolver;
-    private readonly WinRackSettingsStore? _settingsStore;
     private readonly Lock _loadSync = new();
     private readonly bool _isInitializing;
 
     private IReadOnlyList<ShellHookSnippet> _shellSnippets = [];
     private IReadOnlyList<string> _detectedExternalComponents = [];
+    private bool _hasManagedVfox;
     private CancellationTokenSource? _loadCts;
     private long _loadGeneration;
     private bool _hasInitializedProfileSelection;
@@ -154,8 +153,8 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
         _shellLauncher = shellLauncher;
         _errorCodeLocalizer = errorCodeLocalizer;
         _uiDispatcher = uiDispatcher;
-        _vfoxPathResolver = vfoxPathResolver;
-        _settingsStore = settingsStore;
+        _ = vfoxPathResolver;
+        _ = settingsStore;
 
         _isInitializing = true;
         IsLoading = false;
@@ -480,10 +479,10 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
     public bool IsPowerShellTabSelected => SelectedShellTab == ShellHookKind.PowerShell;
 
     /// <summary>
-    /// Gets a value indicating whether at least one PowerShell <c>$PROFILE</c> component checkbox is selected.
+    /// Gets a value indicating whether at least one terminal PowerShell <c>$PROFILE</c> component checkbox is selected.
     /// </summary>
     public bool HasAnyProfileComponentSelected
-        => IncludePsReadLine || IncludeStarship || IncludeVfox || IncludeZoxide;
+        => IncludePsReadLine || IncludeStarship || IncludeZoxide;
 
     /// <summary>
     /// Gets a value indicating whether WinRack can currently write the managed <c>$PROFILE</c> block.
@@ -492,7 +491,7 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
         => !IsBusy && IsPowerShellTabSelected && ProfilePathResolved && HasAnyProfileComponentSelected;
 
     /// <summary>
-    /// Gets a value indicating whether WinRack can currently remove its managed <c>$PROFILE</c> block.
+    /// Gets a value indicating whether WinRack can currently remove its terminal-managed hooks from <c>$PROFILE</c>.
     /// </summary>
     public bool CanRemoveManagedProfile
         => !IsBusy && IsPowerShellTabSelected && ProfilePathResolved && HasManagedBlock;
@@ -621,6 +620,38 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
         StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
             "Terminal_Status_CopiedPwshCommand",
             "Copied PowerShell 7 WinGet install command to clipboard.");
+    }
+
+    [RelayCommand]
+    private void CopyWindowsTerminalPath()
+    {
+        if (string.IsNullOrWhiteSpace(WindowsTerminalPath))
+        {
+            return;
+        }
+
+        _clipboardService.SetText(WindowsTerminalPath);
+        ErrorBanner = null;
+        StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+            "Terminal_Status_CopiedWtPath",
+            $"Copied Windows Terminal path: {WindowsTerminalPath}",
+            WindowsTerminalPath);
+    }
+
+    [RelayCommand]
+    private void CopyPowerShell7Path()
+    {
+        if (string.IsNullOrWhiteSpace(PowerShell7Path))
+        {
+            return;
+        }
+
+        _clipboardService.SetText(PowerShell7Path);
+        ErrorBanner = null;
+        StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+            "Terminal_Status_CopiedPwshPath",
+            $"Copied PowerShell 7 path: {PowerShell7Path}",
+            PowerShell7Path);
     }
 
     [RelayCommand]
@@ -807,8 +838,16 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
             return;
         }
 
-        var selection = BuildProfileSelection();
-        var previewBlock = CompositeProfileSnippetGenerator.GenerateManagedBlock(selection);
+        var patch = new ProfileSnippetPatch(
+            IncludePsReadLine: IncludePsReadLine,
+            IncludeStarship: IncludeStarship,
+            IncludeZoxide: IncludeZoxide);
+        var mergedSelection = new ProfileSnippetSelection(
+            IncludePsReadLine: IncludePsReadLine,
+            IncludeStarship: IncludeStarship,
+            IncludeVfox: _hasManagedVfox,
+            IncludeZoxide: IncludeZoxide);
+        var previewBlock = CompositeProfileSnippetGenerator.GenerateManagedBlock(mergedSelection);
         if (string.IsNullOrWhiteSpace(previewBlock))
         {
             return;
@@ -816,9 +855,9 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
 
         var confirmVm = new ProfileWriteConfirmDialogViewModel(
             ProfilePathDisplay,
-            selection,
+            mergedSelection,
             previewBlock,
-            DescribeSelectedComponents(selection),
+            DescribeSelectedComponents(mergedSelection),
             _detectedExternalComponents,
             ExecutionPolicyStatus,
             HasManagedBlock);
@@ -843,7 +882,7 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
             using var writeScope = _taskDrawer.TrackWriteOperation(writeCts);
 
             var writeResult = await _profileWriter
-                .WriteManagedBlockAsync(selection, ensureExecutionPolicy: true, writeCts.Token)
+                .UpdateManagedComponentsAsync(patch, ensureExecutionPolicy: true, writeCts.Token)
                 .ConfigureAwait(false);
 
             if (!writeResult.TryGetSuccess(out var outcome))
@@ -922,18 +961,45 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
             using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             using var writeScope = _taskDrawer.TrackWriteOperation(writeCts);
 
-            var removeResult = await _profileWriter.RemoveManagedBlockAsync(writeCts.Token).ConfigureAwait(false);
-            if (!removeResult.TryGetSuccess(out var removed))
+            bool removedAny;
+            if (_hasManagedVfox)
             {
-                removeResult.TryGetFailure(out var failure);
-                await _uiDispatcher.EnqueueAsync(() =>
+                var patchResult = await _profileWriter.UpdateManagedComponentsAsync(
+                    new ProfileSnippetPatch(IncludePsReadLine: false, IncludeStarship: false, IncludeZoxide: false),
+                    ensureExecutionPolicy: false,
+                    writeCts.Token).ConfigureAwait(false);
+                if (!patchResult.TryGetSuccess(out var patched))
                 {
-                    if (!_disposed)
+                    patchResult.TryGetFailure(out var patchFailure);
+                    await _uiDispatcher.EnqueueAsync(() =>
                     {
-                        ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
-                    }
-                }).ConfigureAwait(false);
-                return;
+                        if (!_disposed)
+                        {
+                            ErrorBanner = _errorCodeLocalizer.FormatFailure(patchFailure);
+                        }
+                    }).ConfigureAwait(false);
+                    return;
+                }
+
+                removedAny = patched.BlockUpdated || patched.BlockRemoved;
+            }
+            else
+            {
+                var removeResult = await _profileWriter.RemoveManagedBlockAsync(writeCts.Token).ConfigureAwait(false);
+                if (!removeResult.TryGetSuccess(out var removed))
+                {
+                    removeResult.TryGetFailure(out var failure);
+                    await _uiDispatcher.EnqueueAsync(() =>
+                    {
+                        if (!_disposed)
+                        {
+                            ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+                        }
+                    }).ConfigureAwait(false);
+                    return;
+                }
+
+                removedAny = removed.BlockRemoved;
             }
 
             await RefreshCoreAsync(cancellationToken).ConfigureAwait(false);
@@ -945,7 +1011,7 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
                     return;
                 }
 
-                StatusMessage = removed.BlockRemoved
+                StatusMessage = removedAny
                     ? _errorCodeLocalizer.Localization.GetStringOrFallback(
                         "Terminal_Status_ProfileRemoved",
                         "Removed WinRack's managed block from PowerShell $PROFILE.")
@@ -1042,7 +1108,6 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
             var token = cts.Token;
             var infraResult = await _infraInspector.InspectAsync(token).ConfigureAwait(false);
             var profileResult = await _profileWriter.InspectAsync(token).ConfigureAwait(false);
-            var vfoxInstalled = await DetectVfoxInstalledAsync(token).ConfigureAwait(false);
             var culture = _errorCodeLocalizer.Localization.CurrentLanguage.ResolveCulture();
             var snippets = _shellHookSnippetProvider.GetSnippets(culture);
 
@@ -1082,7 +1147,7 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
                     IncludePsReadLine = true;
                     IncludeStarship = infra?.KitComponents.Any(static c =>
                         c.PackageName.Equals("starship", StringComparison.OrdinalIgnoreCase) && c.IsInstalled) == true;
-                    IncludeVfox = vfoxInstalled;
+                    IncludeVfox = false;
                     IncludeZoxide = infra?.KitComponents.Any(static c =>
                         c.PackageName.Equals("zoxide", StringComparison.OrdinalIgnoreCase) && c.IsInstalled) == true;
                 }
@@ -1263,24 +1328,6 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
         }
     }
 
-    private async ValueTask<bool> DetectVfoxInstalledAsync(CancellationToken cancellationToken)
-    {
-        if (_vfoxPathResolver is null)
-        {
-            return false;
-        }
-
-        WinRackSettings? settings = null;
-        if (_settingsStore is not null)
-        {
-            var loaded = await _settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-            settings = loaded.TryGetSuccess(out var res) ? res.Settings : null;
-        }
-
-        var resolved = _vfoxPathResolver.ResolvePaths(settings);
-        return resolved.TryGetSuccess(out var env) && !string.IsNullOrWhiteSpace(env.ExecutablePath);
-    }
-
     private void ApplyInfraSnapshot(TerminalInfraSnapshot snapshot)
     {
         var loc = _errorCodeLocalizer.Localization;
@@ -1351,11 +1398,18 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
         ProfilePathResolved = status.ProfilePathResolved;
         ProfilePathDisplay = status.ProfilePath ?? loc.GetStringOrFallback("Terminal_Profile_PathUnavailable", "Unable to resolve local PowerShell $PROFILE path");
         ProfileFileExists = status.FileExists;
-        HasManagedBlock = status.HasManagedBlock;
+        _hasManagedVfox = status.ManagedComponents?.Contains(CompositeProfileSnippetGenerator.ComponentVfox, StringComparer.OrdinalIgnoreCase) == true;
+        var hasTerminalHooks = status.ManagedComponents is not null
+            ? status.ManagedComponents.Any(static c =>
+                c.Equals(CompositeProfileSnippetGenerator.ComponentPsReadLine, StringComparison.OrdinalIgnoreCase) ||
+                c.Equals(CompositeProfileSnippetGenerator.ComponentStarship, StringComparison.OrdinalIgnoreCase) ||
+                c.Equals(CompositeProfileSnippetGenerator.ComponentZoxide, StringComparison.OrdinalIgnoreCase))
+            : status.HasManagedBlock;
+        HasManagedBlock = hasTerminalHooks;
         _detectedExternalComponents = status.DetectedExternalComponents;
         ExecutionPolicyStatus = status.ExecutionPolicyStatus;
 
-        ManagedBlockBadgeText = status.HasManagedBlock
+        ManagedBlockBadgeText = hasTerminalHooks
             ? loc.GetStringOrFallback("Terminal_Profile_BlockPresent", "WinRack managed block active")
             : loc.GetStringOrFallback("Terminal_Profile_BlockAbsent", "Managed block not written");
 
@@ -1392,7 +1446,7 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
         => new(
             IncludePsReadLine: IncludePsReadLine,
             IncludeStarship: IncludeStarship,
-            IncludeVfox: IncludeVfox,
+            IncludeVfox: false,
             IncludeZoxide: IncludeZoxide);
 
     private string BuildProfileWriteSuccessMessage(ManagedProfileWriteResult outcome)

@@ -23,11 +23,26 @@
         <ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
 
-      <TextBlock
-        x:Uid="AiCliPageTitle"
-        Grid.Column="0"
-        Style="{ThemeResource TitleTextBlockStyle}"
-        VerticalAlignment="Center" />
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <TextBlock
+          x:Uid="AiCliPageTitle"
+          Style="{ThemeResource TitleTextBlockStyle}"
+          Text="WinRackMcp"
+          VerticalAlignment="Center" />
+        <Border
+          Padding="7,2"
+          VerticalAlignment="Center"
+          Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="4">
+          <TextBlock
+            FontSize="11"
+            FontWeight="SemiBold"
+            Foreground="{ThemeResource WinRackAccentTextBrush}"
+            Text="Beta" />
+        </Border>
+      </StackPanel>
 
       <SelectorBar
         x:Name="AiCliSelectorBar"
@@ -47,8 +62,9 @@
 
     <ProgressBar
       Grid.Row="1"
-      IsIndeterminate="True"
-      Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsBusy), Mode=OneWay}" />
+      Height="4"
+      IsIndeterminate="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+      Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(ViewModel.IsBusy), Mode=OneWay}" />
 
     <StackPanel Grid.Row="2" Spacing="6">
       <InfoBar

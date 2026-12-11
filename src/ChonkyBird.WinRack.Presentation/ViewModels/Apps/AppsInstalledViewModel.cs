@@ -90,6 +90,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
 
     private IReadOnlyList<ScoopInstalledApp> _allInstalled = [];
     private IReadOnlyList<ShortcutEntry> _shortcutEntries = [];
+    private ScoopWorkspaceSnapshot? _lastAppliedSnapshot;
     private ScoopRootResolution? _snapshotRoots;
     private DetachedSelfUpdateEligibility? _selfUpdateEligibility;
     private string? _pendingPackageSelection;
@@ -1170,6 +1171,12 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
 
     private void ApplySnapshot(ScoopWorkspaceSnapshot snapshot)
     {
+        if (ReferenceEquals(snapshot, _lastAppliedSnapshot))
+        {
+            return;
+        }
+
+        _lastAppliedSnapshot = snapshot;
         _snapshotRoots = snapshot.Roots;
         _allInstalled = snapshot.InstalledApps;
         TotalAppsCount = _allInstalled.Count;
@@ -1197,7 +1204,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         var pendingName = _pendingPackageSelection;
         var query = SearchQuery.Trim();
 
-        FilteredApps.Clear();
+        var nextItems = new List<ScoopInstalledApp>(_allInstalled.Count);
         ScoopInstalledApp? pendingMatch = null;
         ScoopInstalledApp? restoredSelection = null;
 
@@ -1223,7 +1230,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
                 continue;
             }
 
-            FilteredApps.Add(app);
+            nextItems.Add(app);
 
             if (pendingName is not null &&
                 string.Equals(app.Name, pendingName, StringComparison.OrdinalIgnoreCase))
@@ -1238,23 +1245,73 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
             }
         }
 
+        SyncFilteredApps(FilteredApps, nextItems);
+
+        ScoopInstalledApp? nextSelection;
         if (pendingMatch is not null)
         {
             _pendingPackageSelection = null;
-            SelectedApp = pendingMatch;
+            nextSelection = pendingMatch;
         }
         else if (restoredSelection is not null)
         {
-            SelectedApp = restoredSelection;
+            nextSelection = restoredSelection;
         }
         else
         {
-            SelectedApp = FilteredApps.Count > 0 ? FilteredApps[0] : null;
+            nextSelection = FilteredApps.Count > 0 ? FilteredApps[0] : null;
+        }
+
+        if (!Equals(SelectedApp, nextSelection))
+        {
+            SelectedApp = nextSelection;
         }
 
         UpdateSelectedAppNotes(SelectedApp);
         UpdateSelectedAppShortcutBinding(SelectedApp);
         UpdateSelectedAppSelfUpdateState(SelectedApp);
+    }
+
+    private static void SyncFilteredApps(
+        ObservableCollection<ScoopInstalledApp> target,
+        List<ScoopInstalledApp> next)
+    {
+        if (target.Count == next.Count)
+        {
+            var identical = true;
+            for (var i = 0; i < next.Count; i++)
+            {
+                if (!Equals(target[i], next[i]))
+                {
+                    identical = false;
+                    break;
+                }
+            }
+
+            if (identical)
+            {
+                return;
+            }
+        }
+
+        var overlap = Math.Min(target.Count, next.Count);
+        for (var i = 0; i < overlap; i++)
+        {
+            if (!Equals(target[i], next[i]))
+            {
+                target[i] = next[i];
+            }
+        }
+
+        while (target.Count > next.Count)
+        {
+            target.RemoveAt(target.Count - 1);
+        }
+
+        for (var i = overlap; i < next.Count; i++)
+        {
+            target.Add(next[i]);
+        }
     }
 
     private void UpdateSelectedAppShortcutBinding(ScoopInstalledApp? app)

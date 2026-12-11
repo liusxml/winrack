@@ -4,6 +4,7 @@ using ChonkyBird.WinRack.Core.Foundation.Localization;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Orchestration.Proxy;
+using ChonkyBird.WinRack.Core.Orchestration.Terminal;
 using ChonkyBird.WinRack.Core.Scoop.Config;
 using ChonkyBird.WinRack.Core.Vfox.Abstractions;
 using ChonkyBird.WinRack.Core.Vfox.Config;
@@ -13,6 +14,7 @@ using ChonkyBird.WinRack.Core.Vfox.ShellHooks;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
+using ChonkyBird.WinRack.Presentation.ViewModels.Terminal;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -40,7 +42,10 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     private readonly INavigationService? _navigationService;
     private readonly IVfoxService? _vfoxService;
     private readonly IDialogService? _dialogService;
+    private readonly IManagedProfileWriter? _profileWriter;
+    private readonly IShellLauncher? _shellLauncher;
     private readonly Lock _syncLock = new();
+    private readonly bool _isInitializing;
 
     private enum SettingsSection
     {
@@ -55,6 +60,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     private bool _hasSavedProxyUrl;
     private string? _loadedStorageSdkPath;
     private string? _loadedGithubBaseUrl;
+    private IReadOnlyList<string> _detectedExternalComponents = [];
+    private ProfileSnippetSelection _existingManagedSelection = new(IncludePsReadLine: false);
     private CancellationTokenSource? _loadCts;
     private long _loadVersion;
     private bool _disposed;
@@ -75,7 +82,9 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     /// <param name="unifiedProxyService">Optional unified proxy service for read-only Scoop + <c>vfox</c> proxy alignment status.</param>
     /// <param name="navigationService">Optional navigation service for deep-linking to centralized Settings proxy controls and Terminal Tools.</param>
     /// <param name="vfoxService">Optional <c>vfox</c> domain service enabling native <c>vfox migrate</c> directory migration.</param>
-    /// <param name="dialogService">Optional dialog service presenting the storage migration choice modal.</param>
+    /// <param name="dialogService">Optional dialog service presenting migration and <c>$PROFILE</c> write confirmations.</param>
+    /// <param name="profileWriter">Optional GUI-only PowerShell <c>$PROFILE</c> fenced-block writer for <c>vfox activate pwsh</c>.</param>
+    /// <param name="shellLauncher">Optional shell launcher used to reveal <c>$PROFILE</c> in File Explorer.</param>
     public VfoxSettingsViewModel(
         VfoxConfigStore vfoxConfigStore,
         IVfoxPathResolver vfoxPathResolver,
@@ -90,7 +99,9 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         IUnifiedProxyService? unifiedProxyService = null,
         INavigationService? navigationService = null,
         IVfoxService? vfoxService = null,
-        IDialogService? dialogService = null)
+        IDialogService? dialogService = null,
+        IManagedProfileWriter? profileWriter = null,
+        IShellLauncher? shellLauncher = null)
     {
         ArgumentNullException.ThrowIfNull(vfoxConfigStore);
         ArgumentNullException.ThrowIfNull(vfoxPathResolver);
@@ -117,7 +128,10 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         _navigationService = navigationService;
         _vfoxService = vfoxService;
         _dialogService = dialogService;
+        _profileWriter = profileWriter;
+        _shellLauncher = shellLauncher;
 
+        _isInitializing = true;
         IsLoading = false;
         HasLoadedConfig = false;
         IsSaving = false;
@@ -146,6 +160,19 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         IsUnifiedProxyEnabled = false;
         IsUnifiedProxyAligned = true;
         IsVfoxProxySyncedWithWinRack = true;
+        SelectedShellTab = ShellHookKind.PowerShell;
+        ProfilePathResolved = false;
+        ProfilePathDisplay = string.Empty;
+        HasVfoxManagedHook = false;
+        ExecutionPolicyStatus = PowerShellExecutionPolicyStatus.Unknown;
+        VfoxProfileBadgeText = _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Profile_VfoxAbsent", "vfox hook not written");
+        ExecutionPolicyBadgeText = _errorCodeLocalizer.Localization.GetStringOrFallback("Terminal_ExecPolicy_Pending", "Execution policy: RemoteSigned (CurrentUser, no admin required)");
+        ActiveShellSnippetPreview = CompositeProfileSnippetGenerator.GenerateManagedBlock(
+            new ProfileSnippetSelection(IncludePsReadLine: false, IncludeVfox: true));
+        ActiveShellNotes = _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Sdks_Profile_PwshNotes",
+            "Writes only the vfox activation hook inside WinRack's fenced $PROFILE block while preserving existing terminal enhancements.");
+        _isInitializing = false;
     }
 
     /// <summary>
@@ -174,6 +201,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSyncProxyFromWinRack))]
+    [NotifyPropertyChangedFor(nameof(CanWriteVfoxProfile))]
+    [NotifyPropertyChangedFor(nameof(CanRemoveVfoxProfile))]
     [NotifyCanExecuteChangedFor(nameof(BrowseCustomVfoxHomeCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearCustomVfoxHomeCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveStorageSdkPathCommand))]
@@ -185,6 +214,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     [NotifyCanExecuteChangedFor(nameof(ClearProxyCommand))]
     [NotifyCanExecuteChangedFor(nameof(SyncProxyFromScoopCommand))]
     [NotifyCanExecuteChangedFor(nameof(SyncProxyFromWinRackCommand))]
+    [NotifyCanExecuteChangedFor(nameof(WriteVfoxProfileCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveVfoxProfileCommand))]
     public partial bool IsSaving { get; set; }
 
     /// <summary>
@@ -355,9 +386,99 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
 
     /// <summary>
+    /// Gets or sets the selected target shell tab in the <c>vfox</c> Shell integration card.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPowerShellTabSelected))]
+    [NotifyPropertyChangedFor(nameof(CanWriteVfoxProfile))]
+    [NotifyPropertyChangedFor(nameof(CanRemoveVfoxProfile))]
+    [NotifyCanExecuteChangedFor(nameof(WriteVfoxProfileCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveVfoxProfileCommand))]
+    public partial ShellHookKind SelectedShellTab { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether a valid local PowerShell <c>$PROFILE</c> path was resolved.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanWriteVfoxProfile))]
+    [NotifyPropertyChangedFor(nameof(CanRemoveVfoxProfile))]
+    [NotifyCanExecuteChangedFor(nameof(WriteVfoxProfileCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveVfoxProfileCommand))]
+    public partial bool ProfilePathResolved { get; set; }
+
+    /// <summary>
+    /// Gets the resolved PowerShell <c>$PROFILE</c> file path for display.
+    /// </summary>
+    [ObservableProperty]
+    public partial string ProfilePathDisplay { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether WinRack's fenced <c>$PROFILE</c> block currently includes <c>vfox activate pwsh</c>.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRemoveVfoxProfile))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveVfoxProfileCommand))]
+    public partial bool HasVfoxManagedHook { get; set; }
+
+    /// <summary>
+    /// Gets the inspected PowerShell script execution policy status.
+    /// </summary>
+    [ObservableProperty]
+    public partial PowerShellExecutionPolicyStatus ExecutionPolicyStatus { get; set; }
+
+    /// <summary>
+    /// Gets the localized status badge indicating whether <c>vfox</c> activation is written in <c>$PROFILE</c>.
+    /// </summary>
+    [ObservableProperty]
+    public partial string VfoxProfileBadgeText { get; set; }
+
+    /// <summary>
+    /// Gets the localized badge summarizing PowerShell execution policy readiness.
+    /// </summary>
+    [ObservableProperty]
+    public partial string ExecutionPolicyBadgeText { get; set; }
+
+    /// <summary>
+    /// Gets the live <c>vfox</c> activation snippet preview for the selected shell tab.
+    /// </summary>
+    [ObservableProperty]
+    public partial string ActiveShellSnippetPreview { get; set; }
+
+    /// <summary>
+    /// Gets localized notes describing safe writing or read-only guidance for the selected shell tab.
+    /// </summary>
+    [ObservableProperty]
+    public partial string ActiveShellNotes { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the PowerShell <c>$PROFILE</c> tab is selected.
+    /// </summary>
+    public bool IsPowerShellTabSelected => SelectedShellTab == ShellHookKind.PowerShell;
+
+    /// <summary>
+    /// Gets a value indicating whether writing the <c>vfox</c> hook to PowerShell <c>$PROFILE</c> is currently actionable.
+    /// </summary>
+    public bool CanWriteVfoxProfile
+        => _profileWriter is not null && IsPowerShellTabSelected && ProfilePathResolved && !IsSaving;
+
+    /// <summary>
+    /// Gets a value indicating whether removing the <c>vfox</c> hook from PowerShell <c>$PROFILE</c> is currently actionable.
+    /// </summary>
+    public bool CanRemoveVfoxProfile
+        => _profileWriter is not null && IsPowerShellTabSelected && ProfilePathResolved && HasVfoxManagedHook && !IsSaving;
+
+    /// <summary>
     /// Gets the strictly read-only shell hook activation entries.
     /// </summary>
     public ObservableCollection<ShellHookSnippet> ShellHooks { get; } = [];
+
+    partial void OnSelectedShellTabChanged(ShellHookKind value)
+    {
+        if (!_isInitializing)
+        {
+            RefreshShellSnippetPreview();
+        }
+    }
 
     private bool CanLoad() => !IsLoading;
 
@@ -396,6 +517,9 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             var proxyStateResult = _unifiedProxyService is not null
                 ? await _unifiedProxyService.ReadStateAsync(loadCts.Token).ConfigureAwait(false)
                 : (WinRackResult<UnifiedProxySnapshot>?)null;
+            var profileStatusResult = _profileWriter is not null
+                ? await _profileWriter.InspectAsync(loadCts.Token).ConfigureAwait(false)
+                : (WinRackResult<ManagedProfileStatus>?)null;
             var culture = _errorCodeLocalizer.Localization.CurrentLanguage.ResolveCulture();
             var snippets = _shellHookSnippetProvider.GetSnippets(culture);
 
@@ -434,6 +558,13 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                 {
                     ApplyUnifiedProxySummary(prxSnapshot);
                 }
+
+                if (profileStatusResult is { } profOutcome && profOutcome.TryGetSuccess(out var profStatus))
+                {
+                    ApplyProfileStatus(profStatus);
+                }
+
+                RefreshShellSnippetPreview();
             }).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -958,6 +1089,337 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             "Sdks_Settings_ShellSnippetCopied",
             $"Copied {snippet.ShellDisplayName} activation command to clipboard.",
             snippet.ShellDisplayName);
+    }
+
+    [RelayCommand]
+    private void SelectShellTab(ShellHookKind shellKind)
+        => SelectedShellTab = shellKind;
+
+    [RelayCommand]
+    private void CopyActiveShellSnippet()
+    {
+        if (string.IsNullOrWhiteSpace(ActiveShellSnippetPreview))
+        {
+            return;
+        }
+
+        _clipboardService.SetText(ActiveShellSnippetPreview);
+        ErrorBanner = null;
+        StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Sdks_Profile_SnippetCopied",
+            "Copied vfox shell activation snippet to clipboard.");
+    }
+
+    [RelayCommand]
+    private void RevealProfileFile()
+    {
+        if (_shellLauncher is null ||
+            !ProfilePathResolved ||
+            !LocalPathGuard.TryNormalizeLocalPath(ProfilePathDisplay, out var safeProfilePath))
+        {
+            return;
+        }
+
+        if (File.Exists(safeProfilePath))
+        {
+            _shellLauncher.RevealInExplorer(safeProfilePath);
+            return;
+        }
+
+        var parentDir = Path.GetDirectoryName(safeProfilePath);
+        if (!string.IsNullOrWhiteSpace(parentDir) && Directory.Exists(parentDir))
+        {
+            _shellLauncher.RevealInExplorer(parentDir);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanWriteVfoxProfile))]
+    private async Task WriteVfoxProfileAsync(CancellationToken cancellationToken = default)
+    {
+        if (_disposed || _profileWriter is null || !ProfilePathResolved)
+        {
+            return;
+        }
+
+        var patch = new ProfileSnippetPatch(IncludeVfox: true);
+        var mergedSelection = CompositeProfileSnippetGenerator.MergeSelection(_existingManagedSelection, patch);
+        var previewBlock = CompositeProfileSnippetGenerator.GenerateManagedBlock(mergedSelection);
+        if (string.IsNullOrWhiteSpace(previewBlock))
+        {
+            return;
+        }
+
+        if (_dialogService is not null)
+        {
+            var confirmVm = new ProfileWriteConfirmDialogViewModel(
+                ProfilePathDisplay,
+                mergedSelection,
+                previewBlock,
+                DescribeManagedComponents(mergedSelection),
+                _detectedExternalComponents,
+                ExecutionPolicyStatus,
+                HasVfoxManagedHook || _existingManagedSelection is { IncludePsReadLine: true } or { IncludeStarship: true } or { IncludeZoxide: true });
+
+            var confirmed = await _dialogService.ShowCustomDialogAsync<bool>(confirmVm, cancellationToken)
+                .ConfigureAwait(false);
+            if (!confirmed || _disposed)
+            {
+                return;
+            }
+        }
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            IsSaving = true;
+            ErrorBanner = null;
+            StatusMessage = null;
+        }).ConfigureAwait(false);
+
+        try
+        {
+            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var writeScope = _taskDrawer.TrackWriteOperation(writeCts);
+
+            var writeResult = await _profileWriter
+                .UpdateManagedComponentsAsync(patch, ensureExecutionPolicy: true, writeCts.Token)
+                .ConfigureAwait(false);
+
+            if (!writeResult.TryGetSuccess(out var outcome))
+            {
+                writeResult.TryGetFailure(out var failure);
+                await _uiDispatcher.EnqueueAsync(() =>
+                {
+                    if (!_disposed)
+                    {
+                        ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+                    }
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            var refreshedStatus = await _profileWriter.InspectAsync(cancellationToken).ConfigureAwait(false);
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                if (refreshedStatus.TryGetSuccess(out var status))
+                {
+                    ApplyProfileStatus(status);
+                }
+
+                RefreshShellSnippetPreview();
+                StatusMessage = BuildVfoxProfileWriteMessage(outcome);
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation triggered cleanly on close or navigation unload.
+        }
+        finally
+        {
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
+            {
+                if (!_disposed)
+                {
+                    IsSaving = false;
+                }
+            }).ConfigureAwait(false);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRemoveVfoxProfile))]
+    private async Task RemoveVfoxProfileAsync(CancellationToken cancellationToken = default)
+    {
+        if (_disposed || _profileWriter is null || !ProfilePathResolved || !HasVfoxManagedHook)
+        {
+            return;
+        }
+
+        if (_dialogService is not null)
+        {
+            var title = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                "Sdks_Profile_RemoveConfirmTitle",
+                "Remove vfox activation hook");
+            var message = _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Sdks_Profile_RemoveConfirmMessage",
+                $"Remove vfox activation from {ProfilePathDisplay}? Your other profile settings and terminal hooks remain intact and a rollback snapshot is saved first.",
+                ProfilePathDisplay);
+            var confirmed = await _dialogService.ShowConfirmationAsync(title, message, cancellationToken)
+                .ConfigureAwait(false);
+            if (!confirmed || _disposed)
+            {
+                return;
+            }
+        }
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            IsSaving = true;
+            ErrorBanner = null;
+            StatusMessage = null;
+        }).ConfigureAwait(false);
+
+        try
+        {
+            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var writeScope = _taskDrawer.TrackWriteOperation(writeCts);
+
+            var patchResult = await _profileWriter
+                .UpdateManagedComponentsAsync(new ProfileSnippetPatch(IncludeVfox: false), ensureExecutionPolicy: false, writeCts.Token)
+                .ConfigureAwait(false);
+
+            if (!patchResult.TryGetSuccess(out _))
+            {
+                patchResult.TryGetFailure(out var failure);
+                await _uiDispatcher.EnqueueAsync(() =>
+                {
+                    if (!_disposed)
+                    {
+                        ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+                    }
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            var refreshedStatus = await _profileWriter.InspectAsync(cancellationToken).ConfigureAwait(false);
+            await _uiDispatcher.EnqueueAsync(() =>
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                if (refreshedStatus.TryGetSuccess(out var status))
+                {
+                    ApplyProfileStatus(status);
+                }
+
+                RefreshShellSnippetPreview();
+                StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                    "Sdks_Profile_VfoxRemoved",
+                    "Removed vfox activation from PowerShell $PROFILE (rollback snapshot saved).");
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation triggered cleanly on close or navigation unload.
+        }
+        finally
+        {
+            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
+            {
+                if (!_disposed)
+                {
+                    IsSaving = false;
+                }
+            }).ConfigureAwait(false);
+        }
+    }
+
+    private void ApplyProfileStatus(ManagedProfileStatus status)
+    {
+        var loc = _errorCodeLocalizer.Localization;
+        ProfilePathResolved = status.ProfilePathResolved;
+        ProfilePathDisplay = status.ProfilePath ?? loc.GetStringOrFallback("Terminal_Profile_PathUnavailable", "Unable to resolve local PowerShell $PROFILE path");
+        _detectedExternalComponents = status.DetectedExternalComponents;
+        ExecutionPolicyStatus = status.ExecutionPolicyStatus;
+
+        var managed = status.ManagedComponents ?? [];
+        _existingManagedSelection = new ProfileSnippetSelection(
+            IncludePsReadLine: managed.Contains(CompositeProfileSnippetGenerator.ComponentPsReadLine, StringComparer.OrdinalIgnoreCase),
+            IncludeStarship: managed.Contains(CompositeProfileSnippetGenerator.ComponentStarship, StringComparer.OrdinalIgnoreCase),
+            IncludeVfox: managed.Contains(CompositeProfileSnippetGenerator.ComponentVfox, StringComparer.OrdinalIgnoreCase),
+            IncludeZoxide: managed.Contains(CompositeProfileSnippetGenerator.ComponentZoxide, StringComparer.OrdinalIgnoreCase));
+
+        HasVfoxManagedHook = _existingManagedSelection.IncludeVfox;
+        var hasExternalVfox = status.DetectedExternalComponents.Contains(CompositeProfileSnippetGenerator.ComponentVfox, StringComparer.OrdinalIgnoreCase);
+
+        if (HasVfoxManagedHook)
+        {
+            VfoxProfileBadgeText = loc.GetStringOrFallback("Sdks_Profile_VfoxManaged", "vfox managed hook active");
+        }
+        else if (hasExternalVfox)
+        {
+            VfoxProfileBadgeText = loc.GetStringOrFallback("Sdks_Profile_VfoxExternal", "Configured externally");
+        }
+        else
+        {
+            VfoxProfileBadgeText = loc.GetStringOrFallback("Sdks_Profile_VfoxAbsent", "vfox hook not written");
+        }
+
+        ExecutionPolicyBadgeText = status.ExecutionPolicyStatus switch
+        {
+            PowerShellExecutionPolicyStatus.AlreadyReady => loc.GetStringOrFallback("Terminal_ExecPolicy_Ready", "Execution policy: Ready"),
+            PowerShellExecutionPolicyStatus.UpdatedCurrentUser => loc.GetStringOrFallback("Terminal_ExecPolicy_Updated", "Execution policy: RemoteSigned (CurrentUser)"),
+            PowerShellExecutionPolicyStatus.LockedByGroupPolicy => loc.GetStringOrFallback("Terminal_ExecPolicy_GpoLocked", "Execution policy: Restricted by Group Policy"),
+            _ => loc.GetStringOrFallback("Terminal_ExecPolicy_Pending", "Execution policy: RemoteSigned (CurrentUser, no admin required)"),
+        };
+    }
+
+    private void RefreshShellSnippetPreview()
+    {
+        var loc = _errorCodeLocalizer.Localization;
+        if (SelectedShellTab == ShellHookKind.PowerShell)
+        {
+            ActiveShellSnippetPreview = CompositeProfileSnippetGenerator.GenerateManagedBlock(
+                new ProfileSnippetSelection(IncludePsReadLine: false, IncludeVfox: true));
+            ActiveShellNotes = loc.GetStringOrFallback(
+                "Sdks_Profile_PwshNotes",
+                "Writes only the vfox activation hook inside WinRack's fenced $PROFILE block while preserving existing terminal enhancements.");
+            return;
+        }
+
+        var match = ShellHooks.FirstOrDefault(s => s.Kind == SelectedShellTab);
+        ActiveShellSnippetPreview = match?.SnippetCommand ?? string.Empty;
+        ActiveShellNotes = match?.Notes ?? loc.GetStringOrFallback(
+            "Terminal_Profile_OtherShellNotes",
+            "Read-only snippet for manual copy. WinRack never modifies Git Bash, Nushell, or CMD profile files automatically.");
+    }
+
+    private string BuildVfoxProfileWriteMessage(ManagedProfileWriteResult outcome)
+    {
+        var loc = _errorCodeLocalizer.Localization;
+        var baseMessage = outcome.SkippedDuplicateComponents.Contains(CompositeProfileSnippetGenerator.ComponentVfox, StringComparer.OrdinalIgnoreCase)
+            ? loc.FormatOrFallback(
+                "Terminal_Status_ProfileSkippedDuplicates",
+                "Skipped vfox because it is already configured outside WinRack's managed block.",
+                CompositeProfileSnippetGenerator.ComponentVfox)
+            : loc.GetStringOrFallback(
+                "Sdks_Profile_VfoxWritten",
+                "Saved vfox activation in PowerShell $PROFILE (rollback snapshot saved).");
+
+        return string.IsNullOrWhiteSpace(outcome.WarningMessage)
+            ? baseMessage
+            : $"{baseMessage} {outcome.WarningMessage}";
+    }
+
+    private static string DescribeManagedComponents(ProfileSnippetSelection selection)
+    {
+        var labels = new List<string>(4);
+        if (selection.IncludePsReadLine)
+        {
+            labels.Add("PSReadLine");
+        }
+
+        if (selection.IncludeStarship)
+        {
+            labels.Add("Starship");
+        }
+
+        if (selection.IncludeVfox)
+        {
+            labels.Add("vfox");
+        }
+
+        if (selection.IncludeZoxide)
+        {
+            labels.Add("zoxide");
+        }
+
+        return string.Join(" → ", labels);
     }
 
     private async Task SaveCustomVfoxHomeAsync(

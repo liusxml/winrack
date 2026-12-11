@@ -1189,8 +1189,9 @@
           CornerRadius="{ThemeResource OverlayCornerRadius}">
           <StackPanel Spacing="12">
             <ProgressBar
-              IsIndeterminate="True"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
+              Height="4"
+              IsIndeterminate="{x:Bind ViewModel.IsRunning, Mode=OneWay}"
+              Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
 
             <TextBlock
               Foreground="{ThemeResource TextFillColorSecondaryBrush}"

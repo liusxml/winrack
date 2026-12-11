@@ -98,6 +98,7 @@ public sealed class ManagedProfileWriter : IManagedProfileWriter
 
         var managedBlockContent = CompositeProfileSnippetGenerator.ExtractManagedBlock(existingText);
         var hasBlock = managedBlockContent is not null;
+        var managedComponents = CompositeProfileSnippetGenerator.DetectManagedComponents(existingText);
         var externalComponents = CompositeProfileSnippetGenerator.DetectExternalComponents(existingText);
         var (policyStatus, rawSummary) = await InspectExecutionPolicyAsync(cancellationToken).ConfigureAwait(false);
 
@@ -109,16 +110,45 @@ public sealed class ManagedProfileWriter : IManagedProfileWriter
             DetectedExternalComponents: externalComponents,
             ExecutionPolicyStatus: policyStatus,
             RawExecutionPolicySummary: rawSummary,
-            ManagedBlockContent: managedBlockContent));
+            ManagedBlockContent: managedBlockContent,
+            ManagedComponents: managedComponents));
     }
 
     /// <inheritdoc />
-    public async ValueTask<WinRackResult<ManagedProfileWriteResult>> WriteManagedBlockAsync(
+    public ValueTask<WinRackResult<ManagedProfileWriteResult>> WriteManagedBlockAsync(
         ProfileSnippetSelection selection,
         bool ensureExecutionPolicy = true,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(selection);
+        return WriteResolvedSelectionAsync(
+            _ => selection,
+            ensureExecutionPolicy,
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public ValueTask<WinRackResult<ManagedProfileWriteResult>> UpdateManagedComponentsAsync(
+        ProfileSnippetPatch patch,
+        bool ensureExecutionPolicy = true,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(patch);
+        return WriteResolvedSelectionAsync(
+            existingText =>
+            {
+                var existingSelection = CompositeProfileSnippetGenerator.ParseManagedSelection(existingText);
+                return CompositeProfileSnippetGenerator.MergeSelection(existingSelection, patch);
+            },
+            ensureExecutionPolicy,
+            cancellationToken);
+    }
+
+    private async ValueTask<WinRackResult<ManagedProfileWriteResult>> WriteResolvedSelectionAsync(
+        Func<string, ProfileSnippetSelection> selectionResolver,
+        bool ensureExecutionPolicy,
+        CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
 
         var pathResult = await ResolveValidatedProfilePathAsync(cancellationToken).ConfigureAwait(false);
@@ -151,6 +181,7 @@ public sealed class ManagedProfileWriter : IManagedProfileWriter
             existingText = DecodeProfileBytes(readBytes);
         }
 
+        var selection = selectionResolver(existingText);
         var externalComponents = CompositeProfileSnippetGenerator.DetectExternalComponents(existingText);
         var externalSet = externalComponents.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
         var skippedDuplicates = ComputeSkippedDuplicates(selection, externalSet);
@@ -177,17 +208,20 @@ public sealed class ManagedProfileWriter : IManagedProfileWriter
                 skippedDuplicates,
                 policyStatus,
                 SnapshotId: null,
-                WarningMessage: warningMessage));
+                WarningMessage: warningMessage,
+                BlockRemoved: false));
         }
 
         string updatedContent;
         bool blockInserted;
         bool blockUpdated;
+        var blockRemoved = false;
         if (string.IsNullOrWhiteSpace(managedBlock))
         {
             _ = CompositeProfileSnippetGenerator.TryRemoveManagedBlock(existingText, out updatedContent);
             blockInserted = false;
             blockUpdated = true;
+            blockRemoved = true;
         }
         else
         {
@@ -209,14 +243,18 @@ public sealed class ManagedProfileWriter : IManagedProfileWriter
         string? snapshotId = null;
         if (_changeJournal is not null)
         {
+            var snapshotDescription = (blockRemoved, blockUpdated) switch
+            {
+                (true, _) => "Remove WinRack managed block from PowerShell $PROFILE",
+                (false, true) => "Update WinRack managed block in PowerShell $PROFILE",
+                _ => "Insert WinRack managed block into PowerShell $PROFILE",
+            };
             var snapRes = await RecordProfileSnapshotAsync(
                 profilePath,
                 existedBefore,
                 existingBytes,
                 newBytes,
-                blockUpdated
-                    ? "Update WinRack managed block in PowerShell $PROFILE"
-                    : "Insert WinRack managed block into PowerShell $PROFILE",
+                snapshotDescription,
                 cancellationToken).ConfigureAwait(false);
             if (!snapRes.TryGetSuccess(out snapshotId))
             {
@@ -245,8 +283,8 @@ public sealed class ManagedProfileWriter : IManagedProfileWriter
         }
 
         await WriteAuditBestEffortAsync(
-            "terminal.profile.write",
-            $"created={!existedBefore};updated={blockUpdated};policy={policyStatus}",
+            blockRemoved ? "terminal.profile.remove" : "terminal.profile.write",
+            $"created={!existedBefore};updated={blockUpdated};removed={blockRemoved};policy={policyStatus}",
             AuditOutcome.Success,
             WinRackErrorCode.None).ConfigureAwait(false);
 
@@ -258,7 +296,8 @@ public sealed class ManagedProfileWriter : IManagedProfileWriter
             skippedDuplicates,
             policyStatus,
             snapshotId,
-            warningMessage));
+            warningMessage,
+            blockRemoved));
     }
 
     /// <inheritdoc />
