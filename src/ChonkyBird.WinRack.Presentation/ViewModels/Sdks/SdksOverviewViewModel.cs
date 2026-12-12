@@ -94,6 +94,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
         IsScoopManaged = false;
         HasDualHomeNotice = false;
         EnvironmentSummaryText = string.Empty;
+        EnvironmentVersionBadgeText = string.Empty;
         VfoxHomeDisplay = string.Empty;
         SearchQuery = string.Empty;
         SelectedSdk = null;
@@ -105,6 +106,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
         DoctorIssueCount = 0;
         PathConflictCount = 0;
         HasPathConflicts = false;
+        EffectivePathEntryCount = 0;
         ErrorBanner = null;
         StatusMessage = null;
         HasInstalledSdks = false;
@@ -133,18 +135,21 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
     /// Gets a value indicating whether no <c>vfox.exe</c> executable was discovered.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSharedEnvironmentAlerts))]
     public partial bool IsVfoxMissing { get; set; }
 
     /// <summary>
     /// Gets a value indicating whether a detected <c>vfox.exe</c> executable failed to report a parseable version.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSharedEnvironmentAlerts))]
     public partial bool IsVfoxVersionUnreadable { get; set; }
 
     /// <summary>
     /// Gets a value indicating whether a detected <c>vfox.exe</c> is older than <c>1.1.0</c>.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSharedEnvironmentAlerts))]
     public partial bool IsVfoxTooOld { get; set; }
 
     /// <summary>
@@ -157,13 +162,25 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
     /// Gets a value indicating whether both <c>.vfox</c> and legacy <c>.version-fox</c> exist on disk.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSharedEnvironmentAlerts))]
     public partial bool HasDualHomeNotice { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether any shared environment warning or notice banner is currently open.
+    /// </summary>
+    public bool HasSharedEnvironmentAlerts => IsVfoxMissing || IsVfoxVersionUnreadable || IsVfoxTooOld || HasDualHomeNotice;
 
     /// <summary>
     /// Gets a localized summary describing <c>vfox</c> path and version status.
     /// </summary>
     [ObservableProperty]
     public partial string EnvironmentSummaryText { get; set; }
+
+    /// <summary>
+    /// Gets a compact <c>vfox</c> version badge label (for example <c>vfox v1.1.1</c>) shown in the page header.
+    /// </summary>
+    [ObservableProperty]
+    public partial string EnvironmentVersionBadgeText { get; set; }
 
     /// <summary>
     /// Gets the resolved <c>vfox</c> home directory path or localized fallback text.
@@ -226,6 +243,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TotalDiagnosticsCount))]
+    [NotifyPropertyChangedFor(nameof(DiagnosticsTabLabel))]
     public partial int DoctorIssueCount { get; set; }
 
     /// <summary>
@@ -233,6 +251,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TotalDiagnosticsCount))]
+    [NotifyPropertyChangedFor(nameof(DiagnosticsTabLabel))]
     public partial int PathConflictCount { get; set; }
 
     /// <summary>
@@ -245,6 +264,30 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
     /// Gets the total active diagnostics count across <c>vfox doctor</c> and <c>PATH</c> shadow conflicts.
     /// </summary>
     public int TotalDiagnosticsCount => DoctorIssueCount + PathConflictCount;
+
+    /// <summary>
+    /// Gets the localized Diagnostics tab label, appending the active issue count when non-zero.
+    /// </summary>
+    public string DiagnosticsTabLabel => TotalDiagnosticsCount > 0
+        ? _errorCodeLocalizer.Localization.FormatOrFallback(
+            "Sdks_Tab_DiagnosticsWithCount",
+            $"Diagnostics & PATH Conflicts ({TotalDiagnosticsCount})",
+            TotalDiagnosticsCount)
+        : _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Sdks_Tab_Diagnostics",
+            "Diagnostics & PATH Conflicts");
+
+    /// <summary>
+    /// Gets the number of effective <c>PATH</c> directories captured by the latest diagnostic run.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasEffectivePathEntries))]
+    public partial int EffectivePathEntryCount { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether effective <c>PATH</c> directory entries are available for inspection.
+    /// </summary>
+    public bool HasEffectivePathEntries => EffectivePathEntryCount > 0;
 
     /// <summary>
     /// Gets the latest error banner message, if any.
@@ -296,6 +339,11 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
     /// Gets the diagnostic findings returned by <c>vfox doctor --json</c>.
     /// </summary>
     public ObservableCollection<VfoxDoctorIssue> DoctorIssues { get; } = [];
+
+    /// <summary>
+    /// Gets the ordered effective Windows <c>PATH</c> directories inspected during diagnostics.
+    /// </summary>
+    public ObservableCollection<EffectivePathDirectory> EffectivePathEntries { get; } = [];
 
     /// <summary>
     /// Gets the detected <c>PATH</c> executable shadow conflicts ordered by command name.
@@ -639,12 +687,16 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
                 }
 
                 IReadOnlyList<PathShadowConflict> detectedConflicts = [];
+                IReadOnlyList<EffectivePathDirectory> effectiveEntries = [];
                 if (conflictResult is { } conflictOutcome && conflictOutcome.TryGetSuccess(out var conflictReport))
                 {
                     detectedConflicts = conflictReport.Conflicts;
+                    effectiveEntries = conflictReport.EffectivePathEntries;
                 }
 
                 VfoxTaskExecutionHelper.ReplaceCollection(PathConflicts, detectedConflicts);
+                VfoxTaskExecutionHelper.ReplaceCollection(EffectivePathEntries, effectiveEntries);
+                EffectivePathEntryCount = effectiveEntries.Count;
                 PathConflictCount = detectedConflicts.Count(static c => !c.IsIgnoredByVfox);
                 HasPathConflicts = detectedConflicts.Count > 0;
 
@@ -862,6 +914,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
 
         if (!hasExecutable)
         {
+            EnvironmentVersionBadgeText = string.Empty;
             EnvironmentSummaryText = _errorCodeLocalizer.Localization.GetStringOrFallback(
                 "Sdks_Env_Missing",
                 "vfox executable not found.");
@@ -870,6 +923,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
 
         if (envInfo.Version is null)
         {
+            EnvironmentVersionBadgeText = string.Empty;
             EnvironmentSummaryText = _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Sdks_Env_VersionUnreadable",
                 $"Detected vfox at {envInfo.ExecutablePath}, but its version could not be determined.",
@@ -878,6 +932,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
         }
 
         var versionText = envInfo.Version.ToString();
+        EnvironmentVersionBadgeText = envInfo.IsVersionSupported ? $"vfox v{versionText}" : string.Empty;
         EnvironmentSummaryText = !envInfo.IsVersionSupported
             ? _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Sdks_Env_TooOld",

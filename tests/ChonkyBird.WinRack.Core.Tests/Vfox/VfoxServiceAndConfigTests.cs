@@ -611,10 +611,62 @@ public sealed class VfoxServiceAndConfigTests
         Assert.False(Assert.Single(plugins, static p => p.Name == "flutter").IsInstalled);
         Assert.False(Assert.Single(plugins, static p => p.Name == "custom").IsInstalled);
 
-        // Verify `vfox search` reads only primary version token, excluding `[jre 21.0.1+12]`.
+        // Verify `vfox search` preserves primary version token, `(LTS)` note, `[jre 21.0.1+12]` addition, and `(installed)` flag.
         var versions = await service.SearchVersionsAsync("java", ct);
         Assert.True(versions.TryGetSuccess(out var verList));
-        Assert.Equal(["21.0.1", "17.0.10+7"], verList);
+        Assert.Equal(2, verList.Count);
+        Assert.Equal("21.0.1", verList[0].Version);
+        Assert.Equal("LTS", verList[0].Note);
+        Assert.True(verList[0].IsLts);
+        Assert.Equal(["jre 21.0.1+12"], verList[0].Additions);
+        Assert.Equal("jre 21.0.1+12", verList[0].AdditionsDisplay);
+        Assert.True(verList[0].IsInstalled);
+        Assert.Equal("17.0.10+7", verList[1].Version);
+        Assert.Equal("LTS", verList[1].Note);
+        Assert.Null(verList[1].Additions);
+        Assert.Equal(string.Empty, verList[1].AdditionsDisplay);
+        Assert.False(verList[1].IsInstalled);
+
+        // Verify structured unbulleted lines, multi-addition lines, non-LTS notes, `[installed]`, and plain fallback tokens.
+        WriteFixture(
+            harness.FixturesDir,
+            "search.txt",
+            "Available versions:\n" +
+            "-> 26.15.0 (LTS) [npm 11.21.3]\n" +
+            "   26.14.0 (LTS) [npm 11.21.3] [corepack 0.31.0]\n" +
+            " - 3.50.3-x64 (stable) [dart 3.14.3] [installed]\n" +
+            " - 22.14.0 (LTS) (recommended) ( ) [ ]\n" +
+            " - 26.15.0 (duplicate ignored)\n" +
+            "20.11.0, 18.20.4 | latest\n");
+        var richVersions = await service.SearchVersionsAsync("nodejs", ct);
+        Assert.True(richVersions.TryGetSuccess(out var richList));
+        Assert.Equal(6, richList.Count);
+        Assert.Equal("26.15.0", richList[0].Version);
+        Assert.Equal("LTS", richList[0].Note);
+        Assert.Equal(["npm 11.21.3"], richList[0].Additions);
+        Assert.False(richList[0].IsInstalled);
+        Assert.True(richList[0].MatchesQuery(null));
+        Assert.True(richList[0].MatchesQuery("26.15"));
+        Assert.True(richList[0].MatchesQuery("lts"));
+        Assert.True(richList[0].MatchesQuery("npm 11.21"));
+        Assert.False(richList[0].MatchesQuery("dart"));
+
+        Assert.Equal("26.14.0", richList[1].Version);
+        Assert.Equal("npm 11.21.3 · corepack 0.31.0", richList[1].AdditionsDisplay);
+
+        Assert.Equal("3.50.3-x64", richList[2].Version);
+        Assert.Equal("stable", richList[2].Note);
+        Assert.False(richList[2].IsLts);
+        Assert.Equal(["dart 3.14.3"], richList[2].Additions);
+        Assert.True(richList[2].IsInstalled);
+
+        Assert.Equal("22.14.0", richList[3].Version);
+        Assert.Equal("LTS · recommended", richList[3].Note);
+        Assert.Null(richList[3].Additions);
+
+        Assert.Equal("20.11.0", richList[4].Version);
+        Assert.Null(richList[4].Note);
+        Assert.Equal("18.20.4", richList[5].Version);
 
         // Verify `vfox alias list` native `sdk@alias -> sdk@version` format.
         var aliasesRes = await service.ListAliasesAsync("nodejs", ct);
@@ -1894,6 +1946,187 @@ public sealed class VfoxServiceAndConfigTests
         Assert.Contains("config gitignore.enable true", loggedArgs, StringComparison.Ordinal);
         Assert.Contains("config diagnostics.onUse false", loggedArgs, StringComparison.Ordinal);
         Assert.Contains("config github.baseUrl https://ghproxy.example.com", loggedArgs, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task VfoxServiceParsesNestedNotesCommaVersionsNamedCopiesAndReconcilesGlobalUseTimeout()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var ct = TestContext.Current.CancellationToken;
+        var harness = CreateHarness(sandbox);
+        var envLogPath = Path.Combine(Path.GetDirectoryName(harness.VfoxExePath)!, "use-env.log");
+
+        // Write a dispatch script that logs __VFOX_SHELL on `use` calls.
+        var script = $$"""
+            @echo off
+            if "%~1"=="--version" (
+              echo vfox version 1.1.1
+              exit /b 0
+            )
+            echo %* >> "{{harness.ArgsLogPath}}"
+            if "%~1"=="use" (
+              echo SHELL=%__VFOX_SHELL% >> "{{envLogPath}}"
+              exit /b 0
+            )
+            if "%~1"=="list" (
+              if exist "{{harness.FixturesDir}}\list.txt" type "{{harness.FixturesDir}}\list.txt"
+              exit /b 0
+            )
+            if "%~1"=="current" (
+              if exist "{{harness.FixturesDir}}\current.txt" type "{{harness.FixturesDir}}\current.txt"
+              exit /b 0
+            )
+            if "%~1"=="search" (
+              if exist "{{harness.FixturesDir}}\search.txt" type "{{harness.FixturesDir}}\search.txt"
+              exit /b 0
+            )
+            exit /b 0
+            """;
+        await File.WriteAllTextAsync(harness.VfoxExePath, script.Replace("\r\n", "\n", StringComparison.Ordinal), new UTF8Encoding(false), ct);
+
+        var broadcastCount = 0;
+        var service = new VfoxService(
+            harness.PathResolver,
+            harness.CommandRunner,
+            harness.SettingsStore,
+            broadcastEnvironmentChange: () =>
+            {
+                broadcastCount++;
+                return true;
+            });
+
+        // 1. Nested parenthesized notes, affirmative vs negated LTS, and comma-separated fallback versions.
+        WriteFixture(
+            harness.FixturesDir,
+            "search.txt",
+            """
+            - 20.11.0 (LTS (Iron)) [npm 10.2.4] (installed)
+            - 21.6.0 (non-LTS)
+            - 19.9.0 (not LTS)
+            20.10.0,18.20.4 (LTS)
+            """);
+        var searchRes = await service.SearchVersionsAsync("nodejs", ct);
+        Assert.True(searchRes.TryGetSuccess(out var versions));
+        var iron = Assert.Single(versions, static v => v.Version == "20.11.0");
+        Assert.Equal("LTS (Iron)", iron.Note);
+        Assert.True(iron.IsLts);
+        Assert.True(iron.IsInstalled);
+        Assert.Equal(["npm 10.2.4"], iron.Additions);
+
+        var nonLts = Assert.Single(versions, static v => v.Version == "21.6.0");
+        Assert.Equal("non-LTS", nonLts.Note);
+        Assert.False(nonLts.IsLts);
+        Assert.True(nonLts.MatchesQuery("non-LTS"));
+
+        var notLts = Assert.Single(versions, static v => v.Version == "19.9.0");
+        Assert.False(notLts.IsLts);
+
+        Assert.Contains(versions, static v => v.Version == "20.10.0");
+        Assert.Contains(versions, static v => v.Version == "18.20.4");
+        Assert.DoesNotContain(versions, static v => v.Version.Contains(',', StringComparison.Ordinal));
+
+        // 2. Named copy inventory entry `3.12-db (3.12.7)` keeps `3.12-db` as Version and preserves full RawLabel.
+        WriteFixture(
+            harness.FixturesDir,
+            "list.txt",
+            """
+            python:
+              ├─ 3.12-db (3.12.7) <- current
+              └─ 3.11-ext (linked -> C:\ExtPython)
+            """);
+        var listRes = await service.ListInstalledSdksAsync(ct);
+        Assert.True(listRes.TryGetSuccess(out var installed));
+        var py = Assert.Single(installed, static s => s.SdkName == "python");
+        var namedCopy = Assert.Single(py.Versions, static v => v.Version == "3.12-db");
+        Assert.True(namedCopy.IsCurrentGlobal);
+        Assert.Contains("3.12-db (3.12.7)", namedCopy.RawLabel, StringComparison.Ordinal);
+        var linked = Assert.Single(py.Versions, static v => v.Version == "3.11-ext");
+        Assert.True(linked.IsLinkedExternal);
+
+        // 3. UseGlobalVersionAsync injects __VFOX_SHELL=pwsh and runs environment broadcast.
+        var useRes = await service.UseGlobalVersionAsync("python", "3.12-db", cancellationToken: ct);
+        Assert.True(useRes.TryGetSuccess(out var useCmd));
+        Assert.True(useCmd.EnvironmentBroadcastSucceeded);
+        Assert.Equal(1, broadcastCount);
+        Assert.Contains("SHELL=pwsh", await File.ReadAllTextAsync(envLogPath, ct), StringComparison.Ordinal);
+
+        // 4. Timeout reconciliation: if an external/legacy vfox times out after committing the global selection,
+        //    UseGlobalVersionAsync verifies disk state, runs environment broadcast, and reports success.
+        var timeoutBroadcasts = 0;
+        var timeoutProcessRunner = new StubVfoxTimeoutProcessRunner(
+            listOutput: "python:\n  └─ 3.12-db (3.12.7) <- current\n",
+            currentOutput: "python@3.12-db\n");
+        var timeoutCmdRunner = new VfoxCommandRunner(
+            harness.PathResolver,
+            timeoutProcessRunner,
+            harness.LockManager,
+            harness.SettingsStore,
+            harness.AuditLogWriter,
+            sandbox.TimeProvider,
+            useFreshEnvironment: false);
+        var timeoutService = new VfoxService(
+            harness.PathResolver,
+            timeoutCmdRunner,
+            harness.SettingsStore,
+            broadcastEnvironmentChange: () =>
+            {
+                timeoutBroadcasts++;
+                return true;
+            });
+
+        var reconciledRes = await timeoutService.UseGlobalVersionAsync("python", "3.12-db", cancellationToken: ct);
+        Assert.True(reconciledRes.TryGetSuccess(out var reconciledCmd));
+        Assert.True(reconciledCmd.EnvironmentBroadcastSucceeded);
+        Assert.Equal(1, timeoutBroadcasts);
+
+        // Uncommitted version timeout still propagates ProcessTimeout without broadcasting.
+        var uncommittedRes = await timeoutService.UseGlobalVersionAsync("python", "3.10.0", cancellationToken: ct);
+        Assert.True(uncommittedRes.TryGetFailure(out var timeoutFail));
+        Assert.Equal(WinRackErrorCode.ProcessTimeout, timeoutFail.Code);
+        Assert.Equal(1, timeoutBroadcasts);
+
+        // 5. Public VfoxConfigStore validators cover scalar & list validation without touching disk.
+        Assert.True(VfoxConfigStore.ValidateConfigValue("cache.availableHookDuration", "30m").TryGetSuccess(out var validDuration));
+        Assert.Equal("30m", validDuration);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("cache.availableHookDuration", "invalid").IsFailure);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("registry.address", "https://mirror.example.com/index.json").IsSuccess);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("registry.address", "-bad").IsFailure);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("github.baseUrl", string.Empty).IsSuccess);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("proxy.url", "default").IsFailure);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("unknown.key", "x").IsFailure);
+        Assert.True(VfoxConfigStore.ValidateStringList("path.preserve", [@"C:\Tools"]).IsSuccess);
+        Assert.True(VfoxConfigStore.ValidateStringList("path.preserve", [@"\\unc\share"]).IsFailure);
+        Assert.True(VfoxConfigStore.ValidateStringList("diagnostics.ignore", ["sdk.drift"]).IsSuccess);
+        Assert.True(VfoxConfigStore.ValidateStringList("diagnostics.ignore", ["bad token"]).IsFailure);
+        Assert.True(VfoxConfigStore.ValidateStringList("path.mode", ["baseline"]).IsFailure);
+    }
+
+    private sealed class StubVfoxTimeoutProcessRunner(string listOutput, string currentOutput) : IProcessRunner
+    {
+        public ValueTask<WinRackResult<ProcessExecutionResult>> RunAsync(
+            ProcessExecutionRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            var verb = request.Arguments.Count > 0 ? request.Arguments[0] : string.Empty;
+            if (verb.Equals("use", StringComparison.OrdinalIgnoreCase))
+            {
+                return ValueTask.FromResult(WinRackResult.Fail<ProcessExecutionResult>(
+                    WinRackErrorCode.ProcessTimeout,
+                    "Simulated hookless subshell timeout."));
+            }
+
+            if (verb.Equals("list", StringComparison.OrdinalIgnoreCase))
+            {
+                return ValueTask.FromResult(WinRackResult.Ok(new ProcessExecutionResult(0, listOutput, string.Empty, TimeSpan.Zero)));
+            }
+
+            if (verb.Equals("current", StringComparison.OrdinalIgnoreCase))
+            {
+                return ValueTask.FromResult(WinRackResult.Ok(new ProcessExecutionResult(0, currentOutput, string.Empty, TimeSpan.Zero)));
+            }
+
+            return ValueTask.FromResult(WinRackResult.Ok(new ProcessExecutionResult(0, "vfox version 1.1.1", string.Empty, TimeSpan.Zero)));
+        }
     }
 
     private sealed class HookedFinalizeChangeJournal(

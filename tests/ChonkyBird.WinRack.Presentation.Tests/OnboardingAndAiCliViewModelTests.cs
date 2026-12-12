@@ -232,6 +232,8 @@ public sealed class OnboardingAndAiCliViewModelTests
             Assert.True(opts.RegisterRunPath);
             Assert.True(opts.RegisterClassicContextMenu);
             Assert.False(opts.AutoWriteManagedProfile);
+            Assert.False(opts.AutoWriteVfoxProfile);
+            Assert.False(opts.AutoWriteTerminalProfile);
 
             return ValueTask.FromResult(WinRackResult.Ok(new BootstrapReport(
                 Succeeded: true,
@@ -271,7 +273,54 @@ public sealed class OnboardingAndAiCliViewModelTests
         Assert.Equal(profilePath, vm.ProfilePath);
         Assert.True(vm.WinGetAvailable);
 
-        // Step 1 actions: Store URLs, WinGet copy, WinGet bootstrap, WT snippet modal, SOCKS warning.
+        // Step 1 (Scoop & Proxy): SOCKS warning, Scoop dir validation blocking, folder picker + clear, baselines.
+        vm.TransientProxyUrl = "socks5://127.0.0.1:1080";
+        Assert.True(vm.HasTransientProxy);
+        Assert.True(vm.IsSocksProxyWarningVisible);
+        vm.TransientProxyUrl = null;
+        Assert.False(vm.IsSocksProxyWarningVisible);
+
+        vm.CustomScoopGlobalDir = @"D:\Applications\Scoop\nested";
+        Assert.True(vm.HasStep1ValidationError);
+        Assert.False(vm.CanGoNextStep);
+        vm.ClearScoopGlobalDirCommand.Execute(null);
+        Assert.Null(vm.CustomScoopGlobalDir);
+        Assert.False(vm.HasStep1ValidationError);
+
+        picker.NextFolder = @"D:\CustomScoop";
+        await vm.BrowseScoopDirCommand.ExecuteAsync(ct);
+        picker.NextFolder = @"D:\CustomGlobal";
+        await vm.BrowseScoopGlobalDirCommand.ExecuteAsync(ct);
+        vm.ApplyScoopDownloadBaselines = false;
+        Assert.False(vm.ApplyAria2Baseline);
+        vm.ApplyScoopDownloadBaselines = true;
+        Assert.True(vm.ApplyExtrasBucketBaseline);
+
+        // Step 1 -> Step 2 (vfox & vfox $PROFILE): nesting validation, picker, clear, independent vfox profile toggle.
+        vm.NextStepCommand.Execute(null);
+        Assert.True(vm.IsStep2);
+        Assert.True(vm.IsStep1Done);
+
+        vm.CustomVfoxSdkPath = @"D:\CustomScoop\inside";
+        Assert.True(vm.HasStep2ValidationError);
+        Assert.False(vm.CanGoNextStep);
+        vm.ClearVfoxSdkPathCommand.Execute(null);
+        picker.NextFolder = @"D:\CustomVfoxSdks";
+        await vm.BrowseVfoxSdkPathCommand.ExecuteAsync(ct);
+        Assert.False(vm.HasStep2ValidationError);
+
+        Assert.True(vm.AutoWriteVfoxProfile);
+        Assert.Contains("vfox", vm.ManagedProfileComponentsSummary, StringComparison.Ordinal);
+        vm.AutoWriteVfoxProfile = false;
+        Assert.DoesNotContain("vfox", vm.ManagedProfileComponentsSummary, StringComparison.Ordinal);
+        Assert.Contains("PSReadLine", vm.ManagedProfileComponentsSummary, StringComparison.Ordinal);
+        vm.AutoWriteVfoxProfile = true;
+
+        // Step 2 -> Step 3 (Terminal Tools, Optional 5-Item Kit & Terminal $PROFILE).
+        vm.NextStepCommand.Execute(null);
+        Assert.True(vm.IsStep3);
+        Assert.True(vm.IsStep2Done);
+
         vm.OpenWindowsTerminalStoreCommand.Execute(null);
         vm.OpenPowerShell7StoreCommand.Execute(null);
         Assert.Equal(2, shell.OpenedUrls.Count);
@@ -285,65 +334,34 @@ public sealed class OnboardingAndAiCliViewModelTests
         await vm.BootstrapPowerShell7WithWinGetCommand.ExecuteAsync(ct);
         Assert.Equal(2, terminalInspector.WinGetTargets.Count);
 
-        vm.TransientProxyUrl = "socks5://127.0.0.1:1080";
-        Assert.True(vm.HasTransientProxy);
-        Assert.True(vm.IsSocksProxyWarningVisible);
-        vm.TransientProxyUrl = null;
-        Assert.False(vm.IsSocksProxyWarningVisible);
+        Assert.Equal("PSReadLine", vm.TerminalProfileComponentsSummary);
+        vm.ToggleAllKitItemsCommand.Execute(null);
+        Assert.Equal(5, vm.SelectedKitCount);
+        Assert.True(vm.AreAllKitItemsSelected);
+        Assert.Contains("Starship", vm.TerminalProfileComponentsSummary, StringComparison.Ordinal);
+        Assert.Contains("zoxide", vm.TerminalProfileComponentsSummary, StringComparison.Ordinal);
+        Assert.Contains("Starship", vm.ManagedProfileComponentsSummary, StringComparison.Ordinal);
+        Assert.Contains("zoxide", vm.ManagedProfilePreviewSnippet, StringComparison.Ordinal);
 
-        // Step 1 -> Step 2 -> validation blocking -> folder picker + clear.
-        vm.NextStepCommand.Execute(null);
-        Assert.True(vm.IsStep2);
-        Assert.True(vm.IsStep1Done);
+        vm.AutoWriteTerminalProfile = false;
+        Assert.Equal("vfox", vm.ManagedProfileComponentsSummary);
+        Assert.DoesNotContain("PSReadLine", vm.ManagedProfilePreviewSnippet, StringComparison.Ordinal);
+        Assert.Contains("vfox activate pwsh", vm.ManagedProfilePreviewSnippet, StringComparison.Ordinal);
+        vm.AutoWriteTerminalProfile = true;
 
-        vm.CustomScoopGlobalDir = @"D:\Applications\Scoop\nested";
-        Assert.True(vm.HasStep2ValidationError);
-        Assert.False(vm.CanGoNextStep);
-        vm.ClearScoopGlobalDirCommand.Execute(null);
-        Assert.Null(vm.CustomScoopGlobalDir);
-        Assert.False(vm.HasStep2ValidationError);
-
-        picker.NextFolder = @"D:\CustomScoop";
-        await vm.BrowseScoopDirCommand.ExecuteAsync(ct);
-        picker.NextFolder = @"D:\CustomGlobal";
-        await vm.BrowseScoopGlobalDirCommand.ExecuteAsync(ct);
-        vm.ApplyScoopDownloadBaselines = false;
-        Assert.False(vm.ApplyAria2Baseline);
-        vm.ApplyScoopDownloadBaselines = true;
-        Assert.True(vm.ApplyExtrasBucketBaseline);
-
-        // Step 2 -> Step 3 -> vfox toggle, nesting validation, picker, clear.
-        vm.NextStepCommand.Execute(null);
-        Assert.True(vm.IsStep3);
-        Assert.True(vm.IsStep2Done);
-
-        vm.CustomVfoxSdkPath = @"D:\CustomScoop\inside";
-        Assert.True(vm.HasStep3ValidationError);
-        Assert.False(vm.CanGoNextStep);
-        vm.ClearVfoxSdkPathCommand.Execute(null);
-        picker.NextFolder = @"D:\CustomVfoxSdks";
-        await vm.BrowseVfoxSdkPathCommand.ExecuteAsync(ct);
-        Assert.False(vm.HasStep3ValidationError);
-
-        // Step 3 -> Step 4 -> kit toggle all, conditional $PROFILE card & preview.
+        // Step 3 -> Step 4 (Quick Launch & Finish): conditional $PROFILE preview & post-completion fallback.
         vm.NextStepCommand.Execute(null);
         Assert.True(vm.IsStep4);
         Assert.True(vm.IsStep3Done);
         Assert.True(vm.IsStep4SetupView);
 
-        vm.EnableVfox = false;
+        vm.AutoWriteManagedProfile = false;
+        Assert.False(vm.AutoWriteVfoxProfile);
+        Assert.False(vm.AutoWriteTerminalProfile);
         Assert.False(vm.ShowManagedProfileCard);
         Assert.Equal(string.Empty, vm.ManagedProfilePreviewSnippet);
-        vm.EnableVfox = true;
-        Assert.True(vm.ShowManagedProfileCard);
+        Assert.Contains("vfox activate pwsh", vm.ManualProfileFallbackSnippet, StringComparison.Ordinal);
 
-        vm.ToggleAllKitItemsCommand.Execute(null);
-        Assert.Equal(5, vm.SelectedKitCount);
-        Assert.True(vm.AreAllKitItemsSelected);
-        Assert.Contains("Starship", vm.ManagedProfileComponentsSummary, StringComparison.Ordinal);
-        Assert.Contains("zoxide", vm.ManagedProfilePreviewSnippet, StringComparison.Ordinal);
-
-        vm.AutoWriteManagedProfile = false;
         await vm.StartBootstrapCommand.ExecuteAsync(ct);
         Assert.True(vm.IsStep4ExecutionView);
         Assert.True(vm.ShowPostCompletionProfileManualCard);
@@ -451,6 +469,7 @@ public sealed class OnboardingAndAiCliViewModelTests
         public int InspectCount { get; private set; }
         public string? CurrentProfilePath { get; set; } = profilePath;
         public string? CurrentManagedBlockContent { get; set; } = managedBlockContent;
+        public ProfileSnippetPatch? LastAppliedPatch { get; private set; }
 
         public ValueTask<WinRackResult<ManagedProfileStatus>> InspectAsync(CancellationToken cancellationToken = default)
         {
@@ -477,8 +496,11 @@ public sealed class OnboardingAndAiCliViewModelTests
             ProfileSnippetPatch patch,
             bool ensureExecutionPolicy = true,
             CancellationToken cancellationToken = default)
-            => ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileWriteResult(
+        {
+            LastAppliedPatch = patch;
+            return ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileWriteResult(
                 CurrentProfilePath ?? string.Empty, true, true, false, externalComponents ?? [], PowerShellExecutionPolicyStatus.AlreadyReady, "snap-1")));
+        }
 
         public ValueTask<WinRackResult<ManagedProfileRemoveResult>> RemoveManagedBlockAsync(CancellationToken cancellationToken = default)
             => ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileRemoveResult(CurrentProfilePath ?? string.Empty, true, "snap-2")));
@@ -586,6 +608,100 @@ public sealed class OnboardingAndAiCliViewModelTests
 
         await disposingVm.WriteManagedProfileNowCommand.ExecuteAsync(ct);
         Assert.Empty(disposedDialog.CustomDialogsShown);
+    }
+
+    [Fact]
+    public async Task OnboardingViewModelPreservesManualFallbackForUnwrittenDomainsAndMatchesWriteNowSelection()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        var localizer = new ErrorCodeLocalizer(new FakeLocalizationService());
+        var dispatcher = new InlineUiDispatcher();
+        var clipboard = new FakeClipboardService();
+        var dialog = new FakeDialogService();
+        var profilePath = Path.Combine(sandbox.RootDirectory, "Microsoft.PowerShell_profile.ps1");
+
+        // Case 1 (#11): vfox auto-written while terminal auto-write is disabled and Starship is selected ->
+        // both auto card (vfox) and manual card (Starship) stay visible and copyable separately.
+        var vfoxOnlyBlock = CompositeProfileSnippetGenerator.GenerateManagedBlock(
+            new ProfileSnippetSelection(IncludePsReadLine: false, IncludeVfox: true));
+        var partialWriter = new StubOnboardingProfileWriter(profilePath, managedBlockContent: vfoxOnlyBlock);
+        var partialOrchestrator = new StubBootstrapOrchestrator((_, _) => ValueTask.FromResult(WinRackResult.Ok(new BootstrapReport(
+            Succeeded: true,
+            CompletedWithDegradations: false,
+            ScoopReady: true,
+            VfoxReady: true,
+            VfoxDegraded: false,
+            UacDenied: false,
+            Steps: [],
+            Warnings: [],
+            ManagedProfileWritten: true))));
+
+        using var partialVm = new OnboardingViewModel(
+            partialOrchestrator,
+            sandbox.SettingsStore,
+            localizer,
+            dispatcher,
+            managedProfileWriter: partialWriter,
+            clipboardService: clipboard);
+        partialVm.EnableVfox = true;
+        partialVm.AutoWriteVfoxProfile = true;
+        partialVm.AutoWriteTerminalProfile = false;
+        partialVm.InstallKitStarship = true;
+
+        await partialVm.StartBootstrapCommand.ExecuteAsync(ct);
+        Assert.True(partialVm.ShowPostCompletionProfileAutoCard);
+        Assert.True(partialVm.ShowPostCompletionProfileManualCard);
+        Assert.Contains("starship init powershell", partialVm.ManualProfileFallbackSnippet, StringComparison.Ordinal);
+        Assert.DoesNotContain("vfox activate pwsh", partialVm.ManualProfileFallbackSnippet, StringComparison.Ordinal);
+
+        partialVm.CopyManualProfileSnippetCommand.Execute(null);
+        Assert.Contains("starship init powershell", clipboard.LastCopiedText, StringComparison.Ordinal);
+
+        // Case 2 (#12): vfox auto-write disabled, terminal auto-write failed -> manual card previews vfox + PSReadLine,
+        // and Write Now snapshots & writes that exact manual-card selection including vfox.
+        var failedWriteWriter = new StubOnboardingProfileWriter(profilePath, managedBlockContent: null);
+        ProfileWriteConfirmDialogViewModel? confirmVm = null;
+        dialog.CustomDialogHandler = (modal, _) =>
+        {
+            confirmVm = Assert.IsType<ProfileWriteConfirmDialogViewModel>(modal);
+            return Task.FromResult<object?>(true);
+        };
+        var failedWriteOrchestrator = new StubBootstrapOrchestrator((_, _) => ValueTask.FromResult(WinRackResult.Ok(new BootstrapReport(
+            Succeeded: true,
+            CompletedWithDegradations: true,
+            ScoopReady: true,
+            VfoxReady: true,
+            VfoxDegraded: false,
+            UacDenied: false,
+            Steps: [],
+            Warnings: [],
+            ManagedProfileWritten: false))));
+
+        using var retryVm = new OnboardingViewModel(
+            failedWriteOrchestrator,
+            sandbox.SettingsStore,
+            localizer,
+            dispatcher,
+            managedProfileWriter: failedWriteWriter,
+            dialogService: dialog);
+        retryVm.EnableVfox = true;
+        retryVm.AutoWriteVfoxProfile = false;
+        retryVm.AutoWriteTerminalProfile = true;
+
+        await retryVm.StartBootstrapCommand.ExecuteAsync(ct);
+        Assert.True(retryVm.ShowManagedProfileCard);
+        Assert.True(retryVm.ShowPostCompletionProfileManualCard);
+        Assert.Contains("vfox activate pwsh", retryVm.ManualProfileFallbackSnippet, StringComparison.Ordinal);
+
+        await retryVm.WriteManagedProfileNowCommand.ExecuteAsync(ct);
+        Assert.NotNull(confirmVm);
+        Assert.True(confirmVm.Selection.IncludeVfox);
+        Assert.True(confirmVm.Selection.IncludePsReadLine);
+        Assert.NotNull(failedWriteWriter.LastAppliedPatch);
+        Assert.True(failedWriteWriter.LastAppliedPatch.IncludeVfox);
+        Assert.True(failedWriteWriter.LastAppliedPatch.IncludePsReadLine);
+        Assert.False(retryVm.ShowPostCompletionProfileManualCard);
     }
 
     private sealed class StubOnboardingScoopResolver(bool exists) : IScoopPathResolver

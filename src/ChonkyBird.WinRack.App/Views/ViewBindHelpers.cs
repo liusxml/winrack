@@ -425,6 +425,39 @@ public static class ViewBindHelpers
            ?? $"{count} versions";
 
     /// <summary>
+    /// Formats a localized short-aliases pill label for an installed SDK version row.
+    /// </summary>
+    /// <param name="aliasesDisplay">Joined alias names (for example <c>lts · work</c>).</param>
+    /// <returns>Localized alias badge text.</returns>
+    public static string FormatAliasesBadge(string? aliasesDisplay)
+    {
+        if (string.IsNullOrWhiteSpace(aliasesDisplay))
+        {
+            return string.Empty;
+        }
+
+        return TryGetLocalizationService()?.FormatOrFallback("Sdks_AliasesBadgeFormat", $"Alias: {aliasesDisplay}", aliasesDisplay)
+               ?? $"Alias: {aliasesDisplay}";
+    }
+
+    /// <summary>
+    /// Formats a zero-based effective <c>PATH</c> directory index into a one-based display prefix (<c>#1</c>).
+    /// </summary>
+    /// <param name="orderIndex">Zero-based resolution index.</param>
+    /// <returns>Formatted one-based rank string.</returns>
+    public static string FormatPathOrderIndex(int orderIndex)
+        => $"#{orderIndex + 1}";
+
+    /// <summary>
+    /// Formats the localized collapsible expander header showing the effective <c>PATH</c> directory count.
+    /// </summary>
+    /// <param name="count">Number of inspected effective <c>PATH</c> entries.</param>
+    /// <returns>Localized expander header text.</returns>
+    public static string FormatEffectivePathExpanderHeader(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("Sdks_Diagnostics_EffectivePathHeaderFormat", $"View Effective PATH ({count})", count)
+           ?? $"View Effective PATH ({count})";
+
+    /// <summary>
     /// Formats a localized broken shortcuts badge label.
     /// </summary>
     /// <param name="count">Broken shortcut count.</param>
@@ -498,6 +531,17 @@ public static class ViewBindHelpers
         => first && second ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when at least one of the supplied boolean flags is <see langword="true"/>.
+    /// </summary>
+    /// <param name="first">First condition.</param>
+    /// <param name="second">Second condition.</param>
+    /// <param name="third">Third condition.</param>
+    /// <param name="fourth">Fourth condition.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenAnyTrue(bool first, bool second, bool third, bool fourth)
+        => first || second || third || fourth ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
     /// Returns <see cref="Visibility.Visible"/> when either <paramref name="first"/> or <paramref name="second"/> is <see langword="true"/>.
     /// </summary>
     /// <param name="first">First boolean condition.</param>
@@ -505,6 +549,16 @@ public static class ViewBindHelpers
     /// <returns>Corresponding XAML visibility value.</returns>
     public static Visibility VisibleWhenAnyTrue(bool first, bool second)
         => first || second ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when a remote SDK version carries a non-empty release note
+    /// other than an <c>LTS</c> tag (which uses a dedicated accent badge).
+    /// </summary>
+    /// <param name="note">Optional release note text.</param>
+    /// <param name="isLts">Whether the note represents an <c>LTS</c> release.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenNonLtsNote(string? note, bool isLts)
+        => !isLts && !string.IsNullOrWhiteSpace(note) ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
     /// Returns <see cref="Visibility.Visible"/> when <paramref name="isExpanded"/> is <see langword="true"/>,

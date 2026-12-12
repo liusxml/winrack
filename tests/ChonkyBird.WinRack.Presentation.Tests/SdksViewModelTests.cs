@@ -52,8 +52,8 @@ public sealed class SdksViewModelTests
         public Func<CancellationToken, WinRackResult<IReadOnlyList<VfoxPluginInfo>>> OnListAvailable { get; set; } =
             static _ => WinRackResult.Ok<IReadOnlyList<VfoxPluginInfo>>([]);
 
-        public Func<string, CancellationToken, WinRackResult<IReadOnlyList<string>>> OnSearchVersions { get; set; } =
-            static (_, _) => WinRackResult.Ok<IReadOnlyList<string>>([]);
+        public Func<string, CancellationToken, WinRackResult<IReadOnlyList<VfoxRemoteVersionInfo>>> OnSearchVersions { get; set; } =
+            static (_, _) => WinRackResult.Ok<IReadOnlyList<VfoxRemoteVersionInfo>>([]);
 
         public Func<string?, CancellationToken, WinRackResult<IReadOnlyList<VfoxAliasEntry>>> OnListAliases { get; set; } =
             static (_, _) => WinRackResult.Ok<IReadOnlyList<VfoxAliasEntry>>([]);
@@ -97,7 +97,7 @@ public sealed class SdksViewModelTests
             return ValueTask.FromResult(OnListAvailable(cancellationToken));
         }
 
-        public ValueTask<WinRackResult<IReadOnlyList<string>>> SearchVersionsAsync(string sdkName, CancellationToken cancellationToken = default)
+        public ValueTask<WinRackResult<IReadOnlyList<VfoxRemoteVersionInfo>>> SearchVersionsAsync(string sdkName, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             Invocations.Add($"search:{sdkName}");
@@ -460,7 +460,11 @@ public sealed class SdksViewModelTests
             new VfoxPluginInfo("nodejs", "JavaScript", "https://github.com/version-fox/vfox-nodejs", IsInstalled: false),
             new VfoxPluginInfo("go", "Go", "https://github.com/version-fox/vfox-go", IsInstalled: false),
         ]);
-        service.OnSearchVersions = static (_, _) => WinRackResult.Ok<IReadOnlyList<string>>(["22.0.0", "20.11.0"]);
+        service.OnSearchVersions = static (_, _) => WinRackResult.Ok<IReadOnlyList<VfoxRemoteVersionInfo>>(
+        [
+            new VfoxRemoteVersionInfo("22.0.0", Note: "LTS", Additions: ["npm 10.9.0"]),
+            new VfoxRemoteVersionInfo("20.11.0", Note: "LTS", IsInstalled: true),
+        ]);
         service.OnListAliases = static (_, _) => WinRackResult.Ok<IReadOnlyList<VfoxAliasEntry>>(
             [new VfoxAliasEntry("nodejs", "lts", "20.11.0")]);
         service.OnDetectExternal = static (_, _) => WinRackResult.Ok<IReadOnlyList<VfoxLinkCandidate>>(
@@ -514,7 +518,7 @@ public sealed class SdksViewModelTests
 
         // Version search, install, uninstall.
         await vm.SearchVersionsCommand.ExecuteAsync(null);
-        Assert.Equal("22.0.0", vm.SelectedAvailableVersion);
+        Assert.Equal("22.0.0", vm.SelectedAvailableVersion?.Version);
 
         await vm.InstallVersionCommand.ExecuteAsync(null);
         Assert.Contains("install:nodejs@22.0.0:reinstall=False", service.Invocations);
@@ -571,7 +575,8 @@ public sealed class SdksViewModelTests
         service.OnSearchVersions = (sdkName, _) =>
         {
             vm.SelectedInstalledSdk = javaSdk;
-            return WinRackResult.Ok<IReadOnlyList<string>>(sdkName == "nodejs" ? ["22.9.9"] : []);
+            return WinRackResult.Ok<IReadOnlyList<VfoxRemoteVersionInfo>>(
+                sdkName == "nodejs" ? [new VfoxRemoteVersionInfo("22.9.9")] : []);
         };
         await vm.SearchVersionsCommand.ExecuteAsync(null);
         Assert.False(vm.IsSearchingVersions);
@@ -602,7 +607,7 @@ public sealed class SdksViewModelTests
         await vm.AddPluginCommand.ExecuteAsync(new VfoxPluginInfo("maven", "Build", "https://github.com/version-fox/vfox-maven"));
         Assert.True(vm.HasStatusMessage);
 
-        service.OnSearchVersions = static (_, _) => WinRackResult.Fail<IReadOnlyList<string>>(WinRackErrorCode.NetworkError, "net/http: TLS handshake timeout");
+        service.OnSearchVersions = static (_, _) => WinRackResult.Fail<IReadOnlyList<VfoxRemoteVersionInfo>>(WinRackErrorCode.NetworkError, "net/http: TLS handshake timeout");
         await vm.SearchVersionsCommand.ExecuteAsync(null);
         Assert.True(vm.HasErrorBanner);
         Assert.False(vm.HasStatusMessage);

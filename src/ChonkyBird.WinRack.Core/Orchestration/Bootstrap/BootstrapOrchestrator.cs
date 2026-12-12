@@ -226,6 +226,21 @@ public sealed record BootstrapOptions
     public bool AutoWriteManagedProfile { get; init; }
 
     /// <summary>
+    /// Gets an optional override controlling whether <c>vfox activate pwsh</c> is included in the managed
+    /// PowerShell <c>$PROFILE</c> block when <see cref="EnableVfox"/> is enabled and <c>vfox</c> is ready.
+    /// When <see langword="null"/>, inherits <see cref="AutoWriteManagedProfile"/>.
+    /// </summary>
+    public bool? AutoWriteVfoxProfile { get; init; }
+
+    /// <summary>
+    /// Gets an optional override controlling whether terminal-domain components (<c>PSReadLine</c>, plus any
+    /// installed <c>starship</c> or <c>zoxide</c>) are included in the managed PowerShell <c>$PROFILE</c> block.
+    /// When <see langword="null"/>, inherits <see cref="AutoWriteManagedProfile"/> when at least one hookable
+    /// component is ready.
+    /// </summary>
+    public bool? AutoWriteTerminalProfile { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether <c>hasCompletedOnboarding = true</c> is persisted after Step 4 completes.
     /// </summary>
     public bool MarkOnboardingCompleted { get; init; } = true;
@@ -2161,26 +2176,40 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
         List<BootstrapWarning> warnings,
         CancellationToken cancellationToken)
     {
-        if (!options.AutoWriteManagedProfile || _managedProfileWriter is null)
+        if (_managedProfileWriter is null)
         {
             return (false, false);
         }
 
-        var includeVfox = options.EnableVfox && vfoxReady;
-        var includeStarship = installedKitPackages.Contains("starship");
-        var includeZoxide = installedKitPackages.Contains("zoxide");
-        if (!includeVfox && !includeStarship && !includeZoxide)
+        var writeVfox = options.AutoWriteVfoxProfile ?? options.AutoWriteManagedProfile;
+        var writeTerminal = options.AutoWriteTerminalProfile ?? options.AutoWriteManagedProfile;
+        if (!writeVfox && !writeTerminal)
         {
             return (false, false);
         }
+
+        var includeVfox = writeVfox && options.EnableVfox && vfoxReady;
+        var includeStarship = writeTerminal && installedKitPackages.Contains("starship");
+        var includeZoxide = writeTerminal && installedKitPackages.Contains("zoxide");
+        var includePsReadLine = options.AutoWriteTerminalProfile == true ||
+            (options.AutoWriteTerminalProfile is null && writeTerminal && (includeVfox || includeStarship || includeZoxide));
+        if (!includePsReadLine && !includeVfox && !includeStarship && !includeZoxide)
+        {
+            return (false, false);
+        }
+
+        // Apply a partial component patch so unselected domains (for example an existing managed vfox hook during a
+        // terminal-only rerun, or existing terminal hooks during a vfox-only rerun) are preserved intact while fresh
+        // profiles still receive only the enabled components.
+        var patch = new ProfileSnippetPatch(
+            IncludePsReadLine: includePsReadLine ? true : null,
+            IncludeStarship: includeStarship ? true : null,
+            IncludeVfox: includeVfox ? true : null,
+            IncludeZoxide: includeZoxide ? true : null);
 
         ReportProgress(options.OnProgress, BootstrapStepKind.ApplyBaselines, "Writing WinRack managed block to PowerShell $PROFILE...");
-        var writeResult = await _managedProfileWriter.WriteManagedBlockAsync(
-            new ProfileSnippetSelection(
-                IncludePsReadLine: true,
-                IncludeStarship: includeStarship,
-                IncludeVfox: includeVfox,
-                IncludeZoxide: includeZoxide),
+        var writeResult = await _managedProfileWriter.UpdateManagedComponentsAsync(
+            patch,
             ensureExecutionPolicy: true,
             cancellationToken).ConfigureAwait(false);
         if (writeResult.TryGetFailure(out var writeFailure))

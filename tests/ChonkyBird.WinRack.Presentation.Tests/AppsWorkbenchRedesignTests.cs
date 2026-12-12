@@ -297,6 +297,7 @@ public sealed class AppsWorkbenchRedesignTests
             IsAligned: true,
             EffectiveEndpointDisplay: "127.0.0.1:7890"));
 
+        var shellLauncher = new FakeShellLauncher();
         var vm = new AppsMaintenanceViewModel(
             checkupEngine,
             sandbox.ScoopCommandExecutor,
@@ -310,7 +311,9 @@ public sealed class AppsWorkbenchRedesignTests
             sandbox.WorkspaceStore,
             scoopConfigStore,
             proxyService,
-            navigation);
+            navigation,
+            clipboard,
+            shellLauncher);
 
         await vm.RunCheckupCommand.ExecuteAsync(null);
 
@@ -320,6 +323,42 @@ public sealed class AppsWorkbenchRedesignTests
         Assert.Equal(1, vm.AppsWithOldVersionsCount);
         Assert.Equal("127.0.0.1:7890", vm.ProxyEndpointDisplay);
         Assert.Contains("synced", vm.ProxyStatusSummary, StringComparison.OrdinalIgnoreCase);
+
+        // Verify Scoop user and global directory displays plus copy/open actions.
+        Assert.True(vm.HasScoopDirectories);
+        Assert.Equal(sandbox.ScoopUserRoot, vm.ScoopUserRootDisplay);
+        Assert.True(vm.HasScoopUserRootFolder);
+        Assert.Equal(sandbox.ScoopGlobalRoot, vm.ScoopGlobalRootDisplay);
+        Assert.True(vm.HasScoopGlobalRootFolder);
+        Assert.False(vm.ShowScoopGlobalNotCreatedBadge);
+        Assert.True(vm.CopyScoopUserRootCommand.CanExecute(null));
+        Assert.True(vm.OpenScoopUserRootCommand.CanExecute(null));
+        Assert.True(vm.CopyScoopGlobalRootCommand.CanExecute(null));
+        Assert.True(vm.OpenScoopGlobalRootCommand.CanExecute(null));
+
+        vm.CopyScoopUserRootCommand.Execute(null);
+        Assert.Equal(sandbox.ScoopUserRoot, clipboard.LastCopiedText);
+        vm.OpenScoopUserRootCommand.Execute(null);
+        Assert.Contains(sandbox.ScoopUserRoot, shellLauncher.RevealedPaths);
+        vm.CopyScoopGlobalRootCommand.Execute(null);
+        Assert.Equal(sandbox.ScoopGlobalRoot, clipboard.LastCopiedText);
+        vm.OpenScoopGlobalRootCommand.Execute(null);
+        Assert.Contains(sandbox.ScoopGlobalRoot, shellLauncher.RevealedPaths);
+
+        // When config.json specifies a distinct global_path (e.g. overridden by SCOOP_GLOBAL), expose and copy it separately.
+        var configuredGlobalOverride = Path.Combine(sandbox.RootDirectory, "custom-config-global");
+        var cfgPath = sandbox.ScoopPathResolver.GetScoopConfigFilePath();
+        Directory.CreateDirectory(Path.GetDirectoryName(cfgPath)!);
+        await File.WriteAllTextAsync(
+            cfgPath,
+            $$"""{"global_path":"{{configuredGlobalOverride.Replace("\\", "\\\\", StringComparison.Ordinal)}}"}""",
+            TestContext.Current.CancellationToken);
+        await vm.RunCheckupCommand.ExecuteAsync(null);
+        Assert.True(vm.HasDistinctConfiguredGlobalPath);
+        Assert.Equal(configuredGlobalOverride, vm.ConfiguredGlobalPathOverrideDisplay);
+        Assert.True(vm.CopyConfiguredGlobalPathCommand.CanExecute(null));
+        vm.CopyConfiguredGlobalPathCommand.Execute(null);
+        Assert.Equal(configuredGlobalOverride, clipboard.LastCopiedText);
 
         // Save Scoop core settings to real config.json and verify round-trip.
         vm.Aria2Enabled = true;

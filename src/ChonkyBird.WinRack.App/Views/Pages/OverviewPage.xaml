@@ -67,217 +67,243 @@
         Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
         Severity="Success" />
 
-      <!-- Environment & Terminal Readiness Strip (Above KPIs) -->
+      <!-- Environment & Terminal Readiness Strip (Single Compact Row Above KPIs) -->
       <Border
         Padding="14,10"
         Background="{ThemeResource WinRackCardBackgroundBrush}"
         BorderBrush="{ThemeResource WinRackCardBorderBrush}"
         BorderThickness="1"
         CornerRadius="{ThemeResource OverlayCornerRadius}">
-        <Grid RowSpacing="8">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
+        <Grid ColumnSpacing="8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
 
-          <Grid Grid.Row="0" ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+          <TextBlock
+            x:Uid="OverviewTerminalStripHeading"
+            Grid.Column="0"
+            Margin="0,0,4,0"
+            VerticalAlignment="Center"
+            Style="{ThemeResource BodyStrongTextBlockStyle}"
+            Text="Environment" />
 
-            <TextBlock
-              x:Uid="OverviewTerminalStripHeading"
-              Grid.Column="0"
-              VerticalAlignment="Center"
-              Style="{ThemeResource BodyStrongTextBlockStyle}"
-              Text="Environment" />
-
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <Button
-                x:Uid="OverviewTerminalManageButton"
-                Padding="10,4"
-                AutomationProperties.AutomationId="OverviewTerminalManageButton"
-                Command="{x:Bind ViewModel.OpenTerminalToolsCommand}"
-                Content="Terminal Tools" />
-              <Button
-                x:Uid="OverviewWtSnippetButton"
-                Padding="10,4"
-                AutomationProperties.AutomationId="OverviewWtSnippetButton"
-                Command="{x:Bind ViewModel.OpenWtSnippetDialogCommand}"
-                Content="WT Snippet"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.CanOpenWtSnippet), Mode=OneWay}" />
+          <!-- Windows Terminal Pill (Ready / Missing / Unavailable) -->
+          <Border
+            Grid.Column="1"
+            Padding="8,3"
+            VerticalAlignment="Center"
+            Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+            BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
+            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.WtPillReady), Mode=OneWay}">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <controls:BrandIconChip IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/windows-terminal.svg" />
+              <TextBlock
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}" />
             </StackPanel>
-          </Grid>
+          </Border>
+          <Border
+            Grid.Column="1"
+            Padding="8,3"
+            VerticalAlignment="Center"
+            Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
+            BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
+            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.WtPillMissing), Mode=OneWay}">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <controls:BrandIconChip IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/windows-terminal.svg" />
+              <TextBlock
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource WinRackWarningTextBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}" />
+            </StackPanel>
+          </Border>
+          <Border
+            Grid.Column="1"
+            Padding="8,3"
+            VerticalAlignment="Center"
+            Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
+            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.WtPillUnavailable), Mode=OneWay}">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <controls:BrandIconChip IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/windows-terminal.svg" />
+              <TextBlock
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}" />
+            </StackPanel>
+          </Border>
 
-          <Grid Grid.Row="1" ColumnSpacing="6">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+          <!-- PowerShell 7 Pill (Ready / Missing / Unavailable) -->
+          <Border
+            Grid.Column="2"
+            Padding="8,3"
+            VerticalAlignment="Center"
+            Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+            BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
+            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.PwshPillReady), Mode=OneWay}">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <controls:BrandIconChip IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/powershell.svg" />
+              <TextBlock
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}" />
+            </StackPanel>
+          </Border>
+          <Border
+            Grid.Column="2"
+            Padding="8,3"
+            VerticalAlignment="Center"
+            Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
+            BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
+            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.PwshPillMissing), Mode=OneWay}">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <controls:BrandIconChip IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/powershell.svg" />
+              <TextBlock
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource WinRackWarningTextBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}" />
+            </StackPanel>
+          </Border>
+          <Border
+            Grid.Column="2"
+            Padding="8,3"
+            VerticalAlignment="Center"
+            Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
+            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.PwshPillUnavailable), Mode=OneWay}">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <controls:BrandIconChip IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/powershell.svg" />
+              <TextBlock
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}" />
+            </StackPanel>
+          </Border>
 
-            <!-- Windows Terminal Pill (Ready / Missing / Unavailable) -->
-            <Border
-              Grid.Column="0"
-              Padding="8,3"
-              Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
-              BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
-              BorderThickness="1"
-              CornerRadius="{ThemeResource ControlCornerRadius}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.WtPillReady), Mode=OneWay}">
-              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <controls:BrandIconChip IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/windows-terminal.svg" />
-                <TextBlock
-                  VerticalAlignment="Center"
-                  Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}" />
-              </StackPanel>
-            </Border>
-            <Border
-              Grid.Column="0"
-              Padding="8,3"
-              Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
-              BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
-              BorderThickness="1"
-              CornerRadius="{ThemeResource ControlCornerRadius}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.WtPillMissing), Mode=OneWay}">
-              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <controls:BrandIconChip IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/windows-terminal.svg" />
-                <TextBlock
-                  VerticalAlignment="Center"
-                  Foreground="{ThemeResource WinRackWarningTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}" />
-              </StackPanel>
-            </Border>
-            <Border
-              Grid.Column="0"
-              Padding="8,3"
-              Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-              CornerRadius="{ThemeResource ControlCornerRadius}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.WtPillUnavailable), Mode=OneWay}">
-              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <controls:BrandIconChip IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/windows-terminal.svg" />
-                <TextBlock
-                  VerticalAlignment="Center"
-                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}" />
-              </StackPanel>
-            </Border>
+          <!-- vfox Pill (Ready / Missing) -->
+          <Border
+            Grid.Column="3"
+            Padding="8,3"
+            VerticalAlignment="Center"
+            Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+            BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
+            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.VfoxPillReady), Mode=OneWay}">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <controls:BrandIconChip IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/vfox.svg" />
+              <TextBlock
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.VfoxPillText, Mode=OneWay}" />
+            </StackPanel>
+          </Border>
+          <Border
+            Grid.Column="3"
+            Padding="8,3"
+            VerticalAlignment="Center"
+            Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
+            Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.VfoxPillReady), Mode=OneWay}">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <controls:BrandIconChip IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/vfox.svg" />
+              <TextBlock
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.VfoxPillText, Mode=OneWay}" />
+            </StackPanel>
+          </Border>
 
-            <!-- PowerShell 7 Pill (Ready / Missing / Unavailable) -->
-            <Border
-              Grid.Column="1"
-              Padding="8,3"
-              Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
-              BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
-              BorderThickness="1"
-              CornerRadius="{ThemeResource ControlCornerRadius}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.PwshPillReady), Mode=OneWay}">
-              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <controls:BrandIconChip IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/powershell.svg" />
-                <TextBlock
-                  VerticalAlignment="Center"
-                  Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}" />
-              </StackPanel>
-            </Border>
-            <Border
-              Grid.Column="1"
-              Padding="8,3"
-              Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
-              BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
-              BorderThickness="1"
-              CornerRadius="{ThemeResource ControlCornerRadius}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.PwshPillMissing), Mode=OneWay}">
-              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <controls:BrandIconChip IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/powershell.svg" />
-                <TextBlock
-                  VerticalAlignment="Center"
-                  Foreground="{ThemeResource WinRackWarningTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}" />
-              </StackPanel>
-            </Border>
-            <Border
-              Grid.Column="1"
-              Padding="8,3"
-              Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-              CornerRadius="{ThemeResource ControlCornerRadius}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.PwshPillUnavailable), Mode=OneWay}">
-              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <controls:BrandIconChip IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/powershell.svg" />
-                <TextBlock
-                  VerticalAlignment="Center"
-                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}" />
-              </StackPanel>
-            </Border>
+          <!-- Scoop Root Pill (Ready / Missing; sits flush after vfox and trims gracefully on narrow windows) -->
+          <Border
+            Grid.Column="4"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Center"
+            Padding="8,3"
+            Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+            BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
+            ToolTipService.ToolTip="{x:Bind ViewModel.ScoopRootDisplay, Mode=OneWay}"
+            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ScoopPillReady), Mode=OneWay}">
+            <Grid ColumnSpacing="6">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <controls:BrandIconChip Grid.Column="0" IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/scoop.svg" />
+              <TextBlock
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.ScoopPillText, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis" />
+            </Grid>
+          </Border>
+          <Border
+            Grid.Column="4"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Center"
+            Padding="8,3"
+            Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
+            ToolTipService.ToolTip="{x:Bind ViewModel.ScoopRootDisplay, Mode=OneWay}"
+            Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.ScoopPillReady), Mode=OneWay}">
+            <Grid ColumnSpacing="6">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <controls:BrandIconChip Grid.Column="0" IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/scoop.svg" />
+              <TextBlock
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.ScoopPillText, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis" />
+            </Grid>
+          </Border>
 
-            <!-- Scoop Root Pill (trims smoothly to available column width) -->
-            <Border
-              Grid.Column="2"
-              HorizontalAlignment="Left"
-              Padding="8,3"
-              Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-              CornerRadius="{ThemeResource ControlCornerRadius}"
-              ToolTipService.ToolTip="{x:Bind ViewModel.ScoopRootDisplay, Mode=OneWay}">
-              <Grid ColumnSpacing="6">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="Auto" />
-                  <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <controls:BrandIconChip Grid.Column="0" IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/scoop.svg" />
-                <TextBlock
-                  Grid.Column="1"
-                  VerticalAlignment="Center"
-                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind ViewModel.ScoopPillText, Mode=OneWay}"
-                  TextTrimming="CharacterEllipsis" />
-              </Grid>
-            </Border>
-
-            <!-- vfox Pill (Ready / Missing) -->
-            <Border
-              Grid.Column="3"
-              Padding="8,3"
-              Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
-              BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
-              BorderThickness="1"
-              CornerRadius="{ThemeResource ControlCornerRadius}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.VfoxPillReady), Mode=OneWay}">
-              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <controls:BrandIconChip IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/vfox.svg" />
-                <TextBlock
-                  VerticalAlignment="Center"
-                  Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind ViewModel.VfoxPillText, Mode=OneWay}" />
-              </StackPanel>
-            </Border>
-            <Border
-              Grid.Column="3"
-              Padding="8,3"
-              Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-              CornerRadius="{ThemeResource ControlCornerRadius}"
-              Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.VfoxPillReady), Mode=OneWay}">
-              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <controls:BrandIconChip IconSize="14" ShowChipChrome="False" SvgUri="ms-appx:///Assets/Icons/tools/vfox.svg" />
-                <TextBlock
-                  VerticalAlignment="Center"
-                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
-                  Text="{x:Bind ViewModel.VfoxPillText, Mode=OneWay}" />
-              </StackPanel>
-            </Border>
-          </Grid>
+          <!-- Right Action Buttons -->
+          <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Button
+              x:Uid="OverviewTerminalManageButton"
+              Padding="10,4"
+              AutomationProperties.AutomationId="OverviewTerminalManageButton"
+              Command="{x:Bind ViewModel.OpenTerminalToolsCommand}"
+              Content="Terminal Tools" />
+            <Button
+              x:Uid="OverviewWtSnippetButton"
+              Padding="10,4"
+              AutomationProperties.AutomationId="OverviewWtSnippetButton"
+              Command="{x:Bind ViewModel.OpenWtSnippetDialogCommand}"
+              Content="WT Snippet"
+              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.CanOpenWtSnippet), Mode=OneWay}" />
+          </StackPanel>
         </Grid>
       </Border>
 

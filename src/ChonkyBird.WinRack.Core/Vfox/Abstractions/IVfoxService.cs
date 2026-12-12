@@ -45,12 +45,13 @@ public interface IVfoxService
     ValueTask<WinRackResult<IReadOnlyList<VfoxPluginInfo>>> ListAvailablePluginsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Queries <c>vfox search &lt;sdk&gt;</c> for installable versions of an installed SDK plugin.
+    /// Queries <c>vfox search &lt;sdk&gt;</c> for installable versions of an installed SDK plugin,
+    /// preserving release notes (such as <c>LTS</c> or <c>stable</c>), companion additions, and installed status.
     /// </summary>
     /// <param name="sdkName">Target SDK plugin name.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Ordered distinct version identifiers available for installation.</returns>
-    ValueTask<WinRackResult<IReadOnlyList<string>>> SearchVersionsAsync(
+    /// <returns>Ordered distinct remote version entries available for installation.</returns>
+    ValueTask<WinRackResult<IReadOnlyList<VfoxRemoteVersionInfo>>> SearchVersionsAsync(
         string sdkName,
         CancellationToken cancellationToken = default);
 

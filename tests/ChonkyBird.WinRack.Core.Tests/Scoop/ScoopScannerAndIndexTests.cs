@@ -1014,22 +1014,94 @@ public sealed class ScoopScannerAndIndexTests
         Assert.False(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(scoopUser, "persist", "googlechrome", "User Data", "Default", "History")));
         Assert.False(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(scoopUser, "persist", "rider", "system", "caches", "index.dat")));
         Assert.False(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(scoopUser, "other", "nested.tmp")));
+        Assert.False(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(scoopUser, "apps"), WatcherChangeTypes.Changed));
+        Assert.False(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(scoopUser, "cache"), WatcherChangeTypes.Changed));
+        Assert.False(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(scoopUser, "apps", "mobaxterm", "26.7"), WatcherChangeTypes.Changed));
+        Assert.False(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(scoopUser, "persist", "rider"), WatcherChangeTypes.Changed));
+        Assert.True(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(scoopUser, "cache", "7zip#26.06.7z"), WatcherChangeTypes.Changed));
+        Assert.True(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(scoopUser, "apps", "7zip", "current", "scoop-install.json"), WatcherChangeTypes.Changed));
+        Assert.True(ScoopFileWatcher.IsRelevantScoopPath(scoopUser, Path.Combine(scoopUser, "shims", "7z.shim"), WatcherChangeTypes.Changed));
 
-        // Live ScoopFileWatcher ignores deep persist churn and fires for real metadata changes.
-        var persistNestedDir = Path.Combine(scoopUser, "persist", "rider", "system");
+        // Verify ScoopPathResolver honors config.json global_path when SCOOP_GLOBAL is unset while preferring SCOOP_GLOBAL.
+        var configuredGlobalDir = Path.Combine(sandbox.RootDirectory, "configured-global");
+        var scoopConfigPath = resolver.GetScoopConfigFilePath();
+        Directory.CreateDirectory(Path.GetDirectoryName(scoopConfigPath)!);
+        await File.WriteAllTextAsync(
+            scoopConfigPath,
+            $$"""{"global_path":"{{configuredGlobalDir.Replace("\\", "\\\\", StringComparison.Ordinal)}}"}""",
+            ct);
+        var resolvedWithConfigGlobal = resolver.Resolve();
+        Assert.True(resolvedWithConfigGlobal.TryGetSuccess(out var rootsWithConfigGlobal));
+        Assert.Equal(configuredGlobalDir, rootsWithConfigGlobal.GlobalRoot);
+
+        var envGlobalDir = Path.Combine(sandbox.RootDirectory, "env-global");
+        var envOverrideResolver = new ScoopPathResolver(
+            k => k.ToUpperInvariant() switch
+            {
+                "SCOOP" => scoopUser,
+                "SCOOP_GLOBAL" => envGlobalDir,
+                _ => null,
+            },
+            sandbox.UserProfileDirectory,
+            sandbox.RootDirectory);
+        Assert.True(envOverrideResolver.Resolve().TryGetSuccess(out var rootsWithEnvGlobal));
+        Assert.Equal(envGlobalDir, rootsWithEnvGlobal.GlobalRoot);
+
+        // Live ScoopFileWatcher ignores runtime app/persist churn (including direct INI/backup writes inside
+        // apps/<app>/<version> and persist/<app> that update parent directory LastWrite) while still firing
+        // for genuine Scoop metadata updates.
+        var persistAppDir = Path.Combine(scoopUser, "persist", "rider");
+        var persistNestedDir = Path.Combine(persistAppDir, "system");
+        var portableAppVersionDir = Path.Combine(scoopUser, "apps", "mobaxterm", "26.7");
+        var shimsDir = Path.Combine(scoopUser, "shims");
         Directory.CreateDirectory(persistNestedDir);
+        Directory.CreateDirectory(portableAppVersionDir);
+        Directory.CreateDirectory(shimsDir);
         using var liveWatcher = new ScoopFileWatcher(TimeSpan.FromMilliseconds(40), sandbox.TimeProvider);
-        var detectedTcs = new TaskCompletionSource<ScoopExternalChangeEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
-        liveWatcher.ExternalChangeDetected += (_, args) => detectedTcs.TrySetResult(args);
+        var observedEvents = new System.Collections.Concurrent.ConcurrentQueue<ScoopExternalChangeEventArgs>();
+        var probeTcs = new TaskCompletionSource<ScoopExternalChangeEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var metadataTcs = new TaskCompletionSource<ScoopExternalChangeEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        liveWatcher.ExternalChangeDetected += (_, args) =>
+        {
+            observedEvents.Enqueue(args);
+            if (args.ChangedPath.EndsWith("watcher-ready.shim", StringComparison.OrdinalIgnoreCase))
+            {
+                probeTcs.TrySetResult(args);
+            }
+            else if (args.ChangedPath.EndsWith("scoop-install.json", StringComparison.OrdinalIgnoreCase))
+            {
+                metadataTcs.TrySetResult(args);
+            }
+        };
         liveWatcher.Start(scoopUser);
 
-        await File.WriteAllTextAsync(Path.Combine(persistNestedDir, "cache.tmp"), "idle-churn", ct);
-        await Task.Delay(120, ct);
-        Assert.False(detectedTcs.Task.IsCompleted);
+        // Establish watcher readiness with an observed shim probe event, then verify runtime writes produce no event
+        // before a real Scoop metadata update triggers a notification explicitly identifying scoop-install.json.
+        await File.WriteAllTextAsync(Path.Combine(shimsDir, "watcher-ready.shim"), "ready", ct);
+        Assert.Same(probeTcs.Task, await Task.WhenAny(probeTcs.Task, Task.Delay(TimeSpan.FromSeconds(5), ct)));
+        while (observedEvents.TryDequeue(out _))
+        {
+            // Drain initial readiness probe event.
+        }
 
+        await File.WriteAllTextAsync(Path.Combine(persistNestedDir, "cache.tmp"), "idle-churn", ct);
+        await File.WriteAllTextAsync(Path.Combine(persistAppDir, "settings.ini"), "runtime-settings", ct);
+        await File.WriteAllTextAsync(Path.Combine(portableAppVersionDir, "MobaXterm.ini"), "autosave", ct);
+        await File.WriteAllTextAsync(Path.Combine(portableAppVersionDir, "MobaXterm backup.zip"), "backup", ct);
         await File.WriteAllTextAsync(Path.Combine(okCurrent, "scoop-install.json"), """{"bucket":"main","architecture":"64bit","hold":true}""", ct);
-        var winner = await Task.WhenAny(detectedTcs.Task, Task.Delay(TimeSpan.FromSeconds(5), ct));
-        Assert.Same(detectedTcs.Task, winner);
+
+        var winner = await Task.WhenAny(metadataTcs.Task, Task.Delay(TimeSpan.FromSeconds(5), ct));
+        Assert.Same(metadataTcs.Task, winner);
+        var metadataEvent = await metadataTcs.Task;
+        Assert.EndsWith("scoop-install.json", metadataEvent.ChangedPath, StringComparison.OrdinalIgnoreCase);
+        Assert.All(
+            observedEvents,
+            static ev =>
+            {
+                Assert.DoesNotContain("MobaXterm", ev.ChangedPath, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("cache.tmp", ev.ChangedPath, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("settings.ini", ev.ChangedPath, StringComparison.OrdinalIgnoreCase);
+            });
         liveWatcher.Stop();
     }
 

@@ -579,40 +579,41 @@ try {
     } elseif (Test-ElementExists -Selector 'OnboardingStep1Pill') {
         $detectedMode = 'Onboarding'
 
-        Test-UiStep '01 Onboarding Step 1 (Terminal Tools) + optional WT Snippet modal' {
+        Test-UiStep '01 Onboarding Step 1 (Scoop Apps & Proxy)' {
             Invoke-Ui -Arguments @('invoke', 'OnboardingStep1Pill') -Window $hwnd | Out-Null
+            Invoke-Ui -Arguments @('wait-for', 'OnboardingStep1ScoopDirBox', '-t', '4000') -Window $hwnd | Out-Null
             Start-Sleep -Milliseconds $StepDelayMs
-            $step1Elements = @(Audit-CurrentPage -PageLabel 'Onboarding.Step1')
+            Audit-CurrentPage -PageLabel 'Onboarding.Step1' | Out-Null
             Save-UiScreenshot -FileName '01-onboarding-step1.png'
+        }
 
-            if (Test-ElementInTree -Elements $step1Elements -AutomationId 'OnboardingStep1WtSnippetButton') {
-                Invoke-Ui -Arguments @('invoke', 'OnboardingStep1WtSnippetButton') -Window $hwnd | Out-Null
-                Invoke-DialogAuditAndCapture -PageLabel 'Dialog.OnboardingWtSettingsSnippet' -FileName '02-onboarding-wt-dialog.png'
-            } elseif (Test-ElementInTree -Elements $step1Elements -AutomationId 'OnboardingStep1WtWinGetButton') {
-                $staleWtDialogShot = Join-Path $resolvedOutputDir '02-onboarding-wt-dialog.png'
+        Test-UiStep '02 Onboarding Step 2 (vfox Runtimes)' {
+            Invoke-Ui -Arguments @('invoke', 'OnboardingStep1NextButton') -Window $hwnd | Out-Null
+            Invoke-Ui -Arguments @('wait-for', 'OnboardingStep2EnableVfoxToggle', '-t', '4000') -Window $hwnd | Out-Null
+            Start-Sleep -Milliseconds $StepDelayMs
+            Audit-CurrentPage -PageLabel 'Onboarding.Step2' | Out-Null
+            Save-UiScreenshot -FileName '02-onboarding-step2.png'
+        }
+
+        Test-UiStep '03 Onboarding Step 3 (Terminal Tools) + optional WT Snippet modal' {
+            Invoke-Ui -Arguments @('invoke', 'OnboardingStep2NextButton') -Window $hwnd | Out-Null
+            Invoke-Ui -Arguments @('wait-for', 'OnboardingStep3RefreshButton', '-t', '4000') -Window $hwnd | Out-Null
+            Start-Sleep -Milliseconds $StepDelayMs
+            $step3Elements = @(Audit-CurrentPage -PageLabel 'Onboarding.Step3')
+            Save-UiScreenshot -FileName '03-onboarding-step3.png'
+
+            if (Test-ElementInTree -Elements $step3Elements -AutomationId 'OnboardingStep3WtSnippetButton') {
+                Invoke-Ui -Arguments @('invoke', 'OnboardingStep3WtSnippetButton') -Window $hwnd | Out-Null
+                Invoke-DialogAuditAndCapture -PageLabel 'Dialog.OnboardingWtSettingsSnippet' -FileName '04-onboarding-wt-dialog.png'
+            } elseif (Test-ElementInTree -Elements $step3Elements -AutomationId 'OnboardingStep3WtWinGetButton') {
+                $staleWtDialogShot = Join-Path $resolvedOutputDir '04-onboarding-wt-dialog.png'
                 if (Test-Path -LiteralPath $staleWtDialogShot) {
                     Remove-Item -LiteralPath $staleWtDialogShot -Force
                 }
                 Write-Host '   [INFO] Windows Terminal not installed in target; skipping optional WT snippet modal.' -ForegroundColor DarkGray
             } else {
-                throw 'Could not determine Windows Terminal state on Onboarding Step 1: neither OnboardingStep1WtSnippetButton nor OnboardingStep1WtWinGetButton was present in the UIA tree.'
+                throw 'Could not determine Windows Terminal state on Onboarding Step 3: neither OnboardingStep3WtSnippetButton nor OnboardingStep3WtWinGetButton was present in the UIA tree.'
             }
-        }
-
-        Test-UiStep '02 Onboarding Step 2 (Scoop Apps)' {
-            Invoke-Ui -Arguments @('invoke', 'OnboardingStep1NextButton') -Window $hwnd | Out-Null
-            Invoke-Ui -Arguments @('wait-for', 'OnboardingStep2ScoopDirBox', '-t', '4000') -Window $hwnd | Out-Null
-            Start-Sleep -Milliseconds $StepDelayMs
-            Audit-CurrentPage -PageLabel 'Onboarding.Step2' | Out-Null
-            Save-UiScreenshot -FileName '03-onboarding-step2.png'
-        }
-
-        Test-UiStep '03 Onboarding Step 3 (vfox Runtimes)' {
-            Invoke-Ui -Arguments @('invoke', 'OnboardingStep2NextButton') -Window $hwnd | Out-Null
-            Invoke-Ui -Arguments @('wait-for', 'OnboardingStep3EnableVfoxToggle', '-t', '4000') -Window $hwnd | Out-Null
-            Start-Sleep -Milliseconds $StepDelayMs
-            Audit-CurrentPage -PageLabel 'Onboarding.Step3' | Out-Null
-            Save-UiScreenshot -FileName '04-onboarding-step3.png'
         }
 
         Test-UiStep '04 Onboarding Step 4 (Quick Launch & Finish)' {

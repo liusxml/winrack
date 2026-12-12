@@ -281,4 +281,7 @@ internal sealed record ScoopUserConfigDto
 {
     [JsonPropertyName("root_path")]
     public string? RootPath { get; init; }
+
+    [JsonPropertyName("global_path")]
+    public string? GlobalPath { get; init; }
 }

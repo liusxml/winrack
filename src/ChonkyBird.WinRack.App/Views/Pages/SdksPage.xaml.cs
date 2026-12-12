@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using ChonkyBird.WinRack.App.Services;
 using ChonkyBird.WinRack.App.Views.Dialogs;
@@ -26,6 +27,27 @@ public sealed record PathModeOption(VfoxPathMode Value, string Label);
 /// <param name="Value">Legacy version resolution strategy value.</param>
 /// <param name="Label">Localized display label.</param>
 public sealed record LegacyStrategyOption(VfoxLegacyVersionStrategy Value, string Label);
+
+/// <summary>
+/// Pairs a <c>cache.availableHookDuration</c> preset token with its localized selector label.
+/// </summary>
+/// <param name="value">Raw <c>vfox</c> duration token (for example <c>12h</c>, <c>24h</c>, <c>-1</c>, or <c>0</c>).</param>
+/// <param name="label">Localized display label.</param>
+public sealed class CacheDurationOption(string value, string label)
+{
+    /// <summary>
+    /// Gets the raw <c>vfox</c> duration token.
+    /// </summary>
+    public string Value { get; } = value;
+
+    /// <summary>
+    /// Gets the localized display label.
+    /// </summary>
+    public string Label { get; } = label;
+
+    /// <inheritdoc />
+    public override string ToString() => Value;
+}
 
 /// <summary>
 /// Top-level <c>vfox</c> SDK management hub organized into three tabs:
@@ -63,6 +85,7 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
 
         PathModeLabel = _localization.GetStringOrFallback("Sdks_Settings_PathModeLabel", "PATH mode");
         LegacyStrategyLabel = _localization.GetStringOrFallback("Sdks_Settings_LegacyStrategyLabel", "Legacy strategy");
+        CacheDurationLabel = _localization.GetStringOrFallback("SdksSettingsCacheDurationCombo.Header", "Remote version list cache duration");
         MoreActionsTooltip = _localization.GetStringOrFallback("Sdks_MoreActions_Tooltip", "More actions");
 
         PathModeOptions =
@@ -77,6 +100,14 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
             new LegacyStrategyOption(VfoxLegacyVersionStrategy.LatestInstalled, _localization.GetStringOrFallback("Sdks_Settings_Legacy_LatestInstalled", "Latest installed")),
             new LegacyStrategyOption(VfoxLegacyVersionStrategy.LatestAvailable, _localization.GetStringOrFallback("Sdks_Settings_Legacy_LatestAvailable", "Latest available")),
             new LegacyStrategyOption(VfoxLegacyVersionStrategy.Specified, _localization.GetStringOrFallback("Sdks_Settings_Legacy_Specified", "Exact specified")),
+        ];
+
+        CacheDurationOptions =
+        [
+            new CacheDurationOption("12h", _localization.GetStringOrFallback("Sdks_Settings_Cache_12h", "12h (default)")),
+            new CacheDurationOption("24h", _localization.GetStringOrFallback("Sdks_Settings_Cache_24h", "24h (recommended)")),
+            new CacheDurationOption("-1", _localization.GetStringOrFallback("Sdks_Settings_Cache_Never", "-1 (never expire)")),
+            new CacheDurationOption("0", _localization.GetStringOrFallback("Sdks_Settings_Cache_Disabled", "0 (disable cache)")),
         ];
 
         InitializeComponent();
@@ -118,6 +149,11 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
     public string LegacyStrategyLabel { get; }
 
     /// <summary>
+    /// Gets accessible label for the remote cache duration selector.
+    /// </summary>
+    public string CacheDurationLabel { get; }
+
+    /// <summary>
     /// Gets localized tooltip and accessible name for overflow action buttons.
     /// </summary>
     public string MoreActionsTooltip { get; }
@@ -131,6 +167,11 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
     /// Gets localized <c>legacyVersionFile.strategy</c> selector items.
     /// </summary>
     public IReadOnlyList<LegacyStrategyOption> LegacyStrategyOptions { get; }
+
+    /// <summary>
+    /// Gets localized <c>cache.availableHookDuration</c> preset items (plus any custom loaded value).
+    /// </summary>
+    public ObservableCollection<CacheDurationOption> CacheDurationOptions { get; }
 
     /// <inheritdoc />
     public void FocusSearchBox()
@@ -310,10 +351,17 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
         {
             _ = OverviewViewModel.RunDoctorCommand.ExecuteAsync(null);
         }
-        else if (selectedTag == "Settings" && !_settingsLoaded && SettingsViewModel.LoadCommand.CanExecute(null))
+        else if (selectedTag == "Settings")
         {
-            _settingsLoaded = true;
-            _ = SettingsViewModel.LoadCommand.ExecuteAsync(null);
+            if (!_settingsLoaded && SettingsViewModel.LoadCommand.CanExecute(null))
+            {
+                _settingsLoaded = true;
+                _ = SettingsViewModel.LoadCommand.ExecuteAsync(null);
+            }
+            else if (_settingsLoaded)
+            {
+                SettingsViewModel.RefreshEffectiveStorageSdkFolderAvailability();
+            }
         }
     }
 
@@ -336,9 +384,19 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
 
     private void OnPluginsInventoryChanged(object? sender, EventArgs e)
     {
-        if (!_disposed && OverviewViewModel.LoadCommand.CanExecute(null))
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (OverviewViewModel.LoadCommand.CanExecute(null))
         {
             _ = OverviewViewModel.LoadCommand.ExecuteAsync(null);
+        }
+
+        if (_settingsLoaded)
+        {
+            SettingsViewModel.RefreshEffectiveStorageSdkFolderAvailability();
         }
     }
 
@@ -428,7 +486,7 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
 
     private void OnVersionRowUseGlobalClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: VfoxSdkVersionInfo versionInfo } &&
+        if (TryExtractVersionInfo(sender) is { } versionInfo &&
             OverviewViewModel.UseGlobalVersionCommand.CanExecute(versionInfo))
         {
             _ = OverviewViewModel.UseGlobalVersionCommand.ExecuteAsync(versionInfo);
@@ -437,7 +495,7 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
 
     private void OnVersionRowCopyPathClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: VfoxSdkVersionInfo versionInfo } &&
+        if (TryExtractVersionInfo(sender) is { } versionInfo &&
             PluginsViewModel.CopyVersionPathCommand.CanExecute(versionInfo))
         {
             _ = PluginsViewModel.CopyVersionPathCommand.ExecuteAsync(versionInfo);
@@ -446,7 +504,7 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
 
     private void OnVersionRowQuickAliasClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: VfoxSdkVersionInfo versionInfo })
+        if (TryExtractVersionInfo(sender) is not { } versionInfo)
         {
             return;
         }
@@ -462,21 +520,57 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
         AliasNameInputBox.Focus(FocusState.Programmatic);
     }
 
+    private void OnVersionRowReinstallClick(object sender, RoutedEventArgs e)
+    {
+        if (TryExtractVersionInfo(sender) is { } versionInfo &&
+            PluginsViewModel.ReinstallVersionCommand.CanExecute(versionInfo))
+        {
+            _ = PluginsViewModel.ReinstallVersionCommand.ExecuteAsync(versionInfo);
+        }
+    }
+
     private void OnVersionRowUninstallClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: VfoxSdkVersionInfo versionInfo } &&
+        if (TryExtractVersionInfo(sender) is { } versionInfo &&
             PluginsViewModel.UninstallVersionCommand.CanExecute(versionInfo))
         {
             _ = PluginsViewModel.UninstallVersionCommand.ExecuteAsync(versionInfo);
         }
     }
 
+    private void OnJumpToInstallTabClick(object sender, RoutedEventArgs e)
+    {
+        var installTab = CockpitSelectorBar.Items
+            .FirstOrDefault(item => string.Equals(item.Tag as string, "Install", StringComparison.Ordinal));
+        if (installTab is not null)
+        {
+            CockpitSelectorBar.SelectedItem = installTab;
+        }
+    }
+
+    private static VfoxSdkVersionInfo? TryExtractVersionInfo(object sender)
+        => sender switch
+        {
+            FrameworkElement { Tag: SdkInstalledVersionRowItem row } => row.VersionInfo,
+            FrameworkElement { Tag: VfoxSdkVersionInfo versionInfo } => versionInfo,
+            _ => null,
+        };
+
     private void OnAvailableVersionInstallClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: string version } &&
-            PluginsViewModel.InstallSpecificVersionCommand.CanExecute(version))
+        if (sender is FrameworkElement { Tag: VfoxRemoteVersionInfo remoteVersion } &&
+            PluginsViewModel.InstallSpecificVersionCommand.CanExecute(remoteVersion.Version))
         {
-            _ = PluginsViewModel.InstallSpecificVersionCommand.ExecuteAsync(version);
+            _ = PluginsViewModel.InstallSpecificVersionCommand.ExecuteAsync(remoteVersion.Version);
+        }
+    }
+
+    private void OnManualVersionInstallClick(object sender, RoutedEventArgs e)
+    {
+        ManualInstallFlyout.Hide();
+        if (PluginsViewModel.InstallVersionCommand.CanExecute(null))
+        {
+            _ = PluginsViewModel.InstallVersionCommand.ExecuteAsync(null);
         }
     }
 
@@ -525,6 +619,21 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
                 PathModeOptions.FirstOrDefault(o => o.Value == SettingsViewModel.PathMode) ?? PathModeOptions[0];
             LegacyStrategyComboBox.SelectedItem =
                 LegacyStrategyOptions.FirstOrDefault(o => o.Value == SettingsViewModel.LegacyVersionFileStrategy) ?? LegacyStrategyOptions[0];
+
+            var rawCache = SettingsViewModel.CacheAvailableHookDuration?.Trim();
+            var effectiveCache = string.IsNullOrEmpty(rawCache) ? "12h" : rawCache;
+            var cacheOption = CacheDurationOptions
+                .FirstOrDefault(o => string.Equals(o.Value, effectiveCache, StringComparison.OrdinalIgnoreCase));
+            if (cacheOption is not null)
+            {
+                CacheDurationComboBox.SelectedItem = cacheOption;
+                CacheDurationComboBox.Text = cacheOption.Value;
+            }
+            else
+            {
+                CacheDurationComboBox.SelectedItem = null;
+                CacheDurationComboBox.Text = effectiveCache;
+            }
         }
         finally
         {
@@ -534,7 +643,9 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
 
     private void OnSettingsViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(VfoxSettingsViewModel.PathMode) or nameof(VfoxSettingsViewModel.LegacyVersionFileStrategy))
+        if (e.PropertyName is nameof(VfoxSettingsViewModel.PathMode)
+            or nameof(VfoxSettingsViewModel.LegacyVersionFileStrategy)
+            or nameof(VfoxSettingsViewModel.CacheAvailableHookDuration))
         {
             SyncSettingsCombos();
         }
@@ -558,6 +669,49 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
         }
 
         SettingsViewModel.LegacyVersionFileStrategy = option.Value;
+    }
+
+    private void OnCacheDurationSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isSyncingCombos || CacheDurationComboBox.SelectedItem is not CacheDurationOption option)
+        {
+            return;
+        }
+
+        SettingsViewModel.ApplyCustomCacheDurationInput(option.Value);
+    }
+
+    private void OnCacheDurationTextSubmitted(ComboBox sender, ComboBoxTextSubmittedEventArgs args)
+    {
+        if (_isSyncingCombos)
+        {
+            return;
+        }
+
+        var raw = args.Text?.Trim() ?? string.Empty;
+        var matchedPreset = CacheDurationOptions.FirstOrDefault(
+            o => string.Equals(o.Value, raw, StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(o.Label, raw, StringComparison.OrdinalIgnoreCase));
+        if (matchedPreset is not null)
+        {
+            _isSyncingCombos = true;
+            try
+            {
+                sender.SelectedItem = matchedPreset;
+                sender.Text = matchedPreset.Value;
+            }
+            finally
+            {
+                _isSyncingCombos = false;
+            }
+
+            SettingsViewModel.ApplyCustomCacheDurationInput(matchedPreset.Value);
+            args.Handled = true;
+            return;
+        }
+
+        SettingsViewModel.ApplyCustomCacheDurationInput(raw);
+        args.Handled = true;
     }
 
     private void OnVfoxShellSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)

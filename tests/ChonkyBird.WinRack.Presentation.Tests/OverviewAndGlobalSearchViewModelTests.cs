@@ -824,6 +824,96 @@ public sealed class OverviewAndGlobalSearchViewModelTests
         Assert.NotNull(provider.GetRequiredService<MainShellViewModel>());
     }
 
+    [Fact]
+    public async Task OverviewViewModelOnlyFallsBackToScoopVfoxVersionWhenResolvedExecutableIsScoopManaged()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        var vfoxAppDir = Path.Combine(sandbox.ScoopUserRoot, "apps", "vfox", "1.1.1");
+        var vfoxCurrent = Path.Combine(sandbox.ScoopUserRoot, "apps", "vfox", "current");
+        Directory.CreateDirectory(vfoxAppDir);
+        Directory.CreateDirectory(vfoxCurrent);
+        await File.WriteAllTextAsync(Path.Combine(vfoxCurrent, "manifest.json"), """{"version":"1.1.1","description":"vfox"}""", ct);
+        await File.WriteAllTextAsync(Path.Combine(vfoxCurrent, "install.json"), """{"bucket":"main","architecture":"64bit"}""", ct);
+
+        var localization = new FakeLocalizationService();
+        var localizer = new ErrorCodeLocalizer(localization);
+        var dispatcher = new InlineUiDispatcher();
+        var navigation = new FakeNavigationService();
+        var checkupEngine = new StubCheckupEngine();
+        var conflictAnalyzer = new StubPathConflictAnalyzer(new PathConflictAnalysisReport(
+            sandbox.TimeProvider.GetUtcNow(),
+            [],
+            [],
+            VfoxDoctorReport: null,
+            VfoxDoctorIssues: [],
+            VfoxUnavailableReason: null));
+        var proxyService = new StubUnifiedProxyService(new UnifiedProxySnapshot(
+            ScoopDetected: true,
+            ScoopConfigPath: Path.Combine(sandbox.UserProfileDirectory, ".config", "scoop", "config.json"),
+            ScoopProxyEnabled: false,
+            ScoopProxyDisplay: null,
+            ScoopUsesSystemSentinel: false,
+            VfoxDetected: true,
+            VfoxConfigPath: Path.Combine(sandbox.UserProfileDirectory, ".vfox", "config.yaml"),
+            VfoxProxyEnabled: false,
+            VfoxProxyDisplay: null,
+            IsAligned: true,
+            EffectiveEndpointDisplay: null));
+
+        var customVfoxResolver = new StubVfoxPathResolver(new VfoxEnvironmentInfo(
+            VfoxHome: Path.Combine(sandbox.RootDirectory, "custom-vfox"),
+            HomeSource: VfoxHomeSource.CustomSettings,
+            HasBothDotVfoxAndLegacyHome: false,
+            ExecutablePath: Path.Combine(sandbox.RootDirectory, "custom-vfox", "vfox.exe"),
+            ExecutableSource: VfoxExecutableSource.CustomVfoxHome,
+            Version: null,
+            IsVersionSupported: false,
+            IsScoopManaged: false,
+            ConfigFilePath: Path.Combine(sandbox.RootDirectory, "custom-vfox", "config.yaml")));
+        var scoopVfoxResolver = new StubVfoxPathResolver(new VfoxEnvironmentInfo(
+            VfoxHome: Path.Combine(sandbox.UserProfileDirectory, ".vfox"),
+            HomeSource: VfoxHomeSource.DefaultDotVfox,
+            HasBothDotVfoxAndLegacyHome: false,
+            ExecutablePath: Path.Combine(sandbox.ScoopUserRoot, "apps", "vfox", "current", "vfox.exe"),
+            ExecutableSource: VfoxExecutableSource.ScoopCurrent,
+            Version: null,
+            IsVersionSupported: false,
+            IsScoopManaged: true,
+            ConfigFilePath: Path.Combine(sandbox.UserProfileDirectory, ".vfox", "config.yaml")));
+
+        var vfoxService = new StubOverviewVfoxService([]);
+        using var customVm = new OverviewViewModel(
+            sandbox.WorkspaceStore,
+            customVfoxResolver,
+            vfoxService,
+            sandbox.ShortcutCatalogService,
+            checkupEngine,
+            conflictAnalyzer,
+            proxyService,
+            sandbox.SettingsStore,
+            navigation,
+            localizer,
+            dispatcher);
+        await customVm.LoadCommand.ExecuteAsync(null);
+        Assert.DoesNotContain("1.1.1", customVm.VfoxVersionDisplay, StringComparison.Ordinal);
+
+        using var scoopVm = new OverviewViewModel(
+            sandbox.WorkspaceStore,
+            scoopVfoxResolver,
+            vfoxService,
+            sandbox.ShortcutCatalogService,
+            checkupEngine,
+            conflictAnalyzer,
+            proxyService,
+            sandbox.SettingsStore,
+            navigation,
+            localizer,
+            dispatcher);
+        await scoopVm.LoadCommand.ExecuteAsync(null);
+        Assert.Equal("v1.1.1", scoopVm.VfoxVersionDisplay);
+    }
+
     private sealed class StubVfoxPathResolver(VfoxEnvironmentInfo env) : IVfoxPathResolver
     {
         public WinRackResult<VfoxEnvironmentInfo> ResolvePaths(WinRackSettings? settings = null)
@@ -853,8 +943,8 @@ public sealed class OverviewAndGlobalSearchViewModelTests
         public ValueTask<WinRackResult<IReadOnlyList<VfoxPluginInfo>>> ListAvailablePluginsAsync(CancellationToken cancellationToken = default)
             => ValueTask.FromResult(WinRackResult.Ok<IReadOnlyList<VfoxPluginInfo>>([]));
 
-        public ValueTask<WinRackResult<IReadOnlyList<string>>> SearchVersionsAsync(string sdkName, CancellationToken cancellationToken = default)
-            => ValueTask.FromResult(WinRackResult.Ok<IReadOnlyList<string>>([]));
+        public ValueTask<WinRackResult<IReadOnlyList<VfoxRemoteVersionInfo>>> SearchVersionsAsync(string sdkName, CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok<IReadOnlyList<VfoxRemoteVersionInfo>>([]));
 
         public ValueTask<WinRackResult<VfoxCommandResult>> AddPluginAsync(string pluginName, string? sourceUrl = null, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
             => ValueTask.FromResult(WinRackResult.Ok(new VfoxCommandResult(0, string.Empty, string.Empty)));

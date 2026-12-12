@@ -374,6 +374,98 @@ public sealed class BootstrapSlice6Tests
         Assert.Contains("vfox activate pwsh", profileText, StringComparison.Ordinal);
         Assert.Contains("zoxide init powershell", profileText, StringComparison.Ordinal);
 
+        // Verify per-module granular $PROFILE opt-ins (vfox-only vs terminal-only).
+        File.Delete(profilePath);
+        var vfoxOnlyRes = await orchestrator.ExecuteAsync(
+            new BootstrapOptions
+            {
+                EnableLongPaths = false,
+                EnableDeveloperMode = false,
+                EnableVfox = true,
+                AutoWriteManagedProfile = true,
+                AutoWriteVfoxProfile = true,
+                AutoWriteTerminalProfile = false,
+                SelectedBaselineRuleIds = [],
+                MarkOnboardingCompleted = false,
+            },
+            ct);
+        Assert.True(vfoxOnlyRes.TryGetSuccess(out var vfoxOnlyReport));
+        Assert.True(vfoxOnlyReport.ManagedProfileWritten);
+        var vfoxOnlyText = await File.ReadAllTextAsync(profilePath, Utf8NoBom, ct);
+        Assert.Contains("vfox activate pwsh", vfoxOnlyText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Set-PSReadLineOption", vfoxOnlyText, StringComparison.Ordinal);
+
+        File.Delete(profilePath);
+        var terminalOnlyRes = await orchestrator.ExecuteAsync(
+            new BootstrapOptions
+            {
+                EnableLongPaths = false,
+                EnableDeveloperMode = false,
+                EnableVfox = true,
+                AutoWriteManagedProfile = true,
+                AutoWriteVfoxProfile = false,
+                AutoWriteTerminalProfile = true,
+                SelectedBaselineRuleIds = [],
+                MarkOnboardingCompleted = false,
+            },
+            ct);
+        Assert.True(terminalOnlyRes.TryGetSuccess(out var terminalOnlyReport));
+        Assert.True(terminalOnlyReport.ManagedProfileWritten);
+        var terminalOnlyText = await File.ReadAllTextAsync(profilePath, Utf8NoBom, ct);
+        Assert.Contains("Set-PSReadLineOption", terminalOnlyText, StringComparison.Ordinal);
+        Assert.DoesNotContain("vfox activate pwsh", terminalOnlyText, StringComparison.Ordinal);
+
+        // Rerunning terminal-only over an existing managed vfox hook preserves vfox instead of wiping it.
+        var vfoxSeedRes = await profileWriter.WriteManagedBlockAsync(
+            new ProfileSnippetSelection(IncludePsReadLine: false, IncludeVfox: true),
+            ensureExecutionPolicy: false,
+            ct);
+        Assert.True(vfoxSeedRes.IsSuccess);
+        var rerunTerminalOnlyRes = await orchestrator.ExecuteAsync(
+            new BootstrapOptions
+            {
+                EnableLongPaths = false,
+                EnableDeveloperMode = false,
+                EnableVfox = false,
+                AutoWriteManagedProfile = true,
+                AutoWriteVfoxProfile = false,
+                AutoWriteTerminalProfile = true,
+                SelectedBaselineRuleIds = [],
+                MarkOnboardingCompleted = false,
+            },
+            ct);
+        Assert.True(rerunTerminalOnlyRes.TryGetSuccess(out var rerunTerminalReport));
+        Assert.True(rerunTerminalReport.ManagedProfileWritten);
+        var rerunTerminalText = await File.ReadAllTextAsync(profilePath, Utf8NoBom, ct);
+        Assert.Contains("Set-PSReadLineOption", rerunTerminalText, StringComparison.Ordinal);
+        Assert.Contains("vfox activate pwsh", rerunTerminalText, StringComparison.Ordinal);
+
+        // Rerunning vfox-only over an existing managed terminal block preserves PSReadLine + Starship.
+        var terminalSeedRes = await profileWriter.WriteManagedBlockAsync(
+            new ProfileSnippetSelection(IncludePsReadLine: true, IncludeStarship: true, IncludeVfox: false),
+            ensureExecutionPolicy: false,
+            ct);
+        Assert.True(terminalSeedRes.IsSuccess);
+        var rerunVfoxOnlyRes = await orchestrator.ExecuteAsync(
+            new BootstrapOptions
+            {
+                EnableLongPaths = false,
+                EnableDeveloperMode = false,
+                EnableVfox = true,
+                AutoWriteManagedProfile = true,
+                AutoWriteVfoxProfile = true,
+                AutoWriteTerminalProfile = false,
+                SelectedBaselineRuleIds = [],
+                MarkOnboardingCompleted = false,
+            },
+            ct);
+        Assert.True(rerunVfoxOnlyRes.TryGetSuccess(out var rerunVfoxReport));
+        Assert.True(rerunVfoxReport.ManagedProfileWritten);
+        var rerunVfoxText = await File.ReadAllTextAsync(profilePath, Utf8NoBom, ct);
+        Assert.Contains("Set-PSReadLineOption", rerunVfoxText, StringComparison.Ordinal);
+        Assert.Contains("starship init powershell", rerunVfoxText, StringComparison.Ordinal);
+        Assert.Contains("vfox activate pwsh", rerunVfoxText, StringComparison.Ordinal);
+
         // Now verify graceful degradation when optional Step 4 collaborators fail.
         pathRegistrar.NextFailure = WinRackResult.Fail<UserPathMutationResult>(WinRackErrorCode.GeneralError, "path reg fail");
         menuRegistrar.NextFailure = WinRackResult.Fail<ContextMenuMutationResult>(WinRackErrorCode.GeneralError, "menu fail");

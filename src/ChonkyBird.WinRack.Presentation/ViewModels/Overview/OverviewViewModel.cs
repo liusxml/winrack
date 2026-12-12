@@ -1687,7 +1687,8 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         var storageSummary = FormatStorageSummary(scoopSnapshot?.StorageMetrics, loc);
 
         var vfoxDetected = vfoxEnv is not null && !string.IsNullOrWhiteSpace(vfoxEnv.ExecutablePath);
-        var vfoxVersionDisplay = ResolveVfoxStatusLabel(vfoxEnv, vfoxDetected, loc);
+        var scoopVfoxVersion = ResolveMatchingScoopVfoxVersion(vfoxEnv, scoopSnapshot?.Roots, installedApps);
+        var vfoxVersionDisplay = ResolveVfoxStatusLabel(vfoxEnv, vfoxDetected, scoopVfoxVersion, loc);
         var vfoxPathModeDisplay = FormatVfoxPathModeBadge(vfoxPathMode);
         var installedSdksCount = installedSdks.Count;
         var activeGlobalSdksCount = installedSdks.Count(static s => !string.IsNullOrWhiteSpace(s.ActiveGlobalVersion));
@@ -2072,14 +2073,53 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             return loc.GetStringOrFallback("Overview_Strip_VfoxMissing", "vfox · Not detected");
         }
 
-        return vfoxEnv.IsScoopManaged
-            ? loc.FormatOrFallback("Overview_Strip_VfoxScoopFormat", $"vfox {vfoxVersionDisplay} · Scoop", vfoxVersionDisplay)
-            : $"vfox {vfoxVersionDisplay}";
+        return $"vfox {vfoxVersionDisplay}";
+    }
+
+    private static string? ResolveMatchingScoopVfoxVersion(
+        VfoxEnvironmentInfo? vfoxEnv,
+        ScoopRootResolution? scoopRoots,
+        IReadOnlyList<ScoopInstalledApp> installedApps)
+    {
+        if (vfoxEnv is not { IsScoopManaged: true } || string.IsNullOrWhiteSpace(vfoxEnv.ExecutablePath))
+        {
+            return null;
+        }
+
+        var vfoxApps = installedApps
+            .Where(static a => string.Equals(a.Name, "vfox", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (vfoxApps.Count == 0)
+        {
+            return null;
+        }
+
+        var exePath = vfoxEnv.ExecutablePath;
+        if (scoopRoots?.GlobalRoot is { } globalRoot &&
+            IsPathUnderRoot(exePath, globalRoot))
+        {
+            return vfoxApps.FirstOrDefault(static a => a.Scope == ScoopScope.Global)?.Version;
+        }
+
+        if (scoopRoots?.UserRoot is { } userRoot &&
+            IsPathUnderRoot(exePath, userRoot))
+        {
+            return vfoxApps.FirstOrDefault(static a => a.Scope == ScoopScope.User)?.Version;
+        }
+
+        return vfoxApps.Count == 1 ? vfoxApps[0].Version : null;
+    }
+
+    private static bool IsPathUnderRoot(string candidatePath, string rootPath)
+    {
+        var normalizedRoot = rootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        return candidatePath.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string ResolveVfoxStatusLabel(
         VfoxEnvironmentInfo? vfoxEnv,
         bool detected,
+        string? scoopInstalledVersion,
         ILocalizationService loc)
     {
         if (!detected || vfoxEnv is null)
@@ -2090,6 +2130,14 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         if (vfoxEnv.Version is not null)
         {
             return $"v{vfoxEnv.Version}";
+        }
+
+        if (!string.IsNullOrWhiteSpace(scoopInstalledVersion))
+        {
+            var trimmed = scoopInstalledVersion.Trim();
+            return trimmed.StartsWith('v') || trimmed.StartsWith('V')
+                ? $"v{trimmed[1..]}"
+                : $"v{trimmed}";
         }
 
         return loc.GetStringOrFallback("Overview_Detected", "Installed");
