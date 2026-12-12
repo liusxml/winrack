@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ChonkyBird.WinRack.Core.Foundation.Interop;
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 
@@ -13,7 +14,7 @@ public sealed class NativeShellIconService : IDisposable
     private const int MaxConcurrentExtractions = 4;
 
     private readonly Lock _cacheLock = new();
-    private readonly Dictionary<string, ExtractedIcon?> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, ExtractedIcon> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Queue<string> _insertionOrder = new();
     private readonly SemaphoreSlim _extractionGate = new(MaxConcurrentExtractions, MaxConcurrentExtractions);
     private int _disposed;
@@ -33,12 +34,9 @@ public sealed class NativeShellIconService : IDisposable
             return null;
         }
 
-        lock (_cacheLock)
+        if (_cache.TryGetValue(safePath, out var cached))
         {
-            if (_cache.TryGetValue(safePath, out var cached))
-            {
-                return cached;
-            }
+            return cached;
         }
 
         var acquired = false;
@@ -51,19 +49,20 @@ public sealed class NativeShellIconService : IDisposable
                 return null;
             }
 
-            lock (_cacheLock)
+            if (_cache.TryGetValue(safePath, out var cachedAfterWait))
             {
-                if (_cache.TryGetValue(safePath, out var cachedAfterWait))
-                {
-                    return cachedAfterWait;
-                }
+                return cachedAfterWait;
             }
 
             var extracted = await Task.Run(
                 () => Win32ShellIconExtractor.TryExtractIcon(safePath, smallIcon: false),
                 cancellationToken).ConfigureAwait(false);
 
-            StoreCacheEntry(safePath, extracted);
+            if (extracted is not null)
+            {
+                StoreCacheEntry(safePath, extracted);
+            }
+
             return extracted;
         }
         catch (OperationCanceledException)
@@ -109,7 +108,7 @@ public sealed class NativeShellIconService : IDisposable
 
     private bool IsDisposed => Volatile.Read(ref _disposed) != 0;
 
-    private void StoreCacheEntry(string normalizedPath, ExtractedIcon? icon)
+    private void StoreCacheEntry(string normalizedPath, ExtractedIcon icon)
     {
         lock (_cacheLock)
         {
@@ -127,7 +126,7 @@ public sealed class NativeShellIconService : IDisposable
             while (_cache.Count >= MaxCacheEntries && _insertionOrder.Count > 0)
             {
                 var oldest = _insertionOrder.Dequeue();
-                _cache.Remove(oldest);
+                _cache.TryRemove(oldest, out _);
             }
 
             _cache[normalizedPath] = icon;

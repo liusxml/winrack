@@ -1173,21 +1173,21 @@ public static class ViewBindHelpers
     /// <param name="iconPath">Optional custom icon path override.</param>
     /// <param name="targetPath">Configured shortcut target path or URL.</param>
     /// <param name="shortcutFilePath">Managed <c>.lnk</c> or <c>.url</c> file path.</param>
-    /// <returns>Local icon source path, or <see langword="null"/> for URL shortcuts.</returns>
+    /// <returns>Local icon source path, or <see langword="null"/> for URL shortcuts without a local custom icon.</returns>
     public static string? ResolveShortcutIconPath(
         ShortcutTargetKind kind,
         string? iconPath,
         string? targetPath,
         string? shortcutFilePath)
     {
-        if (kind == ShortcutTargetKind.Url)
-        {
-            return null;
-        }
-
         if (!string.IsNullOrWhiteSpace(iconPath))
         {
             return iconPath;
+        }
+
+        if (kind == ShortcutTargetKind.Url)
+        {
+            return null;
         }
 
         if (!string.IsNullOrWhiteSpace(targetPath))
