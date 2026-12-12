@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="batLeft" x1="2" y1="8" x2="10" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4F5BE0" />
+      <stop offset="100%" stop-color="#3139B2" />
+    </linearGradient>
+    <linearGradient id="batRight" x1="12" y1="8" x2="22" y2="17" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5864EB" />
+      <stop offset="100%" stop-color="#28309B" />
+    </linearGradient>
+  </defs>
+  <path d="M 1.8 11.9 L 9.2 7.5 V 11.2 L 5.8 13.1 L 10.0 15.4 L 7.4 16.9 L 1.8 13.6 C 1.35 13.3 1.35 12.2 1.8 11.9 Z" fill="url(#batLeft)" />
+  <path d="M 5.8 13.1 L 9.2 11.2 L 10.6 14.3 L 7.4 16.9 Z" fill="#2A329E" />
+  <path d="M 14.8 7.5 L 22.2 11.9 C 22.65 12.2 22.65 13.3 22.2 13.6 L 12.0 19.5 L 7.8 17.1 L 10.8 15.35 L 10.8 9.2 L 12.0 10.2 L 13.2 9.2 V 14.1 L 18.2 11.2 L 14.8 9.25 Z" fill="url(#batRight)" />
+  <path d="M 14.8 7.5 L 19.6 10.4 L 18.2 11.2 L 14.8 9.25 Z" fill="#6874F5" />
+  <path d="M 10.8 9.2 L 12.0 10.2 L 13.2 9.2 V 11.6 L 10.8 11.6 Z" fill="#3740BA" />
+</svg>

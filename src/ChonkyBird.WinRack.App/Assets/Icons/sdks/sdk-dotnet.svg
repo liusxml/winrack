@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="dnBg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6D28D9" />
+      <stop offset="100%" stop-color="#512BD4" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="20" height="20" rx="5" fill="url(#dnBg)" />
+  <!-- .NET crisp vector strokes -->
+  <circle cx="5.2" cy="14.8" r="1.15" fill="#C4B5FD" />
+  <path d="M8 15.2V8.8L11.8 15.2V8.8" stroke="#FFFFFF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M14.3 9H17.3M14.3 12H16.8M14.3 15H17.3M14.3 9V15" stroke="#FFFFFF" stroke-width="1.55" stroke-linecap="round" />
+  <path d="M19.2 9V15M18.2 9H20.2" stroke="#DDD6FE" stroke-width="1.55" stroke-linecap="round" />
+</svg>

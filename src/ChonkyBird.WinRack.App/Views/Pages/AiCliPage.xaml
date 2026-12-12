@@ -4,6 +4,7 @@
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:aicli="using:ChonkyBird.WinRack.Presentation.ViewModels.AiCli"
+  xmlns:controls="using:ChonkyBird.WinRack.App.Views.Controls"
   xmlns:diagnostics="using:ChonkyBird.WinRack.Core.Foundation.Diagnostics"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
@@ -24,6 +25,10 @@
       </Grid.ColumnDefinitions>
 
       <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <controls:BrandIconChip
+          ChipSize="34"
+          IconSize="22"
+          SvgUri="ms-appx:///Assets/Icons/brand/winrack-mcp.svg" />
         <TextBlock
           x:Uid="AiCliPageTitle"
           Style="{ThemeResource TitleTextBlockStyle}"

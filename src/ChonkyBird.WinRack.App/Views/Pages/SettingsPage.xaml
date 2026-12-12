@@ -118,8 +118,12 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0" Spacing="3">
-              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <TextBlock x:Uid="SettingsProxyCardTitle" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <controls:BrandIconChip
+                  ChipSize="26"
+                  IconSize="16"
+                  SvgUri="ms-appx:///Assets/Icons/tools/proxy.svg" />
+                <TextBlock x:Uid="SettingsProxyCardTitle" VerticalAlignment="Center" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                 <controls:HelpInfoButton
                   BodyKey="Help_Settings_Proxy_Body"
                   HelpAutomationId="SettingsHelpProxyButton"
@@ -171,11 +175,17 @@
               <StackPanel Spacing="4">
                 <Grid ColumnSpacing="6">
                   <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
-                  <TextBlock x:Uid="SettingsProxyScoopStatusLabel" Grid.Column="0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
-                  <Border Grid.Column="1" Padding="6,1" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
+                  <controls:BrandIconChip
+                    Grid.Column="0"
+                    ChipSize="22"
+                    IconSize="14"
+                    SvgUri="ms-appx:///Assets/Icons/tools/scoop.svg" />
+                  <TextBlock x:Uid="SettingsProxyScoopStatusLabel" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+                  <Border Grid.Column="2" Padding="6,1" VerticalAlignment="Center" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
                     <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind views:ViewBindHelpers.FormatProxySyncBadge(ViewModel.ScoopProxySyncedWithWinRack), Mode=OneWay}" />
                   </Border>
                 </Grid>
@@ -197,11 +207,17 @@
               <StackPanel Spacing="4">
                 <Grid ColumnSpacing="6">
                   <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
-                  <TextBlock x:Uid="SettingsProxyVfoxStatusLabel" Grid.Column="0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
-                  <Border Grid.Column="1" Padding="6,1" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
+                  <controls:BrandIconChip
+                    Grid.Column="0"
+                    ChipSize="22"
+                    IconSize="14"
+                    SvgUri="ms-appx:///Assets/Icons/tools/vfox.svg" />
+                  <TextBlock x:Uid="SettingsProxyVfoxStatusLabel" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+                  <Border Grid.Column="2" Padding="6,1" VerticalAlignment="Center" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
                     <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind views:ViewBindHelpers.FormatProxySyncBadge(ViewModel.VfoxProxySyncedWithWinRack), Mode=OneWay}" />
                   </Border>
                 </Grid>
@@ -363,7 +379,7 @@
 
       <toolkit:SettingsCard x:Uid="SettingsUpdatesCard" Description="{x:Bind ViewModel.CurrentVersion, Mode=OneWay}">
         <toolkit:SettingsCard.HeaderIcon>
-          <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE777;" />
+          <ImageIcon Width="20" Height="20" Source="ms-appx:///Assets/Icons/brand/winrack-logo.svg" />
         </toolkit:SettingsCard.HeaderIcon>
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Button x:Uid="SettingsCheckUpdatesButton" Command="{x:Bind ViewModel.CheckForUpdatesCommand}" />

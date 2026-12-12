@@ -17,12 +17,19 @@
       Spacing="16">
 
       <!-- Header -->
-      <Grid ColumnSpacing="12">
+      <Grid ColumnSpacing="14">
         <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
-        <StackPanel Grid.Column="0" Spacing="4">
+        <controls:BrandIconChip
+          Grid.Column="0"
+          VerticalAlignment="Center"
+          IconSize="44"
+          ShowChipChrome="False"
+          SvgUri="ms-appx:///Assets/Icons/brand/winrack-logo.svg" />
+        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
           <TextBlock
             x:Uid="OnboardingHeading"
             Style="{ThemeResource TitleTextBlockStyle}"
@@ -38,7 +45,7 @@
         </StackPanel>
         <Button
           x:Uid="OnboardingReturnToWorkbenchButton"
-          Grid.Column="1"
+          Grid.Column="2"
           VerticalAlignment="Center"
           AutomationProperties.AutomationId="OnboardingReturnToWorkbenchButton"
           Command="{x:Bind ViewModel.SkipOnboardingCommand}"
@@ -394,16 +401,24 @@
                 <StackPanel Spacing="8">
                   <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
                       <ColumnDefinition Width="*" />
                       <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock
+                    <controls:BrandIconChip
                       Grid.Column="0"
+                      ChipSize="28"
+                      IconSize="18"
+                      SvgUri="ms-appx:///Assets/Icons/tools/windows-terminal.svg" />
+                    <TextBlock
+                      Grid.Column="1"
+                      VerticalAlignment="Center"
                       Style="{ThemeResource BodyStrongTextBlockStyle}"
                       Text="Windows Terminal" />
                     <Border
-                      Grid.Column="1"
+                      Grid.Column="2"
                       Padding="8,2"
+                      VerticalAlignment="Center"
                       Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                       CornerRadius="{ThemeResource ControlCornerRadius}">
                       <TextBlock
@@ -457,16 +472,24 @@
                 <StackPanel Spacing="8">
                   <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
                       <ColumnDefinition Width="*" />
                       <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock
+                    <controls:BrandIconChip
                       Grid.Column="0"
+                      ChipSize="28"
+                      IconSize="18"
+                      SvgUri="ms-appx:///Assets/Icons/tools/powershell.svg" />
+                    <TextBlock
+                      Grid.Column="1"
+                      VerticalAlignment="Center"
                       Style="{ThemeResource BodyStrongTextBlockStyle}"
                       Text="PowerShell 7 (pwsh)" />
                     <Border
-                      Grid.Column="1"
+                      Grid.Column="2"
                       Padding="8,2"
+                      VerticalAlignment="Center"
                       Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                       CornerRadius="{ThemeResource ControlCornerRadius}">
                       <TextBlock
@@ -511,8 +534,12 @@
           BorderThickness="1"
           CornerRadius="{ThemeResource OverlayCornerRadius}">
           <StackPanel Spacing="8">
-            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <TextBlock x:Uid="OnboardingProxySectionTitle" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <controls:BrandIconChip
+                ChipSize="26"
+                IconSize="16"
+                SvgUri="ms-appx:///Assets/Icons/tools/proxy.svg" />
+              <TextBlock x:Uid="OnboardingProxySectionTitle" VerticalAlignment="Center" Style="{ThemeResource BodyStrongTextBlockStyle}" />
               <controls:HelpInfoButton
                 BodyKey="Help_Onboarding_Proxy_Body"
                 HelpAutomationId="OnboardingHelpProxyButton"
@@ -577,8 +604,12 @@
           BorderThickness="1"
           CornerRadius="{ThemeResource OverlayCornerRadius}">
           <StackPanel Spacing="12">
-            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <TextBlock x:Uid="OnboardingStep2DirHeading" Style="{ThemeResource SubtitleTextBlockStyle}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <controls:BrandIconChip
+                ChipSize="28"
+                IconSize="18"
+                SvgUri="ms-appx:///Assets/Icons/tools/scoop.svg" />
+              <TextBlock x:Uid="OnboardingStep2DirHeading" VerticalAlignment="Center" Style="{ThemeResource SubtitleTextBlockStyle}" />
               <controls:HelpInfoButton
                 BodyKey="Help_Onboarding_ScoopDirs_Body"
                 HelpAutomationId="OnboardingHelpScoopDirsButton"
@@ -777,8 +808,12 @@
                 <ColumnDefinition Width="Auto" />
               </Grid.ColumnDefinitions>
               <StackPanel Grid.Column="0" Spacing="2">
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <TextBlock x:Uid="OnboardingStep3VfoxHeading" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <controls:BrandIconChip
+                    ChipSize="28"
+                    IconSize="18"
+                    SvgUri="ms-appx:///Assets/Icons/tools/vfox.svg" />
+                  <TextBlock x:Uid="OnboardingStep3VfoxHeading" VerticalAlignment="Center" Style="{ThemeResource SubtitleTextBlockStyle}" />
                   <controls:HelpInfoButton
                     BodyKey="Help_Onboarding_Vfox_Body"
                     HelpAutomationId="OnboardingHelpVfoxButton"
@@ -1008,42 +1043,46 @@
                 <RowDefinition Height="Auto" />
               </Grid.RowDefinitions>
 
-              <CheckBox
-                x:Uid="OnboardingStep4KitStarshipCheckBox"
-                Grid.Row="0"
-                Grid.Column="0"
-                AutomationProperties.AutomationId="OnboardingStep4KitStarshipCheckBox"
-                IsChecked="{x:Bind ViewModel.InstallKitStarship, Mode=TwoWay}"
-                IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
-              <CheckBox
-                x:Uid="OnboardingStep4KitZoxideCheckBox"
-                Grid.Row="0"
-                Grid.Column="1"
-                AutomationProperties.AutomationId="OnboardingStep4KitZoxideCheckBox"
-                IsChecked="{x:Bind ViewModel.InstallKitZoxide, Mode=TwoWay}"
-                IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
-              <CheckBox
-                x:Uid="OnboardingStep4KitFzfCheckBox"
-                Grid.Row="1"
-                Grid.Column="0"
-                AutomationProperties.AutomationId="OnboardingStep4KitFzfCheckBox"
-                IsChecked="{x:Bind ViewModel.InstallKitFzf, Mode=TwoWay}"
-                IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
-              <CheckBox
-                x:Uid="OnboardingStep4KitBatCheckBox"
-                Grid.Row="1"
-                Grid.Column="1"
-                AutomationProperties.AutomationId="OnboardingStep4KitBatCheckBox"
-                IsChecked="{x:Bind ViewModel.InstallKitBat, Mode=TwoWay}"
-                IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
-              <CheckBox
-                x:Uid="OnboardingStep4KitNerdFontCheckBox"
-                Grid.Row="2"
-                Grid.Column="0"
-                Grid.ColumnSpan="2"
-                AutomationProperties.AutomationId="OnboardingStep4KitNerdFontCheckBox"
-                IsChecked="{x:Bind ViewModel.InstallKitNerdFont, Mode=TwoWay}"
-                IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+              <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <controls:BrandIconChip ChipSize="24" IconSize="15" SvgUri="ms-appx:///Assets/Icons/tools/starship.svg" />
+                <CheckBox
+                  x:Uid="OnboardingStep4KitStarshipCheckBox"
+                  AutomationProperties.AutomationId="OnboardingStep4KitStarshipCheckBox"
+                  IsChecked="{x:Bind ViewModel.InstallKitStarship, Mode=TwoWay}"
+                  IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+              </StackPanel>
+              <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <controls:BrandIconChip ChipSize="24" IconSize="15" SvgUri="ms-appx:///Assets/Icons/tools/zoxide.svg" />
+                <CheckBox
+                  x:Uid="OnboardingStep4KitZoxideCheckBox"
+                  AutomationProperties.AutomationId="OnboardingStep4KitZoxideCheckBox"
+                  IsChecked="{x:Bind ViewModel.InstallKitZoxide, Mode=TwoWay}"
+                  IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <controls:BrandIconChip ChipSize="24" IconSize="15" SvgUri="ms-appx:///Assets/Icons/tools/fzf.svg" />
+                <CheckBox
+                  x:Uid="OnboardingStep4KitFzfCheckBox"
+                  AutomationProperties.AutomationId="OnboardingStep4KitFzfCheckBox"
+                  IsChecked="{x:Bind ViewModel.InstallKitFzf, Mode=TwoWay}"
+                  IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <controls:BrandIconChip ChipSize="24" IconSize="15" SvgUri="ms-appx:///Assets/Icons/tools/bat.svg" />
+                <CheckBox
+                  x:Uid="OnboardingStep4KitBatCheckBox"
+                  AutomationProperties.AutomationId="OnboardingStep4KitBatCheckBox"
+                  IsChecked="{x:Bind ViewModel.InstallKitBat, Mode=TwoWay}"
+                  IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+              </StackPanel>
+              <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <controls:BrandIconChip ChipSize="24" IconSize="15" SvgUri="ms-appx:///Assets/Icons/tools/nerd-fonts.svg" />
+                <CheckBox
+                  x:Uid="OnboardingStep4KitNerdFontCheckBox"
+                  AutomationProperties.AutomationId="OnboardingStep4KitNerdFontCheckBox"
+                  IsChecked="{x:Bind ViewModel.InstallKitNerdFont, Mode=TwoWay}"
+                  IsEnabled="{x:Bind ViewModel.CanEditOptions, Mode=OneWay}" />
+              </StackPanel>
             </Grid>
           </StackPanel>
         </Expander>
@@ -1058,8 +1097,12 @@
           Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowManagedProfileCard), Mode=OneWay}">
           <StackPanel Spacing="10">
             <StackPanel Spacing="2">
-              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <TextBlock x:Uid="OnboardingStep4ProfileHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <controls:BrandIconChip
+                  ChipSize="26"
+                  IconSize="16"
+                  SvgUri="ms-appx:///Assets/Icons/tools/powershell.svg" />
+                <TextBlock x:Uid="OnboardingStep4ProfileHeading" VerticalAlignment="Center" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                 <controls:HelpInfoButton
                   BodyKey="Help_Onboarding_Profile_Body"
                   HelpAutomationId="OnboardingHelpProfileButton"

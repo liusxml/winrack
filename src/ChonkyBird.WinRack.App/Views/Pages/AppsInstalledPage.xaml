@@ -3,6 +3,7 @@
   x:Class="ChonkyBird.WinRack.App.Views.Pages.AppsInstalledPage"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:ChonkyBird.WinRack.App.Views.Controls"
   xmlns:local="using:ChonkyBird.WinRack.App.Views.Pages"
   xmlns:models="using:ChonkyBird.WinRack.Core.Scoop.Models"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
@@ -122,11 +123,20 @@
           <DataTemplate x:DataType="models:ScoopInstalledApp">
             <Grid Padding="8,10" ColumnSpacing="12">
               <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
               </Grid.ColumnDefinitions>
 
-              <StackPanel Grid.Column="0" Spacing="4">
+              <controls:NativeAppIcon
+                Grid.Column="0"
+                ChipSize="34"
+                FallbackGlyph="{x:Bind views:ViewBindHelpers.ResolveScoopAppFallbackGlyph(PrimaryExecutable, IsBroken)}"
+                IconSize="22"
+                IconSourcePath="{x:Bind views:ViewBindHelpers.ResolveScoopAppIconPath(PrimaryExecutable, CurrentDirectory, IsBroken)}"
+                KnownAppKey="{x:Bind Name}" />
+
+              <StackPanel Grid.Column="1" Spacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" />
                   <TextBlock
@@ -207,7 +217,7 @@
 
               <Button
                 x:Uid="AppsInstalledRowUpdateButton"
-                Grid.Column="1"
+                Grid.Column="2"
                 Click="OnRowUpdateClick"
                 Style="{ThemeResource AccentButtonStyle}"
                 Tag="{x:Bind}"
@@ -232,9 +242,18 @@
           <StackPanel Spacing="14">
             <!-- Header & Badges -->
             <StackPanel Spacing="6">
-              <TextBlock
-                Style="{ThemeResource SubtitleTextBlockStyle}"
-                Text="{x:Bind ViewModel.SelectedApp.Name, Mode=OneWay, FallbackValue=''}" />
+              <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <controls:NativeAppIcon
+                  ChipSize="42"
+                  FallbackGlyph="{x:Bind views:ViewBindHelpers.ResolveScoopAppFallbackGlyph(ViewModel.SelectedApp.PrimaryExecutable, ViewModel.SelectedApp.IsBroken), Mode=OneWay, FallbackValue='&#xE71D;'}"
+                  IconSize="26"
+                  IconSourcePath="{x:Bind views:ViewBindHelpers.ResolveScoopAppIconPath(ViewModel.SelectedApp.PrimaryExecutable, ViewModel.SelectedApp.CurrentDirectory, ViewModel.SelectedApp.IsBroken), Mode=OneWay, FallbackValue=''}"
+                  KnownAppKey="{x:Bind ViewModel.SelectedApp.Name, Mode=OneWay, FallbackValue=''}" />
+                <TextBlock
+                  VerticalAlignment="Center"
+                  Style="{ThemeResource SubtitleTextBlockStyle}"
+                  Text="{x:Bind ViewModel.SelectedApp.Name, Mode=OneWay, FallbackValue=''}" />
+              </StackPanel>
 
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Border

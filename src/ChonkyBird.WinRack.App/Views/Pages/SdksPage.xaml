@@ -25,7 +25,11 @@
 
       <StackPanel Grid.Column="0" Spacing="4">
         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <TextBlock x:Uid="SdksPageTitle" Style="{ThemeResource TitleTextBlockStyle}" />
+          <controls:BrandIconChip
+            ChipSize="34"
+            IconSize="22"
+            SvgUri="ms-appx:///Assets/Icons/tools/vfox.svg" />
+          <TextBlock x:Uid="SdksPageTitle" VerticalAlignment="Center" Style="{ThemeResource TitleTextBlockStyle}" />
           <Border
             Padding="8,3"
             VerticalAlignment="Center"
@@ -201,13 +205,20 @@
                 SelectionMode="Single">
                 <ListView.ItemTemplate>
                   <DataTemplate x:DataType="vfoxModels:VfoxInstalledSdk">
-                    <Grid Padding="6,8" ColumnSpacing="8">
+                    <Grid Padding="6,8" ColumnSpacing="10">
                       <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                       </Grid.ColumnDefinitions>
 
-                      <StackPanel Grid.Column="0" Spacing="2">
+                      <controls:BrandIconChip
+                        Grid.Column="0"
+                        ChipSize="30"
+                        IconSize="18"
+                        SvgUri="{x:Bind views:ViewBindHelpers.SdkIconUri(SdkName)}" />
+
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                         <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind SdkName}" />
                         <TextBlock
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -216,7 +227,7 @@
                       </StackPanel>
 
                       <Border
-                        Grid.Column="1"
+                        Grid.Column="2"
                         Padding="7,2"
                         VerticalAlignment="Center"
                         Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
@@ -237,8 +248,15 @@
               <StackPanel
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
-                Spacing="8"
+                Spacing="10"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(PluginsViewModel.IsEmptyInstalledSdks), Mode=OneWay}">
+                <Image
+                  Width="96"
+                  Height="70"
+                  HorizontalAlignment="Center"
+                  AutomationProperties.AccessibilityView="Raw"
+                  Source="ms-appx:///Assets/Icons/illustrations/empty-sdks.svg"
+                  Stretch="Uniform" />
                 <TextBlock
                   x:Uid="SdksOverviewEmptyText"
                   HorizontalAlignment="Center"
@@ -268,13 +286,15 @@
             <StackPanel
               HorizontalAlignment="Center"
               VerticalAlignment="Center"
-              Spacing="8"
+              Spacing="10"
               Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNull(PluginsViewModel.SelectedInstalledSdk), Mode=OneWay}">
-              <FontIcon
-                FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                FontSize="28"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Glyph="&#xE943;" />
+              <Image
+                Width="112"
+                Height="82"
+                HorizontalAlignment="Center"
+                AutomationProperties.AccessibilityView="Raw"
+                Source="ms-appx:///Assets/Icons/illustrations/empty-sdks.svg"
+                Stretch="Uniform" />
               <TextBlock
                 x:Uid="SdksWorkbenchSelectPrompt"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -298,7 +318,12 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                  <controls:BrandIconChip
+                    ChipSize="36"
+                    IconSize="22"
+                    SvgUri="{x:Bind views:ViewBindHelpers.SdkIconUri(PluginsViewModel.SelectedInstalledSdk.SdkName), Mode=OneWay, FallbackValue=''}" />
                   <TextBlock
+                    VerticalAlignment="Center"
                     Style="{ThemeResource SubtitleTextBlockStyle}"
                     Text="{x:Bind PluginsViewModel.SelectedInstalledSdk.SdkName, Mode=OneWay, FallbackValue=''}" />
                   <Border
@@ -1048,10 +1073,15 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0" Spacing="4">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock x:Uid="SdksSettingsUnifiedProxyHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <controls:BrandIconChip
+                  ChipSize="26"
+                  IconSize="16"
+                  SvgUri="ms-appx:///Assets/Icons/tools/proxy.svg" />
+                <TextBlock x:Uid="SdksSettingsUnifiedProxyHeading" VerticalAlignment="Center" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                 <Border
                   Padding="7,1"
+                  VerticalAlignment="Center"
                   Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                   CornerRadius="4">
                   <TextBlock
@@ -1288,10 +1318,26 @@
                 Grid.Column="1"
                 VerticalAlignment="Center"
                 SelectionChanged="OnVfoxShellSelectionChanged">
-                <SelectorBarItem x:Uid="TerminalShellTabPwsh" IsSelected="True" Tag="PowerShell" Text="PowerShell 7" />
-                <SelectorBarItem x:Uid="TerminalShellTabGitBash" Tag="GitBash" Text="Git Bash" />
-                <SelectorBarItem x:Uid="TerminalShellTabNushell" Tag="Nushell" Text="Nushell" />
-                <SelectorBarItem x:Uid="TerminalShellTabCmdClink" Tag="CmdClink" Text="CMD + Clink" />
+                <SelectorBarItem x:Uid="TerminalShellTabPwsh" IsSelected="True" Tag="PowerShell" Text="PowerShell 7">
+                  <SelectorBarItem.Icon>
+                    <ImageIcon Source="ms-appx:///Assets/Icons/tools/powershell.svg" />
+                  </SelectorBarItem.Icon>
+                </SelectorBarItem>
+                <SelectorBarItem x:Uid="TerminalShellTabGitBash" Tag="GitBash" Text="Git Bash">
+                  <SelectorBarItem.Icon>
+                    <ImageIcon Source="ms-appx:///Assets/Icons/tools/git.svg" />
+                  </SelectorBarItem.Icon>
+                </SelectorBarItem>
+                <SelectorBarItem x:Uid="TerminalShellTabNushell" Tag="Nushell" Text="Nushell">
+                  <SelectorBarItem.Icon>
+                    <ImageIcon Source="ms-appx:///Assets/Icons/tools/nushell.svg" />
+                  </SelectorBarItem.Icon>
+                </SelectorBarItem>
+                <SelectorBarItem x:Uid="TerminalShellTabCmdClink" Tag="CmdClink" Text="CMD + Clink">
+                  <SelectorBarItem.Icon>
+                    <ImageIcon Source="ms-appx:///Assets/Icons/tools/cmd.svg" />
+                  </SelectorBarItem.Icon>
+                </SelectorBarItem>
               </SelectorBar>
             </Grid>
 

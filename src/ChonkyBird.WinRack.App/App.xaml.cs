@@ -195,6 +195,7 @@ public sealed partial class App : Application
         services.TryAddSingleton<IAppLifetimeService>(sp => sp.GetRequiredService<AppLifetimeService>());
         services.TryAddSingleton<LogBatchDispatcher>();
         services.TryAddSingleton<ScoopWatcherController>();
+        services.TryAddSingleton<NativeShellIconService>();
 
         services.AddWinRackPresentation();
         services.TryAddSingleton<MainWindow>();
