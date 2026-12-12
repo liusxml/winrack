@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Collections.Frozen;
 using System.Globalization;
 using ChonkyBird.WinRack.Core.Foundation.Concurrency;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
@@ -417,23 +418,7 @@ public sealed partial class VfoxCommandRunner
             }
         }
 
-        Dictionary<string, string?>? additionalEnv = null;
-        if (!string.IsNullOrWhiteSpace(env.VfoxHome) || additionalEnvironmentVariables is { Count: > 0 })
-        {
-            additionalEnv = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            if (additionalEnvironmentVariables is not null)
-            {
-                foreach (var (key, value) in additionalEnvironmentVariables)
-                {
-                    additionalEnv[key] = value;
-                }
-            }
-
-            if (!string.IsNullOrWhiteSpace(env.VfoxHome))
-            {
-                additionalEnv["VFOX_HOME"] = env.VfoxHome;
-            }
-        }
+        var additionalEnv = BuildAdditionalEnvironment(env.VfoxHome, additionalEnvironmentVariables);
 
         var request = new ProcessExecutionRequest
         {
@@ -516,6 +501,31 @@ public sealed partial class VfoxCommandRunner
         }
 
         return WinRackResult.Ok(commandResult);
+    }
+
+    private static FrozenDictionary<string, string?>? BuildAdditionalEnvironment(
+        string? vfoxHome,
+        IReadOnlyDictionary<string, string?>? extraEnvironmentVariables)
+    {
+        var hasHome = !string.IsNullOrWhiteSpace(vfoxHome);
+        if (!hasHome && extraEnvironmentVariables is not { Count: > 0 })
+        {
+            return null;
+        }
+
+        List<KeyValuePair<string, string?>> entries = [];
+        if (extraEnvironmentVariables is not null)
+        {
+            entries.AddRange(extraEnvironmentVariables.Where(
+                entry => !hasHome || !string.Equals(entry.Key, "VFOX_HOME", StringComparison.OrdinalIgnoreCase)));
+        }
+
+        if (hasHome)
+        {
+            entries.Add(new KeyValuePair<string, string?>("VFOX_HOME", vfoxHome));
+        }
+
+        return entries.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
     }
 
     private static bool LooksLikeDeveloperModeError(string output)
