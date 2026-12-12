@@ -28,6 +28,8 @@ public sealed partial class VfoxService : IVfoxService
     private static readonly char[] BulletTrimChars = ['-', '*', '>', '•', '→', '|', ' '];
     private static readonly char[] ColumnSplitChars = ['\t', ' '];
     private static readonly char[] VersionTrailingPunctuation = ['*', ',', ';', ')', ']', ':'];
+    private static readonly char[] SearchFieldSeparators = [' ', '\t', '(', '['];
+    private static readonly char[] SearchFallbackSplitChars = [',', ' ', '\t', '|'];
 
     private static readonly FrozenSet<string> SkippedHeaderTokens =
         FrozenSet.ToFrozenSet(
@@ -174,13 +176,13 @@ public sealed partial class VfoxService : IVfoxService
     }
 
     /// <inheritdoc />
-    public async ValueTask<WinRackResult<IReadOnlyList<string>>> SearchVersionsAsync(
+    public async ValueTask<WinRackResult<IReadOnlyList<VfoxRemoteVersionInfo>>> SearchVersionsAsync(
         string sdkName,
         CancellationToken cancellationToken = default)
     {
         if (!VfoxCommandRunner.TryValidateIdentifier(sdkName, out var normalizedSdk))
         {
-            return WinRackResult.Fail<IReadOnlyList<string>>(
+            return WinRackResult.Fail<IReadOnlyList<VfoxRemoteVersionInfo>>(
                 WinRackErrorCode.ValidationFailed,
                 "Invalid SDK identifier for vfox search.");
         }
@@ -188,10 +190,10 @@ public sealed partial class VfoxService : IVfoxService
         var result = await _commandRunner.RunReadAsync(["search", normalizedSdk], cancellationToken: cancellationToken).ConfigureAwait(false);
         if (!result.TryGetSuccess(out var cmd))
         {
-            return PropagateFailure<IReadOnlyList<string>>(result);
+            return PropagateFailure<IReadOnlyList<VfoxRemoteVersionInfo>>(result);
         }
 
-        return WinRackResult.Ok<IReadOnlyList<string>>(ParseSearchVersions(cmd.StandardOutput));
+        return WinRackResult.Ok<IReadOnlyList<VfoxRemoteVersionInfo>>(ParseSearchVersions(cmd.StandardOutput));
     }
 
     /// <inheritdoc />
@@ -1321,10 +1323,10 @@ public sealed partial class VfoxService : IVfoxService
         return plugins;
     }
 
-    private static List<string> ParseSearchVersions(string output)
+    private static List<VfoxRemoteVersionInfo> ParseSearchVersions(string output)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var versions = new List<string>();
+        var versions = new List<VfoxRemoteVersionInfo>();
 
         foreach (var rawLine in SplitLines(output))
         {
@@ -1344,25 +1346,24 @@ public sealed partial class VfoxService : IVfoxService
                 continue;
             }
 
-            // Upstream `vfox search` in non-interactive mode emits `- 21.0.1 (LTS) [jre 21.0.1+12] (installed)`:
-            // read only the primary version field right after the bullet, ignoring nested additions.
-            if (trimmed.StartsWith('-') || trimmed.StartsWith('*') || trimmed.StartsWith("->", StringComparison.Ordinal))
+            var isBulleted = trimmed.StartsWith('-') ||
+                             trimmed.StartsWith('*') ||
+                             trimmed.StartsWith("->", StringComparison.Ordinal);
+
+            // Upstream `vfox search` emits `- 26.15.0 (LTS) [npm 11.21.3]` or
+            // `26.13.1 (LTS) [npm 11.20.0] (installed)` with release notes and companion additions.
+            if (isBulleted || LooksLikeSingleStructuredSearchLine(cleaned))
             {
-                var firstField = cleaned.Split([' ', '\t', '(', '['], 2, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-                if (firstField is not null)
+                if (TryParseStructuredSearchVersion(cleaned, out var parsed) && seen.Add(parsed.Version))
                 {
-                    var candidate = StripMarkerWords(firstField).TrimEnd(VersionTrailingPunctuation);
-                    if (LooksLikeSearchVersionToken(candidate) && seen.Add(candidate))
-                    {
-                        versions.Add(candidate);
-                    }
+                    versions.Add(parsed);
                 }
 
                 continue;
             }
 
             var withoutBracketMeta = BracketedMetadataRegex().Replace(cleaned, string.Empty);
-            var tokens = withoutBracketMeta.Split([',', ' ', '\t', '|'], StringSplitOptions.RemoveEmptyEntries);
+            var tokens = withoutBracketMeta.Split(SearchFallbackSplitChars, StringSplitOptions.RemoveEmptyEntries);
             foreach (var rawToken in tokens)
             {
                 var candidate = StripMarkerWords(rawToken).TrimEnd(VersionTrailingPunctuation);
@@ -1377,12 +1378,99 @@ public sealed partial class VfoxService : IVfoxService
 
                 if (LooksLikeSearchVersionToken(candidate) && seen.Add(candidate))
                 {
-                    versions.Add(candidate);
+                    versions.Add(new VfoxRemoteVersionInfo(candidate));
                 }
             }
         }
 
         return versions;
+    }
+
+    private static bool LooksLikeSingleStructuredSearchLine(string cleaned)
+    {
+        if (!cleaned.Contains('(', StringComparison.Ordinal) &&
+            !cleaned.Contains('[', StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var separatorIndex = cleaned.IndexOfAny(SearchFieldSeparators);
+        if (separatorIndex <= 0)
+        {
+            return false;
+        }
+
+        var firstField = StripMarkerWords(cleaned[..separatorIndex]).TrimEnd(VersionTrailingPunctuation);
+        if (!LooksLikeSearchVersionToken(firstField))
+        {
+            return false;
+        }
+
+        var remainder = cleaned[separatorIndex..];
+        var stripped = ParenthesizedMetadataRegex().Replace(
+            BracketedMetadataRegex().Replace(remainder, string.Empty),
+            string.Empty);
+        return string.IsNullOrWhiteSpace(stripped);
+    }
+
+    private static bool TryParseStructuredSearchVersion(string cleaned, out VfoxRemoteVersionInfo entry)
+    {
+        var separatorIndex = cleaned.IndexOfAny(SearchFieldSeparators);
+        var firstField = separatorIndex < 0 ? cleaned : cleaned[..separatorIndex];
+        var candidate = StripMarkerWords(firstField).TrimEnd(VersionTrailingPunctuation);
+        if (!LooksLikeSearchVersionToken(candidate))
+        {
+            entry = null!;
+            return false;
+        }
+
+        var remainder = separatorIndex < 0 ? string.Empty : cleaned[separatorIndex..];
+        List<string>? notes = null;
+        List<string>? additions = null;
+        var isInstalled = false;
+
+        if (!string.IsNullOrWhiteSpace(remainder))
+        {
+            foreach (Match match in ParenthesizedMetadataRegex().Matches(remainder))
+            {
+                var noteText = match.Groups[1].Value.Trim();
+                if (string.IsNullOrWhiteSpace(noteText))
+                {
+                    continue;
+                }
+
+                if (noteText.Equals("installed", StringComparison.OrdinalIgnoreCase))
+                {
+                    isInstalled = true;
+                    continue;
+                }
+
+                notes ??= [];
+                notes.Add(noteText);
+            }
+
+            foreach (Match match in BracketedMetadataRegex().Matches(remainder))
+            {
+                var additionText = match.Groups[1].Value.Trim();
+                if (string.IsNullOrWhiteSpace(additionText))
+                {
+                    continue;
+                }
+
+                if (additionText.Equals("installed", StringComparison.OrdinalIgnoreCase))
+                {
+                    isInstalled = true;
+                    continue;
+                }
+
+                additions ??= [];
+                additions.Add(additionText);
+            }
+        }
+
+        var note = notes is { Count: > 0 } ? string.Join(" · ", notes) : null;
+        entry = new VfoxRemoteVersionInfo(candidate, note, additions, isInstalled);
+        return true;
     }
 
     private static List<VfoxAliasEntry> ParseAliases(string output, string? scopedSdk)
@@ -2249,8 +2337,11 @@ public sealed partial class VfoxService : IVfoxService
     [GeneratedRegex(@"\s{2,}\([^)]*\)\s*$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 500)]
     private static partial Regex TrailingNoteRegex();
 
-    [GeneratedRegex(@"\[[^\]]*\]", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 500)]
+    [GeneratedRegex(@"\[([^\]]*)\]", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 500)]
     private static partial Regex BracketedMetadataRegex();
+
+    [GeneratedRegex(@"\(([^()]*)\)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 500)]
+    private static partial Regex ParenthesizedMetadataRegex();
 
     [GeneratedRegex(@"Update plugin\(([^)]+)\) failed", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 500)]
     private static partial Regex UpdatePluginFailedRegex();

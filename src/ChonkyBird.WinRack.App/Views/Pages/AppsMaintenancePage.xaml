@@ -160,6 +160,137 @@
           </Border>
         </Grid>
 
+        <!-- Full-Width 2-Column Card: Scoop Installation Directories -->
+        <Border
+          Padding="16"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="{ThemeResource OverlayCornerRadius}"
+          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasScoopDirectories), Mode=OneWay}">
+          <StackPanel Spacing="12">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <controls:BrandIconChip
+                ChipSize="26"
+                IconSize="16"
+                SvgUri="ms-appx:///Assets/Icons/tools/scoop.svg" />
+              <TextBlock
+                x:Uid="AppsMaintenanceDirsHeading"
+                VerticalAlignment="Center"
+                Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <controls:HelpInfoButton
+                BodyKey="Help_Onboarding_ScoopDirs_Body"
+                HelpAutomationId="AppsHelpScoopDirsButton"
+                TitleKey="Help_Onboarding_ScoopDirs_Title" />
+            </StackPanel>
+
+            <Grid ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+
+              <!-- Scoop User Root -->
+              <Border
+                Grid.Column="0"
+                Padding="12"
+                Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+                BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="{ThemeResource ControlCornerRadius}">
+                <StackPanel Spacing="8">
+                  <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                      x:Uid="AppsMaintenanceUserDirLabel"
+                      Grid.Column="0"
+                      VerticalAlignment="Center"
+                      Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                      <Button
+                        x:Uid="AppsMaintenanceCopyPathButton"
+                        Padding="8,3"
+                        AutomationProperties.AutomationId="AppsMaintenanceCopyUserDirButton"
+                        Command="{x:Bind ViewModel.CopyScoopUserRootCommand}" />
+                      <Button
+                        x:Uid="AppsMaintenanceOpenFolderButton"
+                        Padding="8,3"
+                        AutomationProperties.AutomationId="AppsMaintenanceOpenUserDirButton"
+                        Command="{x:Bind ViewModel.OpenScoopUserRootCommand}" />
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock
+                    FontFamily="Cascadia Mono, Consolas"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    IsTextSelectionEnabled="True"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModel.ScoopUserRootDisplay, Mode=OneWay}"
+                    TextTrimming="CharacterEllipsis"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.ScoopUserRootDisplay, Mode=OneWay}" />
+                </StackPanel>
+              </Border>
+
+              <!-- Scoop Global Root -->
+              <Border
+                Grid.Column="1"
+                Padding="12"
+                Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+                BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="{ThemeResource ControlCornerRadius}">
+                <StackPanel Spacing="8">
+                  <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                      <TextBlock
+                        x:Uid="AppsMaintenanceGlobalDirLabel"
+                        VerticalAlignment="Center"
+                        Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                      <Border
+                        Padding="6,1"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                        CornerRadius="4"
+                        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowScoopGlobalNotCreatedBadge), Mode=OneWay}">
+                        <TextBlock
+                          x:Uid="AppsMaintenanceDirNotCreatedBadge"
+                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                          Style="{ThemeResource CaptionTextBlockStyle}" />
+                      </Border>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                      <Button
+                        x:Uid="AppsMaintenanceCopyPathButton"
+                        Padding="8,3"
+                        AutomationProperties.AutomationId="AppsMaintenanceCopyGlobalDirButton"
+                        Command="{x:Bind ViewModel.CopyScoopGlobalRootCommand}" />
+                      <Button
+                        x:Uid="AppsMaintenanceOpenFolderButton"
+                        Padding="8,3"
+                        AutomationProperties.AutomationId="AppsMaintenanceOpenGlobalDirButton"
+                        Command="{x:Bind ViewModel.OpenScoopGlobalRootCommand}" />
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock
+                    FontFamily="Cascadia Mono, Consolas"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    IsTextSelectionEnabled="True"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModel.ScoopGlobalRootDisplay, Mode=OneWay}"
+                    TextTrimming="CharacterEllipsis"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.ScoopGlobalRootDisplay, Mode=OneWay}" />
+                </StackPanel>
+              </Border>
+            </Grid>
+          </StackPanel>
+        </Border>
+
         <!-- Full-Width 2-Column Card: Scoop Core Settings -->
         <Border
           Padding="16"
@@ -268,15 +399,6 @@
                   IsOn="{x:Bind ViewModel.CatStyleFull, Mode=TwoWay}" />
               </StackPanel>
             </Grid>
-
-            <TextBlock
-              FontFamily="Cascadia Mono, Consolas"
-              Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-              IsTextSelectionEnabled="True"
-              Style="{ThemeResource CaptionTextBlockStyle}"
-              Text="{x:Bind ViewModel.GlobalPathDisplay, Mode=OneWay}"
-              TextTrimming="CharacterEllipsis"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.GlobalPathDisplay), Mode=OneWay}" />
           </StackPanel>
         </Border>
 

@@ -55,9 +55,12 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         Legacy = 3,
         RegistryAndDiagnostics = 4,
         Proxy = 5,
+        CoreConfig = 6,
+        GithubMirror = 7,
     }
 
     private bool _hasSavedProxyUrl;
+    private string? _resolvedVfoxHome;
     private string? _loadedStorageSdkPath;
     private string? _loadedGithubBaseUrl;
     private IReadOnlyList<string> _detectedExternalComponents = [];
@@ -142,6 +145,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         ConfigFilePathDisplay = string.Empty;
         ConfigFileExists = false;
         StorageSdkPath = string.Empty;
+        EffectiveStorageSdkPath = string.Empty;
+        HasEffectiveStorageSdkFolder = false;
         PathMode = VfoxPathMode.Baseline;
         PathPreserveText = string.Empty;
         LegacyVersionFileEnable = true;
@@ -190,6 +195,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     [NotifyCanExecuteChangedFor(nameof(SavePathSettingsCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveLegacyVersionFileCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveRegistryAndDiagnosticsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCoreConfigCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveGithubBaseUrlCommand))]
     [NotifyCanExecuteChangedFor(nameof(ResetRegistryAddressCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveProxyCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearProxyCommand))]
@@ -209,6 +216,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     [NotifyCanExecuteChangedFor(nameof(SavePathSettingsCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveLegacyVersionFileCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveRegistryAndDiagnosticsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCoreConfigCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveGithubBaseUrlCommand))]
     [NotifyCanExecuteChangedFor(nameof(ResetRegistryAddressCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveProxyCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearProxyCommand))]
@@ -261,6 +270,22 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     /// </summary>
     [ObservableProperty]
     public partial string StorageSdkPath { get; set; }
+
+    /// <summary>
+    /// Gets the resolved active <c>vfox</c> SDK installation directory (either configured <c>storage.sdkPath</c>
+    /// or the default <c>&lt;vfoxHome&gt;\sdks</c> folder).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CopyEffectiveStorageSdkPathCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenEffectiveStorageSdkPathCommand))]
+    public partial string EffectiveStorageSdkPath { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="EffectiveStorageSdkPath"/> currently exists on disk.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenEffectiveStorageSdkPathCommand))]
+    public partial bool HasEffectiveStorageSdkFolder { get; set; }
 
     /// <summary>
     /// Gets or sets <c>path.mode</c>.
@@ -535,11 +560,13 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
 
                 if (pathResult.TryGetSuccess(out var env))
                 {
+                    _resolvedVfoxHome = string.IsNullOrWhiteSpace(env.VfoxHome) ? null : env.VfoxHome.Trim();
                     ResolvedVfoxHomeDisplay = env.VfoxHome ?? _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Home_Unset", "Not configured");
                     ConfigFilePathDisplay = env.ConfigFilePath ?? string.Empty;
                 }
                 else if (pathResult.TryGetFailure(out var pathFailure))
                 {
+                    _resolvedVfoxHome = null;
                     ErrorBanner = _errorCodeLocalizer.FormatFailure(pathFailure);
                 }
 
@@ -551,6 +578,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                 else if (configResult.TryGetFailure(out var configFailure))
                 {
                     HasLoadedConfig = false;
+                    RefreshEffectiveStorageSdkPath();
                     ErrorBanner = _errorCodeLocalizer.FormatFailure(configFailure);
                 }
 
@@ -633,6 +661,35 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             "Cleared custom vfox home override.",
             cancellationToken);
 
+    private bool CanCopyEffectiveStorageSdkPath() => !string.IsNullOrWhiteSpace(EffectiveStorageSdkPath);
+
+    [RelayCommand(CanExecute = nameof(CanCopyEffectiveStorageSdkPath))]
+    private void CopyEffectiveStorageSdkPath()
+    {
+        if (string.IsNullOrWhiteSpace(EffectiveStorageSdkPath))
+        {
+            return;
+        }
+
+        _clipboardService.SetText(EffectiveStorageSdkPath);
+        StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+            "Sdks_Settings_SdkPathCopied",
+            $"Copied SDK directory path: {EffectiveStorageSdkPath}",
+            EffectiveStorageSdkPath);
+    }
+
+    private bool CanOpenEffectiveStorageSdkPath()
+        => _shellLauncher is not null && HasEffectiveStorageSdkFolder && !string.IsNullOrWhiteSpace(EffectiveStorageSdkPath);
+
+    [RelayCommand(CanExecute = nameof(CanOpenEffectiveStorageSdkPath))]
+    private void OpenEffectiveStorageSdkPath()
+    {
+        if (!string.IsNullOrWhiteSpace(EffectiveStorageSdkPath))
+        {
+            _shellLauncher?.RevealInExplorer(EffectiveStorageSdkPath);
+        }
+    }
+
     [RelayCommand]
     private async Task BrowseStorageSdkPathAsync(CancellationToken cancellationToken = default)
     {
@@ -682,8 +739,11 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                 sdksCount = sdks.Count;
             }
 
+            var currentSdkDir = !string.IsNullOrWhiteSpace(_loadedStorageSdkPath)
+                ? _loadedStorageSdkPath
+                : EffectiveStorageSdkPath;
             var migrateVm = new VfoxMigrateDialogViewModel(
-                _loadedStorageSdkPath ?? string.Empty,
+                currentSdkDir,
                 normalizedTarget,
                 sdksCount);
             var decision = await _dialogService
@@ -853,6 +913,80 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             SettingsSection.RegistryAndDiagnostics,
             "Sdks_Settings_RegistryAndDiagnosticsSaved",
             "Saved registry mirror and diagnostics ignore rules.",
+            cancellationToken);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEditConfig))]
+    private Task SaveCoreConfigAsync(CancellationToken cancellationToken = default)
+    {
+        var modeToken = PathMode switch
+        {
+            VfoxPathMode.Legacy => "legacy",
+            VfoxPathMode.Aggressive => "aggressive",
+            _ => "baseline",
+        };
+        var preserveItems = ParseTokenList(PathPreserveText);
+        var enableToken = LegacyVersionFileEnable ? "true" : "false";
+        var strategyToken = LegacyVersionFileStrategy switch
+        {
+            VfoxLegacyVersionStrategy.LatestAvailable => "latest_available",
+            VfoxLegacyVersionStrategy.Specified => "specified",
+            _ => "latest_installed",
+        };
+
+        var steps = new List<Func<CancellationToken, ValueTask<WinRackResult<VfoxConfigMutationResult>>>>
+        {
+            ct => _vfoxConfigStore.SetValueAsync("path.mode", modeToken, ct),
+            ct => _vfoxConfigStore.SetStringListAsync("path.preserve", preserveItems, ct),
+            ct => _vfoxConfigStore.SetValueAsync("legacyVersionFile.enable", enableToken, ct),
+            ct => _vfoxConfigStore.SetValueAsync("legacyVersionFile.strategy", strategyToken, ct),
+        };
+
+        if (!string.IsNullOrWhiteSpace(RegistryAddress))
+        {
+            var mirror = RegistryAddress.Trim();
+            steps.Add(ct => _vfoxConfigStore.SetValueAsync("registry.address", mirror, ct));
+        }
+
+        if (!string.IsNullOrWhiteSpace(CacheAvailableHookDuration))
+        {
+            var duration = CacheAvailableHookDuration.Trim();
+            steps.Add(ct => _vfoxConfigStore.SetValueAsync("cache.availableHookDuration", duration, ct));
+        }
+
+        var gitignoreToken = GitignoreEnable ? "true" : "false";
+        steps.Add(ct => _vfoxConfigStore.SetValueAsync("gitignore.enable", gitignoreToken, ct));
+
+        var onUseToken = DiagnosticsOnUse ? "true" : "false";
+        steps.Add(ct => _vfoxConfigStore.SetValueAsync("diagnostics.onUse", onUseToken, ct));
+
+        var ignoreItems = ParseTokenList(DiagnosticsIgnoreText);
+        steps.Add(ct => _vfoxConfigStore.SetStringListAsync("diagnostics.ignore", ignoreItems, ct));
+
+        return SaveMutationBatchAsync(
+            steps,
+            SettingsSection.CoreConfig,
+            "Sdks_Settings_CoreConfigSaved",
+            "Saved vfox configuration and recorded a rollback snapshot.",
+            cancellationToken);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEditConfig))]
+    private Task SaveGithubBaseUrlAsync(CancellationToken cancellationToken = default)
+    {
+        var githubUrl = GithubBaseUrl?.Trim() ?? string.Empty;
+        var successKey = string.IsNullOrEmpty(githubUrl)
+            ? "Sdks_Settings_GithubMirrorCleared"
+            : "Sdks_Settings_GithubMirrorSaved";
+        var successFallback = string.IsNullOrEmpty(githubUrl)
+            ? "Cleared custom GitHub mirror override (restored official GitHub)."
+            : "Saved custom GitHub download mirror (github.baseUrl).";
+
+        return SaveMutationBatchAsync(
+            [ct => _vfoxConfigStore.SetValueAsync("github.baseUrl", githubUrl, ct)],
+            SettingsSection.GithubMirror,
+            successKey,
+            successFallback,
             cancellationToken);
     }
 
@@ -1715,27 +1849,32 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         {
             _loadedStorageSdkPath = string.IsNullOrWhiteSpace(doc.StorageSdkPath) ? null : doc.StorageSdkPath.Trim();
             StorageSdkPath = doc.StorageSdkPath ?? string.Empty;
+            RefreshEffectiveStorageSdkPath();
         }
 
-        if (section is SettingsSection.All or SettingsSection.Path)
+        if (section is SettingsSection.All or SettingsSection.Path or SettingsSection.CoreConfig)
         {
             PathMode = doc.PathMode;
             PathPreserveText = string.Join(", ", doc.PathPreserve);
         }
 
-        if (section is SettingsSection.All or SettingsSection.Legacy)
+        if (section is SettingsSection.All or SettingsSection.Legacy or SettingsSection.CoreConfig)
         {
             LegacyVersionFileEnable = doc.LegacyVersionFileEnable;
             LegacyVersionFileStrategy = doc.LegacyVersionFileStrategy;
         }
 
-        if (section is SettingsSection.All or SettingsSection.RegistryAndDiagnostics)
+        if (section is SettingsSection.All or SettingsSection.RegistryAndDiagnostics or SettingsSection.CoreConfig)
         {
             RegistryAddress = doc.RegistryAddress ?? string.Empty;
             DiagnosticsIgnoreText = string.Join(", ", doc.DiagnosticsIgnore);
             CacheAvailableHookDuration = doc.CacheAvailableHookDuration ?? string.Empty;
             GitignoreEnable = doc.GitignoreEnable;
             DiagnosticsOnUse = doc.DiagnosticsOnUse;
+        }
+
+        if (section is SettingsSection.All or SettingsSection.RegistryAndDiagnostics or SettingsSection.GithubMirror)
+        {
             _loadedGithubBaseUrl = string.IsNullOrWhiteSpace(doc.GithubBaseUrl) ? null : doc.GithubBaseUrl.Trim();
             GithubBaseUrl = doc.GithubBaseUrl ?? string.Empty;
         }
@@ -1756,6 +1895,27 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                     : _errorCodeLocalizer.Localization.GetStringOrFallback("Overview_Proxy_Disabled", "Direct connection (proxy off)");
             }
         }
+    }
+
+    private void RefreshEffectiveStorageSdkPath()
+    {
+        string resolved;
+        if (!string.IsNullOrWhiteSpace(_loadedStorageSdkPath))
+        {
+            resolved = _loadedStorageSdkPath;
+        }
+        else if (LocalPathGuard.TryNormalizeLocalPath(_resolvedVfoxHome, out var safeHome))
+        {
+            resolved = Path.Combine(safeHome, "sdks");
+        }
+        else
+        {
+            resolved = string.Empty;
+        }
+
+        EffectiveStorageSdkPath = resolved;
+        HasEffectiveStorageSdkFolder = LocalPathGuard.TryNormalizeLocalPath(resolved, out var safeSdkDir) &&
+            Directory.Exists(safeSdkDir);
     }
 
     private void ApplyUnifiedProxySummary(UnifiedProxySnapshot proxy)

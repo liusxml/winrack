@@ -39,6 +39,8 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
     private readonly ScoopConfigStore? _scoopConfigStore;
     private readonly IUnifiedProxyService? _unifiedProxyService;
     private readonly INavigationService? _navigationService;
+    private readonly IClipboardService? _clipboardService;
+    private readonly IShellLauncher? _shellLauncher;
     private readonly Lock _checkupSync = new();
     private CancellationTokenSource? _checkupCts;
     private long _checkupGeneration;
@@ -60,6 +62,8 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
     /// <param name="scoopConfigStore">Optional Scoop <c>config.json</c> store for core download/extraction settings.</param>
     /// <param name="unifiedProxyService">Optional unified proxy service for read-only proxy status summary.</param>
     /// <param name="navigationService">Optional navigation service for jumping to unified proxy settings.</param>
+    /// <param name="clipboardService">Optional clipboard service for copying resolved Scoop directories.</param>
+    /// <param name="shellLauncher">Optional shell launcher for opening resolved Scoop directories in Explorer.</param>
     public AppsMaintenanceViewModel(
         ICheckupEngine checkupEngine,
         IScoopCommandExecutor commandExecutor,
@@ -73,7 +77,9 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
         ScoopWorkspaceStore? workspaceStore = null,
         ScoopConfigStore? scoopConfigStore = null,
         IUnifiedProxyService? unifiedProxyService = null,
-        INavigationService? navigationService = null)
+        INavigationService? navigationService = null,
+        IClipboardService? clipboardService = null,
+        IShellLauncher? shellLauncher = null)
     {
         ArgumentNullException.ThrowIfNull(checkupEngine);
         ArgumentNullException.ThrowIfNull(commandExecutor);
@@ -98,6 +104,8 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
         _scoopConfigStore = scoopConfigStore;
         _unifiedProxyService = unifiedProxyService;
         _navigationService = navigationService;
+        _clipboardService = clipboardService;
+        _shellLauncher = shellLauncher;
 
         IsRunningCheckup = false;
         IncludeExternalScoopCheckup = false;
@@ -123,6 +131,10 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
         AutostashOnConflict = false;
         CatStyleFull = false;
         GlobalPathDisplay = null;
+        ScoopUserRootDisplay = null;
+        ScoopGlobalRootDisplay = null;
+        HasScoopUserRootFolder = false;
+        HasScoopGlobalRootFolder = false;
         IsSavingScoopConfig = false;
         IsScoopProxySyncedWithWinRack = true;
         ProxyStatusSummary = _errorCodeLocalizer.Localization.GetStringOrFallback("Overview_Proxy_Disabled", "Direct connection (proxy off)");
@@ -275,6 +287,52 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
     public partial string? GlobalPathDisplay { get; set; }
 
     /// <summary>
+    /// Gets the resolved Scoop user installation directory for read-only display and quick actions.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasScoopDirectories))]
+    [NotifyCanExecuteChangedFor(nameof(CopyScoopUserRootCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenScoopUserRootCommand))]
+    public partial string? ScoopUserRootDisplay { get; set; }
+
+    /// <summary>
+    /// Gets the resolved Scoop global installation directory for read-only display and quick actions.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasScoopDirectories))]
+    [NotifyPropertyChangedFor(nameof(ShowScoopGlobalNotCreatedBadge))]
+    [NotifyCanExecuteChangedFor(nameof(CopyScoopGlobalRootCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenScoopGlobalRootCommand))]
+    public partial string? ScoopGlobalRootDisplay { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the resolved Scoop user directory currently exists on disk.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenScoopUserRootCommand))]
+    public partial bool HasScoopUserRootFolder { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the resolved Scoop global directory currently exists on disk.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowScoopGlobalNotCreatedBadge))]
+    [NotifyCanExecuteChangedFor(nameof(OpenScoopGlobalRootCommand))]
+    public partial bool HasScoopGlobalRootFolder { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether at least one resolved Scoop directory is available to display.
+    /// </summary>
+    public bool HasScoopDirectories
+        => !string.IsNullOrWhiteSpace(ScoopUserRootDisplay) || !string.IsNullOrWhiteSpace(ScoopGlobalRootDisplay);
+
+    /// <summary>
+    /// Gets a value indicating whether the Scoop global directory path is known but not yet created on disk.
+    /// </summary>
+    public bool ShowScoopGlobalNotCreatedBadge
+        => !string.IsNullOrWhiteSpace(ScoopGlobalRootDisplay) && !HasScoopGlobalRootFolder;
+
+    /// <summary>
     /// Gets a value indicating whether Scoop <c>config.json</c> toggles are currently saving.
     /// </summary>
     [ObservableProperty]
@@ -364,15 +422,19 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
             var scoopConfigTask = _scoopConfigStore is not null
                 ? Task.Run(() => (WinRackResult<ScoopConfigSnapshot>?)_scoopConfigStore.ReadConfig(), token)
                 : Task.FromResult<WinRackResult<ScoopConfigSnapshot>?>(null);
+            var scoopRootsTask = Task.Run(
+                () => ResolveScoopDirectoriesBestEffortAsync(token),
+                token);
             var proxyStateTask = _unifiedProxyService is not null
                 ? ReadProxyStateNullableAsync(_unifiedProxyService, token)
                 : Task.FromResult<WinRackResult<UnifiedProxySnapshot>?>(null);
 
-            await Task.WhenAll(checkupTask, storageTask, scoopConfigTask, proxyStateTask).ConfigureAwait(false);
+            await Task.WhenAll(checkupTask, storageTask, scoopConfigTask, scoopRootsTask, proxyStateTask).ConfigureAwait(false);
 
             var result = await checkupTask.ConfigureAwait(false);
             var storageMetrics = await storageTask.ConfigureAwait(false);
             var scoopConfig = await scoopConfigTask.ConfigureAwait(false);
+            var scoopRoots = await scoopRootsTask.ConfigureAwait(false);
             var proxyState = await proxyStateTask.ConfigureAwait(false);
 
             await _uiDispatcher.EnqueueAsync(() =>
@@ -392,6 +454,11 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
                 }
 
                 ApplyStorageMetrics(storageMetrics);
+                ScoopUserRootDisplay = scoopRoots.UserRoot;
+                HasScoopUserRootFolder = scoopRoots.UserFolderExists;
+                ScoopGlobalRootDisplay = scoopRoots.GlobalRoot;
+                HasScoopGlobalRootFolder = scoopRoots.GlobalFolderExists;
+
                 if (scoopConfig is { } cfgResult && cfgResult.TryGetSuccess(out var cfg))
                 {
                     Aria2Enabled = cfg.Aria2Enabled == true;
@@ -404,6 +471,12 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
                     AutostashOnConflict = cfg.AutostashOnConflict == true;
                     CatStyleFull = string.Equals(cfg.CatStyle?.Trim(), "full", StringComparison.OrdinalIgnoreCase);
                     GlobalPathDisplay = string.IsNullOrWhiteSpace(cfg.GlobalPath) ? null : cfg.GlobalPath;
+                    if (string.IsNullOrWhiteSpace(ScoopGlobalRootDisplay) && !string.IsNullOrWhiteSpace(GlobalPathDisplay))
+                    {
+                        ScoopGlobalRootDisplay = GlobalPathDisplay;
+                        HasScoopGlobalRootFolder = LocalPathGuard.TryNormalizeLocalPath(GlobalPathDisplay, out var safeCfgGlobal) &&
+                            Directory.Exists(safeCfgGlobal);
+                    }
                 }
 
                 if (proxyState is { } prxResult && prxResult.TryGetSuccess(out var prx))
@@ -501,6 +574,70 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
     [RelayCommand]
     private void OpenProxySettings()
         => _navigationService?.NavigateTo(AppPageKey.Settings, new SettingsNavigationRequest("proxy"));
+
+    private bool CanCopyScoopUserRoot() => _clipboardService is not null && !string.IsNullOrWhiteSpace(ScoopUserRootDisplay);
+
+    [RelayCommand(CanExecute = nameof(CanCopyScoopUserRoot))]
+    private void CopyScoopUserRoot()
+        => CopyDirectoryPath(ScoopUserRootDisplay);
+
+    private bool CanOpenScoopUserRoot() => _shellLauncher is not null && HasScoopUserRootFolder && !string.IsNullOrWhiteSpace(ScoopUserRootDisplay);
+
+    [RelayCommand(CanExecute = nameof(CanOpenScoopUserRoot))]
+    private void OpenScoopUserRoot()
+    {
+        if (!string.IsNullOrWhiteSpace(ScoopUserRootDisplay))
+        {
+            _shellLauncher?.RevealInExplorer(ScoopUserRootDisplay);
+        }
+    }
+
+    private bool CanCopyScoopGlobalRoot() => _clipboardService is not null && !string.IsNullOrWhiteSpace(ScoopGlobalRootDisplay);
+
+    [RelayCommand(CanExecute = nameof(CanCopyScoopGlobalRoot))]
+    private void CopyScoopGlobalRoot()
+        => CopyDirectoryPath(ScoopGlobalRootDisplay);
+
+    private bool CanOpenScoopGlobalRoot() => _shellLauncher is not null && HasScoopGlobalRootFolder && !string.IsNullOrWhiteSpace(ScoopGlobalRootDisplay);
+
+    [RelayCommand(CanExecute = nameof(CanOpenScoopGlobalRoot))]
+    private void OpenScoopGlobalRoot()
+    {
+        if (!string.IsNullOrWhiteSpace(ScoopGlobalRootDisplay))
+        {
+            _shellLauncher?.RevealInExplorer(ScoopGlobalRootDisplay);
+        }
+    }
+
+    private void CopyDirectoryPath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || _clipboardService is null)
+        {
+            return;
+        }
+
+        _clipboardService.SetText(path);
+        StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+            "AppsMaintenance_PathCopied",
+            $"Copied path: {path}",
+            path);
+    }
+
+    private async Task<(string? UserRoot, bool UserFolderExists, string? GlobalRoot, bool GlobalFolderExists)> ResolveScoopDirectoriesBestEffortAsync(
+        CancellationToken cancellationToken)
+    {
+        var loaded = await _settingsStore.LoadReadOnlyNoRepairAsync(cancellationToken).ConfigureAwait(false);
+        var settings = loaded.TryGetSuccess(out var res) ? res.Settings : null;
+        var resolved = _scoopPathResolver.Resolve(settings);
+        if (!resolved.TryGetSuccess(out var roots))
+        {
+            return (null, false, null, false);
+        }
+
+        var userFolderExists = LocalPathGuard.TryNormalizeLocalPath(roots.UserRoot, out var safeUser) && Directory.Exists(safeUser);
+        var globalFolderExists = LocalPathGuard.TryNormalizeLocalPath(roots.GlobalRoot, out var safeGlobal) && Directory.Exists(safeGlobal);
+        return (roots.UserRoot, userFolderExists, roots.GlobalRoot, globalFolderExists);
+    }
 
     [RelayCommand(CanExecute = nameof(CanSyncProxyFromWinRack))]
     private async Task SyncProxyFromWinRackAsync(CancellationToken cancellationToken = default)

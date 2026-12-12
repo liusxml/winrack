@@ -1687,7 +1687,10 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         var storageSummary = FormatStorageSummary(scoopSnapshot?.StorageMetrics, loc);
 
         var vfoxDetected = vfoxEnv is not null && !string.IsNullOrWhiteSpace(vfoxEnv.ExecutablePath);
-        var vfoxVersionDisplay = ResolveVfoxStatusLabel(vfoxEnv, vfoxDetected, loc);
+        var scoopVfoxVersion = installedApps
+            .FirstOrDefault(static a => string.Equals(a.Name, "vfox", StringComparison.OrdinalIgnoreCase))
+            ?.Version;
+        var vfoxVersionDisplay = ResolveVfoxStatusLabel(vfoxEnv, vfoxDetected, scoopVfoxVersion, loc);
         var vfoxPathModeDisplay = FormatVfoxPathModeBadge(vfoxPathMode);
         var installedSdksCount = installedSdks.Count;
         var activeGlobalSdksCount = installedSdks.Count(static s => !string.IsNullOrWhiteSpace(s.ActiveGlobalVersion));
@@ -2072,14 +2075,13 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             return loc.GetStringOrFallback("Overview_Strip_VfoxMissing", "vfox · Not detected");
         }
 
-        return vfoxEnv.IsScoopManaged
-            ? loc.FormatOrFallback("Overview_Strip_VfoxScoopFormat", $"vfox {vfoxVersionDisplay} · Scoop", vfoxVersionDisplay)
-            : $"vfox {vfoxVersionDisplay}";
+        return $"vfox {vfoxVersionDisplay}";
     }
 
     private static string ResolveVfoxStatusLabel(
         VfoxEnvironmentInfo? vfoxEnv,
         bool detected,
+        string? scoopInstalledVersion,
         ILocalizationService loc)
     {
         if (!detected || vfoxEnv is null)
@@ -2090,6 +2092,14 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         if (vfoxEnv.Version is not null)
         {
             return $"v{vfoxEnv.Version}";
+        }
+
+        if (!string.IsNullOrWhiteSpace(scoopInstalledVersion))
+        {
+            var trimmed = scoopInstalledVersion.Trim();
+            return trimmed.StartsWith('v') || trimmed.StartsWith('V')
+                ? $"v{trimmed[1..]}"
+                : $"v{trimmed}";
         }
 
         return loc.GetStringOrFallback("Overview_Detected", "Installed");

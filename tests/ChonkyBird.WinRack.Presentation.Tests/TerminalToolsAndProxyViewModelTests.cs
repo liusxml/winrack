@@ -339,11 +339,22 @@ public sealed class TerminalToolsAndProxyViewModelTests
 
         pluginsVm.ManualVersionInput = "22.14.0";
         pluginsVm.InstallAndUseGlobal = true;
-        pluginsVm.InstallAliasName = "lts";
+        pluginsVm.InstallAliasName = "22-copy";
         await pluginsVm.InstallVersionCommand.ExecuteAsync(null);
-        Assert.True(vfoxStub.LastInstallUseAfter);
-        Assert.Equal("lts", vfoxStub.LastInstallAlias);
+        Assert.False(vfoxStub.LastInstallUseAfter);
+        Assert.Equal("22-copy", vfoxStub.LastInstallAlias);
+        Assert.Equal("nodejs@22-copy", vfoxStub.LastUsedGlobalSpecifier);
         Assert.Equal(string.Empty, pluginsVm.InstallAliasName);
+        Assert.True(pluginsVm.HasStatusMessage);
+        Assert.False(pluginsVm.HasErrorBanner);
+
+        // Partial failure: install succeeds, chained `vfox use -g` fails -> ErrorBanner surfaces clearly.
+        vfoxStub.FailNextUseGlobal = true;
+        pluginsVm.ManualVersionInput = "22.15.0";
+        await pluginsVm.InstallVersionCommand.ExecuteAsync(null);
+        Assert.True(pluginsVm.HasErrorBanner);
+        Assert.False(pluginsVm.HasStatusMessage);
+        vfoxStub.FailNextUseGlobal = false;
 
         // 4. VfoxSettingsViewModel: vfox migrate modal, 4 new v1.1.1 config keys, SyncProxyFromWinRack, OpenTerminalTools.
         using var vfoxSettingsVm = new VfoxSettingsViewModel(
@@ -390,11 +401,30 @@ public sealed class TerminalToolsAndProxyViewModelTests
         await vfoxSettingsVm.SaveRegistryAndDiagnosticsCommand.ExecuteAsync(null);
         Assert.Null(vfoxSettingsVm.ErrorBanner);
 
+        // Unified core config save + dedicated GitHub mirror save/clear commands.
+        vfoxSettingsVm.PathMode = VfoxPathMode.Aggressive;
+        vfoxSettingsVm.LegacyVersionFileEnable = false;
+        vfoxSettingsVm.CacheAvailableHookDuration = "-1";
+        await vfoxSettingsVm.SaveCoreConfigCommand.ExecuteAsync(null);
+        Assert.Null(vfoxSettingsVm.ErrorBanner);
+
+        vfoxSettingsVm.GithubBaseUrl = "https://trusted-mirror.example.org";
+        await vfoxSettingsVm.SaveGithubBaseUrlCommand.ExecuteAsync(null);
+        Assert.Null(vfoxSettingsVm.ErrorBanner);
+
+        vfoxSettingsVm.GithubBaseUrl = string.Empty;
+        await vfoxSettingsVm.SaveGithubBaseUrlCommand.ExecuteAsync(null);
+        Assert.Null(vfoxSettingsVm.ErrorBanner);
+
         var recordedVfoxArgs = await File.ReadAllTextAsync(vfoxArgsLogPath, ct);
         Assert.Contains("cache.availableHookDuration 24h", recordedVfoxArgs, StringComparison.Ordinal);
+        Assert.Contains("cache.availableHookDuration -1", recordedVfoxArgs, StringComparison.Ordinal);
+        Assert.Contains("path.mode aggressive", recordedVfoxArgs, StringComparison.Ordinal);
+        Assert.Contains("legacyVersionFile.enable false", recordedVfoxArgs, StringComparison.Ordinal);
         Assert.Contains("gitignore.enable true", recordedVfoxArgs, StringComparison.Ordinal);
         Assert.Contains("diagnostics.onUse true", recordedVfoxArgs, StringComparison.Ordinal);
         Assert.Contains("github.baseUrl https://mirror.example.org", recordedVfoxArgs, StringComparison.Ordinal);
+        Assert.Contains("github.baseUrl https://trusted-mirror.example.org", recordedVfoxArgs, StringComparison.Ordinal);
 
         await vfoxSettingsVm.SyncProxyFromWinRackCommand.ExecuteAsync(null);
         Assert.Null(vfoxSettingsVm.ErrorBanner);
@@ -1051,6 +1081,10 @@ public sealed class TerminalToolsAndProxyViewModelTests
 
         public string? LastInstallAlias { get; private set; }
 
+        public string? LastUsedGlobalSpecifier { get; private set; }
+
+        public bool FailNextUseGlobal { get; set; }
+
         public string? LastMigratedTarget { get; private set; }
 
         public ValueTask<WinRackResult<VfoxEnvironmentInfo>> ProbeEnvironmentAsync(CancellationToken cancellationToken = default)
@@ -1065,8 +1099,8 @@ public sealed class TerminalToolsAndProxyViewModelTests
         public ValueTask<WinRackResult<IReadOnlyList<VfoxPluginInfo>>> ListAvailablePluginsAsync(CancellationToken cancellationToken = default)
             => ValueTask.FromResult(WinRackResult.Ok<IReadOnlyList<VfoxPluginInfo>>([]));
 
-        public ValueTask<WinRackResult<IReadOnlyList<string>>> SearchVersionsAsync(string sdkName, CancellationToken cancellationToken = default)
-            => ValueTask.FromResult(WinRackResult.Ok<IReadOnlyList<string>>(["22.14.0"]));
+        public ValueTask<WinRackResult<IReadOnlyList<VfoxRemoteVersionInfo>>> SearchVersionsAsync(string sdkName, CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok<IReadOnlyList<VfoxRemoteVersionInfo>>([new VfoxRemoteVersionInfo("22.14.0", Note: "LTS")]));
 
         public ValueTask<WinRackResult<VfoxCommandResult>> AddPluginAsync(string pluginName, string? sourceUrl = null, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
             => OkCmd();
@@ -1103,7 +1137,15 @@ public sealed class TerminalToolsAndProxyViewModelTests
             => OkCmd();
 
         public ValueTask<WinRackResult<VfoxCommandResult>> UseGlobalVersionAsync(string sdkName, string version, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
-            => OkCmd();
+        {
+            LastUsedGlobalSpecifier = $"{sdkName}@{version}";
+            if (FailNextUseGlobal)
+            {
+                return ValueTask.FromResult(WinRackResult.Fail<VfoxCommandResult>(WinRackErrorCode.GeneralError, "use-global-failed"));
+            }
+
+            return ValueTask.FromResult(WinRackResult.Ok(new VfoxCommandResult(0, "ok", string.Empty, EnvironmentBroadcastSucceeded: true)));
+        }
 
         public ValueTask<WinRackResult<VfoxCommandResult>> UnuseGlobalVersionAsync(string sdkName, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
             => OkCmd();

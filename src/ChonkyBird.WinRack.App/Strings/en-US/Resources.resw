@@ -2137,10 +2137,13 @@
     <value>No versions installed for this SDK yet. Install a version above or link an existing local folder under "External Links".</value>
   </data>
   <data name="SdksVersionFilterBox.PlaceholderText" xml:space="preserve">
-    <value>Filter remote versions (e.g. 20, lts, 3.12)...</value>
+    <value>Filter remote versions (e.g. 20, lts, npm)...</value>
   </data>
   <data name="SdksCockpitSearchHint.Text" xml:space="preserve">
-    <value>Click Search Remote Versions to query available releases on demand, or enter a version directly above.</value>
+    <value>Click "Search Versions" to load remote releases, or open "Specify Version" to install directly.</value>
+  </data>
+  <data name="SdksCockpitSearchNoMatchHint.Text" xml:space="preserve">
+    <value>No remote versions match the current filter.</value>
   </data>
   <data name="SdksCockpitNoAliasesHint.Text" xml:space="preserve">
     <value>No aliases configured for this SDK yet.</value>
@@ -2488,10 +2491,43 @@
     <value>Copy Path</value>
   </data>
   <data name="SdksInstallUseGlobalCheck.Content" xml:space="preserve">
-    <value>Activate for session after install (--use)</value>
+    <value>Set as global default after install</value>
+  </data>
+  <data name="SdksInstallAliasBox.Header" xml:space="preserve">
+    <value>Custom copy name (optional, --as)</value>
   </data>
   <data name="SdksInstallAliasBox.PlaceholderText" xml:space="preserve">
-    <value>Optional alias (--as, e.g. lts)</value>
+    <value>e.g. 3.12-db (install as a second copy)</value>
+  </data>
+  <data name="SdksManualInstallButton.Content" xml:space="preserve">
+    <value>Specify Version</value>
+  </data>
+  <data name="SdksManualInstallFlyoutTitle.Text" xml:space="preserve">
+    <value>Install Specific Version</value>
+  </data>
+  <data name="SdksManualVersionBox.Header" xml:space="preserve">
+    <value>Exact version</value>
+  </data>
+  <data name="SdksLtsOnlyToggleButton.Content" xml:space="preserve">
+    <value>LTS only</value>
+  </data>
+  <data name="SdksRemoteVersionInstalledTag.Text" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Sdks_RemoteVersions_TotalFormat" xml:space="preserve">
+    <value>{0} versions available</value>
+  </data>
+  <data name="Sdks_RemoteVersions_FilteredFormat" xml:space="preserve">
+    <value>{0} / {1} matched</value>
+  </data>
+  <data name="Sdks_Status_VersionInstalledAndGlobal" xml:space="preserve">
+    <value>Installed {0}@{1} and set as global default; new terminals will use it automatically.</value>
+  </data>
+  <data name="Sdks_Status_VersionInstalledAndGlobalRestartNotice" xml:space="preserve">
+    <value>Installed {0}@{1} and set as global default; restart existing terminals to load the updated environment.</value>
+  </data>
+  <data name="Sdks_Status_VersionInstalledGlobalFailed" xml:space="preserve">
+    <value>Installed {0}@{1}, but setting it as global default failed: {2}</value>
   </data>
   <data name="Sdks_Status_VersionPathCopied" xml:space="preserve">
     <value>Copied installation path for {0}@{1}: {2}</value>
@@ -2842,31 +2878,31 @@
     <value>Return to Workbench</value>
   </data>
   <data name="OnboardingStep1PillTitle.Text" xml:space="preserve">
-    <value>Terminal Tools</value>
-  </data>
-  <data name="OnboardingStep1PillSub.Text" xml:space="preserve">
-    <value>WT · PowerShell 7</value>
-  </data>
-  <data name="OnboardingStep2PillTitle.Text" xml:space="preserve">
     <value>Scoop Apps</value>
   </data>
-  <data name="OnboardingStep2PillSub.Text" xml:space="preserve">
+  <data name="OnboardingStep1PillSub.Text" xml:space="preserve">
     <value>Directories · Baselines</value>
   </data>
-  <data name="OnboardingStep3PillTitle.Text" xml:space="preserve">
+  <data name="OnboardingStep2PillTitle.Text" xml:space="preserve">
     <value>vfox Runtimes</value>
   </data>
-  <data name="OnboardingStep3PillSub.Text" xml:space="preserve">
+  <data name="OnboardingStep2PillSub.Text" xml:space="preserve">
     <value>Multi-Version SDKs</value>
+  </data>
+  <data name="OnboardingStep3PillTitle.Text" xml:space="preserve">
+    <value>Terminal Tools</value>
+  </data>
+  <data name="OnboardingStep3PillSub.Text" xml:space="preserve">
+    <value>WT · PowerShell 7 · Kit</value>
   </data>
   <data name="OnboardingStep4PillTitle.Text" xml:space="preserve">
     <value>Quick Launch &amp; Finish</value>
   </data>
   <data name="OnboardingStep4PillSub.Text" xml:space="preserve">
-    <value>Win+R · Optional Kit</value>
+    <value>Win+R · Run Setup</value>
   </data>
   <data name="OnboardingStep1InfraHeading.Text" xml:space="preserve">
-    <value>1. Terminal Tools (Optional)</value>
+    <value>3. Terminal Tools (Optional)</value>
   </data>
   <data name="OnboardingStep1InfraDesc.Text" xml:space="preserve">
     <value>Installing official Windows Terminal and PowerShell 7 is recommended for the best experience. This step is optional and can be skipped.</value>
@@ -2905,7 +2941,7 @@
     <value>Next: Configure Scoop →</value>
   </data>
   <data name="OnboardingStep2DirHeading.Text" xml:space="preserve">
-    <value>2. Scoop Installation Directories</value>
+    <value>1. Scoop Installation Directories</value>
   </data>
   <data name="OnboardingStep2DirDesc.Text" xml:space="preserve">
     <value>Stores Scoop-managed CLI utilities and portable desktop apps. Clear a field to use the official default path.</value>
@@ -2949,8 +2985,11 @@
   <data name="OnboardingNextToVfoxButton.Content" xml:space="preserve">
     <value>Next: Configure vfox →</value>
   </data>
+  <data name="OnboardingNextToTerminalButton.Content" xml:space="preserve">
+    <value>Next: Terminal Tools →</value>
+  </data>
   <data name="OnboardingStep3VfoxHeading.Text" xml:space="preserve">
-    <value>3. vfox Multi-Version SDK Runtime Manager (Optional)</value>
+    <value>2. vfox Multi-Version SDK Runtime Manager (Optional)</value>
   </data>
   <data name="OnboardingStep3VfoxDesc.Text" xml:space="preserve">
     <value>Multi-version runtime manager (Node.js / Java / Python / Go, etc.).</value>
@@ -2975,6 +3014,9 @@
   </data>
   <data name="OnboardingStep3VfoxAdvancedExpander.Header" xml:space="preserve">
     <value>Advanced Options (defaults recommended)</value>
+  </data>
+  <data name="OnboardingStep2AutoWriteVfoxProfileCheckBox.Content" xml:space="preserve">
+    <value>Auto-configure vfox activation in PowerShell ($PROFILE)</value>
   </data>
   <data name="OnboardingStep3DisableLegacyCheckBox.Content" xml:space="preserve">
     <value>Parse .vfox.toml only (skip .nvmrc / .python-version scanning)</value>
@@ -3044,6 +3086,9 @@
   </data>
   <data name="OnboardingStep4ProfilePreviewExpander.Header" xml:space="preserve">
     <value>Preview WinRack Managed Block (Selected Components Only)</value>
+  </data>
+  <data name="OnboardingStep4ProfilePreviewTitle.Text" xml:space="preserve">
+    <value>PowerShell $PROFILE Integration Preview</value>
   </data>
   <data name="OnboardingDoneAutoProfilePreviewExpander.Header" xml:space="preserve">
     <value>View Applied WinRack Managed Block</value>
@@ -3662,5 +3707,122 @@
   </data>
   <data name="Help_Run_Uipi_Title" xml:space="preserve">
     <value>Elevation &amp; Drag-and-Drop Notice</value>
+  </data>
+  <data name="Sdks_Tab_Diagnostics" xml:space="preserve">
+    <value>Diagnostics &amp; PATH Conflicts</value>
+  </data>
+  <data name="Sdks_Tab_DiagnosticsWithCount" xml:space="preserve">
+    <value>Diagnostics &amp; PATH Conflicts ({0})</value>
+  </data>
+  <data name="Sdks_Workbench_SdkSummaryFormat" xml:space="preserve">
+    <value>{0} versions · {1} aliases</value>
+  </data>
+  <data name="Sdks_AliasesBadgeFormat" xml:space="preserve">
+    <value>Alias: {0}</value>
+  </data>
+  <data name="SdksNoGlobalBadge.Text" xml:space="preserve">
+    <value>No global default</value>
+  </data>
+  <data name="SdksReinstallVersionButton.Content" xml:space="preserve">
+    <value>Reinstall</value>
+  </data>
+  <data name="SdksGoToInstallButton.Content" xml:space="preserve">
+    <value>Install New Version</value>
+  </data>
+  <data name="Sdks_Confirm_ReinstallVersionTitle" xml:space="preserve">
+    <value>Reinstall SDK Version</value>
+  </data>
+  <data name="Sdks_Confirm_ReinstallVersionMessage" xml:space="preserve">
+    <value>Reinstall {0}@{1} with a fresh copy via vfox install --reinstall?</value>
+  </data>
+  <data name="Sdks_Diagnostics_EffectivePathHeaderFormat" xml:space="preserve">
+    <value>View Effective PATH ({0})</value>
+  </data>
+  <data name="SdksSettingsSectionHeading.Text" xml:space="preserve">
+    <value>vfox Core Configuration &amp; Migration (config.yaml)</value>
+  </data>
+  <data name="SdksSettingsMigrateSupportBadge.Text" xml:space="preserve">
+    <value>Supports vfox migrate</value>
+  </data>
+  <data name="SdksSettingsMigrateSaveButton.Content" xml:space="preserve">
+    <value>Change / Migrate...</value>
+  </data>
+  <data name="SdksSettingsPathModeCombo.Header" xml:space="preserve">
+    <value>PATH Strategy</value>
+  </data>
+  <data name="SdksSettingsPathPreserveBox.Header" xml:space="preserve">
+    <value>Preserved PATH Directories (Optional)</value>
+  </data>
+  <data name="SdksSettingsCacheDurationCombo.Header" xml:space="preserve">
+    <value>Remote Version Cache Duration</value>
+  </data>
+  <data name="SdksSettingsLegacyStrategyCombo.Header" xml:space="preserve">
+    <value>Legacy Version File Strategy</value>
+  </data>
+  <data name="SdksSettingsSaveCoreButton.Content" xml:space="preserve">
+    <value>Save Configuration</value>
+  </data>
+  <data name="SdksSettingsGithubExpanderHeader.Text" xml:space="preserve">
+    <value>Advanced: GitHub Download Mirror (Off by default)</value>
+  </data>
+  <data name="SdksSettingsGithubWarningInfoBar.Message" xml:space="preserve">
+    <value>vfox does not verify cryptographic signatures on plugin archives. Setting github.baseUrl allows that mirror to serve executable Lua scripts—only configure a mirror you fully trust.</value>
+  </data>
+  <data name="SdksSettingsGithubSaveButton.Content" xml:space="preserve">
+    <value>Acknowledge &amp; Save</value>
+  </data>
+  <data name="Sdks_Settings_CoreConfigSaved" xml:space="preserve">
+    <value>Saved vfox core configuration and recorded a rollback snapshot.</value>
+  </data>
+  <data name="Sdks_Settings_GithubMirrorSaved" xml:space="preserve">
+    <value>Saved custom GitHub download mirror (github.baseUrl).</value>
+  </data>
+  <data name="Sdks_Settings_GithubMirrorCleared" xml:space="preserve">
+    <value>Cleared GitHub download mirror override (restored official GitHub).</value>
+  </data>
+  <data name="Sdks_Settings_Cache_12h" xml:space="preserve">
+    <value>12h (default)</value>
+  </data>
+  <data name="Sdks_Settings_Cache_24h" xml:space="preserve">
+    <value>24h (recommended)</value>
+  </data>
+  <data name="Sdks_Settings_Cache_Never" xml:space="preserve">
+    <value>-1 (never expire)</value>
+  </data>
+  <data name="Sdks_Settings_Cache_Disabled" xml:space="preserve">
+    <value>0 (disable cache)</value>
+  </data>
+  <data name="AppsMaintenanceDirsHeading.Text" xml:space="preserve">
+    <value>Scoop Directories</value>
+  </data>
+  <data name="AppsMaintenanceUserDirLabel.Text" xml:space="preserve">
+    <value>Scoop User Directory</value>
+  </data>
+  <data name="AppsMaintenanceGlobalDirLabel.Text" xml:space="preserve">
+    <value>Scoop Global Directory</value>
+  </data>
+  <data name="AppsMaintenanceDirNotCreatedBadge.Text" xml:space="preserve">
+    <value>Not created yet</value>
+  </data>
+  <data name="AppsMaintenanceCopyPathButton.Content" xml:space="preserve">
+    <value>Copy Path</value>
+  </data>
+  <data name="AppsMaintenanceOpenFolderButton.Content" xml:space="preserve">
+    <value>Open Folder</value>
+  </data>
+  <data name="AppsMaintenance_PathCopied" xml:space="preserve">
+    <value>Copied path: {0}</value>
+  </data>
+  <data name="SdksSettingsEffectiveSdkPathLabel.Text" xml:space="preserve">
+    <value>Active directory:</value>
+  </data>
+  <data name="SdksSettingsCopySdkPathButton.Content" xml:space="preserve">
+    <value>Copy Path</value>
+  </data>
+  <data name="SdksSettingsOpenSdkPathButton.Content" xml:space="preserve">
+    <value>Open Folder</value>
+  </data>
+  <data name="Sdks_Settings_SdkPathCopied" xml:space="preserve">
+    <value>Copied SDK directory path: {0}</value>
   </data>
 </root>

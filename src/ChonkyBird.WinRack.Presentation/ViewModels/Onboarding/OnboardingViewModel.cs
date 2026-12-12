@@ -21,8 +21,9 @@ namespace ChonkyBird.WinRack.Presentation.ViewModels.Onboarding;
 
 /// <summary>
 /// ViewModel orchestrating WinRack's embedded four-step per-software initialization wizard inside <c>MainWindow</c>,
-/// covering terminal readiness, Scoop directories and baselines, <c>vfox</c> runtime setup, Win+R launcher registration,
-/// optional 5-item terminal kit installation, and conditional PowerShell <c>$PROFILE</c> fenced-block setup.
+/// covering Scoop directories, baselines, and download proxy (Step 1), <c>vfox</c> runtime setup and <c>$PROFILE</c>
+/// activation (Step 2), terminal tools, optional 5-item enhancements, and terminal <c>$PROFILE</c> integration (Step 3),
+/// and Win+R launcher registration plus execution (Step 4).
 /// </summary>
 public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
 {
@@ -173,7 +174,8 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
         InstallKitFzf = false;
         InstallKitBat = false;
         InstallKitNerdFont = false;
-        AutoWriteManagedProfile = true;
+        AutoWriteVfoxProfile = true;
+        AutoWriteTerminalProfile = true;
         IsRunning = false;
         IsBootstrappingTerminal = false;
         HasCompleted = false;
@@ -371,10 +373,15 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     /// Gets or sets the master toggle controlling whether <c>vfox</c> runtime setup runs during onboarding.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AutoWriteManagedProfile))]
     [NotifyPropertyChangedFor(nameof(ShowManagedProfileCard))]
+    [NotifyPropertyChangedFor(nameof(HasHookableProfileComponents))]
     [NotifyPropertyChangedFor(nameof(ManagedProfilePreviewSnippet))]
+    [NotifyPropertyChangedFor(nameof(ManualProfileFallbackSnippet))]
     [NotifyPropertyChangedFor(nameof(CompletedProfilePreviewSnippet))]
     [NotifyPropertyChangedFor(nameof(ManagedProfileComponentsSummary))]
+    [NotifyPropertyChangedFor(nameof(ShowPostCompletionProfileAutoCard))]
+    [NotifyPropertyChangedFor(nameof(ShowPostCompletionProfileManualCard))]
     public partial bool EnableVfox { get; set; }
 
     /// <summary>
@@ -425,10 +432,14 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SelectedKitCount))]
     [NotifyPropertyChangedFor(nameof(AreAllKitItemsSelected))]
-    [NotifyPropertyChangedFor(nameof(ShowManagedProfileCard))]
+    [NotifyPropertyChangedFor(nameof(HasHookableProfileComponents))]
+    [NotifyPropertyChangedFor(nameof(TerminalProfileComponentsSummary))]
     [NotifyPropertyChangedFor(nameof(ManagedProfilePreviewSnippet))]
+    [NotifyPropertyChangedFor(nameof(ManualProfileFallbackSnippet))]
     [NotifyPropertyChangedFor(nameof(CompletedProfilePreviewSnippet))]
     [NotifyPropertyChangedFor(nameof(ManagedProfileComponentsSummary))]
+    [NotifyPropertyChangedFor(nameof(ShowPostCompletionProfileAutoCard))]
+    [NotifyPropertyChangedFor(nameof(ShowPostCompletionProfileManualCard))]
     public partial bool InstallKitStarship { get; set; }
 
     /// <summary>
@@ -437,10 +448,14 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SelectedKitCount))]
     [NotifyPropertyChangedFor(nameof(AreAllKitItemsSelected))]
-    [NotifyPropertyChangedFor(nameof(ShowManagedProfileCard))]
+    [NotifyPropertyChangedFor(nameof(HasHookableProfileComponents))]
+    [NotifyPropertyChangedFor(nameof(TerminalProfileComponentsSummary))]
     [NotifyPropertyChangedFor(nameof(ManagedProfilePreviewSnippet))]
+    [NotifyPropertyChangedFor(nameof(ManualProfileFallbackSnippet))]
     [NotifyPropertyChangedFor(nameof(CompletedProfilePreviewSnippet))]
     [NotifyPropertyChangedFor(nameof(ManagedProfileComponentsSummary))]
+    [NotifyPropertyChangedFor(nameof(ShowPostCompletionProfileAutoCard))]
+    [NotifyPropertyChangedFor(nameof(ShowPostCompletionProfileManualCard))]
     public partial bool InstallKitZoxide { get; set; }
 
     /// <summary>
@@ -468,11 +483,30 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     public partial bool InstallKitNerdFont { get; set; }
 
     /// <summary>
-    /// Gets or sets whether WinRack should write its managed fenced block to PowerShell <c>$PROFILE</c> automatically
-    /// when at least one hookable component (<c>vfox</c>, <c>starship</c>, or <c>zoxide</c>) is selected.
+    /// Gets or sets whether Step 2 should include <c>vfox activate pwsh</c> in WinRack's managed PowerShell <c>$PROFILE</c> block
+    /// when <see cref="EnableVfox"/> is enabled.
     /// </summary>
     [ObservableProperty]
-    public partial bool AutoWriteManagedProfile { get; set; }
+    [NotifyPropertyChangedFor(nameof(AutoWriteManagedProfile))]
+    [NotifyPropertyChangedFor(nameof(ShowManagedProfileCard))]
+    [NotifyPropertyChangedFor(nameof(ManagedProfilePreviewSnippet))]
+    [NotifyPropertyChangedFor(nameof(CompletedProfilePreviewSnippet))]
+    [NotifyPropertyChangedFor(nameof(ManagedProfileComponentsSummary))]
+    [NotifyPropertyChangedFor(nameof(ShowPostCompletionProfileAutoCard))]
+    public partial bool AutoWriteVfoxProfile { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether Step 3 should include terminal integration (<c>PSReadLine</c>, plus selected <c>starship</c>
+    /// and <c>zoxide</c>) in WinRack's managed PowerShell <c>$PROFILE</c> block.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AutoWriteManagedProfile))]
+    [NotifyPropertyChangedFor(nameof(ShowManagedProfileCard))]
+    [NotifyPropertyChangedFor(nameof(ManagedProfilePreviewSnippet))]
+    [NotifyPropertyChangedFor(nameof(CompletedProfilePreviewSnippet))]
+    [NotifyPropertyChangedFor(nameof(ManagedProfileComponentsSummary))]
+    [NotifyPropertyChangedFor(nameof(ShowPostCompletionProfileAutoCard))]
+    public partial bool AutoWriteTerminalProfile { get; set; }
 
     /// <summary>
     /// Gets or sets the resolved local PowerShell <c>$PROFILE</c> path for preview and file-open actions.
@@ -500,7 +534,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     /// Gets or sets the live directory validation error for <see cref="CustomScoopDir"/>.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasStep2ValidationError))]
+    [NotifyPropertyChangedFor(nameof(HasStep1ValidationError))]
     [NotifyPropertyChangedFor(nameof(HasDirectoryValidationError))]
     [NotifyPropertyChangedFor(nameof(CanGoNextStep))]
     [NotifyPropertyChangedFor(nameof(CanStartBootstrap))]
@@ -512,7 +546,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     /// Gets or sets the live directory validation error for <see cref="CustomScoopGlobalDir"/>.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasStep2ValidationError))]
+    [NotifyPropertyChangedFor(nameof(HasStep1ValidationError))]
     [NotifyPropertyChangedFor(nameof(HasDirectoryValidationError))]
     [NotifyPropertyChangedFor(nameof(CanGoNextStep))]
     [NotifyPropertyChangedFor(nameof(CanStartBootstrap))]
@@ -524,7 +558,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     /// Gets or sets the live directory validation error for <see cref="CustomVfoxSdkPath"/>.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasStep3ValidationError))]
+    [NotifyPropertyChangedFor(nameof(HasStep2ValidationError))]
     [NotifyPropertyChangedFor(nameof(HasDirectoryValidationError))]
     [NotifyPropertyChangedFor(nameof(CanGoNextStep))]
     [NotifyPropertyChangedFor(nameof(CanStartBootstrap))]
@@ -609,7 +643,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     public partial string? ErrorBanner { get; set; }
 
     /// <summary>
-    /// Gets or sets the combined Step 2 download acceleration, extract-tools, and extras-bucket toggle.
+    /// Gets or sets the combined Step 1 download acceleration, extract-tools, and extras-bucket toggle.
     /// </summary>
     public bool ApplyScoopDownloadBaselines
     {
@@ -624,17 +658,32 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Gets a value indicating whether Step 1 (Terminal Tools &amp; Proxy) is currently active.
+    /// Gets or sets whether any PowerShell <c>$PROFILE</c> integration (<c>vfox</c> in Step 2 or terminal tools in Step 3)
+    /// is selected for automatic fenced-block writing during onboarding.
+    /// </summary>
+    public bool AutoWriteManagedProfile
+    {
+        get => (EnableVfox && AutoWriteVfoxProfile) || AutoWriteTerminalProfile;
+        set
+        {
+            AutoWriteVfoxProfile = value;
+            AutoWriteTerminalProfile = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether Step 1 (Scoop Apps &amp; Proxy) is currently active.
     /// </summary>
     public bool IsStep1 => ActiveStepIndex == 1;
 
     /// <summary>
-    /// Gets a value indicating whether Step 2 (Scoop Repository) is currently active.
+    /// Gets a value indicating whether Step 2 (<c>vfox</c> SDK Runtime) is currently active.
     /// </summary>
     public bool IsStep2 => ActiveStepIndex == 2;
 
     /// <summary>
-    /// Gets a value indicating whether Step 3 (<c>vfox</c> SDK Runtime) is currently active.
+    /// Gets a value indicating whether Step 3 (Terminal Tools &amp; Optional Enhancements) is currently active.
     /// </summary>
     public bool IsStep3 => ActiveStepIndex == 3;
 
@@ -706,28 +755,46 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     public bool AreAllKitItemsSelected => SelectedKitCount == 5;
 
     /// <summary>
-    /// Gets a value indicating whether at least one PowerShell <c>$PROFILE</c>-hookable component is selected.
+    /// Gets a value indicating whether at least one external tool benefiting from PowerShell <c>$PROFILE</c> activation
+    /// (<c>vfox</c>, <c>starship</c>, or <c>zoxide</c>) is selected.
     /// </summary>
-    public bool ShowManagedProfileCard => EnableVfox || InstallKitStarship || InstallKitZoxide;
+    public bool HasHookableProfileComponents => EnableVfox || InstallKitStarship || InstallKitZoxide;
+
+    /// <summary>
+    /// Gets a value indicating whether Step 4 should display the merged PowerShell <c>$PROFILE</c> preview
+    /// because Step 2 (<c>vfox</c>) or Step 3 (terminal tools) opted into automatic <c>$PROFILE</c> integration.
+    /// </summary>
+    public bool ShowManagedProfileCard => AutoWriteManagedProfile;
 
     /// <summary>
     /// Gets a value indicating whether the post-completion auto-configured <c>$PROFILE</c> summary card should be displayed.
     /// </summary>
     public bool ShowPostCompletionProfileAutoCard
-        => HasCompleted && Succeeded && ShowManagedProfileCard && (ManagedProfileWritten || ProfileManagedBlockExists);
+        => HasCompleted && Succeeded &&
+           (ManagedProfileWritten || ((ShowManagedProfileCard || HasHookableProfileComponents) && ProfileManagedBlockExists));
 
     /// <summary>
     /// Gets a value indicating whether the post-completion manual <c>$PROFILE</c> fallback card should be displayed.
     /// </summary>
     public bool ShowPostCompletionProfileManualCard
-        => HasCompleted && Succeeded && ShowManagedProfileCard && !ManagedProfileWritten && !ProfileManagedBlockExists;
+        => HasCompleted && Succeeded && HasHookableProfileComponents && !ManagedProfileWritten && !ProfileManagedBlockExists;
 
     /// <summary>
-    /// Gets the live PowerShell <c>$PROFILE</c> fenced-block preview matching only the currently selected components.
+    /// Gets the live PowerShell <c>$PROFILE</c> fenced-block preview matching the components currently opted into
+    /// automatic writing in Step 2 and Step 3.
     /// </summary>
     public string ManagedProfilePreviewSnippet
         => ShowManagedProfileCard
             ? CompositeProfileSnippetGenerator.GenerateManagedBlock(BuildProfileSnippetSelection())
+            : string.Empty;
+
+    /// <summary>
+    /// Gets the manual fallback PowerShell <c>$PROFILE</c> fenced-block preview covering all enabled hookable components
+    /// when the user opted out of automatic writing during setup.
+    /// </summary>
+    public string ManualProfileFallbackSnippet
+        => HasHookableProfileComponents
+            ? CompositeProfileSnippetGenerator.GenerateManagedBlock(BuildManualFallbackProfileSelection())
             : string.Empty;
 
     /// <summary>
@@ -740,52 +807,38 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
             : ManagedProfilePreviewSnippet;
 
     /// <summary>
+    /// Gets a concise label listing the terminal-domain components controlled by Step 3's <c>$PROFILE</c> checkbox.
+    /// </summary>
+    public string TerminalProfileComponentsSummary
+        => FormatComponentsSummary(new ProfileSnippetSelection(
+            IncludePsReadLine: true,
+            IncludeStarship: InstallKitStarship,
+            IncludeVfox: false,
+            IncludeZoxide: InstallKitZoxide));
+
+    /// <summary>
     /// Gets a concise label listing the selected components included in <see cref="ManagedProfilePreviewSnippet"/>.
     /// </summary>
     public string ManagedProfileComponentsSummary
-    {
-        get
-        {
-            if (!ShowManagedProfileCard)
-            {
-                return string.Empty;
-            }
-
-            var parts = new List<string>(4) { "PSReadLine" };
-            if (InstallKitStarship)
-            {
-                parts.Add("Starship");
-            }
-
-            if (EnableVfox)
-            {
-                parts.Add("vfox");
-            }
-
-            if (InstallKitZoxide)
-            {
-                parts.Add("zoxide");
-            }
-
-            return string.Join(" · ", parts);
-        }
-    }
+        => ShowManagedProfileCard
+            ? FormatComponentsSummary(BuildProfileSnippetSelection())
+            : string.Empty;
 
     /// <summary>
-    /// Gets a value indicating whether Step 2 directory fields currently contain a validation error.
+    /// Gets a value indicating whether Step 1 Scoop directory fields currently contain a validation error.
     /// </summary>
-    public bool HasStep2ValidationError
+    public bool HasStep1ValidationError
         => !string.IsNullOrEmpty(ScoopDirError) || !string.IsNullOrEmpty(ScoopGlobalDirError);
 
     /// <summary>
-    /// Gets a value indicating whether Step 3 directory fields currently contain a validation error.
+    /// Gets a value indicating whether Step 2 <c>vfox</c> directory fields currently contain a validation error.
     /// </summary>
-    public bool HasStep3ValidationError => !string.IsNullOrEmpty(VfoxSdkPathError);
+    public bool HasStep2ValidationError => !string.IsNullOrEmpty(VfoxSdkPathError);
 
     /// <summary>
     /// Gets a value indicating whether any custom directory field contains a validation error.
     /// </summary>
-    public bool HasDirectoryValidationError => HasStep2ValidationError || HasStep3ValidationError;
+    public bool HasDirectoryValidationError => HasStep1ValidationError || HasStep2ValidationError;
 
     /// <summary>
     /// Gets a value indicating whether onboarding configuration checkboxes and inputs are editable.
@@ -804,12 +857,12 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
                 return false;
             }
 
-            if (ActiveStepIndex == 2 && HasStep2ValidationError)
+            if (ActiveStepIndex == 1 && HasStep1ValidationError)
             {
                 return false;
             }
 
-            if (ActiveStepIndex == 3 && HasStep3ValidationError)
+            if (ActiveStepIndex == 2 && HasStep2ValidationError)
             {
                 return false;
             }
@@ -983,12 +1036,12 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     private void GoToStep(int step)
     {
         var clamped = Math.Clamp(step, 1, 4);
-        if (clamped > 2 && HasStep2ValidationError)
+        if (clamped > 1 && HasStep1ValidationError)
         {
             return;
         }
 
-        if (clamped > 3 && HasStep3ValidationError)
+        if (clamped > 2 && HasStep2ValidationError)
         {
             return;
         }
@@ -1119,9 +1172,20 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void CopyProfileSnippet()
     {
-        var snippet = ShowPostCompletionProfileAutoCard
-            ? CompletedProfilePreviewSnippet
-            : ManagedProfilePreviewSnippet;
+        string snippet;
+        if (ShowPostCompletionProfileAutoCard)
+        {
+            snippet = CompletedProfilePreviewSnippet;
+        }
+        else if (ShowPostCompletionProfileManualCard)
+        {
+            snippet = ManualProfileFallbackSnippet;
+        }
+        else
+        {
+            snippet = ManagedProfilePreviewSnippet;
+        }
+
         if (!string.IsNullOrWhiteSpace(snippet))
         {
             _clipboardService?.SetText(snippet);
@@ -1140,15 +1204,17 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanEditOptions))]
     private async Task WriteManagedProfileNowAsync(CancellationToken cancellationToken = default)
     {
-        if (_disposed || _managedProfileWriter is null || !ShowManagedProfileCard)
+        if (_disposed || _managedProfileWriter is null || (!ShowManagedProfileCard && !HasHookableProfileComponents))
         {
             return;
         }
 
         // Snapshot the selected components, preview snippet, and summary together so they cannot drift across awaits.
-        var selection = BuildProfileSnippetSelection();
+        var selection = ShowManagedProfileCard
+            ? BuildProfileSnippetSelection()
+            : BuildManualFallbackProfileSelection();
         var previewSnippet = CompositeProfileSnippetGenerator.GenerateManagedBlock(selection);
-        var componentsSummary = ManagedProfileComponentsSummary;
+        var componentsSummary = FormatComponentsSummary(selection);
         if (string.IsNullOrWhiteSpace(previewSnippet))
         {
             return;
@@ -1344,7 +1410,9 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
                     "Settings_ClassicContextMenu_VerbLabel",
                     "Add to WinRack"),
                 OptionalTerminalKitPackages = selectedKit,
-                AutoWriteManagedProfile = AutoWriteManagedProfile && ShowManagedProfileCard,
+                AutoWriteManagedProfile = AutoWriteManagedProfile,
+                AutoWriteVfoxProfile = EnableVfox && AutoWriteVfoxProfile,
+                AutoWriteTerminalProfile = AutoWriteTerminalProfile,
                 MarkOnboardingCompleted = true,
                 OnProgress = HandleBootstrapProgress,
                 OnOutputLine = HandleBootstrapOutputLine,
@@ -1682,10 +1750,43 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
 
     private ProfileSnippetSelection BuildProfileSnippetSelection()
         => new(
+            IncludePsReadLine: AutoWriteTerminalProfile,
+            IncludeStarship: AutoWriteTerminalProfile && InstallKitStarship,
+            IncludeVfox: EnableVfox && AutoWriteVfoxProfile,
+            IncludeZoxide: AutoWriteTerminalProfile && InstallKitZoxide);
+
+    private ProfileSnippetSelection BuildManualFallbackProfileSelection()
+        => new(
             IncludePsReadLine: true,
             IncludeStarship: InstallKitStarship,
             IncludeVfox: EnableVfox,
             IncludeZoxide: InstallKitZoxide);
+
+    private static string FormatComponentsSummary(ProfileSnippetSelection selection)
+    {
+        var parts = new List<string>(4);
+        if (selection.IncludePsReadLine)
+        {
+            parts.Add("PSReadLine");
+        }
+
+        if (selection.IncludeStarship)
+        {
+            parts.Add("Starship");
+        }
+
+        if (selection.IncludeVfox)
+        {
+            parts.Add("vfox");
+        }
+
+        if (selection.IncludeZoxide)
+        {
+            parts.Add("zoxide");
+        }
+
+        return string.Join(" · ", parts);
+    }
 
     private string[] BuildSelectedBaselineRuleIds()
     {

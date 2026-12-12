@@ -316,6 +316,62 @@ public sealed record VfoxSdkVersionInfo(
     string? RawLabel = null);
 
 /// <summary>
+/// Represents a single installable remote SDK version parsed from <c>vfox search &lt;sdk&gt;</c>.
+/// </summary>
+/// <param name="Version">Exact installable version token passed to <c>vfox install</c>.</param>
+/// <param name="Note">Optional parenthesized release note such as <c>LTS</c> or <c>stable</c>.</param>
+/// <param name="Additions">Optional companion runtime metadata extracted from bracketed segments (for example <c>npm 11.21.3</c>).</param>
+/// <param name="IsInstalled"><see langword="true"/> when <c>vfox search</c> or local inventory indicates this version is already installed.</param>
+public sealed record VfoxRemoteVersionInfo(
+    string Version,
+    string? Note = null,
+    IReadOnlyList<string>? Additions = null,
+    bool IsInstalled = false)
+{
+    /// <summary>
+    /// Gets a value indicating whether <see cref="Note"/> identifies a long-term support (<c>LTS</c>) release.
+    /// </summary>
+    public bool IsLts => !string.IsNullOrWhiteSpace(Note) &&
+                         Note.Contains("LTS", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Gets a compact single-line summary of <see cref="Additions"/> joined by <c>" · "</c>, or <see cref="string.Empty"/> when absent.
+    /// </summary>
+    public string AdditionsDisplay => Additions is { Count: > 0 }
+        ? string.Join(" · ", Additions)
+        : string.Empty;
+
+    /// <summary>
+    /// Determines whether this remote version entry matches a case-insensitive filter query across
+    /// <see cref="Version"/>, <see cref="Note"/>, and <see cref="Additions"/>.
+    /// </summary>
+    /// <param name="query">Filter query text.</param>
+    /// <returns><see langword="true"/> when <paramref name="query"/> is empty or matches any metadata field.</returns>
+    public bool MatchesQuery(string? query)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return true;
+        }
+
+        var trimmed = query.Trim();
+        if (Version.Contains(trimmed, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(Note) &&
+            Note.Contains(trimmed, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return Additions is { Count: > 0 } &&
+               Additions.Any(addition => addition.Contains(trimmed, StringComparison.OrdinalIgnoreCase));
+    }
+}
+
+/// <summary>
 /// Groups all installed versions and active global selection for a single SDK plugin.
 /// </summary>
 /// <param name="SdkName">SDK identifier.</param>

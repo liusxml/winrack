@@ -119,6 +119,7 @@ public sealed class ScoopFileWatcher : IDisposable
             var watcher = new FileSystemWatcher(safeRoot)
             {
                 IncludeSubdirectories = true,
+                InternalBufferSize = 65536,
                 NotifyFilter = NotifyFilters.DirectoryName | NotifyFilters.FileName | NotifyFilters.LastWrite,
             };
 
@@ -172,15 +173,19 @@ public sealed class ScoopFileWatcher : IDisposable
     }
 
     private void OnFileSystemEvent(object sender, FileSystemEventArgs e)
-        => QueueExternalNotification(sender, e.FullPath, useWatchedRoot: false);
+        => QueueExternalNotification(sender, e.FullPath, e.ChangeType, useWatchedRoot: false);
 
     private void OnRenamedEvent(object sender, RenamedEventArgs e)
-        => QueueExternalNotification(sender, e.FullPath, useWatchedRoot: false);
+        => QueueExternalNotification(sender, e.FullPath, e.ChangeType, useWatchedRoot: false);
 
     private void OnWatcherError(object sender, ErrorEventArgs e)
-        => QueueExternalNotification(sender, fullPath: null, useWatchedRoot: true);
+        => QueueExternalNotification(sender, fullPath: null, WatcherChangeTypes.All, useWatchedRoot: true);
 
-    private void QueueExternalNotification(object sender, string? fullPath, bool useWatchedRoot)
+    private void QueueExternalNotification(
+        object sender,
+        string? fullPath,
+        WatcherChangeTypes changeType,
+        bool useWatchedRoot)
     {
         if (Volatile.Read(ref _suppressionCount) > 0)
         {
@@ -200,7 +205,9 @@ public sealed class ScoopFileWatcher : IDisposable
                 return;
             }
 
-            if (!useWatchedRoot && _watchedRoot is not null && !IsRelevantScoopPath(_watchedRoot, targetPath))
+            if (!useWatchedRoot &&
+                _watchedRoot is not null &&
+                !IsRelevantScoopPath(_watchedRoot, targetPath, changeType))
             {
                 return;
             }
@@ -211,7 +218,10 @@ public sealed class ScoopFileWatcher : IDisposable
         }
     }
 
-    internal static bool IsRelevantScoopPath(string watchedRoot, string fullPath)
+    internal static bool IsRelevantScoopPath(
+        string watchedRoot,
+        string fullPath,
+        WatcherChangeTypes changeType = WatcherChangeTypes.Created)
     {
         if (string.IsNullOrWhiteSpace(watchedRoot) || string.IsNullOrWhiteSpace(fullPath))
         {
@@ -235,37 +245,51 @@ public sealed class ScoopFileWatcher : IDisposable
             return false;
         }
 
+        var isModifyOnly = changeType == WatcherChangeTypes.Changed;
         var segments = relative.Split(PathSeparators, StringSplitOptions.RemoveEmptyEntries);
 
         if (segments.Length <= 1)
         {
-            return true;
+            // Ignore directory LastWrite churn on top-level Scoop folders (apps/persist/cache/buckets/shims).
+            return !isModifyOnly;
         }
 
         var top = segments[0];
         if (string.Equals(top, "apps", StringComparison.OrdinalIgnoreCase))
         {
-            // Watch apps/<app>, apps/<app>/<version|current>, and Scoop metadata files only;
-            // ignore runtime data/logs written deep inside running Scoop apps (e.g., IDEs/browsers).
-            return segments.Length <= 3 ||
-                   (segments.Length == 4 && ScoopMetadataFileNames.Contains(segments[3]));
+            // Ignore Changed (LastWrite) events on apps/<app> and apps/<app>/<version|current>, which NTFS
+            // emits whenever a running portable Scoop app (e.g. MobaXterm/Rider) writes INI/backup/log files
+            // directly inside its version folder. Keep structural Created/Deleted/Renamed events and real
+            // Scoop metadata file updates.
+            if (segments.Length <= 3)
+            {
+                return !isModifyOnly;
+            }
+
+            return segments.Length == 4 && ScoopMetadataFileNames.Contains(segments[3]);
         }
 
         if (string.Equals(top, "persist", StringComparison.OrdinalIgnoreCase))
         {
-            // Only observe top-level persist/<app> creation/removal; ignore app profile/cache churn inside persist/<app>/...
-            return segments.Length == 2;
+            // Only observe top-level persist/<app> creation/removal/rename; ignore LastWrite churn on persist/<app>
+            // and nested files written by running apps.
+            return !isModifyOnly && segments.Length == 2;
         }
 
         if (string.Equals(top, "buckets", StringComparison.OrdinalIgnoreCase))
         {
-            return true;
+            return segments.Length >= 3 || !isModifyOnly;
         }
 
-        if (string.Equals(top, "shims", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(top, "cache", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(top, "shims", StringComparison.OrdinalIgnoreCase))
         {
             return segments.Length == 2;
+        }
+
+        if (string.Equals(top, "cache", StringComparison.OrdinalIgnoreCase))
+        {
+            // React to completed/removed cache archives without firing on every download chunk write.
+            return !isModifyOnly && segments.Length == 2;
         }
 
         return false;

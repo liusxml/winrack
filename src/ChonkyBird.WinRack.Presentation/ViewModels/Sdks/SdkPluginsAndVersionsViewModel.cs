@@ -11,6 +11,46 @@ using CommunityToolkit.Mvvm.Input;
 namespace ChonkyBird.WinRack.Presentation.ViewModels.Sdks;
 
 /// <summary>
+/// Presentation row model pairing an installed <c>vfox</c> SDK version with its bound short aliases.
+/// </summary>
+/// <param name="VersionInfo">Underlying installed SDK version record.</param>
+/// <param name="AliasesDisplay">Short alias names mapped to this version joined by <c>" · "</c>, or empty when none.</param>
+public sealed record SdkInstalledVersionRowItem(
+    VfoxSdkVersionInfo VersionInfo,
+    string AliasesDisplay)
+{
+    /// <summary>
+    /// Gets the normalized SDK identifier.
+    /// </summary>
+    public string SdkName => VersionInfo.SdkName;
+
+    /// <summary>
+    /// Gets the installed version identifier or link label.
+    /// </summary>
+    public string Version => VersionInfo.Version;
+
+    /// <summary>
+    /// Gets a value indicating whether this version is currently active globally.
+    /// </summary>
+    public bool IsCurrentGlobal => VersionInfo.IsCurrentGlobal;
+
+    /// <summary>
+    /// Gets a value indicating whether this version is an externally linked local directory.
+    /// </summary>
+    public bool IsLinkedExternal => VersionInfo.IsLinkedExternal;
+
+    /// <summary>
+    /// Gets the raw label reported by <c>vfox list</c>, if any.
+    /// </summary>
+    public string? RawLabel => VersionInfo.RawLabel;
+
+    /// <summary>
+    /// Gets a value indicating whether at least one short alias points to this version.
+    /// </summary>
+    public bool HasAliases => !string.IsNullOrWhiteSpace(AliasesDisplay);
+}
+
+/// <summary>
 /// ViewModel driving the Plugins, Versions, Aliases, and External Link Discovery tab on <c>SdksPage</c>.
 /// Local inventory reads avoid network access; remote plugin and version queries run strictly on explicit user command.
 /// </summary>
@@ -28,6 +68,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
 
     private IReadOnlyList<VfoxPluginInfo> _allPlugins = [];
     private string? _pendingSdkSelection;
+    private string? _selectedSdkName;
     private CancellationTokenSource? _loadCts;
     private CancellationTokenSource? _catalogCts;
     private CancellationTokenSource? _searchCts;
@@ -92,7 +133,12 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         CustomPluginName = string.Empty;
         CustomPluginSourceUrl = string.Empty;
         SelectedInstalledSdk = null;
+        SelectedSdkSummaryText = string.Empty;
         SelectedAvailableVersion = null;
+        ShowLtsOnly = false;
+        HasAvailableVersions = false;
+        HasLtsAvailableVersions = false;
+        AvailableVersionsSummaryText = string.Empty;
         ManualVersionInput = string.Empty;
         InstallAndUseGlobal = false;
         InstallAliasName = string.Empty;
@@ -194,11 +240,41 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     public partial VfoxInstalledSdk? SelectedInstalledSdk { get; set; }
 
     /// <summary>
+    /// Gets a localized summary of installed version and alias counts for <see cref="SelectedInstalledSdk"/>.
+    /// </summary>
+    [ObservableProperty]
+    public partial string SelectedSdkSummaryText { get; set; }
+
+    /// <summary>
     /// Gets or sets the selected remote version returned by <c>vfox search</c>.
     /// </summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(InstallVersionCommand))]
-    public partial string? SelectedAvailableVersion { get; set; }
+    public partial VfoxRemoteVersionInfo? SelectedAvailableVersion { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether remote version results are filtered to long-term support (<c>LTS</c>) releases only.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool ShowLtsOnly { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether at least one remote version has been loaded for the selected SDK.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasAvailableVersions { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether any loaded remote version carries an <c>LTS</c> release tag.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasLtsAvailableVersions { get; set; }
+
+    /// <summary>
+    /// Gets a concise localized summary of loaded and filtered remote version counts.
+    /// </summary>
+    [ObservableProperty]
+    public partial string AvailableVersionsSummaryText { get; set; }
 
     /// <summary>
     /// Gets or sets an explicit version string to install via <c>vfox install</c>.
@@ -208,13 +284,13 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     public partial string ManualVersionInput { get; set; }
 
     /// <summary>
-    /// Gets or sets whether newly installed versions should be activated immediately via <c>--use</c>.
+    /// Gets or sets whether newly installed versions should be activated as the global default via <c>vfox use -g</c>.
     /// </summary>
     [ObservableProperty]
     public partial bool InstallAndUseGlobal { get; set; }
 
     /// <summary>
-    /// Gets or sets an optional short alias name passed via <c>--as</c> during <c>vfox install</c>.
+    /// Gets or sets an optional custom copy name passed via <c>--as</c> during <c>vfox install</c>.
     /// </summary>
     [ObservableProperty]
     public partial string InstallAliasName { get; set; }
@@ -278,14 +354,19 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     public ObservableCollection<VfoxSdkVersionInfo> SelectedInstalledVersions { get; } = [];
 
     /// <summary>
-    /// Gets remote versions retrieved via <c>vfox search</c>.
+    /// Gets installed version rows enriched with bound short aliases for <see cref="SelectedInstalledSdk"/>.
     /// </summary>
-    public ObservableCollection<string> AvailableVersions { get; } = [];
+    public ObservableCollection<SdkInstalledVersionRowItem> SelectedInstalledVersionRows { get; } = [];
 
     /// <summary>
-    /// Gets the filtered view of <see cref="AvailableVersions"/> matching <see cref="VersionSearchQuery"/>.
+    /// Gets remote versions retrieved via <c>vfox search</c>.
     /// </summary>
-    public ObservableCollection<string> FilteredAvailableVersions { get; } = [];
+    public ObservableCollection<VfoxRemoteVersionInfo> AvailableVersions { get; } = [];
+
+    /// <summary>
+    /// Gets the filtered view of <see cref="AvailableVersions"/> matching <see cref="VersionSearchQuery"/> and <see cref="ShowLtsOnly"/>.
+    /// </summary>
+    public ObservableCollection<VfoxRemoteVersionInfo> FilteredAvailableVersions { get; } = [];
 
     /// <summary>
     /// Pre-selects an installed SDK by name immediately or after the next <see cref="LoadCommand"/> finishes.
@@ -342,10 +423,33 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         ApplyVersionFilter();
     }
 
+    partial void OnShowLtsOnlyChanged(bool value)
+    {
+        if (_isInitializing)
+        {
+            return;
+        }
+
+        ApplyVersionFilter();
+    }
+
     partial void OnSelectedInstalledSdkChanged(VfoxInstalledSdk? value)
     {
         if (_isInitializing)
         {
+            return;
+        }
+
+        var sameSdk = !string.IsNullOrWhiteSpace(_selectedSdkName) &&
+                      value is not null &&
+                      string.Equals(_selectedSdkName, value.SdkName, StringComparison.OrdinalIgnoreCase);
+        _selectedSdkName = value?.SdkName;
+
+        VfoxTaskExecutionHelper.ReplaceCollection(SelectedInstalledVersions, value?.Versions ?? []);
+        if (sameSdk)
+        {
+            RebuildInstalledVersionRows();
+            SyncRemoteVersionInstalledFlags(value);
             return;
         }
 
@@ -355,13 +459,17 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         IsSearchingVersions = false;
         IsDetectingExternal = false;
 
-        VfoxTaskExecutionHelper.ReplaceCollection(SelectedInstalledVersions, value?.Versions ?? []);
         AvailableVersions.Clear();
         FilteredAvailableVersions.Clear();
         VersionSearchQuery = string.Empty;
+        ShowLtsOnly = false;
+        HasAvailableVersions = false;
+        HasLtsAvailableVersions = false;
+        AvailableVersionsSummaryText = string.Empty;
         SelectedAvailableVersion = null;
         DetectedCandidates.Clear();
         SelectedSdkAliases.Clear();
+        RebuildInstalledVersionRows();
         ManualLinkVersionLabel = string.Empty;
         ManualLinkDirectoryPath = string.Empty;
         _ = RefreshSelectedSdkAliasesAsync(value?.SdkName, CancellationToken.None);
@@ -425,6 +533,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                 VfoxTaskExecutionHelper.ReplaceCollection(
                     SelectedInstalledVersions,
                     SelectedInstalledSdk?.Versions ?? []);
+                RebuildInstalledVersionRows();
                 RefreshPluginInstalledFlags();
                 finalSelectedSdkName = SelectedInstalledSdk?.SdkName;
             }).ConfigureAwait(false);
@@ -721,9 +830,21 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                     return;
                 }
 
-                VfoxTaskExecutionHelper.ReplaceCollection(AvailableVersions, versions);
+                var installedSet = (SelectedInstalledSdk?.Versions ?? [])
+                    .Select(static v => v.Version)
+                    .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+                var enriched = versions.Select(v => v.IsInstalled || !installedSet.Contains(v.Version)
+                    ? v
+                    : v with { IsInstalled = true });
+
+                VfoxTaskExecutionHelper.ReplaceCollection(AvailableVersions, enriched);
+                if (ShowLtsOnly && !AvailableVersions.Any(static v => v.IsLts))
+                {
+                    ShowLtsOnly = false;
+                }
+
                 ApplyVersionFilter();
-                SelectedAvailableVersion = AvailableVersions.FirstOrDefault();
+                SelectedAvailableVersion = FilteredAvailableVersions.FirstOrDefault() ?? AvailableVersions.FirstOrDefault();
             }).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -745,7 +866,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
 
     private bool CanInstallVersion()
         => SelectedInstalledSdk is not null &&
-           (!string.IsNullOrWhiteSpace(ManualVersionInput) || !string.IsNullOrWhiteSpace(SelectedAvailableVersion));
+           (!string.IsNullOrWhiteSpace(ManualVersionInput) || SelectedAvailableVersion is not null);
 
     [RelayCommand(CanExecute = nameof(CanInstallVersion))]
     private async Task InstallVersionAsync(CancellationToken cancellationToken = default)
@@ -762,7 +883,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         }
 
         var rawVersion = string.IsNullOrWhiteSpace(ManualVersionInput)
-            ? SelectedAvailableVersion
+            ? SelectedAvailableVersion?.Version
             : ManualVersionInput;
         if (string.IsNullOrWhiteSpace(rawVersion))
         {
@@ -793,7 +914,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     {
         await ClearBannersAsync().ConfigureAwait(false);
 
-        var useAfterInstall = InstallAndUseGlobal;
+        var setGlobalAfterInstall = InstallAndUseGlobal;
         var aliasName = string.IsNullOrWhiteSpace(InstallAliasName) ? null : InstallAliasName.Trim();
 
         var title = _errorCodeLocalizer.Localization.FormatOrFallback(
@@ -802,12 +923,12 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             sdk.SdkName,
             targetVersion);
 
-        var commandPreview = BuildInstallCommandPreview(sdk.SdkName, targetVersion, useAfterInstall, aliasName);
+        var commandPreview = BuildInstallCommandPreview(sdk.SdkName, targetVersion, aliasName);
         var runOutcome = await VfoxTaskExecutionHelper.RunDrawerCommandAsync(
             _taskDrawer,
             title,
-            (onLine, ct) => useAfterInstall || aliasName is not null
-                ? _vfoxService.InstallVersionAsync(sdk.SdkName, targetVersion, reinstall: false, useAfterInstall, aliasName, onLine, ct)
+            (onLine, ct) => aliasName is not null
+                ? _vfoxService.InstallVersionAsync(sdk.SdkName, targetVersion, reinstall: false, useAfterInstall: false, aliasName, onLine, ct)
                 : _vfoxService.InstallVersionAsync(sdk.SdkName, targetVersion, reinstall: false, onLine, ct),
             () => _disposed,
             msg => ErrorBanner = msg,
@@ -821,39 +942,98 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             return;
         }
 
+        var globalTargetVersion = aliasName ?? targetVersion;
+        bool? globalBroadcastSucceeded = null;
+        string? globalActivationError = null;
+
+        if (setGlobalAfterInstall)
+        {
+            var useGlobalTitle = _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Sdks_Task_UseGlobal",
+                $"Activate global {sdk.SdkName}@{globalTargetVersion}",
+                sdk.SdkName,
+                globalTargetVersion);
+
+            var useGlobalOutcome = await VfoxTaskExecutionHelper.RunDrawerCommandAsync(
+                _taskDrawer,
+                useGlobalTitle,
+                (onLine, ct) => _vfoxService.UseGlobalVersionAsync(sdk.SdkName, globalTargetVersion, onLine, ct),
+                () => _disposed,
+                msg => globalActivationError = msg,
+                _uiDispatcher,
+                _errorCodeLocalizer,
+                cancellationToken,
+                $"vfox use -g {sdk.SdkName}@{globalTargetVersion}").ConfigureAwait(false);
+
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (useGlobalOutcome.Succeeded)
+            {
+                globalBroadcastSucceeded = useGlobalOutcome.CommandResult?.EnvironmentBroadcastSucceeded == true;
+            }
+        }
+
         await LoadAsync(cancellationToken).ConfigureAwait(false);
         await _uiDispatcher.EnqueueAsync(() =>
         {
-            if (!_disposed)
+            if (_disposed)
             {
-                if (clearManualInput)
-                {
-                    ManualVersionInput = string.Empty;
-                }
+                return;
+            }
 
-                InstallAliasName = string.Empty;
+            if (clearManualInput)
+            {
+                ManualVersionInput = string.Empty;
+            }
+
+            InstallAliasName = string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(globalActivationError))
+            {
+                ErrorBanner = _errorCodeLocalizer.Localization.FormatOrFallback(
+                    "Sdks_Status_VersionInstalledGlobalFailed",
+                    $"Installed {sdk.SdkName}@{targetVersion}, but setting global default failed: {globalActivationError}",
+                    sdk.SdkName,
+                    targetVersion,
+                    globalActivationError);
+                StatusMessage = null;
+            }
+            else if (globalBroadcastSucceeded.HasValue)
+            {
+                var messageKey = globalBroadcastSucceeded.Value
+                    ? "Sdks_Status_VersionInstalledAndGlobal"
+                    : "Sdks_Status_VersionInstalledAndGlobalRestartNotice";
+                var fallback = globalBroadcastSucceeded.Value
+                    ? $"Installed {sdk.SdkName}@{globalTargetVersion} and set as global default; new terminals will use it automatically."
+                    : $"Installed {sdk.SdkName}@{globalTargetVersion} and set as global default; restart existing terminals to apply the updated environment.";
+                StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+                    messageKey,
+                    fallback,
+                    sdk.SdkName,
+                    globalTargetVersion);
+            }
+            else
+            {
                 StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
                     "Sdks_Status_VersionInstalled",
                     $"Installed {sdk.SdkName}@{targetVersion}.",
                     sdk.SdkName,
                     targetVersion);
-                InventoryChanged?.Invoke(this, EventArgs.Empty);
             }
+
+            InventoryChanged?.Invoke(this, EventArgs.Empty);
         }).ConfigureAwait(false);
     }
 
     private static string BuildInstallCommandPreview(
         string sdkName,
         string targetVersion,
-        bool useAfterInstall,
         string? aliasName)
     {
         var command = $"vfox install {sdkName}@{targetVersion}";
-        if (useAfterInstall)
-        {
-            command += " --use";
-        }
-
         if (!string.IsNullOrWhiteSpace(aliasName))
         {
             command += $" --as {aliasName}";
@@ -900,6 +1080,61 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                 versionInfo.Version,
                 homePath);
         }).ConfigureAwait(false);
+    }
+
+    [RelayCommand]
+    private async Task ReinstallVersionAsync(
+        VfoxSdkVersionInfo? versionInfo,
+        CancellationToken cancellationToken = default)
+    {
+        if (versionInfo is null || versionInfo.IsLinkedExternal || _disposed)
+        {
+            return;
+        }
+
+        var confirmed = await _dialogService.ShowConfirmationAsync(
+            _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Confirm_ReinstallVersionTitle", "Reinstall SDK version"),
+            _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Sdks_Confirm_ReinstallVersionMessage",
+                $"Reinstall {versionInfo.SdkName}@{versionInfo.Version} with a fresh copy via vfox install --reinstall?",
+                versionInfo.SdkName,
+                versionInfo.Version),
+            cancellationToken).ConfigureAwait(false);
+        if (!confirmed || _disposed)
+        {
+            return;
+        }
+
+        await ClearBannersAsync().ConfigureAwait(false);
+        var title = _errorCodeLocalizer.Localization.FormatOrFallback(
+            "Sdks_Task_ReinstallDrift",
+            $"Reinstall {versionInfo.SdkName}@{versionInfo.Version}",
+            versionInfo.SdkName,
+            versionInfo.Version);
+
+        var runOutcome = await VfoxTaskExecutionHelper.RunDrawerCommandAsync(
+            _taskDrawer,
+            title,
+            (onLine, ct) => _vfoxService.InstallVersionAsync(versionInfo.SdkName, versionInfo.Version, reinstall: true, onLine, ct),
+            () => _disposed,
+            msg => ErrorBanner = msg,
+            _uiDispatcher,
+            _errorCodeLocalizer,
+            cancellationToken,
+            $"vfox install --reinstall {versionInfo.SdkName}@{versionInfo.Version}").ConfigureAwait(false);
+
+        if (!runOutcome.Succeeded || _disposed)
+        {
+            return;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        await SetMutationSuccessAsync(
+            _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Sdks_Status_DriftReinstalled",
+                $"Reinstalled {versionInfo.SdkName}@{versionInfo.Version}.",
+                versionInfo.SdkName,
+                versionInfo.Version)).ConfigureAwait(false);
     }
 
     [RelayCommand]
@@ -1353,6 +1588,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                         ErrorBanner = _errorCodeLocalizer.FormatFailure(aliasFailure);
                     }
                 }
+
+                RebuildInstalledVersionRows();
             }).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -1410,14 +1647,96 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         SelectedInstalledSdk = restored ?? FilteredInstalledSdks.FirstOrDefault();
     }
 
+    private void RebuildInstalledVersionRows()
+    {
+        if (SelectedInstalledSdk is null)
+        {
+            SelectedInstalledVersionRows.Clear();
+            SelectedSdkSummaryText = string.Empty;
+            return;
+        }
+
+        var aliasLookup = SelectedSdkAliases
+            .GroupBy(static a => a.ResolvedVersion, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                static g => g.Key,
+                static g => string.Join(" · ", g.Select(static a => a.AliasName)),
+                StringComparer.OrdinalIgnoreCase);
+
+        var rows = SelectedInstalledVersions
+            .Select(v => new SdkInstalledVersionRowItem(
+                v,
+                aliasLookup.TryGetValue(v.Version, out var aliases) ? aliases : string.Empty));
+
+        VfoxTaskExecutionHelper.ReplaceCollection(SelectedInstalledVersionRows, rows);
+        SelectedSdkSummaryText = _errorCodeLocalizer.Localization.FormatOrFallback(
+            "Sdks_Workbench_SdkSummaryFormat",
+            $"{SelectedInstalledVersions.Count} versions · {SelectedSdkAliases.Count} aliases",
+            SelectedInstalledVersions.Count,
+            SelectedSdkAliases.Count);
+    }
+
+    private void SyncRemoteVersionInstalledFlags(VfoxInstalledSdk? sdk)
+    {
+        if (AvailableVersions.Count == 0)
+        {
+            return;
+        }
+
+        var installedVersions = (sdk?.Versions ?? [])
+            .Select(static v => v.Version)
+            .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+        if (!AvailableVersions.Any(v => v.IsInstalled != installedVersions.Contains(v.Version)))
+        {
+            return;
+        }
+
+        var updated = AvailableVersions
+            .Select(v => v with { IsInstalled = installedVersions.Contains(v.Version) })
+            .ToList();
+        VfoxTaskExecutionHelper.ReplaceCollection(AvailableVersions, updated);
+        ApplyVersionFilter();
+    }
+
     private void ApplyVersionFilter()
     {
         var query = VersionSearchQuery.Trim();
-        IEnumerable<string> filtered = string.IsNullOrEmpty(query)
-            ? AvailableVersions
-            : AvailableVersions.Where(v => v.Contains(query, StringComparison.OrdinalIgnoreCase));
+        var ltsOnly = ShowLtsOnly;
+
+        IEnumerable<VfoxRemoteVersionInfo> filtered = AvailableVersions;
+        if (ltsOnly)
+        {
+            filtered = filtered.Where(static v => v.IsLts);
+        }
+
+        if (!string.IsNullOrEmpty(query))
+        {
+            filtered = filtered.Where(v => v.MatchesQuery(query));
+        }
 
         VfoxTaskExecutionHelper.ReplaceCollection(FilteredAvailableVersions, filtered);
+        HasAvailableVersions = AvailableVersions.Count > 0;
+        HasLtsAvailableVersions = AvailableVersions.Any(static v => v.IsLts);
+        if (!HasAvailableVersions)
+        {
+            AvailableVersionsSummaryText = string.Empty;
+        }
+        else if (FilteredAvailableVersions.Count == AvailableVersions.Count)
+        {
+            AvailableVersionsSummaryText = _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Sdks_RemoteVersions_TotalFormat",
+                $"{AvailableVersions.Count} versions",
+                AvailableVersions.Count);
+        }
+        else
+        {
+            AvailableVersionsSummaryText = _errorCodeLocalizer.Localization.FormatOrFallback(
+                "Sdks_RemoteVersions_FilteredFormat",
+                $"{FilteredAvailableVersions.Count} / {AvailableVersions.Count} versions",
+                FilteredAvailableVersions.Count,
+                AvailableVersions.Count);
+        }
     }
 
     private void ApplyPluginFilter()

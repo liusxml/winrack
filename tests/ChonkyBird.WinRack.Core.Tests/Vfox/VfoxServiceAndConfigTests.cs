@@ -611,10 +611,62 @@ public sealed class VfoxServiceAndConfigTests
         Assert.False(Assert.Single(plugins, static p => p.Name == "flutter").IsInstalled);
         Assert.False(Assert.Single(plugins, static p => p.Name == "custom").IsInstalled);
 
-        // Verify `vfox search` reads only primary version token, excluding `[jre 21.0.1+12]`.
+        // Verify `vfox search` preserves primary version token, `(LTS)` note, `[jre 21.0.1+12]` addition, and `(installed)` flag.
         var versions = await service.SearchVersionsAsync("java", ct);
         Assert.True(versions.TryGetSuccess(out var verList));
-        Assert.Equal(["21.0.1", "17.0.10+7"], verList);
+        Assert.Equal(2, verList.Count);
+        Assert.Equal("21.0.1", verList[0].Version);
+        Assert.Equal("LTS", verList[0].Note);
+        Assert.True(verList[0].IsLts);
+        Assert.Equal(["jre 21.0.1+12"], verList[0].Additions);
+        Assert.Equal("jre 21.0.1+12", verList[0].AdditionsDisplay);
+        Assert.True(verList[0].IsInstalled);
+        Assert.Equal("17.0.10+7", verList[1].Version);
+        Assert.Equal("LTS", verList[1].Note);
+        Assert.Null(verList[1].Additions);
+        Assert.Equal(string.Empty, verList[1].AdditionsDisplay);
+        Assert.False(verList[1].IsInstalled);
+
+        // Verify structured unbulleted lines, multi-addition lines, non-LTS notes, `[installed]`, and plain fallback tokens.
+        WriteFixture(
+            harness.FixturesDir,
+            "search.txt",
+            "Available versions:\n" +
+            "-> 26.15.0 (LTS) [npm 11.21.3]\n" +
+            "   26.14.0 (LTS) [npm 11.21.3] [corepack 0.31.0]\n" +
+            " - 3.50.3-x64 (stable) [dart 3.14.3] [installed]\n" +
+            " - 22.14.0 (LTS) (recommended) ( ) [ ]\n" +
+            " - 26.15.0 (duplicate ignored)\n" +
+            "20.11.0, 18.20.4 | latest\n");
+        var richVersions = await service.SearchVersionsAsync("nodejs", ct);
+        Assert.True(richVersions.TryGetSuccess(out var richList));
+        Assert.Equal(6, richList.Count);
+        Assert.Equal("26.15.0", richList[0].Version);
+        Assert.Equal("LTS", richList[0].Note);
+        Assert.Equal(["npm 11.21.3"], richList[0].Additions);
+        Assert.False(richList[0].IsInstalled);
+        Assert.True(richList[0].MatchesQuery(null));
+        Assert.True(richList[0].MatchesQuery("26.15"));
+        Assert.True(richList[0].MatchesQuery("lts"));
+        Assert.True(richList[0].MatchesQuery("npm 11.21"));
+        Assert.False(richList[0].MatchesQuery("dart"));
+
+        Assert.Equal("26.14.0", richList[1].Version);
+        Assert.Equal("npm 11.21.3 · corepack 0.31.0", richList[1].AdditionsDisplay);
+
+        Assert.Equal("3.50.3-x64", richList[2].Version);
+        Assert.Equal("stable", richList[2].Note);
+        Assert.False(richList[2].IsLts);
+        Assert.Equal(["dart 3.14.3"], richList[2].Additions);
+        Assert.True(richList[2].IsInstalled);
+
+        Assert.Equal("22.14.0", richList[3].Version);
+        Assert.Equal("LTS · recommended", richList[3].Note);
+        Assert.Null(richList[3].Additions);
+
+        Assert.Equal("20.11.0", richList[4].Version);
+        Assert.Null(richList[4].Note);
+        Assert.Equal("18.20.4", richList[5].Version);
 
         // Verify `vfox alias list` native `sdk@alias -> sdk@version` format.
         var aliasesRes = await service.ListAliasesAsync("nodejs", ct);

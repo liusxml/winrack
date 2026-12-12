@@ -2137,10 +2137,13 @@
     <value>该 SDK 尚未安装任何版本。可在上方安装新版本，或前往“外部目录关联”关联本机已有目录。</value>
   </data>
   <data name="SdksVersionFilterBox.PlaceholderText" xml:space="preserve">
-    <value>筛选远程版本（如 20、lts、3.12）...</value>
+    <value>筛选远程版本（如 20、lts、npm）...</value>
   </data>
   <data name="SdksCockpitSearchHint.Text" xml:space="preserve">
-    <value>点击“查询远程版本”按需拉取可用版本列表，或在上方直接输入版本号安装。</value>
+    <value>点击“查询可用版本”拉取远程列表，或点“指定版本”直接按版本号安装。</value>
+  </data>
+  <data name="SdksCockpitSearchNoMatchHint.Text" xml:space="preserve">
+    <value>没有匹配当前筛选条件的远程版本。</value>
   </data>
   <data name="SdksCockpitNoAliasesHint.Text" xml:space="preserve">
     <value>尚未为该 SDK 配置版本别名。</value>
@@ -2488,10 +2491,43 @@
     <value>复制路径</value>
   </data>
   <data name="SdksInstallUseGlobalCheck.Content" xml:space="preserve">
-    <value>安装后在当前会话启用 (--use)</value>
+    <value>安装后设为全局默认</value>
+  </data>
+  <data name="SdksInstallAliasBox.Header" xml:space="preserve">
+    <value>独立副本名（可选，--as）</value>
   </data>
   <data name="SdksInstallAliasBox.PlaceholderText" xml:space="preserve">
-    <value>可选版本别名 (--as，如 lts)</value>
+    <value>如 3.12-db（安装为额外独立副本）</value>
+  </data>
+  <data name="SdksManualInstallButton.Content" xml:space="preserve">
+    <value>指定版本</value>
+  </data>
+  <data name="SdksManualInstallFlyoutTitle.Text" xml:space="preserve">
+    <value>指定版本安装</value>
+  </data>
+  <data name="SdksManualVersionBox.Header" xml:space="preserve">
+    <value>精确版本号</value>
+  </data>
+  <data name="SdksLtsOnlyToggleButton.Content" xml:space="preserve">
+    <value>仅 LTS</value>
+  </data>
+  <data name="SdksRemoteVersionInstalledTag.Text" xml:space="preserve">
+    <value>已安装</value>
+  </data>
+  <data name="Sdks_RemoteVersions_TotalFormat" xml:space="preserve">
+    <value>共 {0} 个可用版本</value>
+  </data>
+  <data name="Sdks_RemoteVersions_FilteredFormat" xml:space="preserve">
+    <value>匹配 {0} / {1} 个版本</value>
+  </data>
+  <data name="Sdks_Status_VersionInstalledAndGlobal" xml:space="preserve">
+    <value>已安装 {0}@{1} 并设为全局默认版本，新开终端即可生效。</value>
+  </data>
+  <data name="Sdks_Status_VersionInstalledAndGlobalRestartNotice" xml:space="preserve">
+    <value>已安装 {0}@{1} 并设为全局默认版本；请重启既有终端会话以加载新环境。</value>
+  </data>
+  <data name="Sdks_Status_VersionInstalledGlobalFailed" xml:space="preserve">
+    <value>已安装 {0}@{1}，但设为全局默认版本失败：{2}</value>
   </data>
   <data name="Sdks_Status_VersionPathCopied" xml:space="preserve">
     <value>已复制 {0}@{1} 的安装目录路径：{2}</value>
@@ -2842,31 +2878,31 @@
     <value>返回工作台</value>
   </data>
   <data name="OnboardingStep1PillTitle.Text" xml:space="preserve">
-    <value>终端工具</value>
-  </data>
-  <data name="OnboardingStep1PillSub.Text" xml:space="preserve">
-    <value>WT · PowerShell 7</value>
-  </data>
-  <data name="OnboardingStep2PillTitle.Text" xml:space="preserve">
     <value>Scoop 应用</value>
   </data>
-  <data name="OnboardingStep2PillSub.Text" xml:space="preserve">
+  <data name="OnboardingStep1PillSub.Text" xml:space="preserve">
     <value>安装位置 · 加速优化</value>
   </data>
-  <data name="OnboardingStep3PillTitle.Text" xml:space="preserve">
+  <data name="OnboardingStep2PillTitle.Text" xml:space="preserve">
     <value>vfox 语言环境</value>
   </data>
-  <data name="OnboardingStep3PillSub.Text" xml:space="preserve">
+  <data name="OnboardingStep2PillSub.Text" xml:space="preserve">
     <value>多版本 SDK 目录</value>
+  </data>
+  <data name="OnboardingStep3PillTitle.Text" xml:space="preserve">
+    <value>终端工具</value>
+  </data>
+  <data name="OnboardingStep3PillSub.Text" xml:space="preserve">
+    <value>WT · PowerShell 7 · 增强</value>
   </data>
   <data name="OnboardingStep4PillTitle.Text" xml:space="preserve">
     <value>快速启动与完成</value>
   </data>
   <data name="OnboardingStep4PillSub.Text" xml:space="preserve">
-    <value>Win+R · 可选增强</value>
+    <value>Win+R · 开始配置</value>
   </data>
   <data name="OnboardingStep1InfraHeading.Text" xml:space="preserve">
-    <value>1. 终端工具（可选）</value>
+    <value>3. 终端工具（可选）</value>
   </data>
   <data name="OnboardingStep1InfraDesc.Text" xml:space="preserve">
     <value>建议安装 Microsoft 官方终端与 PowerShell 7 以获得最佳交互体验；此步骤为可选项，可直接继续。</value>
@@ -2905,7 +2941,7 @@
     <value>下一步：配置 Scoop →</value>
   </data>
   <data name="OnboardingStep2DirHeading.Text" xml:space="preserve">
-    <value>2. Scoop 安装目录</value>
+    <value>1. Scoop 安装目录</value>
   </data>
   <data name="OnboardingStep2DirDesc.Text" xml:space="preserve">
     <value>用于存放 Scoop 管理的命令行工具与便携桌面应用；如需使用官方默认路径，清空输入框即可。</value>
@@ -2949,8 +2985,11 @@
   <data name="OnboardingNextToVfoxButton.Content" xml:space="preserve">
     <value>下一步：配置 vfox →</value>
   </data>
+  <data name="OnboardingNextToTerminalButton.Content" xml:space="preserve">
+    <value>下一步：终端工具 →</value>
+  </data>
   <data name="OnboardingStep3VfoxHeading.Text" xml:space="preserve">
-    <value>3. vfox 多版本 SDK 运行时管理（可选）</value>
+    <value>2. vfox 多版本 SDK 运行时管理（可选）</value>
   </data>
   <data name="OnboardingStep3VfoxDesc.Text" xml:space="preserve">
     <value>多版本语言运行时管理（Node.js / Java / Python / Go 等）。</value>
@@ -2975,6 +3014,9 @@
   </data>
   <data name="OnboardingStep3VfoxAdvancedExpander.Header" xml:space="preserve">
     <value>高级选项（保持默认即可）</value>
+  </data>
+  <data name="OnboardingStep2AutoWriteVfoxProfileCheckBox.Content" xml:space="preserve">
+    <value>自动写入 PowerShell 激活脚本（vfox activate pwsh）</value>
   </data>
   <data name="OnboardingStep3DisableLegacyCheckBox.Content" xml:space="preserve">
     <value>仅解析 .vfox.toml（跳过 .nvmrc 等传统版本文件）</value>
@@ -3044,6 +3086,9 @@
   </data>
   <data name="OnboardingStep4ProfilePreviewExpander.Header" xml:space="preserve">
     <value>预览将写入的 WinRack 托管区块（仅含本次勾选组件）</value>
+  </data>
+  <data name="OnboardingStep4ProfilePreviewTitle.Text" xml:space="preserve">
+    <value>PowerShell 终端集成预览（$PROFILE）</value>
   </data>
   <data name="OnboardingDoneAutoProfilePreviewExpander.Header" xml:space="preserve">
     <value>查看已写入的 WinRack 托管区块</value>
@@ -3662,5 +3707,122 @@
   </data>
   <data name="Help_Run_Uipi_Title" xml:space="preserve">
     <value>提权隔离与拖放提示</value>
+  </data>
+  <data name="Sdks_Tab_Diagnostics" xml:space="preserve">
+    <value>诊断与 PATH 冲突</value>
+  </data>
+  <data name="Sdks_Tab_DiagnosticsWithCount" xml:space="preserve">
+    <value>诊断与 PATH 冲突 ({0})</value>
+  </data>
+  <data name="Sdks_Workbench_SdkSummaryFormat" xml:space="preserve">
+    <value>{0} 个已装版本 · {1} 个别名</value>
+  </data>
+  <data name="Sdks_AliasesBadgeFormat" xml:space="preserve">
+    <value>别名: {0}</value>
+  </data>
+  <data name="SdksNoGlobalBadge.Text" xml:space="preserve">
+    <value>未设全局</value>
+  </data>
+  <data name="SdksReinstallVersionButton.Content" xml:space="preserve">
+    <value>重装</value>
+  </data>
+  <data name="SdksGoToInstallButton.Content" xml:space="preserve">
+    <value>前往安装新版本</value>
+  </data>
+  <data name="Sdks_Confirm_ReinstallVersionTitle" xml:space="preserve">
+    <value>重新安装 SDK 版本</value>
+  </data>
+  <data name="Sdks_Confirm_ReinstallVersionMessage" xml:space="preserve">
+    <value>确定通过 vfox install --reinstall 重新安装 {0}@{1} 吗？现有版本目录将被全新副本替换。</value>
+  </data>
+  <data name="Sdks_Diagnostics_EffectivePathHeaderFormat" xml:space="preserve">
+    <value>查看有效 PATH ({0})</value>
+  </data>
+  <data name="SdksSettingsSectionHeading.Text" xml:space="preserve">
+    <value>vfox 核心配置与目录迁移（config.yaml）</value>
+  </data>
+  <data name="SdksSettingsMigrateSupportBadge.Text" xml:space="preserve">
+    <value>支持 vfox migrate</value>
+  </data>
+  <data name="SdksSettingsMigrateSaveButton.Content" xml:space="preserve">
+    <value>变更 / 迁移...</value>
+  </data>
+  <data name="SdksSettingsPathModeCombo.Header" xml:space="preserve">
+    <value>PATH 策略</value>
+  </data>
+  <data name="SdksSettingsPathPreserveBox.Header" xml:space="preserve">
+    <value>PATH 前置保留目录（可选）</value>
+  </data>
+  <data name="SdksSettingsCacheDurationCombo.Header" xml:space="preserve">
+    <value>远程版本列表缓存时长</value>
+  </data>
+  <data name="SdksSettingsLegacyStrategyCombo.Header" xml:space="preserve">
+    <value>旧版版本文件解析策略</value>
+  </data>
+  <data name="SdksSettingsSaveCoreButton.Content" xml:space="preserve">
+    <value>保存配置</value>
+  </data>
+  <data name="SdksSettingsGithubExpanderHeader.Text" xml:space="preserve">
+    <value>高级选项：GitHub 下载镜像（默认关闭）</value>
+  </data>
+  <data name="SdksSettingsGithubWarningInfoBar.Message" xml:space="preserve">
+    <value>vfox 官方安全提醒：vfox 不对插件归档做哈希或签名校验，设置 github.baseUrl 意味着允许该镜像下发可执行 Lua 脚本，仅在完全信任的自建或内部镜像时启用。</value>
+  </data>
+  <data name="SdksSettingsGithubSaveButton.Content" xml:space="preserve">
+    <value>确认风险并保存</value>
+  </data>
+  <data name="Sdks_Settings_CoreConfigSaved" xml:space="preserve">
+    <value>已保存 vfox 核心配置并留存回滚快照。</value>
+  </data>
+  <data name="Sdks_Settings_GithubMirrorSaved" xml:space="preserve">
+    <value>已保存 GitHub 下载镜像配置（github.baseUrl）。</value>
+  </data>
+  <data name="Sdks_Settings_GithubMirrorCleared" xml:space="preserve">
+    <value>已清空 GitHub 下载镜像覆盖，恢复直连官方 GitHub。</value>
+  </data>
+  <data name="Sdks_Settings_Cache_12h" xml:space="preserve">
+    <value>12h（默认）</value>
+  </data>
+  <data name="Sdks_Settings_Cache_24h" xml:space="preserve">
+    <value>24h（推荐，减少重复联网）</value>
+  </data>
+  <data name="Sdks_Settings_Cache_Never" xml:space="preserve">
+    <value>-1（永不过期）</value>
+  </data>
+  <data name="Sdks_Settings_Cache_Disabled" xml:space="preserve">
+    <value>0（禁用缓存）</value>
+  </data>
+  <data name="AppsMaintenanceDirsHeading.Text" xml:space="preserve">
+    <value>Scoop 安装目录</value>
+  </data>
+  <data name="AppsMaintenanceUserDirLabel.Text" xml:space="preserve">
+    <value>Scoop 主目录</value>
+  </data>
+  <data name="AppsMaintenanceGlobalDirLabel.Text" xml:space="preserve">
+    <value>Scoop 全局目录</value>
+  </data>
+  <data name="AppsMaintenanceDirNotCreatedBadge.Text" xml:space="preserve">
+    <value>尚未创建</value>
+  </data>
+  <data name="AppsMaintenanceCopyPathButton.Content" xml:space="preserve">
+    <value>复制路径</value>
+  </data>
+  <data name="AppsMaintenanceOpenFolderButton.Content" xml:space="preserve">
+    <value>打开目录</value>
+  </data>
+  <data name="AppsMaintenance_PathCopied" xml:space="preserve">
+    <value>已复制路径：{0}</value>
+  </data>
+  <data name="SdksSettingsEffectiveSdkPathLabel.Text" xml:space="preserve">
+    <value>当前生效目录：</value>
+  </data>
+  <data name="SdksSettingsCopySdkPathButton.Content" xml:space="preserve">
+    <value>复制路径</value>
+  </data>
+  <data name="SdksSettingsOpenSdkPathButton.Content" xml:space="preserve">
+    <value>打开目录</value>
+  </data>
+  <data name="Sdks_Settings_SdkPathCopied" xml:space="preserve">
+    <value>已复制 SDK 目录路径：{0}</value>
   </data>
 </root>
