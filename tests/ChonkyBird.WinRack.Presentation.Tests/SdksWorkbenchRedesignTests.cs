@@ -219,6 +219,7 @@ public sealed class SdksWorkbenchRedesignTests
         Assert.Equal("17.0.12", matchedVersion.Version);
 
         vm.ManualVersionInput = "keep-manual-draft";
+        vm.InstallAliasName = "work";
         var inventoryChangedCount = 0;
         vm.InventoryChanged += (_, _) => inventoryChangedCount++;
         vfoxService.OnInstallAddInstalledVersion = true;
@@ -227,17 +228,30 @@ public sealed class SdksWorkbenchRedesignTests
         Assert.Equal(1, inventoryChangedCount);
         Assert.Equal("vfox install java@17.0.12", drawer.ActiveCommandLine);
         Assert.Equal("keep-manual-draft", vm.ManualVersionInput);
+        Assert.Equal("work", vm.InstallAliasName);
+        var remoteInstallCall = Assert.Single(vfoxService.InstallCalls);
+        Assert.Equal("17.0.12", remoteInstallCall.Version);
+        Assert.Null(remoteInstallCall.AliasName);
+        Assert.False(remoteInstallCall.Reinstall);
         // Same-SDK refresh keeps remote search results and updates IsInstalled live.
         Assert.Equal(3, vm.AvailableVersions.Count);
         Assert.True(Assert.Single(vm.AvailableVersions, static v => v.Version == "17.0.12").IsInstalled);
 
-        // InstallAndUseGlobal chains `vfox use -g` after `vfox install` (never passing `--use`).
+        // InstallAndUseGlobal chains `vfox use -g` after `vfox install` inside ONE drawer operation.
         vm.InstallAndUseGlobal = true;
         await vm.InstallSpecificVersionCommand.ExecuteAsync("25.0.2");
         Assert.Equal("java@25.0.2", vfoxService.LastUsedGlobalSpecifier);
-        Assert.Equal("vfox use -g java@25.0.2", drawer.ActiveCommandLine);
+        Assert.Equal("vfox install java@25.0.2 && vfox use -g java@25.0.2", drawer.ActiveCommandLine);
         Assert.True(vm.HasStatusMessage);
         Assert.False(vm.HasErrorBanner);
+
+        // Manual install of `latest` resolves the newly installed concrete version instead of forwarding `latest` twice.
+        vm.ManualVersionInput = "latest";
+        vm.InstallAliasName = string.Empty;
+        vfoxService.LatestConcreteVersion = "26.0.1";
+        await vm.InstallVersionCommand.ExecuteAsync(null);
+        Assert.Equal("java@26.0.1", vfoxService.LastUsedGlobalSpecifier);
+        Assert.Equal(string.Empty, vm.ManualVersionInput);
 
         // Installed version rows surface bound aliases, summary text, and single-version reinstall.
         vfoxService.AliasesToReturn = [new VfoxAliasEntry("java", "j21", "21.0.2")];
@@ -247,18 +261,31 @@ public sealed class SdksWorkbenchRedesignTests
         Assert.Equal("j21", j21Row.AliasesDisplay);
         Assert.Contains("1", vm.SelectedSdkSummaryText, StringComparison.Ordinal);
 
-        // Linked external version refuses reinstall; managed version reinstalls on confirmation.
+        // Leading-v remote token matches normalized inventory version on same-SDK refresh.
+        vfoxService.RemoteVersionsOverride = [new VfoxRemoteVersionInfo("v21.0.2", "LTS", IsInstalled: true)];
+        await vm.SearchVersionsCommand.ExecuteAsync(null);
+        Assert.True(Assert.Single(vm.AvailableVersions).IsInstalled);
+        await vm.LoadCommand.ExecuteAsync(null);
+        Assert.True(Assert.Single(vm.AvailableVersions).IsInstalled);
+
+        // Linked external version refuses reinstall; managed version reinstalls on confirmation with reinstall == true.
+        var installCountBeforeReinstall = vfoxService.InstallCalls.Count;
         var linkedVer = new VfoxSdkVersionInfo("java", "21-ext", IsCurrentGlobal: false, IsLinkedExternal: true);
         dialog.NextConfirmationResult = true;
         await vm.ReinstallVersionCommand.ExecuteAsync(linkedVer);
-        Assert.NotEqual("vfox install --reinstall java@21-ext", drawer.ActiveCommandLine);
+        Assert.Equal(installCountBeforeReinstall, vfoxService.InstallCalls.Count);
 
         dialog.NextConfirmationResult = false;
         await vm.ReinstallVersionCommand.ExecuteAsync(j21Row.VersionInfo);
-        Assert.NotEqual("vfox install --reinstall java@21.0.2", drawer.ActiveCommandLine);
+        Assert.Equal(installCountBeforeReinstall, vfoxService.InstallCalls.Count);
 
         dialog.NextConfirmationResult = true;
         await vm.ReinstallVersionCommand.ExecuteAsync(j21Row.VersionInfo);
+        Assert.Equal(installCountBeforeReinstall + 1, vfoxService.InstallCalls.Count);
+        var reinstallCall = vfoxService.InstallCalls[^1];
+        Assert.Equal("java", reinstallCall.SdkName);
+        Assert.Equal("21.0.2", reinstallCall.Version);
+        Assert.True(reinstallCall.Reinstall);
         Assert.Equal("vfox install --reinstall java@21.0.2", drawer.ActiveCommandLine);
         Assert.True(vm.HasStatusMessage);
     }
@@ -579,6 +606,140 @@ public sealed class SdksWorkbenchRedesignTests
         Assert.True(edgeVm.HasVfoxManagedHook);
     }
 
+    [Fact]
+    public async Task VfoxSettingsViewModelPreValidatesCoreSaveHandlesCustomCacheDurationAndInvalidatesStorageOnHomeChange()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        var localizer = new ErrorCodeLocalizer(new FakeLocalizationService());
+        var picker = new FakeFilePickerService();
+        var dispatcher = new InlineUiDispatcher();
+        var clipboard = new FakeClipboardService();
+        var shellLauncher = new FakeShellLauncher();
+        using var drawer = new TaskDrawerViewModel(dispatcher, clipboard, localizer, sandbox.TimeProvider);
+
+        var homeA = Path.Combine(sandbox.RootDirectory, "vfox-home-a");
+        var homeB = Path.Combine(sandbox.RootDirectory, "vfox-home-b");
+        var customSdkDirA = Path.Combine(sandbox.RootDirectory, "custom-sdks-a");
+        Directory.CreateDirectory(homeA);
+        Directory.CreateDirectory(homeB);
+        var configA = Path.Combine(homeA, "config.yaml");
+        var configB = Path.Combine(homeB, "config.yaml");
+        await File.WriteAllTextAsync(
+            configA,
+            $"storage:\n  sdkPath: \"{customSdkDirA.Replace("\\", "\\\\", StringComparison.Ordinal)}\"\npath:\n  mode: baseline\ncache:\n  availableHookDuration: 12h\n",
+            ct);
+        await File.WriteAllTextAsync(configB, "path: [\n", ct);
+
+        var activeEnv = new VfoxEnvironmentInfo(
+            VfoxHome: homeA,
+            HomeSource: VfoxHomeSource.CustomSettings,
+            HasBothDotVfoxAndLegacyHome: false,
+            ExecutablePath: @"C:\tools\vfox.exe",
+            ExecutableSource: VfoxExecutableSource.Path,
+            Version: new VfoxSemVer(1, 1, 1),
+            IsVersionSupported: true,
+            IsScoopManaged: false,
+            ConfigFilePath: configA);
+        var switchableResolver = new MutableSdksVfoxPathResolver(() => activeEnv);
+        var processStub = new StubPolicyProcessRunner(string.Empty);
+        var runner = new VfoxCommandRunner(
+            switchableResolver,
+            processStub,
+            sandbox.LockManager,
+            sandbox.SettingsStore,
+            timeProvider: sandbox.TimeProvider,
+            useFreshEnvironment: false);
+        var configStore = new VfoxConfigStore(
+            switchableResolver,
+            runner,
+            sandbox.LockManager,
+            AtomicFileWriter.Default,
+            sandbox.SettingsStore,
+            sandbox.ChangeJournal,
+            timeProvider: sandbox.TimeProvider);
+        var scoopConfigStore = new ScoopConfigStore(sandbox.ScoopPathResolver, sandbox.LockManager, AtomicFileWriter.Default, sandbox.ChangeJournal);
+
+        using var vm = new VfoxSettingsViewModel(
+            configStore,
+            switchableResolver,
+            new ShellHookSnippetProvider(),
+            sandbox.SettingsStore,
+            scoopConfigStore,
+            drawer,
+            picker,
+            clipboard,
+            localizer,
+            dispatcher,
+            shellLauncher: shellLauncher);
+
+        await vm.LoadCommand.ExecuteAsync(null);
+        Assert.True(vm.HasLoadedConfig);
+        Assert.Equal(customSdkDirA, vm.EffectiveStorageSdkPath);
+        Assert.False(vm.HasEffectiveStorageSdkFolder);
+        Assert.False(vm.OpenEffectiveStorageSdkPathCommand.CanExecute(null));
+
+        // RefreshEffectiveStorageSdkFolderAvailability detects newly created directory without full reload.
+        Directory.CreateDirectory(customSdkDirA);
+        vm.RefreshEffectiveStorageSdkFolderAvailability();
+        Assert.True(vm.HasEffectiveStorageSdkFolder);
+        Assert.True(vm.OpenEffectiveStorageSdkPathCommand.CanExecute(null));
+
+        // Custom cache duration input validates via VfoxConfigStore.ValidateConfigValue.
+        Assert.True(vm.ApplyCustomCacheDurationInput("30m"));
+        Assert.Equal("30m", vm.CacheAvailableHookDuration);
+        Assert.Null(vm.ErrorBanner);
+        Assert.False(vm.ApplyCustomCacheDurationInput("not-a-duration"));
+        Assert.NotNull(vm.ErrorBanner);
+
+        // SaveCoreConfigCommand pre-validates the whole batch before writing and preserves unsaved edits.
+        vm.PathMode = VfoxPathMode.Aggressive;
+        vm.RegistryAddress = "-invalid-flag";
+        vm.CacheAvailableHookDuration = "24h";
+        var yamlBeforeFailedSave = await File.ReadAllTextAsync(configA, ct);
+        await vm.SaveCoreConfigCommand.ExecuteAsync(null);
+        Assert.NotNull(vm.ErrorBanner);
+        Assert.Equal("24h", vm.CacheAvailableHookDuration);
+        Assert.Equal(VfoxPathMode.Aggressive, vm.PathMode);
+        Assert.Equal("-invalid-flag", vm.RegistryAddress);
+        Assert.Equal(yamlBeforeFailedSave, await File.ReadAllTextAsync(configA, ct));
+
+        // Partial runtime failure after earlier steps commit must still preserve unattempted/failed field edits.
+        vm.RegistryAddress = "https://mirror.example.com/index.json";
+        vm.CacheAvailableHookDuration = "24h";
+        processStub.FailOnArgumentContaining = "registry.address";
+        await vm.SaveCoreConfigCommand.ExecuteAsync(null);
+        processStub.FailOnArgumentContaining = null;
+        Assert.NotNull(vm.ErrorBanner);
+        Assert.Equal("24h", vm.CacheAvailableHookDuration);
+        Assert.Equal("https://mirror.example.com/index.json", vm.RegistryAddress);
+
+        // Switching to a new home whose config.yaml fails to load invalidates prior home's storage override.
+        activeEnv = activeEnv with
+        {
+            VfoxHome = homeB,
+            ConfigFilePath = configB,
+        };
+        await vm.LoadCommand.ExecuteAsync(null);
+        Assert.False(vm.HasLoadedConfig);
+        Assert.Equal(string.Empty, vm.EffectiveStorageSdkPath);
+        Assert.False(vm.HasEffectiveStorageSdkFolder);
+        Assert.False(vm.CopyEffectiveStorageSdkPathCommand.CanExecute(null));
+        Assert.False(vm.OpenEffectiveStorageSdkPathCommand.CanExecute(null));
+    }
+
+    private sealed class MutableSdksVfoxPathResolver(Func<VfoxEnvironmentInfo> envFactory) : IVfoxPathResolver
+    {
+        public WinRackResult<VfoxEnvironmentInfo> ResolvePaths(WinRackSettings? settings = null)
+            => WinRackResult.Ok(envFactory());
+
+        public ValueTask<WinRackResult<VfoxEnvironmentInfo>> ProbeAsync(WinRackSettings? settings = null, CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(envFactory()));
+
+        public ValueTask<WinRackResult<VfoxEnvironmentInfo>> ResolveVerifiedAsync(WinRackSettings? settings = null, CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(WinRackResult.Ok(envFactory()));
+    }
+
     private sealed class StubVfoxProfileWriter(string profilePath) : IManagedProfileWriter
     {
         public WinRackFailure? NextInspectFailure { get; set; }
@@ -625,14 +786,26 @@ public sealed class SdksWorkbenchRedesignTests
 
     private sealed class StubPolicyProcessRunner(string stdout) : IProcessRunner
     {
+        public string? FailOnArgumentContaining { get; set; }
+
         public ValueTask<WinRackResult<ProcessExecutionResult>> RunAsync(
             ProcessExecutionRequest request,
             CancellationToken cancellationToken = default)
-            => ValueTask.FromResult(WinRackResult.Ok(new ProcessExecutionResult(
+        {
+            if (!string.IsNullOrEmpty(FailOnArgumentContaining) &&
+                request.Arguments.Any(a => a.Contains(FailOnArgumentContaining, StringComparison.OrdinalIgnoreCase)))
+            {
+                return ValueTask.FromResult(WinRackResult.Fail<ProcessExecutionResult>(
+                    WinRackErrorCode.GeneralError,
+                    $"Simulated CLI failure for {FailOnArgumentContaining}"));
+            }
+
+            return ValueTask.FromResult(WinRackResult.Ok(new ProcessExecutionResult(
                 0,
                 stdout,
                 string.Empty,
                 TimeSpan.FromMilliseconds(5))));
+        }
     }
 
     private sealed class StubSdksVfoxPathResolver(VfoxEnvironmentInfo env) : IVfoxPathResolver
@@ -684,7 +857,13 @@ public sealed class SdksWorkbenchRedesignTests
 
         public bool OnInstallAddInstalledVersion { get; set; }
 
+        public string? LatestConcreteVersion { get; set; }
+
         public string? LastUsedGlobalSpecifier { get; private set; }
+
+        public List<(string SdkName, string Version, bool Reinstall, bool UseAfterInstall, string? AliasName)> InstallCalls { get; } = [];
+
+        public IReadOnlyList<VfoxRemoteVersionInfo>? RemoteVersionsOverride { get; set; }
 
         public IReadOnlyList<VfoxAliasEntry> AliasesToReturn { get; set; } = [];
 
@@ -698,7 +877,7 @@ public sealed class SdksWorkbenchRedesignTests
             => ValueTask.FromResult(WinRackResult.Ok<IReadOnlyList<VfoxPluginInfo>>([]));
 
         public ValueTask<WinRackResult<IReadOnlyList<VfoxRemoteVersionInfo>>> SearchVersionsAsync(string sdkName, CancellationToken cancellationToken = default)
-            => ValueTask.FromResult(WinRackResult.Ok(remoteVersions ?? []));
+            => ValueTask.FromResult(WinRackResult.Ok(RemoteVersionsOverride ?? remoteVersions ?? []));
 
         public ValueTask<WinRackResult<VfoxCommandResult>> AddPluginAsync(string pluginName, string? sourceUrl = null, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
             => ValueTask.FromResult(WinRackResult.Ok(new VfoxCommandResult(0, string.Empty, string.Empty)));
@@ -713,16 +892,30 @@ public sealed class SdksWorkbenchRedesignTests
             => ValueTask.FromResult(WinRackResult.Ok(new VfoxCommandResult(0, string.Empty, string.Empty)));
 
         public ValueTask<WinRackResult<VfoxCommandResult>> InstallVersionAsync(string sdkName, string version, bool reinstall = false, Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
+            => InstallVersionAsync(sdkName, version, reinstall, useAfterInstall: false, aliasName: null, onOutputLine, cancellationToken);
+
+        public ValueTask<WinRackResult<VfoxCommandResult>> InstallVersionAsync(
+            string sdkName,
+            string version,
+            bool reinstall,
+            bool useAfterInstall,
+            string? aliasName,
+            Action<ProcessOutputLine>? onOutputLine = null,
+            CancellationToken cancellationToken = default)
         {
+            InstallCalls.Add((sdkName, version, reinstall, useAfterInstall, aliasName));
+            var resolvedVersion = version.Equals("latest", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(LatestConcreteVersion)
+                ? LatestConcreteVersion
+                : aliasName ?? version;
             if (OnInstallAddInstalledVersion)
             {
                 var idx = _sdks.FindIndex(s => string.Equals(s.SdkName, sdkName, StringComparison.OrdinalIgnoreCase));
-                if (idx >= 0 && !_sdks[idx].Versions.Any(v => string.Equals(v.Version, version, StringComparison.OrdinalIgnoreCase)))
+                if (idx >= 0 && !_sdks[idx].Versions.Any(v => string.Equals(v.Version, resolvedVersion, StringComparison.OrdinalIgnoreCase)))
                 {
                     var current = _sdks[idx];
                     _sdks[idx] = current with
                     {
-                        Versions = [.. current.Versions, new VfoxSdkVersionInfo(sdkName, version, IsCurrentGlobal: false)],
+                        Versions = [.. current.Versions, new VfoxSdkVersionInfo(sdkName, resolvedVersion, IsCurrentGlobal: false)],
                     };
                 }
             }

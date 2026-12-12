@@ -324,45 +324,63 @@ public sealed partial class VfoxConfigStore
         => SyncProxyCoreAsync(enableOverride: enable, proxyUrl: null, preserveExistingUrl: true, trigger, cancellationToken);
 
     /// <summary>
-    /// Updates a list-valued <c>vfox</c> configuration key (<c>path.preserve</c> or <c>diagnostics.ignore</c>)
-    /// in user <c>config.yaml</c> using comment-preserving YAML sequence edits under <see cref="LockDomain.Vfox"/>,
-    /// bypassing the upstream <c>vfox config</c> CLI which rejects sequence keys.
+    /// Validates and normalizes an allowlisted scalar <c>vfox</c> configuration key/value pair without mutating disk.
     /// </summary>
-    /// <param name="key">Target configuration key (<c>path.preserve</c> or <c>diagnostics.ignore</c>).</param>
-    /// <param name="items">Ordered item values (empty clears the sequence to <c>[]</c>).</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Mutation outcome containing commit status and refreshed document or reload failure.</returns>
-    public ValueTask<WinRackResult<VfoxConfigMutationResult>> SetStringListAsync(
+    /// <param name="key">Dotted key name (for example <c>cache.availableHookDuration</c> or <c>registry.address</c>).</param>
+    /// <param name="value">Candidate value to validate.</param>
+    /// <returns>Normalized configuration value or a structured validation failure.</returns>
+    public static WinRackResult<string> ValidateConfigValue(string key, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(key) || !CanonicalKeys.TryGetValue(key.Trim(), out var canonicalKey))
+        {
+            return WinRackResult.Fail<string>(
+                WinRackErrorCode.ValidationFailed,
+                "Unsupported vfox configuration key.");
+        }
+
+        if ((canonicalKey.Equals("registry.address", StringComparison.Ordinal) ||
+             canonicalKey.Equals("github.baseUrl", StringComparison.Ordinal)) &&
+            string.IsNullOrWhiteSpace(value))
+        {
+            return WinRackResult.Ok(string.Empty);
+        }
+
+        if (canonicalKey.Equals("proxy.url", StringComparison.Ordinal) && IsScoopProxySentinel(value))
+        {
+            return WinRackResult.Fail<string>(
+                WinRackErrorCode.ValidationFailed,
+                "Scoop proxy keywords ('default'/'currentuser') cannot be used in vfox config.yaml.");
+        }
+
+        return ValidateAndNormalizeConfigValue(canonicalKey, value);
+    }
+
+    /// <summary>
+    /// Validates and normalizes an allowlisted list-valued <c>vfox</c> configuration key (<c>path.preserve</c> or
+    /// <c>diagnostics.ignore</c>) without mutating disk.
+    /// </summary>
+    /// <param name="key">Target list configuration key.</param>
+    /// <param name="items">Candidate item list.</param>
+    /// <returns>Normalized items or a structured validation failure.</returns>
+    public static WinRackResult<IReadOnlyList<string>> ValidateStringList(
         string key,
-        IReadOnlyList<string> items,
-        CancellationToken cancellationToken = default)
+        IReadOnlyList<string> items)
     {
         ArgumentNullException.ThrowIfNull(items);
 
         if (string.IsNullOrWhiteSpace(key) || !CanonicalKeys.TryGetValue(key.Trim(), out var canonicalKey))
         {
-            return ValueTask.FromResult(WinRackResult.Fail<VfoxConfigMutationResult>(
+            return WinRackResult.Fail<IReadOnlyList<string>>(
                 WinRackErrorCode.ValidationFailed,
-                "Unsupported vfox configuration key."));
+                "Unsupported vfox configuration key.");
         }
 
-        string sectionName;
-        string childKey;
-        if (canonicalKey.Equals("path.preserve", StringComparison.Ordinal))
+        if (!canonicalKey.Equals("path.preserve", StringComparison.Ordinal) &&
+            !canonicalKey.Equals("diagnostics.ignore", StringComparison.Ordinal))
         {
-            sectionName = "path";
-            childKey = "preserve";
-        }
-        else if (canonicalKey.Equals("diagnostics.ignore", StringComparison.Ordinal))
-        {
-            sectionName = "diagnostics";
-            childKey = "ignore";
-        }
-        else
-        {
-            return ValueTask.FromResult(WinRackResult.Fail<VfoxConfigMutationResult>(
+            return WinRackResult.Fail<IReadOnlyList<string>>(
                 WinRackErrorCode.ValidationFailed,
-                $"Configuration key '{canonicalKey}' does not accept list values."));
+                $"Configuration key '{canonicalKey}' does not accept list values.");
         }
 
         var normalizedItems = new List<string>(items.Count);
@@ -377,9 +395,9 @@ public sealed partial class VfoxConfigStore
             {
                 if (!LocalPathGuard.TryNormalizeLocalPath(rawItem, out var normalizedPath))
                 {
-                    return ValueTask.FromResult(WinRackResult.Fail<VfoxConfigMutationResult>(
+                    return WinRackResult.Fail<IReadOnlyList<string>>(
                         WinRackErrorCode.ValidationFailed,
-                        "Each vfox path.preserve entry must be a local drive-rooted directory path."));
+                        "Each vfox path.preserve entry must be a local drive-rooted directory path.");
                 }
 
                 normalizedItems.Add(normalizedPath);
@@ -389,14 +407,46 @@ public sealed partial class VfoxConfigStore
                 if (!VfoxCommandRunner.TryValidateToken(rawItem, out var token) ||
                     token.Any(static ch => char.IsWhiteSpace(ch)))
                 {
-                    return ValueTask.FromResult(WinRackResult.Fail<VfoxConfigMutationResult>(
+                    return WinRackResult.Fail<IReadOnlyList<string>>(
                         WinRackErrorCode.ValidationFailed,
-                        "Each vfox diagnostics.ignore entry must be a valid non-empty code token without whitespace."));
+                        "Each vfox diagnostics.ignore entry must be a valid non-empty code token without whitespace.");
                 }
 
                 normalizedItems.Add(token);
             }
         }
+
+        return WinRackResult.Ok<IReadOnlyList<string>>(normalizedItems);
+    }
+
+    /// <summary>
+    /// Updates a list-valued <c>vfox</c> configuration key (<c>path.preserve</c> or <c>diagnostics.ignore</c>)
+    /// in user <c>config.yaml</c> using comment-preserving YAML sequence edits under <see cref="LockDomain.Vfox"/>,
+    /// bypassing the upstream <c>vfox config</c> CLI which rejects sequence keys.
+    /// </summary>
+    /// <param name="key">Target configuration key (<c>path.preserve</c> or <c>diagnostics.ignore</c>).</param>
+    /// <param name="items">Ordered item values (empty clears the sequence to <c>[]</c>).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Mutation outcome containing commit status and refreshed document or reload failure.</returns>
+    public ValueTask<WinRackResult<VfoxConfigMutationResult>> SetStringListAsync(
+        string key,
+        IReadOnlyList<string> items,
+        CancellationToken cancellationToken = default)
+    {
+        var validationResult = ValidateStringList(key, items);
+        if (!validationResult.TryGetSuccess(out var normalizedItems))
+        {
+            validationResult.TryGetFailure(out var validationFailure);
+            return ValueTask.FromResult(WinRackResult.Fail<VfoxConfigMutationResult>(
+                validationFailure.Code,
+                validationFailure.Detail,
+                validationFailure.Parameters));
+        }
+
+        var canonicalKey = CanonicalKeys[key.Trim()];
+        var (sectionName, childKey) = canonicalKey.Equals("path.preserve", StringComparison.Ordinal)
+            ? ("path", "preserve")
+            : ("diagnostics", "ignore");
 
         return RewriteUserConfigYamlAsync(
             "vfox.config.setList",
@@ -1545,6 +1595,18 @@ public sealed partial class VfoxConfigStore
             return WinRackResult.Ok(token);
         }
 
+        if (canonicalKey.Equals("registry.address", StringComparison.Ordinal))
+        {
+            if (!TryValidateRegistryAddress(token))
+            {
+                return WinRackResult.Fail<string>(
+                    WinRackErrorCode.ValidationFailed,
+                    "vfox registry.address must be a valid HTTP or HTTPS URL.");
+            }
+
+            return WinRackResult.Ok(token);
+        }
+
         if (canonicalKey.Equals("github.baseUrl", StringComparison.Ordinal))
         {
             if (!TryValidateHttpsBaseUrl(token, out var normalizedHttpsUrl))
@@ -1626,6 +1688,21 @@ public sealed partial class VfoxConfigStore
 
         var scheme = uri.Scheme.ToLowerInvariant();
         return (scheme is "http" or "https" or "socks5" or "socks5h" or "socks4" or "socks4a") &&
+               !string.IsNullOrWhiteSpace(uri.Host);
+    }
+
+    private static bool TryValidateRegistryAddress(string candidate)
+    {
+        if (candidate.StartsWith('-') ||
+            candidate.Any(static ch => char.IsWhiteSpace(ch) || char.IsControl(ch)) ||
+            candidate.IndexOfAny(['"', '\'']) >= 0 ||
+            !Uri.TryCreate(candidate, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        return (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)) &&
                !string.IsNullOrWhiteSpace(uri.Host);
     }
 

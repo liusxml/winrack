@@ -288,8 +288,8 @@ public sealed class ScoopFileWatcher : IDisposable
 
         if (string.Equals(top, "cache", StringComparison.OrdinalIgnoreCase))
         {
-            // React to completed/removed cache archives without firing on every download chunk write.
-            return !isModifyOnly && segments.Length == 2;
+            // Keep cache file creation, modification, rename, and deletion eligible for debounced storage refresh.
+            return segments.Length == 2;
         }
 
         return false;

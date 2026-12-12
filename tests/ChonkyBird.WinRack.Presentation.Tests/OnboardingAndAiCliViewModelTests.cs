@@ -469,6 +469,7 @@ public sealed class OnboardingAndAiCliViewModelTests
         public int InspectCount { get; private set; }
         public string? CurrentProfilePath { get; set; } = profilePath;
         public string? CurrentManagedBlockContent { get; set; } = managedBlockContent;
+        public ProfileSnippetPatch? LastAppliedPatch { get; private set; }
 
         public ValueTask<WinRackResult<ManagedProfileStatus>> InspectAsync(CancellationToken cancellationToken = default)
         {
@@ -495,8 +496,11 @@ public sealed class OnboardingAndAiCliViewModelTests
             ProfileSnippetPatch patch,
             bool ensureExecutionPolicy = true,
             CancellationToken cancellationToken = default)
-            => ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileWriteResult(
+        {
+            LastAppliedPatch = patch;
+            return ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileWriteResult(
                 CurrentProfilePath ?? string.Empty, true, true, false, externalComponents ?? [], PowerShellExecutionPolicyStatus.AlreadyReady, "snap-1")));
+        }
 
         public ValueTask<WinRackResult<ManagedProfileRemoveResult>> RemoveManagedBlockAsync(CancellationToken cancellationToken = default)
             => ValueTask.FromResult(WinRackResult.Ok(new ManagedProfileRemoveResult(CurrentProfilePath ?? string.Empty, true, "snap-2")));
@@ -604,6 +608,100 @@ public sealed class OnboardingAndAiCliViewModelTests
 
         await disposingVm.WriteManagedProfileNowCommand.ExecuteAsync(ct);
         Assert.Empty(disposedDialog.CustomDialogsShown);
+    }
+
+    [Fact]
+    public async Task OnboardingViewModelPreservesManualFallbackForUnwrittenDomainsAndMatchesWriteNowSelection()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        var localizer = new ErrorCodeLocalizer(new FakeLocalizationService());
+        var dispatcher = new InlineUiDispatcher();
+        var clipboard = new FakeClipboardService();
+        var dialog = new FakeDialogService();
+        var profilePath = Path.Combine(sandbox.RootDirectory, "Microsoft.PowerShell_profile.ps1");
+
+        // Case 1 (#11): vfox auto-written while terminal auto-write is disabled and Starship is selected ->
+        // both auto card (vfox) and manual card (Starship) stay visible and copyable separately.
+        var vfoxOnlyBlock = CompositeProfileSnippetGenerator.GenerateManagedBlock(
+            new ProfileSnippetSelection(IncludePsReadLine: false, IncludeVfox: true));
+        var partialWriter = new StubOnboardingProfileWriter(profilePath, managedBlockContent: vfoxOnlyBlock);
+        var partialOrchestrator = new StubBootstrapOrchestrator((_, _) => ValueTask.FromResult(WinRackResult.Ok(new BootstrapReport(
+            Succeeded: true,
+            CompletedWithDegradations: false,
+            ScoopReady: true,
+            VfoxReady: true,
+            VfoxDegraded: false,
+            UacDenied: false,
+            Steps: [],
+            Warnings: [],
+            ManagedProfileWritten: true))));
+
+        using var partialVm = new OnboardingViewModel(
+            partialOrchestrator,
+            sandbox.SettingsStore,
+            localizer,
+            dispatcher,
+            managedProfileWriter: partialWriter,
+            clipboardService: clipboard);
+        partialVm.EnableVfox = true;
+        partialVm.AutoWriteVfoxProfile = true;
+        partialVm.AutoWriteTerminalProfile = false;
+        partialVm.InstallKitStarship = true;
+
+        await partialVm.StartBootstrapCommand.ExecuteAsync(ct);
+        Assert.True(partialVm.ShowPostCompletionProfileAutoCard);
+        Assert.True(partialVm.ShowPostCompletionProfileManualCard);
+        Assert.Contains("starship init powershell", partialVm.ManualProfileFallbackSnippet, StringComparison.Ordinal);
+        Assert.DoesNotContain("vfox activate pwsh", partialVm.ManualProfileFallbackSnippet, StringComparison.Ordinal);
+
+        partialVm.CopyManualProfileSnippetCommand.Execute(null);
+        Assert.Contains("starship init powershell", clipboard.LastCopiedText, StringComparison.Ordinal);
+
+        // Case 2 (#12): vfox auto-write disabled, terminal auto-write failed -> manual card previews vfox + PSReadLine,
+        // and Write Now snapshots & writes that exact manual-card selection including vfox.
+        var failedWriteWriter = new StubOnboardingProfileWriter(profilePath, managedBlockContent: null);
+        ProfileWriteConfirmDialogViewModel? confirmVm = null;
+        dialog.CustomDialogHandler = (modal, _) =>
+        {
+            confirmVm = Assert.IsType<ProfileWriteConfirmDialogViewModel>(modal);
+            return Task.FromResult<object?>(true);
+        };
+        var failedWriteOrchestrator = new StubBootstrapOrchestrator((_, _) => ValueTask.FromResult(WinRackResult.Ok(new BootstrapReport(
+            Succeeded: true,
+            CompletedWithDegradations: true,
+            ScoopReady: true,
+            VfoxReady: true,
+            VfoxDegraded: false,
+            UacDenied: false,
+            Steps: [],
+            Warnings: [],
+            ManagedProfileWritten: false))));
+
+        using var retryVm = new OnboardingViewModel(
+            failedWriteOrchestrator,
+            sandbox.SettingsStore,
+            localizer,
+            dispatcher,
+            managedProfileWriter: failedWriteWriter,
+            dialogService: dialog);
+        retryVm.EnableVfox = true;
+        retryVm.AutoWriteVfoxProfile = false;
+        retryVm.AutoWriteTerminalProfile = true;
+
+        await retryVm.StartBootstrapCommand.ExecuteAsync(ct);
+        Assert.True(retryVm.ShowManagedProfileCard);
+        Assert.True(retryVm.ShowPostCompletionProfileManualCard);
+        Assert.Contains("vfox activate pwsh", retryVm.ManualProfileFallbackSnippet, StringComparison.Ordinal);
+
+        await retryVm.WriteManagedProfileNowCommand.ExecuteAsync(ct);
+        Assert.NotNull(confirmVm);
+        Assert.True(confirmVm.Selection.IncludeVfox);
+        Assert.True(confirmVm.Selection.IncludePsReadLine);
+        Assert.NotNull(failedWriteWriter.LastAppliedPatch);
+        Assert.True(failedWriteWriter.LastAppliedPatch.IncludeVfox);
+        Assert.True(failedWriteWriter.LastAppliedPatch.IncludePsReadLine);
+        Assert.False(retryVm.ShowPostCompletionProfileManualCard);
     }
 
     private sealed class StubOnboardingScoopResolver(bool exists) : IScoopPathResolver

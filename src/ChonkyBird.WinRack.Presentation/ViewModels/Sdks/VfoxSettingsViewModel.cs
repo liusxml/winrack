@@ -558,6 +558,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                 CustomVfoxHome = settings?.CustomVfoxHome;
                 VfoxTaskExecutionHelper.ReplaceCollection(ShellHooks, snippets);
 
+                var previousHome = _resolvedVfoxHome;
                 if (pathResult.TryGetSuccess(out var env))
                 {
                     _resolvedVfoxHome = string.IsNullOrWhiteSpace(env.VfoxHome) ? null : env.VfoxHome.Trim();
@@ -570,6 +571,11 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                     ErrorBanner = _errorCodeLocalizer.FormatFailure(pathFailure);
                 }
 
+                if (!string.Equals(previousHome, _resolvedVfoxHome, StringComparison.OrdinalIgnoreCase))
+                {
+                    _loadedStorageSdkPath = null;
+                }
+
                 if (configResult.TryGetSuccess(out var doc))
                 {
                     HasLoadedConfig = true;
@@ -578,7 +584,9 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                 else if (configResult.TryGetFailure(out var configFailure))
                 {
                     HasLoadedConfig = false;
-                    RefreshEffectiveStorageSdkPath();
+                    _loadedStorageSdkPath = null;
+                    EffectiveStorageSdkPath = string.Empty;
+                    HasEffectiveStorageSdkFolder = false;
                     ErrorBanner = _errorCodeLocalizer.FormatFailure(configFailure);
                 }
 
@@ -765,7 +773,17 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         }
 
         await SaveMutationBatchAsync(
-            [ct => _vfoxConfigStore.SetValueAsync("storage.sdkPath", trimmedTarget, ct)],
+            [
+                new ConfigMutationStep(
+                    ct => _vfoxConfigStore.SetValueAsync("storage.sdkPath", trimmedTarget, ct),
+                    Validate: () => ValidateScalarStep("storage.sdkPath", trimmedTarget),
+                    ApplyCommitted: doc =>
+                    {
+                        _loadedStorageSdkPath = string.IsNullOrWhiteSpace(doc.StorageSdkPath) ? null : doc.StorageSdkPath.Trim();
+                        StorageSdkPath = doc.StorageSdkPath ?? string.Empty;
+                        RefreshEffectiveStorageSdkPath();
+                    }),
+            ],
             SettingsSection.Storage,
             "Sdks_Settings_StorageSaved",
             "Saved storage.sdkPath configuration.",
@@ -836,19 +854,11 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     [RelayCommand(CanExecute = nameof(CanEditConfig))]
     private Task SavePathSettingsAsync(CancellationToken cancellationToken = default)
     {
-        var modeToken = PathMode switch
-        {
-            VfoxPathMode.Legacy => "legacy",
-            VfoxPathMode.Aggressive => "aggressive",
-            _ => "baseline",
-        };
-        var preserveItems = ParseTokenList(PathPreserveText);
+        var steps = new List<ConfigMutationStep>(2);
+        AppendPathSteps(steps);
 
         return SaveMutationBatchAsync(
-            [
-                ct => _vfoxConfigStore.SetValueAsync("path.mode", modeToken, ct),
-                ct => _vfoxConfigStore.SetStringListAsync("path.preserve", preserveItems, ct),
-            ],
+            steps,
             SettingsSection.Path,
             "Sdks_Settings_PathSaved",
             "Saved PATH strategy settings.",
@@ -858,19 +868,11 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     [RelayCommand(CanExecute = nameof(CanEditConfig))]
     private Task SaveLegacyVersionFileAsync(CancellationToken cancellationToken = default)
     {
-        var enableToken = LegacyVersionFileEnable ? "true" : "false";
-        var strategyToken = LegacyVersionFileStrategy switch
-        {
-            VfoxLegacyVersionStrategy.LatestAvailable => "latest_available",
-            VfoxLegacyVersionStrategy.Specified => "specified",
-            _ => "latest_installed",
-        };
+        var steps = new List<ConfigMutationStep>(2);
+        AppendLegacyVersionFileSteps(steps);
 
         return SaveMutationBatchAsync(
-            [
-                ct => _vfoxConfigStore.SetValueAsync("legacyVersionFile.enable", enableToken, ct),
-                ct => _vfoxConfigStore.SetValueAsync("legacyVersionFile.strategy", strategyToken, ct),
-            ],
+            steps,
             SettingsSection.Legacy,
             "Sdks_Settings_LegacySaved",
             "Saved legacy version file settings.",
@@ -880,33 +882,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     [RelayCommand(CanExecute = nameof(CanEditConfig))]
     private Task SaveRegistryAndDiagnosticsAsync(CancellationToken cancellationToken = default)
     {
-        var steps = new List<Func<CancellationToken, ValueTask<WinRackResult<VfoxConfigMutationResult>>>>();
-        if (!string.IsNullOrWhiteSpace(RegistryAddress))
-        {
-            var mirror = RegistryAddress.Trim();
-            steps.Add(ct => _vfoxConfigStore.SetValueAsync("registry.address", mirror, ct));
-        }
-
-        if (!string.IsNullOrWhiteSpace(CacheAvailableHookDuration))
-        {
-            var duration = CacheAvailableHookDuration.Trim();
-            steps.Add(ct => _vfoxConfigStore.SetValueAsync("cache.availableHookDuration", duration, ct));
-        }
-
-        var gitignoreToken = GitignoreEnable ? "true" : "false";
-        steps.Add(ct => _vfoxConfigStore.SetValueAsync("gitignore.enable", gitignoreToken, ct));
-
-        var onUseToken = DiagnosticsOnUse ? "true" : "false";
-        steps.Add(ct => _vfoxConfigStore.SetValueAsync("diagnostics.onUse", onUseToken, ct));
-
-        var githubUrl = GithubBaseUrl?.Trim() ?? string.Empty;
-        if (!string.IsNullOrEmpty(githubUrl) || !string.IsNullOrEmpty(_loadedGithubBaseUrl))
-        {
-            steps.Add(ct => _vfoxConfigStore.SetValueAsync("github.baseUrl", githubUrl, ct));
-        }
-
-        var ignoreItems = ParseTokenList(DiagnosticsIgnoreText);
-        steps.Add(ct => _vfoxConfigStore.SetStringListAsync("diagnostics.ignore", ignoreItems, ct));
+        var steps = new List<ConfigMutationStep>(6);
+        AppendRegistryAndDiagnosticsSteps(steps, includeGithubBaseUrl: true);
 
         return SaveMutationBatchAsync(
             steps,
@@ -919,6 +896,63 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     [RelayCommand(CanExecute = nameof(CanEditConfig))]
     private Task SaveCoreConfigAsync(CancellationToken cancellationToken = default)
     {
+        var steps = new List<ConfigMutationStep>(10);
+        AppendPathSteps(steps);
+        AppendLegacyVersionFileSteps(steps);
+        AppendRegistryAndDiagnosticsSteps(steps, includeGithubBaseUrl: false);
+
+        return SaveMutationBatchAsync(
+            steps,
+            SettingsSection.CoreConfig,
+            "Sdks_Settings_CoreConfigSaved",
+            "Saved vfox configuration and recorded a rollback snapshot.",
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Validates and applies a custom <c>cache.availableHookDuration</c> value entered in the editable selector,
+    /// using <see cref="VfoxConfigStore.ValidateConfigValue"/> so invalid durations surface immediately.
+    /// </summary>
+    /// <param name="rawInput">Raw text entered by the user (for example <c>30m</c> or <c>24h</c>).</param>
+    /// <returns><see langword="true"/> when the value passed validation; otherwise <see langword="false"/>.</returns>
+    public bool ApplyCustomCacheDurationInput(string? rawInput)
+    {
+        var trimmed = rawInput?.Trim() ?? string.Empty;
+        CacheAvailableHookDuration = trimmed;
+
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            ErrorBanner = null;
+            return true;
+        }
+
+        var validation = VfoxConfigStore.ValidateConfigValue("cache.availableHookDuration", trimmed);
+        if (validation.TryGetSuccess(out var normalized))
+        {
+            CacheAvailableHookDuration = normalized;
+            ErrorBanner = null;
+            return true;
+        }
+
+        validation.TryGetFailure(out var failure);
+        StatusMessage = null;
+        ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+        return false;
+    }
+
+    /// <summary>
+    /// Re-evaluates whether the effective SDK storage directory currently exists on disk and notifies
+    /// <see cref="OpenEffectiveStorageSdkPathCommand"/>.
+    /// </summary>
+    public void RefreshEffectiveStorageSdkFolderAvailability()
+    {
+        HasEffectiveStorageSdkFolder = LocalPathGuard.TryNormalizeLocalPath(EffectiveStorageSdkPath, out var safeSdkDir) &&
+            Directory.Exists(safeSdkDir);
+        OpenEffectiveStorageSdkPathCommand.NotifyCanExecuteChanged();
+    }
+
+    private void AppendPathSteps(List<ConfigMutationStep> steps)
+    {
         var modeToken = PathMode switch
         {
             VfoxPathMode.Legacy => "legacy",
@@ -926,6 +960,19 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             _ => "baseline",
         };
         var preserveItems = ParseTokenList(PathPreserveText);
+
+        steps.Add(new ConfigMutationStep(
+            ct => _vfoxConfigStore.SetValueAsync("path.mode", modeToken, ct),
+            Validate: () => ValidateScalarStep("path.mode", modeToken),
+            ApplyCommitted: doc => PathMode = doc.PathMode));
+        steps.Add(new ConfigMutationStep(
+            ct => _vfoxConfigStore.SetStringListAsync("path.preserve", preserveItems, ct),
+            Validate: () => ValidateListStep("path.preserve", preserveItems),
+            ApplyCommitted: doc => PathPreserveText = string.Join(", ", doc.PathPreserve)));
+    }
+
+    private void AppendLegacyVersionFileSteps(List<ConfigMutationStep> steps)
+    {
         var enableToken = LegacyVersionFileEnable ? "true" : "false";
         var strategyToken = LegacyVersionFileStrategy switch
         {
@@ -934,41 +981,93 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             _ => "latest_installed",
         };
 
-        var steps = new List<Func<CancellationToken, ValueTask<WinRackResult<VfoxConfigMutationResult>>>>
-        {
-            ct => _vfoxConfigStore.SetValueAsync("path.mode", modeToken, ct),
-            ct => _vfoxConfigStore.SetStringListAsync("path.preserve", preserveItems, ct),
+        steps.Add(new ConfigMutationStep(
             ct => _vfoxConfigStore.SetValueAsync("legacyVersionFile.enable", enableToken, ct),
+            Validate: () => ValidateScalarStep("legacyVersionFile.enable", enableToken),
+            ApplyCommitted: doc => LegacyVersionFileEnable = doc.LegacyVersionFileEnable));
+        steps.Add(new ConfigMutationStep(
             ct => _vfoxConfigStore.SetValueAsync("legacyVersionFile.strategy", strategyToken, ct),
-        };
+            Validate: () => ValidateScalarStep("legacyVersionFile.strategy", strategyToken),
+            ApplyCommitted: doc => LegacyVersionFileStrategy = doc.LegacyVersionFileStrategy));
+    }
 
+    private void AppendRegistryAndDiagnosticsSteps(List<ConfigMutationStep> steps, bool includeGithubBaseUrl)
+    {
         if (!string.IsNullOrWhiteSpace(RegistryAddress))
         {
             var mirror = RegistryAddress.Trim();
-            steps.Add(ct => _vfoxConfigStore.SetValueAsync("registry.address", mirror, ct));
+            steps.Add(new ConfigMutationStep(
+                ct => _vfoxConfigStore.SetValueAsync("registry.address", mirror, ct),
+                Validate: () => ValidateScalarStep("registry.address", mirror),
+                ApplyCommitted: doc => RegistryAddress = doc.RegistryAddress ?? string.Empty));
         }
 
         if (!string.IsNullOrWhiteSpace(CacheAvailableHookDuration))
         {
             var duration = CacheAvailableHookDuration.Trim();
-            steps.Add(ct => _vfoxConfigStore.SetValueAsync("cache.availableHookDuration", duration, ct));
+            steps.Add(new ConfigMutationStep(
+                ct => _vfoxConfigStore.SetValueAsync("cache.availableHookDuration", duration, ct),
+                Validate: () => ValidateScalarStep("cache.availableHookDuration", duration),
+                ApplyCommitted: doc => CacheAvailableHookDuration = doc.CacheAvailableHookDuration ?? string.Empty));
         }
 
         var gitignoreToken = GitignoreEnable ? "true" : "false";
-        steps.Add(ct => _vfoxConfigStore.SetValueAsync("gitignore.enable", gitignoreToken, ct));
+        steps.Add(new ConfigMutationStep(
+            ct => _vfoxConfigStore.SetValueAsync("gitignore.enable", gitignoreToken, ct),
+            Validate: () => ValidateScalarStep("gitignore.enable", gitignoreToken),
+            ApplyCommitted: doc => GitignoreEnable = doc.GitignoreEnable));
 
         var onUseToken = DiagnosticsOnUse ? "true" : "false";
-        steps.Add(ct => _vfoxConfigStore.SetValueAsync("diagnostics.onUse", onUseToken, ct));
+        steps.Add(new ConfigMutationStep(
+            ct => _vfoxConfigStore.SetValueAsync("diagnostics.onUse", onUseToken, ct),
+            Validate: () => ValidateScalarStep("diagnostics.onUse", onUseToken),
+            ApplyCommitted: doc => DiagnosticsOnUse = doc.DiagnosticsOnUse));
+
+        if (includeGithubBaseUrl)
+        {
+            var githubUrl = GithubBaseUrl?.Trim() ?? string.Empty;
+            if (!string.IsNullOrEmpty(githubUrl) || !string.IsNullOrEmpty(_loadedGithubBaseUrl))
+            {
+                steps.Add(new ConfigMutationStep(
+                    ct => _vfoxConfigStore.SetValueAsync("github.baseUrl", githubUrl, ct),
+                    Validate: () => ValidateScalarStep("github.baseUrl", githubUrl),
+                    ApplyCommitted: doc =>
+                    {
+                        _loadedGithubBaseUrl = string.IsNullOrWhiteSpace(doc.GithubBaseUrl) ? null : doc.GithubBaseUrl.Trim();
+                        GithubBaseUrl = doc.GithubBaseUrl ?? string.Empty;
+                    }));
+            }
+        }
 
         var ignoreItems = ParseTokenList(DiagnosticsIgnoreText);
-        steps.Add(ct => _vfoxConfigStore.SetStringListAsync("diagnostics.ignore", ignoreItems, ct));
+        steps.Add(new ConfigMutationStep(
+            ct => _vfoxConfigStore.SetStringListAsync("diagnostics.ignore", ignoreItems, ct),
+            Validate: () => ValidateListStep("diagnostics.ignore", ignoreItems),
+            ApplyCommitted: doc => DiagnosticsIgnoreText = string.Join(", ", doc.DiagnosticsIgnore)));
+    }
 
-        return SaveMutationBatchAsync(
-            steps,
-            SettingsSection.CoreConfig,
-            "Sdks_Settings_CoreConfigSaved",
-            "Saved vfox configuration and recorded a rollback snapshot.",
-            cancellationToken);
+    private static WinRackResult ValidateScalarStep(string key, string? value)
+    {
+        var result = VfoxConfigStore.ValidateConfigValue(key, value);
+        if (result.IsSuccess)
+        {
+            return WinRackResult.Ok();
+        }
+
+        result.TryGetFailure(out var failure);
+        return WinRackResult.Fail(failure.Code, failure.Detail, failure.Parameters);
+    }
+
+    private static WinRackResult ValidateListStep(string key, IReadOnlyList<string> items)
+    {
+        var result = VfoxConfigStore.ValidateStringList(key, items);
+        if (result.IsSuccess)
+        {
+            return WinRackResult.Ok();
+        }
+
+        result.TryGetFailure(out var failure);
+        return WinRackResult.Fail(failure.Code, failure.Detail, failure.Parameters);
     }
 
     [RelayCommand(CanExecute = nameof(CanEditConfig))]
@@ -983,7 +1082,16 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             : "Saved custom GitHub download mirror (github.baseUrl).";
 
         return SaveMutationBatchAsync(
-            [ct => _vfoxConfigStore.SetValueAsync("github.baseUrl", githubUrl, ct)],
+            [
+                new ConfigMutationStep(
+                    ct => _vfoxConfigStore.SetValueAsync("github.baseUrl", githubUrl, ct),
+                    Validate: () => ValidateScalarStep("github.baseUrl", githubUrl),
+                    ApplyCommitted: doc =>
+                    {
+                        _loadedGithubBaseUrl = string.IsNullOrWhiteSpace(doc.GithubBaseUrl) ? null : doc.GithubBaseUrl.Trim();
+                        GithubBaseUrl = doc.GithubBaseUrl ?? string.Empty;
+                    }),
+            ],
             SettingsSection.GithubMirror,
             successKey,
             successFallback,
@@ -993,7 +1101,11 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     [RelayCommand(CanExecute = nameof(CanEditConfig))]
     private Task ResetRegistryAddressAsync(CancellationToken cancellationToken = default)
         => SaveMutationBatchAsync(
-            [ct => _vfoxConfigStore.ResetRegistryAddressAsync(ct)],
+            [
+                new ConfigMutationStep(
+                    ct => _vfoxConfigStore.ResetRegistryAddressAsync(ct),
+                    ApplyCommitted: doc => RegistryAddress = doc.RegistryAddress ?? string.Empty),
+            ],
             SettingsSection.RegistryAndDiagnostics,
             "Sdks_Settings_RegistryReset",
             "Reset registry mirror override to vfox default.",
@@ -1028,7 +1140,11 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         }
 
         await SaveMutationBatchAsync(
-            [ct => _vfoxConfigStore.SetProxyEnabledAsync(ProxyEnable, ct)],
+            [
+                new ConfigMutationStep(
+                    ct => _vfoxConfigStore.SetProxyEnabledAsync(ProxyEnable, ct),
+                    ApplyCommitted: doc => ApplyDocument(doc, SettingsSection.Proxy)),
+            ],
             SettingsSection.Proxy,
             "Sdks_Settings_ProxySaved",
             "Saved vfox proxy configuration without exposing credentials in CLI arguments.",
@@ -1649,8 +1765,13 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         }
     }
 
+    private sealed record ConfigMutationStep(
+        Func<CancellationToken, ValueTask<WinRackResult<VfoxConfigMutationResult>>> Execute,
+        Func<WinRackResult>? Validate = null,
+        Action<VfoxConfigDocument>? ApplyCommitted = null);
+
     private async Task SaveMutationBatchAsync(
-        IReadOnlyList<Func<CancellationToken, ValueTask<WinRackResult<VfoxConfigMutationResult>>>> steps,
+        IReadOnlyList<ConfigMutationStep> steps,
         SettingsSection section,
         string successKey,
         string successFallback,
@@ -1659,6 +1780,26 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         if (_disposed)
         {
             return;
+        }
+
+        // Pre-validate every step in the batch before performing the first write so validation failures
+        // never commit partial state or clobber unrelated unsaved user edits.
+        foreach (var step in steps.Where(static s => s.Validate is not null))
+        {
+            var preCheck = step.Validate!();
+            if (!preCheck.IsSuccess)
+            {
+                preCheck.TryGetFailure(out var validationFailure);
+                await _uiDispatcher.EnqueueAsync(() =>
+                {
+                    if (!_disposed)
+                    {
+                        StatusMessage = null;
+                        ErrorBanner = _errorCodeLocalizer.FormatFailure(validationFailure);
+                    }
+                }).ConfigureAwait(false);
+                return;
+            }
         }
 
         await _uiDispatcher.EnqueueAsync(() =>
@@ -1674,11 +1815,12 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             using var writeScope = _taskDrawer.TrackWriteOperation(writeCts);
 
             VfoxConfigMutationResult? lastMutation = null;
+            var succeededSteps = new List<ConfigMutationStep>(steps.Count);
             var pendingSnapshotIds = new List<string>();
 
             foreach (var step in steps)
             {
-                var stepResult = await step(writeCts.Token).ConfigureAwait(false);
+                var stepResult = await step.Execute(writeCts.Token).ConfigureAwait(false);
                 if (!stepResult.TryGetSuccess(out var mutation))
                 {
                     stepResult.TryGetFailure(out var failure);
@@ -1691,7 +1833,12 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
 
                         if (lastMutation?.Document is { } partialDoc)
                         {
-                            ApplyDocument(partialDoc, section);
+                            ConfigFilePathDisplay = partialDoc.ConfigFilePath ?? string.Empty;
+                            ConfigFileExists = partialDoc.ConfigFileExists;
+                            foreach (var committed in succeededSteps)
+                            {
+                                committed.ApplyCommitted?.Invoke(partialDoc);
+                            }
                         }
 
                         var failureMessage = _errorCodeLocalizer.FormatFailure(failure);
@@ -1703,6 +1850,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                 }
 
                 lastMutation = mutation;
+                succeededSteps.Add(step);
                 if (!mutation.SnapshotFinalized && !string.IsNullOrWhiteSpace(mutation.PendingSnapshotId))
                 {
                     pendingSnapshotIds.Add(mutation.PendingSnapshotId);
@@ -1914,8 +2062,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         }
 
         EffectiveStorageSdkPath = resolved;
-        HasEffectiveStorageSdkFolder = LocalPathGuard.TryNormalizeLocalPath(resolved, out var safeSdkDir) &&
-            Directory.Exists(safeSdkDir);
+        RefreshEffectiveStorageSdkFolderAvailability();
     }
 
     private void ApplyUnifiedProxySummary(UnifiedProxySnapshot proxy)

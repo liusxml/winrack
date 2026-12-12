@@ -1463,7 +1463,7 @@
                   <Button
                     x:Uid="OnboardingDoneCopyProfileButton"
                     AutomationProperties.AutomationId="OnboardingDoneManualCopyProfileButton"
-                    Command="{x:Bind ViewModel.CopyProfileSnippetCommand}" />
+                    Command="{x:Bind ViewModel.CopyManualProfileSnippetCommand}" />
                   <Button
                     x:Uid="OnboardingDoneOpenProfileButton"
                     AutomationProperties.AutomationId="OnboardingDoneManualOpenProfileButton"

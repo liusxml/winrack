@@ -1544,8 +1544,10 @@
                 HorizontalAlignment="Stretch"
                 AutomationProperties.AutomationId="SdksSettingsCacheDurationCombo"
                 AutomationProperties.Name="{x:Bind CacheDurationLabel}"
+                IsEditable="True"
                 ItemsSource="{x:Bind CacheDurationOptions}"
-                SelectionChanged="OnCacheDurationSelectionChanged">
+                SelectionChanged="OnCacheDurationSelectionChanged"
+                TextSubmitted="OnCacheDurationTextSubmitted">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="pages:CacheDurationOption">
                     <TextBlock Text="{x:Bind Label}" />

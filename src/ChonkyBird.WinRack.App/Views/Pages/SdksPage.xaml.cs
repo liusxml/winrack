@@ -44,6 +44,9 @@ public sealed class CacheDurationOption(string value, string label)
     /// Gets the localized display label.
     /// </summary>
     public string Label { get; } = label;
+
+    /// <inheritdoc />
+    public override string ToString() => Value;
 }
 
 /// <summary>
@@ -348,10 +351,17 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
         {
             _ = OverviewViewModel.RunDoctorCommand.ExecuteAsync(null);
         }
-        else if (selectedTag == "Settings" && !_settingsLoaded && SettingsViewModel.LoadCommand.CanExecute(null))
+        else if (selectedTag == "Settings")
         {
-            _settingsLoaded = true;
-            _ = SettingsViewModel.LoadCommand.ExecuteAsync(null);
+            if (!_settingsLoaded && SettingsViewModel.LoadCommand.CanExecute(null))
+            {
+                _settingsLoaded = true;
+                _ = SettingsViewModel.LoadCommand.ExecuteAsync(null);
+            }
+            else if (_settingsLoaded)
+            {
+                SettingsViewModel.RefreshEffectiveStorageSdkFolderAvailability();
+            }
         }
     }
 
@@ -374,9 +384,19 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
 
     private void OnPluginsInventoryChanged(object? sender, EventArgs e)
     {
-        if (!_disposed && OverviewViewModel.LoadCommand.CanExecute(null))
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (OverviewViewModel.LoadCommand.CanExecute(null))
         {
             _ = OverviewViewModel.LoadCommand.ExecuteAsync(null);
+        }
+
+        if (_settingsLoaded)
+        {
+            SettingsViewModel.RefreshEffectiveStorageSdkFolderAvailability();
         }
     }
 
@@ -604,13 +624,16 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
             var effectiveCache = string.IsNullOrEmpty(rawCache) ? "12h" : rawCache;
             var cacheOption = CacheDurationOptions
                 .FirstOrDefault(o => string.Equals(o.Value, effectiveCache, StringComparison.OrdinalIgnoreCase));
-            if (cacheOption is null)
+            if (cacheOption is not null)
             {
-                cacheOption = new CacheDurationOption(effectiveCache, effectiveCache);
-                CacheDurationOptions.Add(cacheOption);
+                CacheDurationComboBox.SelectedItem = cacheOption;
+                CacheDurationComboBox.Text = cacheOption.Value;
             }
-
-            CacheDurationComboBox.SelectedItem = cacheOption;
+            else
+            {
+                CacheDurationComboBox.SelectedItem = null;
+                CacheDurationComboBox.Text = effectiveCache;
+            }
         }
         finally
         {
@@ -655,7 +678,40 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
             return;
         }
 
-        SettingsViewModel.CacheAvailableHookDuration = option.Value;
+        SettingsViewModel.ApplyCustomCacheDurationInput(option.Value);
+    }
+
+    private void OnCacheDurationTextSubmitted(ComboBox sender, ComboBoxTextSubmittedEventArgs args)
+    {
+        if (_isSyncingCombos)
+        {
+            return;
+        }
+
+        var raw = args.Text?.Trim() ?? string.Empty;
+        var matchedPreset = CacheDurationOptions.FirstOrDefault(
+            o => string.Equals(o.Value, raw, StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(o.Label, raw, StringComparison.OrdinalIgnoreCase));
+        if (matchedPreset is not null)
+        {
+            _isSyncingCombos = true;
+            try
+            {
+                sender.SelectedItem = matchedPreset;
+                sender.Text = matchedPreset.Value;
+            }
+            finally
+            {
+                _isSyncingCombos = false;
+            }
+
+            SettingsViewModel.ApplyCustomCacheDurationInput(matchedPreset.Value);
+            args.Handled = true;
+            return;
+        }
+
+        SettingsViewModel.ApplyCustomCacheDurationInput(raw);
+        args.Handled = true;
     }
 
     private void OnVfoxShellSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)

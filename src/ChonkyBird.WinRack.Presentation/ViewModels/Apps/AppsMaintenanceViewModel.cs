@@ -284,6 +284,9 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
     /// Gets the read-only configured Scoop <c>global_path</c> value, if present.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ConfiguredGlobalPathOverrideDisplay))]
+    [NotifyPropertyChangedFor(nameof(HasDistinctConfiguredGlobalPath))]
+    [NotifyCanExecuteChangedFor(nameof(CopyConfiguredGlobalPathCommand))]
     public partial string? GlobalPathDisplay { get; set; }
 
     /// <summary>
@@ -301,8 +304,11 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasScoopDirectories))]
     [NotifyPropertyChangedFor(nameof(ShowScoopGlobalNotCreatedBadge))]
+    [NotifyPropertyChangedFor(nameof(ConfiguredGlobalPathOverrideDisplay))]
+    [NotifyPropertyChangedFor(nameof(HasDistinctConfiguredGlobalPath))]
     [NotifyCanExecuteChangedFor(nameof(CopyScoopGlobalRootCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenScoopGlobalRootCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopyConfiguredGlobalPathCommand))]
     public partial string? ScoopGlobalRootDisplay { get; set; }
 
     /// <summary>
@@ -331,6 +337,20 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
     /// </summary>
     public bool ShowScoopGlobalNotCreatedBadge
         => !string.IsNullOrWhiteSpace(ScoopGlobalRootDisplay) && !HasScoopGlobalRootFolder;
+
+    /// <summary>
+    /// Gets the configured <c>config.json</c> <c>global_path</c> when it differs from <see cref="ScoopGlobalRootDisplay"/>
+    /// (for example when <c>SCOOP_GLOBAL</c> overrides <c>global_path</c>).
+    /// </summary>
+    public string? ConfiguredGlobalPathOverrideDisplay
+        => HasDistinctConfiguredGlobalPath ? GlobalPathDisplay : null;
+
+    /// <summary>
+    /// Gets a value indicating whether <c>config.json</c> specifies a <c>global_path</c> distinct from the active resolved global root.
+    /// </summary>
+    public bool HasDistinctConfiguredGlobalPath
+        => !string.IsNullOrWhiteSpace(GlobalPathDisplay) &&
+           !string.Equals(GlobalPathDisplay.Trim(), ScoopGlobalRootDisplay?.Trim(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Gets a value indicating whether Scoop <c>config.json</c> toggles are currently saving.
@@ -608,6 +628,12 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
             _shellLauncher?.RevealInExplorer(ScoopGlobalRootDisplay);
         }
     }
+
+    private bool CanCopyConfiguredGlobalPath() => _clipboardService is not null && HasDistinctConfiguredGlobalPath;
+
+    [RelayCommand(CanExecute = nameof(CanCopyConfiguredGlobalPath))]
+    private void CopyConfiguredGlobalPath()
+        => CopyDirectoryPath(GlobalPathDisplay);
 
     private void CopyDirectoryPath(string? path)
     {

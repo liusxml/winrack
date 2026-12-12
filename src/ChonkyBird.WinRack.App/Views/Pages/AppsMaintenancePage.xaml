@@ -285,6 +285,37 @@
                     Text="{x:Bind ViewModel.ScoopGlobalRootDisplay, Mode=OneWay}"
                     TextTrimming="CharacterEllipsis"
                     ToolTipService.ToolTip="{x:Bind ViewModel.ScoopGlobalRootDisplay, Mode=OneWay}" />
+                  <Grid
+                    ColumnSpacing="6"
+                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasDistinctConfiguredGlobalPath), Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                      Grid.Column="0"
+                      VerticalAlignment="Center"
+                      Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Text="global_path:" />
+                    <TextBlock
+                      Grid.Column="1"
+                      VerticalAlignment="Center"
+                      FontFamily="Cascadia Mono, Consolas"
+                      Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                      IsTextSelectionEnabled="True"
+                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Text="{x:Bind ViewModel.ConfiguredGlobalPathOverrideDisplay, Mode=OneWay}"
+                      TextTrimming="CharacterEllipsis"
+                      ToolTipService.ToolTip="{x:Bind ViewModel.ConfiguredGlobalPathOverrideDisplay, Mode=OneWay}" />
+                    <Button
+                      x:Uid="AppsMaintenanceCopyPathButton"
+                      Grid.Column="2"
+                      Padding="6,2"
+                      AutomationProperties.AutomationId="AppsMaintenanceCopyConfiguredGlobalPathButton"
+                      Command="{x:Bind ViewModel.CopyConfiguredGlobalPathCommand}" />
+                  </Grid>
                 </StackPanel>
               </Border>
             </Grid>

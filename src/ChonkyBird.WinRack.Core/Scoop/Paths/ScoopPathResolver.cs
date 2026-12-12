@@ -89,7 +89,7 @@ public sealed class ScoopPathResolver : IScoopPathResolver
             return (safeEnvScoop, ScoopRootSource.EnvironmentVariable);
         }
 
-        var configuredRoot = TryReadConfiguredRootPath();
+        var configuredRoot = TryReadConfiguredPaths().RootPath;
         if (configuredRoot is not null)
         {
             return (configuredRoot, ScoopRootSource.ScoopConfigFile);
@@ -113,35 +113,37 @@ public sealed class ScoopPathResolver : IScoopPathResolver
         return (null, ScoopRootSource.None);
     }
 
-    private string? TryReadConfiguredRootPath()
+    private (string? RootPath, string? GlobalPath) TryReadConfiguredPaths()
     {
         var configPath = GetScoopConfigFilePath();
         if (!LocalPathGuard.IsSafeLocalPath(configPath) || !File.Exists(configPath))
         {
-            return null;
+            return (null, null);
         }
 
         try
         {
             if (!AtomicFileWriter.TryReadBoundedBytesShared(configPath, MaxConfigBytes, out var bytes))
             {
-                return null;
+                return (null, null);
             }
 
             var dto = JsonSerializer.Deserialize(
                 AtomicFileWriter.StripUtf8Bom(bytes).Span,
                 ScoopJsonContext.Default.ScoopUserConfigDto);
-            if (dto is not null && LocalPathGuard.TryNormalizeLocalPath(dto.RootPath, out var normalizedRoot))
+            if (dto is null)
             {
-                return normalizedRoot;
+                return (null, null);
             }
+
+            var normalizedRoot = LocalPathGuard.TryNormalizeLocalPath(dto.RootPath, out var safeRoot) ? safeRoot : null;
+            var normalizedGlobal = LocalPathGuard.TryNormalizeLocalPath(dto.GlobalPath, out var safeGlobal) ? safeGlobal : null;
+            return (normalizedRoot, normalizedGlobal);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or JsonException or InvalidOperationException)
         {
-            return null;
+            return (null, null);
         }
-
-        return null;
     }
 
     private string? TryInferRootFromPath()
@@ -187,6 +189,12 @@ public sealed class ScoopPathResolver : IScoopPathResolver
         if (LocalPathGuard.TryNormalizeLocalPath(envGlobal, out var safeGlobal))
         {
             return safeGlobal;
+        }
+
+        var configuredGlobal = TryReadConfiguredPaths().GlobalPath;
+        if (configuredGlobal is not null)
+        {
+            return configuredGlobal;
         }
 
         if (LocalPathGuard.TryNormalizeLocalPath(Path.Combine(_programDataDirectory, "scoop"), out var defaultGlobal))

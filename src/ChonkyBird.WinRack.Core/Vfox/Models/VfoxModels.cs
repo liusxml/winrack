@@ -322,17 +322,23 @@ public sealed record VfoxSdkVersionInfo(
 /// <param name="Note">Optional parenthesized release note such as <c>LTS</c> or <c>stable</c>.</param>
 /// <param name="Additions">Optional companion runtime metadata extracted from bracketed segments (for example <c>npm 11.21.3</c>).</param>
 /// <param name="IsInstalled"><see langword="true"/> when <c>vfox search</c> or local inventory indicates this version is already installed.</param>
-public sealed record VfoxRemoteVersionInfo(
+public sealed partial record VfoxRemoteVersionInfo(
     string Version,
     string? Note = null,
     IReadOnlyList<string>? Additions = null,
     bool IsInstalled = false)
 {
     /// <summary>
-    /// Gets a value indicating whether <see cref="Note"/> identifies a long-term support (<c>LTS</c>) release.
+    /// Gets a value indicating whether <see cref="Note"/> identifies an affirmative long-term support (<c>LTS</c>) release
+    /// (excluding negated forms such as <c>non-LTS</c>).
     /// </summary>
-    public bool IsLts => !string.IsNullOrWhiteSpace(Note) &&
-                         Note.Contains("LTS", StringComparison.OrdinalIgnoreCase);
+    public bool IsLts => !string.IsNullOrWhiteSpace(Note) && AffirmativeLtsRegex().IsMatch(Note);
+
+    [GeneratedRegex(
+        @"(?<!\b(?:non|not)[-\s])\bLTS\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 500)]
+    private static partial Regex AffirmativeLtsRegex();
 
     /// <summary>
     /// Gets a compact single-line summary of <see cref="Additions"/> joined by <c>" · "</c>, or <see cref="string.Empty"/> when absent.

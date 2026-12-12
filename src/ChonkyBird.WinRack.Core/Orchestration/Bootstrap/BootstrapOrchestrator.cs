@@ -2198,13 +2198,18 @@ public sealed class BootstrapOrchestrator : IBootstrapOrchestrator
             return (false, false);
         }
 
+        // Apply a partial component patch so unselected domains (for example an existing managed vfox hook during a
+        // terminal-only rerun, or existing terminal hooks during a vfox-only rerun) are preserved intact while fresh
+        // profiles still receive only the enabled components.
+        var patch = new ProfileSnippetPatch(
+            IncludePsReadLine: includePsReadLine ? true : null,
+            IncludeStarship: includeStarship ? true : null,
+            IncludeVfox: includeVfox ? true : null,
+            IncludeZoxide: includeZoxide ? true : null);
+
         ReportProgress(options.OnProgress, BootstrapStepKind.ApplyBaselines, "Writing WinRack managed block to PowerShell $PROFILE...");
-        var writeResult = await _managedProfileWriter.WriteManagedBlockAsync(
-            new ProfileSnippetSelection(
-                IncludePsReadLine: includePsReadLine,
-                IncludeStarship: includeStarship,
-                IncludeVfox: includeVfox,
-                IncludeZoxide: includeZoxide),
+        var writeResult = await _managedProfileWriter.UpdateManagedComponentsAsync(
+            patch,
             ensureExecutionPolicy: true,
             cancellationToken).ConfigureAwait(false);
         if (writeResult.TryGetFailure(out var writeFailure))

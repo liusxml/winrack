@@ -87,6 +87,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _activeRunCts;
     private IReadOnlyList<string> _detectedExternalProfileComponents = [];
     private PowerShellExecutionPolicyStatus _profileExecutionPolicyStatus = PowerShellExecutionPolicyStatus.Unknown;
+    private ProfileSnippetSelection? _lastWrittenProfileSelection;
     private bool _hasAutoPrefilledDirectories;
     private bool _disposed;
 
@@ -528,6 +529,8 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CompletedProfilePreviewSnippet))]
+    [NotifyPropertyChangedFor(nameof(ShowPostCompletionProfileManualCard))]
+    [NotifyPropertyChangedFor(nameof(ManualProfileFallbackSnippet))]
     public partial string? AppliedManagedProfileBlock { get; set; }
 
     /// <summary>
@@ -610,6 +613,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowPostCompletionProfileAutoCard))]
     [NotifyPropertyChangedFor(nameof(ShowPostCompletionProfileManualCard))]
+    [NotifyPropertyChangedFor(nameof(ManualProfileFallbackSnippet))]
     public partial bool ManagedProfileWritten { get; set; }
 
     /// <summary>
@@ -774,10 +778,28 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
            (ManagedProfileWritten || ((ShowManagedProfileCard || HasHookableProfileComponents) && ProfileManagedBlockExists));
 
     /// <summary>
+    /// Gets a value indicating whether at least one selected hookable tool (<c>vfox</c>, <c>starship</c>, or <c>zoxide</c>)
+    /// is not yet present in the managed or external PowerShell <c>$PROFILE</c>.
+    /// </summary>
+    public bool HasUnwrittenHookableProfileComponents
+    {
+        get
+        {
+            if (!HasHookableProfileComponents)
+            {
+                return false;
+            }
+
+            var unwritten = BuildUnwrittenManualProfileSelection();
+            return unwritten.IncludeVfox || unwritten.IncludeStarship || unwritten.IncludeZoxide;
+        }
+    }
+
+    /// <summary>
     /// Gets a value indicating whether the post-completion manual <c>$PROFILE</c> fallback card should be displayed.
     /// </summary>
     public bool ShowPostCompletionProfileManualCard
-        => HasCompleted && Succeeded && HasHookableProfileComponents && !ManagedProfileWritten && !ProfileManagedBlockExists;
+        => HasCompleted && Succeeded && HasUnwrittenHookableProfileComponents;
 
     /// <summary>
     /// Gets the live PowerShell <c>$PROFILE</c> fenced-block preview matching the components currently opted into
@@ -789,13 +811,26 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
             : string.Empty;
 
     /// <summary>
-    /// Gets the manual fallback PowerShell <c>$PROFILE</c> fenced-block preview covering all enabled hookable components
-    /// when the user opted out of automatic writing during setup.
+    /// Gets the manual fallback PowerShell <c>$PROFILE</c> fenced-block preview covering enabled hookable components
+    /// that have not yet been written during setup.
     /// </summary>
     public string ManualProfileFallbackSnippet
-        => HasHookableProfileComponents
-            ? CompositeProfileSnippetGenerator.GenerateManagedBlock(BuildManualFallbackProfileSelection())
-            : string.Empty;
+    {
+        get
+        {
+            if (!HasHookableProfileComponents)
+            {
+                return string.Empty;
+            }
+
+            var selection = HasCompleted && Succeeded
+                ? BuildUnwrittenManualProfileSelection()
+                : BuildManualFallbackProfileSelection();
+            return HasAnySelection(selection)
+                ? CompositeProfileSnippetGenerator.GenerateManagedBlock(selection)
+                : string.Empty;
+        }
+    }
 
     /// <summary>
     /// Gets the post-completion PowerShell <c>$PROFILE</c> managed block text, preferring the actual block inspected
@@ -1192,6 +1227,16 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
         }
     }
 
+    [RelayCommand]
+    private void CopyManualProfileSnippet()
+    {
+        var snippet = ManualProfileFallbackSnippet;
+        if (!string.IsNullOrWhiteSpace(snippet))
+        {
+            _clipboardService?.SetText(snippet);
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(CanOpenProfileFile))]
     private void OpenProfileFile()
     {
@@ -1209,10 +1254,16 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // Snapshot the selected components, preview snippet, and summary together so they cannot drift across awaits.
-        var selection = ShowManagedProfileCard
-            ? BuildProfileSnippetSelection()
-            : BuildManualFallbackProfileSelection();
+        // Snapshot the selection represented by the invoking card so preview, confirmation dialog, and write match.
+        var useManualFallbackSelection = ShowPostCompletionProfileManualCard || !ShowManagedProfileCard;
+        var selection = useManualFallbackSelection
+            ? BuildUnwrittenManualProfileSelection()
+            : BuildProfileSnippetSelection();
+        if (!HasAnySelection(selection))
+        {
+            selection = BuildManualFallbackProfileSelection();
+        }
+
         var previewSnippet = CompositeProfileSnippetGenerator.GenerateManagedBlock(selection);
         var componentsSummary = FormatComponentsSummary(selection);
         if (string.IsNullOrWhiteSpace(previewSnippet))
@@ -1278,8 +1329,13 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
             }
         }
 
+        var patch = new ProfileSnippetPatch(
+            IncludePsReadLine: selection.IncludePsReadLine ? true : null,
+            IncludeStarship: selection.IncludeStarship ? true : null,
+            IncludeVfox: selection.IncludeVfox ? true : null,
+            IncludeZoxide: selection.IncludeZoxide ? true : null);
         var result = await Task.Run(
-            async () => await _managedProfileWriter.WriteManagedBlockAsync(selection, ensureExecutionPolicy: true, cancellationToken).ConfigureAwait(false),
+            async () => await _managedProfileWriter.UpdateManagedComponentsAsync(patch, ensureExecutionPolicy: true, cancellationToken).ConfigureAwait(false),
             cancellationToken).ConfigureAwait(false);
         if (_disposed)
         {
@@ -1317,6 +1373,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
 
             if (result.TryGetSuccess(out var written))
             {
+                _lastWrittenProfileSelection = MergeWrittenSelection(_lastWrittenProfileSelection, selection);
                 ProfilePath = written.ProfilePath;
                 ManagedProfileWritten = true;
                 ProfileManagedBlockExists = true;
@@ -1373,6 +1430,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
                 Succeeded = false;
                 CompletedWithDegradations = false;
                 ManagedProfileWritten = false;
+                _lastWrittenProfileSelection = null;
                 UnifiedProxySynced = false;
                 CurrentStep = BootstrapStepKind.ProxySetup;
                 CurrentStepMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
@@ -1762,6 +1820,53 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
             IncludeVfox: EnableVfox,
             IncludeZoxide: InstallKitZoxide);
 
+    private ProfileSnippetSelection BuildUnwrittenManualProfileSelection()
+    {
+        var parsedManaged = CompositeProfileSnippetGenerator.ParseManagedSelection(AppliedManagedProfileBlock);
+        var external = _detectedExternalProfileComponents.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+        var hasPsReadLine = parsedManaged.IncludePsReadLine ||
+            external.Contains(CompositeProfileSnippetGenerator.ComponentPsReadLine) ||
+            (ManagedProfileWritten && _lastWrittenProfileSelection?.IncludePsReadLine == true);
+        var hasStarship = parsedManaged.IncludeStarship ||
+            external.Contains(CompositeProfileSnippetGenerator.ComponentStarship) ||
+            (ManagedProfileWritten && _lastWrittenProfileSelection?.IncludeStarship == true);
+        var hasVfox = parsedManaged.IncludeVfox ||
+            external.Contains(CompositeProfileSnippetGenerator.ComponentVfox) ||
+            (ManagedProfileWritten && _lastWrittenProfileSelection?.IncludeVfox == true);
+        var hasZoxide = parsedManaged.IncludeZoxide ||
+            external.Contains(CompositeProfileSnippetGenerator.ComponentZoxide) ||
+            (ManagedProfileWritten && _lastWrittenProfileSelection?.IncludeZoxide == true);
+
+        var missingStarship = InstallKitStarship && !hasStarship;
+        var missingVfox = EnableVfox && !hasVfox;
+        var missingZoxide = InstallKitZoxide && !hasZoxide;
+        var includePsReadLine = !hasPsReadLine && (missingStarship || missingZoxide || (!ProfileManagedBlockExists && missingVfox));
+
+        return new ProfileSnippetSelection(
+            IncludePsReadLine: includePsReadLine,
+            IncludeStarship: missingStarship,
+            IncludeVfox: missingVfox,
+            IncludeZoxide: missingZoxide);
+    }
+
+    private static bool HasAnySelection(ProfileSnippetSelection selection)
+        => selection.IncludePsReadLine ||
+           selection.IncludeStarship ||
+           selection.IncludeVfox ||
+           selection.IncludeZoxide;
+
+    private static ProfileSnippetSelection MergeWrittenSelection(
+        ProfileSnippetSelection? existing,
+        ProfileSnippetSelection added)
+        => existing is null
+            ? added
+            : new ProfileSnippetSelection(
+                IncludePsReadLine: existing.IncludePsReadLine || added.IncludePsReadLine,
+                IncludeStarship: existing.IncludeStarship || added.IncludeStarship,
+                IncludeVfox: existing.IncludeVfox || added.IncludeVfox,
+                IncludeZoxide: existing.IncludeZoxide || added.IncludeZoxide);
+
     private static string FormatComponentsSummary(ProfileSnippetSelection selection)
     {
         var parts = new List<string>(4);
@@ -1925,11 +2030,17 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
         }
 
         OnPropertyChanged(nameof(HasWarnings));
+        _lastWrittenProfileSelection = report.ManagedProfileWritten
+            ? BuildProfileSnippetSelection()
+            : null;
         HasCompleted = true;
         Succeeded = report.Succeeded;
         CompletedWithDegradations = report.CompletedWithDegradations;
         ManagedProfileWritten = report.ManagedProfileWritten;
         UnifiedProxySynced = report.UnifiedProxySynced;
+        OnPropertyChanged(nameof(HasUnwrittenHookableProfileComponents));
+        OnPropertyChanged(nameof(ShowPostCompletionProfileManualCard));
+        OnPropertyChanged(nameof(ManualProfileFallbackSnippet));
 
         if (report.Succeeded)
         {

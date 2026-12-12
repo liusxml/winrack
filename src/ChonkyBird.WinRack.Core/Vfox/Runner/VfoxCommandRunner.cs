@@ -154,6 +154,7 @@ public sealed partial class VfoxCommandRunner
             beforeRunAsync: null,
             afterSuccessAsync: null,
             validateResult: null,
+            additionalEnvironmentVariables: null,
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -186,6 +187,7 @@ public sealed partial class VfoxCommandRunner
             beforeRunAsync: null,
             afterSuccessAsync: null,
             validateResult: null,
+            additionalEnvironmentVariables: null,
             cancellationToken);
     }
 
@@ -210,6 +212,7 @@ public sealed partial class VfoxCommandRunner
     /// <param name="beforeWriteUnderLock">Optional under-lock hook executed after resolving verified paths and before launching <c>vfox</c>.</param>
     /// <param name="afterWriteSuccessUnderLock">Optional under-lock hook executed after <c>vfox</c> succeeds and strictly before releasing <see cref="LockDomain.Vfox"/>.</param>
     /// <param name="validateCommandResult">Optional validator that may promote a logical CLI error printed on exit code 0 into a <see cref="WinRackFailure"/>.</param>
+    /// <param name="additionalEnvironmentVariables">Optional extra environment variables injected into the child <c>vfox</c> process alongside <c>VFOX_HOME</c>.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Command result including broadcast outcome, or structured failure.</returns>
     public async ValueTask<WinRackResult<VfoxCommandResult>> RunWriteAsync(
@@ -222,6 +225,7 @@ public sealed partial class VfoxCommandRunner
         Func<VfoxEnvironmentInfo, CancellationToken, ValueTask<WinRackResult>>? beforeWriteUnderLock = null,
         Func<VfoxEnvironmentInfo, CancellationToken, ValueTask<WinRackResult>>? afterWriteSuccessUnderLock = null,
         Func<VfoxCommandResult, WinRackFailure?>? validateCommandResult = null,
+        IReadOnlyDictionary<string, string?>? additionalEnvironmentVariables = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(lockOperation);
@@ -273,6 +277,7 @@ public sealed partial class VfoxCommandRunner
                 beforeWriteUnderLock,
                 afterWriteSuccessUnderLock,
                 validateCommandResult,
+                additionalEnvironmentVariables,
                 cancellationToken).ConfigureAwait(false);
         }
 
@@ -386,6 +391,7 @@ public sealed partial class VfoxCommandRunner
         Func<VfoxEnvironmentInfo, CancellationToken, ValueTask<WinRackResult>>? beforeRunAsync,
         Func<VfoxEnvironmentInfo, CancellationToken, ValueTask<WinRackResult>>? afterSuccessAsync,
         Func<VfoxCommandResult, WinRackFailure?>? validateResult,
+        IReadOnlyDictionary<string, string?>? additionalEnvironmentVariables,
         CancellationToken cancellationToken)
     {
         var envResult = await _pathResolver.ResolveVerifiedAsync(settings, cancellationToken).ConfigureAwait(false);
@@ -411,12 +417,23 @@ public sealed partial class VfoxCommandRunner
             }
         }
 
-        var additionalEnv = !string.IsNullOrWhiteSpace(env.VfoxHome)
-            ? new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        Dictionary<string, string?>? additionalEnv = null;
+        if (!string.IsNullOrWhiteSpace(env.VfoxHome) || additionalEnvironmentVariables is { Count: > 0 })
+        {
+            additionalEnv = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            if (additionalEnvironmentVariables is not null)
             {
-                ["VFOX_HOME"] = env.VfoxHome,
+                foreach (var (key, value) in additionalEnvironmentVariables)
+                {
+                    additionalEnv[key] = value;
+                }
             }
-            : null;
+
+            if (!string.IsNullOrWhiteSpace(env.VfoxHome))
+            {
+                additionalEnv["VFOX_HOME"] = env.VfoxHome;
+            }
+        }
 
         var request = new ProcessExecutionRequest
         {
