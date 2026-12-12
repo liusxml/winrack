@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="nodeBase" x1="17" y1="4" x2="7" y2="20" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3F873F" />
+      <stop offset="50%" stop-color="#5FA04E" />
+      <stop offset="100%" stop-color="#397D38" />
+    </linearGradient>
+    <linearGradient id="nodeDiag" x1="4" y1="7" x2="18" y2="18" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#83CD29" />
+      <stop offset="55%" stop-color="#68B735" />
+      <stop offset="100%" stop-color="#48923E" />
+    </linearGradient>
+    <linearGradient id="nodeSide" x1="14" y1="3" x2="19" y2="20" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#76C231" />
+      <stop offset="100%" stop-color="#3B8339" />
+    </linearGradient>
+  </defs>
+  <polygon points="12,2.1 20.4,6.95 20.4,17.05 12,21.9 3.6,17.05 3.6,6.95" fill="url(#nodeBase)" />
+  <polygon points="12,2.1 20.4,6.95 20.4,17.05 12,21.9" fill="url(#nodeSide)" />
+  <polygon points="3.6,6.95 12,2.1 20.4,17.05 12,21.9" fill="url(#nodeDiag)" />
+  <polygon points="3.6,6.95 12,21.9 3.6,17.05" fill="#3E863D" />
+</svg>

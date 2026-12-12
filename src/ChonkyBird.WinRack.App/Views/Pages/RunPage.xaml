@@ -167,11 +167,20 @@
               <DataTemplate x:DataType="vmRun:RunShortcutItem">
                 <Grid Padding="8,10" ColumnSpacing="10">
                   <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
 
-                  <StackPanel Grid.Column="0" Spacing="4">
+                  <controls:NativeAppIcon
+                    Grid.Column="0"
+                    ChipSize="34"
+                    FallbackGlyph="{x:Bind views:ViewBindHelpers.ShortcutKindFallbackGlyph(Kind)}"
+                    IconSize="22"
+                    IconSourcePath="{x:Bind views:ViewBindHelpers.ResolveShortcutIconPath(Kind, IconPath, TargetPath, ShortcutFilePath)}"
+                    KnownAppKey="{x:Bind Entry.ScoopAppName}" />
+
+                  <StackPanel Grid.Column="1" Spacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <Border
                         Padding="8,2"
@@ -231,7 +240,7 @@
                       TextTrimming="CharacterEllipsis" />
                   </StackPanel>
 
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
                     <Button
                       x:Uid="RunRowLaunchButton"
                       Click="OnRowLaunchClick"
@@ -249,8 +258,15 @@
           <StackPanel
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
-            Spacing="8"
+            Spacing="10"
             Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsFilteredEmpty), Mode=OneWay}">
+            <Image
+              Width="120"
+              Height="88"
+              HorizontalAlignment="Center"
+              AutomationProperties.AccessibilityView="Raw"
+              Source="ms-appx:///Assets/Icons/illustrations/empty-run-shortcuts.svg"
+              Stretch="Uniform" />
             <TextBlock
               x:Uid="RunEmptyStateTitle"
               HorizontalAlignment="Center"
@@ -290,9 +306,16 @@
               <StackPanel
                 Spacing="12"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNotNull(ViewModel.SelectedShortcut), Mode=OneWay}">
-                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                  <controls:NativeAppIcon
+                    ChipSize="40"
+                    FallbackGlyph="{x:Bind views:ViewBindHelpers.ShortcutKindFallbackGlyph(ViewModel.SelectedShortcut.Kind), Mode=OneWay, FallbackValue='&#xE768;'}"
+                    IconSize="24"
+                    IconSourcePath="{x:Bind views:ViewBindHelpers.ResolveShortcutIconPath(ViewModel.SelectedShortcut.Kind, ViewModel.SelectedShortcut.IconPath, ViewModel.SelectedShortcut.TargetPath, ViewModel.SelectedShortcut.ShortcutFilePath), Mode=OneWay, FallbackValue=''}"
+                    KnownAppKey="{x:Bind ViewModel.SelectedShortcut.Entry.ScoopAppName, Mode=OneWay, FallbackValue=''}" />
                   <Border
                     Padding="10,4"
+                    VerticalAlignment="Center"
                     Background="{ThemeResource WinRackKeycapBackgroundBrush}"
                     BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
                     BorderThickness="1"

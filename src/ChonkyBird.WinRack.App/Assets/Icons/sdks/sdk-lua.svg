@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <radialGradient id="luaPlanet" cx="8.2" cy="9.4" r="11" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="60%" stop-color="#10258E" />
+      <stop offset="100%" stop-color="#091568" />
+    </radialGradient>
+  </defs>
+  <path d="M 20.85 12.70 A 9.55 9.55 0 0 1 20.75 14.11 M 20.52 15.17 A 9.55 9.55 0 0 1 20.06 16.51 M 19.57 17.47 A 9.55 9.55 0 0 1 18.77 18.65 M 18.05 19.45 A 9.55 9.55 0 0 1 16.98 20.38 M 16.08 20.97 A 9.55 9.55 0 0 1 14.80 21.59 M 13.77 21.92 A 9.55 9.55 0 0 1 12.38 22.19 M 11.30 22.25 A 9.55 9.55 0 0 1 9.89 22.15 M 8.83 21.92 A 9.55 9.55 0 0 1 7.49 21.46 M 6.53 20.97 A 9.55 9.55 0 0 1 5.35 20.17 M 4.55 19.45 A 9.55 9.55 0 0 1 3.62 18.38 M 3.03 17.47 A 9.55 9.55 0 0 1 2.41 16.20 M 2.08 15.17 A 9.55 9.55 0 0 1 1.81 13.78 M 1.75 12.70 A 9.55 9.55 0 0 1 1.85 11.29 M 2.08 10.23 A 9.55 9.55 0 0 1 2.54 8.89 M 3.03 7.92 A 9.55 9.55 0 0 1 3.83 6.75 M 4.55 5.95 A 9.55 9.55 0 0 1 5.62 5.02 M 6.52 4.43 A 9.55 9.55 0 0 1 7.80 3.81 M 8.83 3.48 A 9.55 9.55 0 0 1 10.22 3.21 M 11.30 3.15 A 9.55 9.55 0 0 1 12.71 3.25 M 13.77 3.48 A 9.55 9.55 0 0 1 15.11 3.94 M 20.52 10.23 A 9.55 9.55 0 0 1 20.79 11.62" stroke="#94A3B8" stroke-width="0.85" stroke-linecap="round" />
+  <circle cx="11.3" cy="12.7" r="7.7" fill="url(#luaPlanet)" stroke="#60A5FA" stroke-width="0.45" />
+  <circle cx="14.3" cy="9.6" r="2.2" fill="#FFFFFF" />
+  <circle cx="18.4" cy="5.55" r="2.2" fill="#1734A8" stroke="#60A5FA" stroke-width="0.45" />
+  <path d="M 6.0 11.2 V 16.5 H 8.9" stroke="#FFFFFF" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M 10.55 13.0 V 15.3 C 10.55 16.05 11.05 16.5 11.75 16.5 C 12.45 16.5 13.0 16.0 13.0 15.25 V 13.0 M 13.0 15.0 V 16.45" stroke="#FFFFFF" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M 14.65 13.25 C 15.1 12.9 15.95 12.85 16.45 13.2 C 16.75 13.45 16.8 13.85 16.8 14.4 V 16.45 M 16.8 14.65 C 15.95 14.5 14.55 14.65 14.55 15.55 C 14.55 16.25 15.3 16.55 15.95 16.4 C 16.35 16.3 16.65 16.0 16.8 15.6" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

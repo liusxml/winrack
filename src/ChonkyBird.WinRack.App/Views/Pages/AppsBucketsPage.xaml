@@ -4,6 +4,7 @@
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:apps="using:ChonkyBird.WinRack.Presentation.ViewModels.Apps"
+  xmlns:controls="using:ChonkyBird.WinRack.App.Views.Controls"
   xmlns:models="using:ChonkyBird.WinRack.Core.Scoop.Models"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
@@ -135,19 +136,27 @@
 
                     <Grid Grid.Row="0" ColumnSpacing="8">
                       <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                       </Grid.ColumnDefinitions>
 
-                      <TextBlock
+                      <controls:BrandIconChip
                         Grid.Column="0"
+                        ChipSize="28"
+                        FallbackGlyph="{x:Bind views:ViewBindHelpers.BucketFallbackGlyph(Name)}"
+                        IconSize="18"
+                        SvgUri="{x:Bind views:ViewBindHelpers.BucketIconUri(Name)}" />
+
+                      <TextBlock
+                        Grid.Column="1"
                         VerticalAlignment="Center"
                         FontFamily="Cascadia Mono, Consolas"
                         Style="{ThemeResource BodyStrongTextBlockStyle}"
                         Text="{x:Bind Name}" />
 
                       <Border
-                        Grid.Column="1"
+                        Grid.Column="2"
                         Padding="8,2"
                         VerticalAlignment="Center"
                         Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
@@ -164,7 +173,7 @@
 
                       <Button
                         x:Uid="AppsBucketsKnownAddButton"
-                        Grid.Column="1"
+                        Grid.Column="2"
                         Padding="10,3"
                         Click="OnAddKnownBucketClick"
                         Content="Add"
@@ -208,11 +217,20 @@
                   CornerRadius="{ThemeResource OverlayCornerRadius}">
                   <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
                       <ColumnDefinition Width="*" />
                       <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <StackPanel Grid.Column="0" Spacing="4">
+                    <controls:BrandIconChip
+                      Grid.Column="0"
+                      VerticalAlignment="Center"
+                      ChipSize="32"
+                      FallbackGlyph="{x:Bind views:ViewBindHelpers.BucketFallbackGlyph(Name)}"
+                      IconSize="20"
+                      SvgUri="{x:Bind views:ViewBindHelpers.BucketIconUri(Name)}" />
+
+                    <StackPanel Grid.Column="1" Spacing="4">
                       <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" />
                         <Border
@@ -243,7 +261,7 @@
 
                     <Button
                       x:Uid="AppsBucketsRowRemoveButton"
-                      Grid.Column="1"
+                      Grid.Column="2"
                       Click="OnRemoveBucketClick"
                       Tag="{x:Bind}"
                       VerticalAlignment="Center" />

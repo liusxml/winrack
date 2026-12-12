@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="msStoreBag" x1="12" y1="6.5" x2="12" y2="21.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5F7FA" />
+      <stop offset="100%" stop-color="#E2E8F0" />
+    </linearGradient>
+  </defs>
+  <path d="M 8.4 6.8 V 5.5 C 8.4 3.55 10.0 2.3 12 2.3 C 14.0 2.3 15.6 3.55 15.6 5.5 V 6.8" stroke="#CBD5E1" stroke-width="1.35" stroke-linecap="round" />
+  <path d="M 9.6 6.8 V 5.8 C 9.6 4.45 10.65 3.55 12 3.55 C 13.35 3.55 14.4 4.45 14.4 5.8 V 6.8" stroke="#E2E8F0" stroke-width="1.15" stroke-linecap="round" />
+  <rect x="3.2" y="6.6" width="17.6" height="14.9" rx="1.9" fill="url(#msStoreBag)" stroke="#CBD5E1" stroke-width="0.7" />
+  <rect x="7.45" y="9.55" width="4.15" height="4.15" rx="0.25" fill="#F25022" />
+  <rect x="12.4" y="9.55" width="4.15" height="4.15" rx="0.25" fill="#7FBA00" />
+  <rect x="7.45" y="14.5" width="4.15" height="4.15" rx="0.25" fill="#00A4EF" />
+  <rect x="12.4" y="14.5" width="4.15" height="4.15" rx="0.25" fill="#FFB900" />
+</svg>

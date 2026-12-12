@@ -23,6 +23,8 @@
       <SolidColorBrush x:Key="WinRackDangerTintBorderBrush" Color="#33C42B1C" />
       <SolidColorBrush x:Key="WinRackKeycapBackgroundBrush" Color="#0F000000" />
       <SolidColorBrush x:Key="WinRackKeycapBorderBrush" Color="#24000000" />
+      <SolidColorBrush x:Key="WinRackIconChipBackgroundBrush" Color="#0A000000" />
+      <SolidColorBrush x:Key="WinRackIconChipBorderBrush" Color="#18000000" />
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="Dark">
@@ -45,6 +47,8 @@
       <SolidColorBrush x:Key="WinRackDangerTintBorderBrush" Color="#47FF99A4" />
       <SolidColorBrush x:Key="WinRackKeycapBackgroundBrush" Color="#1AFFFFFF" />
       <SolidColorBrush x:Key="WinRackKeycapBorderBrush" Color="#33FFFFFF" />
+      <SolidColorBrush x:Key="WinRackIconChipBackgroundBrush" Color="#14FFFFFF" />
+      <SolidColorBrush x:Key="WinRackIconChipBorderBrush" Color="#24FFFFFF" />
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="HighContrast">
@@ -67,6 +71,8 @@
       <SolidColorBrush x:Key="WinRackDangerTintBorderBrush" Color="{ThemeResource SystemColorHotlightColor}" />
       <SolidColorBrush x:Key="WinRackKeycapBackgroundBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
       <SolidColorBrush x:Key="WinRackKeycapBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+      <SolidColorBrush x:Key="WinRackIconChipBackgroundBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
+      <SolidColorBrush x:Key="WinRackIconChipBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>
