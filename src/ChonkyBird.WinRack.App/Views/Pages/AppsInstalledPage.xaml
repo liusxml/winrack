@@ -70,7 +70,7 @@
         Command="{x:Bind ViewModel.UpdateAllAppsCommand}"
         Content="{x:Bind views:ViewBindHelpers.FormatUpdateAllLabel(ViewModel.UpdatableAppsCount), Mode=OneWay}"
         Style="{StaticResource AccentButtonStyle}"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.UpdatableAppsCount), Mode=OneWay}" />
+        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenPositive(ViewModel.UpdatableAppsCount), Mode=OneWay}" />
     </Grid>
 
     <!-- Status Filter Pills -->
@@ -101,12 +101,12 @@
       Grid.Row="2"
       Height="4"
       IsIndeterminate="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
-      Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(ViewModel.IsLoading), Mode=OneWay}" />
+      Opacity="{x:Bind views:VisibilityBindHelpers.OpacityWhenTrue(ViewModel.IsLoading), Mode=OneWay}" />
 
     <InfoBar
       Grid.Row="3"
       IsClosable="False"
-      IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
+      IsOpen="{x:Bind views:VisibilityBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
       Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
       Severity="Error" />
 
@@ -135,9 +135,9 @@
               <controls:NativeAppIcon
                 Grid.Column="0"
                 ChipSize="34"
-                FallbackGlyph="{x:Bind views:ViewBindHelpers.ResolveScoopAppFallbackGlyph(PrimaryExecutable, IsBroken)}"
+                FallbackGlyph="{x:Bind views:GlyphBindHelpers.ResolveScoopAppFallbackGlyph(PrimaryExecutable, IsBroken)}"
                 IconSize="22"
-                IconSourcePath="{x:Bind views:ViewBindHelpers.ResolveScoopAppIconPath(PrimaryExecutable, CurrentDirectory, IsBroken)}"
+                IconSourcePath="{x:Bind views:GlyphBindHelpers.ResolveScoopAppIconPath(PrimaryExecutable, CurrentDirectory, IsBroken)}"
                 KnownAppKey="{x:Bind Name}" />
 
               <StackPanel Grid.Column="1" Spacing="4">
@@ -149,24 +149,26 @@
                     VerticalAlignment="Center"
                     Text="{x:Bind Version}" />
                   <Border
+                    x:Phase="1"
                     Padding="8,2"
                     Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
                     BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="{ThemeResource ControlCornerRadius}"
-                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(HasUpdate)}">
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(HasUpdate)}">
                     <TextBlock
                       Foreground="{ThemeResource WinRackAccentTextBrush}"
                       Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                       Text="{x:Bind views:ViewBindHelpers.FormatUpdateArrow(LatestVersion)}" />
                   </Border>
                   <Border
+                    x:Phase="1"
                     Padding="8,2"
                     Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
                     BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="{ThemeResource ControlCornerRadius}"
-                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsHeld)}">
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(IsHeld)}">
                     <TextBlock
                       x:Uid="AppsInstalledBadgeHeld"
                       Foreground="{ThemeResource WinRackWarningTextBrush}"
@@ -174,12 +176,13 @@
                       Text="Held" />
                   </Border>
                   <Border
+                    x:Phase="1"
                     Padding="8,2"
                     Background="{ThemeResource WinRackDangerTintBackgroundBrush}"
                     BorderBrush="{ThemeResource WinRackDangerTintBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="{ThemeResource ControlCornerRadius}"
-                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsBroken)}">
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(IsBroken)}">
                     <TextBlock
                       x:Uid="AppsInstalledBadgeBroken"
                       Foreground="{ThemeResource WinRackDangerTextBrush}"
@@ -191,30 +194,34 @@
                     Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                     CornerRadius="{ThemeResource ControlCornerRadius}">
                     <TextBlock
+                      x:Phase="1"
                       Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind views:ViewBindHelpers.FormatScopeTag(Scope)}" />
                   </Border>
                   <TextBlock
+                    x:Phase="1"
                     VerticalAlignment="Center"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{StaticResource CaptionTextBlockStyle}"
                     Text="{x:Bind Bucket}"
-                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Bucket)}" />
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(Bucket)}" />
                 </StackPanel>
 
                 <TextBlock
+                  x:Phase="2"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   MaxLines="2"
                   Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind Description}"
                   TextTrimming="CharacterEllipsis"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Description)}" />
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(Description)}" />
 
                 <TextBlock
+                  x:Phase="2"
                   Foreground="{ThemeResource WinRackDangerTextBrush}"
                   Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind BrokenReason}"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsBroken)}" />
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(IsBroken)}" />
               </StackPanel>
 
               <Button
@@ -223,22 +230,23 @@
                 Click="OnRowUpdateClick"
                 Tag="{x:Bind}"
                 VerticalAlignment="Center"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(HasUpdate)}" />
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(HasUpdate)}" />
             </Grid>
           </DataTemplate>
         </ListView.ItemTemplate>
       </ListView>
 
-      <!-- Detail Inspector -->
+      <!-- Detail Inspector (Deferred via x:Load) -->
       <Border
+        x:Name="DetailInspectorBorder"
+        x:Load="{x:Bind views:VisibilityBindHelpers.IsNotNull(ViewModel.SelectedApp), Mode=OneWay}"
         Grid.Column="1"
         Width="372"
         Padding="18"
         Background="{ThemeResource WinRackCardBackgroundBrush}"
         BorderBrush="{ThemeResource WinRackCardBorderBrush}"
         BorderThickness="1"
-        CornerRadius="{ThemeResource OverlayCornerRadius}"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNotNull(ViewModel.SelectedApp), Mode=OneWay}">
+        CornerRadius="{ThemeResource OverlayCornerRadius}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Spacing="16">
             <!-- Header & Badges -->
@@ -246,9 +254,9 @@
               <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                 <controls:NativeAppIcon
                   ChipSize="42"
-                  FallbackGlyph="{x:Bind views:ViewBindHelpers.ResolveScoopAppFallbackGlyph(ViewModel.SelectedApp.PrimaryExecutable, ViewModel.SelectedApp.IsBroken), Mode=OneWay, FallbackValue='&#xE71D;'}"
+                  FallbackGlyph="{x:Bind views:GlyphBindHelpers.ResolveScoopAppFallbackGlyph(ViewModel.SelectedApp.PrimaryExecutable, ViewModel.SelectedApp.IsBroken), Mode=OneWay, FallbackValue='&#xE71D;'}"
                   IconSize="26"
-                  IconSourcePath="{x:Bind views:ViewBindHelpers.ResolveScoopAppIconPath(ViewModel.SelectedApp.PrimaryExecutable, ViewModel.SelectedApp.CurrentDirectory, ViewModel.SelectedApp.IsBroken), Mode=OneWay, FallbackValue=''}"
+                  IconSourcePath="{x:Bind views:GlyphBindHelpers.ResolveScoopAppIconPath(ViewModel.SelectedApp.PrimaryExecutable, ViewModel.SelectedApp.CurrentDirectory, ViewModel.SelectedApp.IsBroken), Mode=OneWay, FallbackValue=''}"
                   KnownAppKey="{x:Bind ViewModel.SelectedApp.Name, Mode=OneWay, FallbackValue=''}" />
                 <TextBlock
                   VerticalAlignment="Center"
@@ -271,7 +279,7 @@
                   BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
                   BorderThickness="1"
                   CornerRadius="{ThemeResource ControlCornerRadius}"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.SelectedApp.HasUpdate), Mode=OneWay, FallbackValue=Collapsed}">
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.SelectedApp.HasUpdate), Mode=OneWay, FallbackValue=Collapsed}">
                   <TextBlock
                     Foreground="{ThemeResource WinRackAccentTextBrush}"
                     Style="{StaticResource MonospaceCaptionTextBlockStyle}"
@@ -283,7 +291,7 @@
                   BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                   BorderThickness="1"
                   CornerRadius="{ThemeResource ControlCornerRadius}"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenUpToDate(ViewModel.SelectedApp.HasUpdate, ViewModel.SelectedApp.IsHeld, ViewModel.SelectedApp.IsBroken), Mode=OneWay, FallbackValue=Collapsed}">
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenUpToDate(ViewModel.SelectedApp.HasUpdate, ViewModel.SelectedApp.IsHeld, ViewModel.SelectedApp.IsBroken), Mode=OneWay, FallbackValue=Collapsed}">
                   <TextBlock
                     x:Uid="AppsInstalledDetailUpToDateBadge"
                     Foreground="{ThemeResource WinRackSuccessTextBrush}"
@@ -296,7 +304,7 @@
                   BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
                   BorderThickness="1"
                   CornerRadius="{ThemeResource ControlCornerRadius}"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.SelectedApp.IsHeld), Mode=OneWay, FallbackValue=Collapsed}">
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.SelectedApp.IsHeld), Mode=OneWay, FallbackValue=Collapsed}">
                   <TextBlock
                     x:Uid="AppsInstalledDetailHeldBadge"
                     Foreground="{ThemeResource WinRackWarningTextBrush}"
@@ -325,7 +333,7 @@
               Style="{StaticResource BodyTextBlockStyle}"
               Text="{x:Bind ViewModel.SelectedApp.Description, Mode=OneWay, FallbackValue=''}"
               TextWrapping="WrapWholeWords"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedApp.Description), Mode=OneWay, FallbackValue=Collapsed}" />
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedApp.Description), Mode=OneWay, FallbackValue=Collapsed}" />
 
             <!-- Primary Actions + Overflow MenuFlyout -->
             <Grid ColumnSpacing="8">
@@ -342,7 +350,7 @@
                 Command="{x:Bind ViewModel.UpdateAppCommand}"
                 CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
                 Content="{x:Bind views:ViewBindHelpers.FormatUpdateToVersion(ViewModel.SelectedApp.LatestVersion), Mode=OneWay, FallbackValue=''}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenRegularAppUpdate(ViewModel.SelectedApp.HasUpdate, ViewModel.IsSelectedAppSelfUpdateEligible), Mode=OneWay, FallbackValue=Collapsed}" />
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenRegularAppUpdate(ViewModel.SelectedApp.HasUpdate, ViewModel.IsSelectedAppSelfUpdateEligible), Mode=OneWay, FallbackValue=Collapsed}" />
 
               <Button
                 x:Uid="AppsInstalledDetailSelfUpdateButton"
@@ -351,7 +359,7 @@
                 AutomationProperties.AutomationId="AppsInstalledDetailSelfUpdateButton"
                 Command="{x:Bind ViewModel.TriggerSelfUpdateCommand}"
                 CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsSelectedAppSelfUpdateEligible), Mode=OneWay, FallbackValue=Collapsed}" />
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsSelectedAppSelfUpdateEligible), Mode=OneWay, FallbackValue=Collapsed}" />
 
               <Button
                 x:Uid="AppsInstalledDetailOpenFolderButton"
@@ -360,7 +368,7 @@
                 AutomationProperties.AutomationId="AppsInstalledDetailOpenFolderButton"
                 Command="{x:Bind ViewModel.OpenAppDirectoryCommand}"
                 CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
-                Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.SelectedApp.HasUpdate), Mode=OneWay, FallbackValue=Visible}" />
+                Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.SelectedApp.HasUpdate), Mode=OneWay, FallbackValue=Visible}" />
 
               <Button
                 x:Uid="AppsInstalledDetailHoldButton"
@@ -368,7 +376,7 @@
                 AutomationProperties.AutomationId="AppsInstalledDetailHoldButton"
                 Command="{x:Bind ViewModel.HoldAppCommand}"
                 CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
-                Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.SelectedApp.IsHeld), Mode=OneWay, FallbackValue=Visible}" />
+                Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.SelectedApp.IsHeld), Mode=OneWay, FallbackValue=Visible}" />
 
               <Button
                 x:Uid="AppsInstalledDetailUnholdButton"
@@ -376,7 +384,7 @@
                 AutomationProperties.AutomationId="AppsInstalledDetailUnholdButton"
                 Command="{x:Bind ViewModel.UnholdAppCommand}"
                 CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.SelectedApp.IsHeld), Mode=OneWay, FallbackValue=Collapsed}" />
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.SelectedApp.IsHeld), Mode=OneWay, FallbackValue=Collapsed}" />
 
               <Button
                 Grid.Column="2"
@@ -417,7 +425,7 @@
                       x:Uid="AppsInstalledMenuHomepage"
                       Command="{x:Bind ViewModel.OpenHomepageCommand}"
                       CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
-                      IsEnabled="{x:Bind views:ViewBindHelpers.HasText(ViewModel.SelectedApp.Homepage), Mode=OneWay, FallbackValue=False}"
+                      IsEnabled="{x:Bind views:VisibilityBindHelpers.HasText(ViewModel.SelectedApp.Homepage), Mode=OneWay, FallbackValue=False}"
                       Text="Open Homepage">
                       <MenuFlyoutItem.Icon>
                         <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE774;" />
@@ -470,13 +478,13 @@
                     Foreground="{ThemeResource WinRackAccentTextBrush}"
                     Style="{StaticResource MonospaceBodyStrongTextBlockStyle}"
                     Text="{x:Bind ViewModel.SelectedAppShortcutAlias, Mode=OneWay}"
-                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasSelectedAppShortcut), Mode=OneWay}" />
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasSelectedAppShortcut), Mode=OneWay}" />
                   <TextBlock
                     x:Uid="AppsInstalledShortcutUnboundText"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{StaticResource CaptionTextBlockStyle}"
                     Text="Not bound to a Win+R alias yet"
-                    Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.HasSelectedAppShortcut), Mode=OneWay}" />
+                    Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.HasSelectedAppShortcut), Mode=OneWay}" />
                 </StackPanel>
 
                 <Button
@@ -506,7 +514,7 @@
             <!-- Expanded Install Notes -->
             <StackPanel
               Spacing="8"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.SelectedAppNotes.Count), Mode=OneWay}">
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenPositive(ViewModel.SelectedAppNotes.Count), Mode=OneWay}">
               <TextBlock x:Uid="AppsInstalledNotesHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
               <ItemsRepeater ItemsSource="{x:Bind ViewModel.SelectedAppNotes, Mode=OneWay}">
                 <ItemsRepeater.ItemTemplate>

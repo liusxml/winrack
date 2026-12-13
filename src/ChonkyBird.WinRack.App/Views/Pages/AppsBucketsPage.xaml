@@ -61,12 +61,12 @@
       Grid.Row="1"
       Height="4"
       IsIndeterminate="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
-      Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(ViewModel.IsLoading), Mode=OneWay}" />
+      Opacity="{x:Bind views:VisibilityBindHelpers.OpacityWhenTrue(ViewModel.IsLoading), Mode=OneWay}" />
 
     <InfoBar
       Grid.Row="2"
       IsClosable="False"
-      IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
+      IsOpen="{x:Bind views:VisibilityBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
       Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
       Severity="Error" />
 
@@ -148,9 +148,9 @@
                       <controls:BrandIconChip
                         Grid.Column="0"
                         ChipSize="28"
-                        FallbackGlyph="{x:Bind views:ViewBindHelpers.BucketFallbackGlyph(Name)}"
+                        FallbackGlyph="{x:Bind views:GlyphBindHelpers.BucketFallbackGlyph(Name)}"
                         IconSize="18"
-                        SvgUri="{x:Bind views:ViewBindHelpers.BucketIconUri(Name)}" />
+                        SvgUri="{x:Bind views:GlyphBindHelpers.BucketIconUri(Name)}" />
 
                       <TextBlock
                         Grid.Column="1"
@@ -166,7 +166,7 @@
                         BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                         BorderThickness="1"
                         CornerRadius="{ThemeResource ControlCornerRadius}"
-                        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsInstalled)}">
+                        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(IsInstalled)}">
                         <TextBlock
                           x:Uid="AppsBucketsKnownAddedBadge"
                           Foreground="{ThemeResource WinRackSuccessTextBrush}"
@@ -181,7 +181,7 @@
                         Click="OnAddKnownBucketClick"
                         Content="Add"
                         Tag="{x:Bind Name}"
-                        Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(IsInstalled)}" />
+                        Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(IsInstalled)}" />
                     </Grid>
 
                     <TextBlock
@@ -229,9 +229,9 @@
                       Grid.Column="0"
                       VerticalAlignment="Center"
                       ChipSize="32"
-                      FallbackGlyph="{x:Bind views:ViewBindHelpers.BucketFallbackGlyph(Name)}"
+                      FallbackGlyph="{x:Bind views:GlyphBindHelpers.BucketFallbackGlyph(Name)}"
                       IconSize="20"
-                      SvgUri="{x:Bind views:ViewBindHelpers.BucketIconUri(Name)}" />
+                      SvgUri="{x:Bind views:GlyphBindHelpers.BucketIconUri(Name)}" />
 
                     <StackPanel Grid.Column="1" Spacing="4">
                       <StackPanel Orientation="Horizontal" Spacing="8">
@@ -246,7 +246,7 @@
                         Style="{StaticResource CaptionTextBlockStyle}"
                         Text="{x:Bind OriginUrl}"
                         TextTrimming="CharacterEllipsis"
-                        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(OriginUrl)}" />
+                        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(OriginUrl)}" />
 
                       <TextBlock
                         Foreground="{ThemeResource TextFillColorTertiaryBrush}"

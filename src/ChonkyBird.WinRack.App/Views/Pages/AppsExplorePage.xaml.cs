@@ -109,8 +109,16 @@ public sealed partial class AppsExplorePage : Page, ISearchablePage, IRefreshabl
         }
     }
 
+    private void OnArchitectureComboLoaded(object sender, RoutedEventArgs e)
+        => SyncArchitectureSelection();
+
     private void SyncArchitectureSelection()
     {
+        if (ArchitectureComboBox is null)
+        {
+            return;
+        }
+
         _isSyncingArch = true;
         try
         {
@@ -126,7 +134,7 @@ public sealed partial class AppsExplorePage : Page, ISearchablePage, IRefreshabl
 
     private void OnArchitectureSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_isSyncingArch || ArchitectureComboBox.SelectedItem is not ArchitectureOption option)
+        if (_isSyncingArch || ArchitectureComboBox?.SelectedItem is not ArchitectureOption option)
         {
             return;
         }

@@ -2,7 +2,6 @@ using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
 using ChonkyBird.WinRack.Core.Foundation.Localization;
-using ChonkyBird.WinRack.Core.Foundation.Paths;
 using ChonkyBird.WinRack.Core.Foundation.Persistence;
 using ChonkyBird.WinRack.Core.Orchestration.Terminal;
 using ChonkyBird.WinRack.Core.Vfox.Models;
@@ -55,12 +54,12 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
     /// <summary>
     /// Gets the official Microsoft Store web entry URL for Windows Terminal.
     /// </summary>
-    public static string WindowsTerminalStoreUrl { get; } = BuildMicrosoftStoreUrl(WindowsTerminalStoreProductId);
+    public static string WindowsTerminalStoreUrl { get; } = ManagedProfileEditorHelper.BuildMicrosoftStoreUrl(WindowsTerminalStoreProductId);
 
     /// <summary>
     /// Gets the official Microsoft Store web entry URL for PowerShell 7.
     /// </summary>
-    public static string PowerShell7StoreUrl { get; } = BuildMicrosoftStoreUrl(PowerShell7StoreProductId);
+    public static string PowerShell7StoreUrl { get; } = ManagedProfileEditorHelper.BuildMicrosoftStoreUrl(PowerShell7StoreProductId);
 
     /// <summary>
     /// Official WinGet CLI command for installing Windows Terminal.
@@ -834,7 +833,7 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
             ProfilePathDisplay,
             mergedSelection,
             previewBlock,
-            DescribeSelectedComponents(mergedSelection),
+            ManagedProfileEditorHelper.DescribeComponents(mergedSelection),
             _detectedExternalComponents,
             ExecutionPolicyStatus,
             HasManagedBlock);
@@ -846,61 +845,48 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
             return;
         }
 
-        await _uiDispatcher.EnqueueAsync(() =>
-        {
-            IsBusy = true;
-            ErrorBanner = null;
-            StatusMessage = null;
-        }).ConfigureAwait(false);
-
-        try
-        {
-            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            using var writeScope = _taskDrawer.TrackWriteOperation(writeCts);
-
-            var writeResult = await _profileWriter
-                .UpdateManagedComponentsAsync(patch, ensureExecutionPolicy: true, writeCts.Token)
-                .ConfigureAwait(false);
-
-            if (!writeResult.TryGetSuccess(out var outcome))
+        await ManagedProfileEditorHelper.ExecuteTrackedWriteAsync(
+            _uiDispatcher,
+            _taskDrawer,
+            () => _disposed,
+            busy => IsBusy = busy,
+            () =>
             {
-                writeResult.TryGetFailure(out var failure);
-                await _uiDispatcher.EnqueueAsync(() =>
+                ErrorBanner = null;
+                StatusMessage = null;
+            },
+            async writeToken =>
+            {
+                var writeResult = await _profileWriter
+                    .UpdateManagedComponentsAsync(patch, ensureExecutionPolicy: true, writeToken)
+                    .ConfigureAwait(false);
+
+                if (!writeResult.TryGetSuccess(out var outcome))
                 {
-                    if (!_disposed)
+                    writeResult.TryGetFailure(out var failure);
+                    await _uiDispatcher.EnqueueAsync(() =>
                     {
-                        ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
-                    }
-                }).ConfigureAwait(false);
-                return;
-            }
-
-            await RefreshCoreAsync(cancellationToken).ConfigureAwait(false);
-
-            await _uiDispatcher.EnqueueAsync(() =>
-            {
-                if (_disposed)
-                {
+                        if (!_disposed)
+                        {
+                            ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+                        }
+                    }).ConfigureAwait(false);
                     return;
                 }
 
-                StatusMessage = BuildProfileWriteSuccessMessage(outcome);
-            }).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // Ignore cancellation triggered on window close or page unload.
-        }
-        finally
-        {
-            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
-            {
-                if (!_disposed)
+                await RefreshCoreAsync(writeToken).ConfigureAwait(false);
+
+                await _uiDispatcher.EnqueueAsync(() =>
                 {
-                    IsBusy = false;
-                }
-            }).ConfigureAwait(false);
-        }
+                    if (_disposed)
+                    {
+                        return;
+                    }
+
+                    StatusMessage = BuildProfileWriteSuccessMessage(outcome);
+                }).ConfigureAwait(false);
+            },
+            cancellationToken).ConfigureAwait(false);
     }
 
     [RelayCommand(CanExecute = nameof(CanRemoveManagedProfile))]
@@ -996,33 +982,18 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
             return;
         }
 
-        await _uiDispatcher.EnqueueAsync(() =>
-        {
-            IsBusy = true;
-            ErrorBanner = null;
-            StatusMessage = null;
-        }).ConfigureAwait(false);
-
-        try
-        {
-            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            using var writeScope = _taskDrawer.TrackWriteOperation(writeCts);
-            await writeAction(writeCts.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // Ignore cancellation triggered on window close or page unload.
-        }
-        finally
-        {
-            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
+        await ManagedProfileEditorHelper.ExecuteTrackedWriteAsync(
+            _uiDispatcher,
+            _taskDrawer,
+            () => _disposed,
+            busy => IsBusy = busy,
+            () =>
             {
-                if (!_disposed)
-                {
-                    IsBusy = false;
-                }
-            }).ConfigureAwait(false);
-        }
+                ErrorBanner = null;
+                StatusMessage = null;
+            },
+            writeAction,
+            cancellationToken).ConfigureAwait(false);
     }
 
     [RelayCommand]
@@ -1042,24 +1013,10 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
 
     [RelayCommand]
     private void RevealProfileFile()
-    {
-        if (!ProfilePathResolved || !LocalPathGuard.TryNormalizeLocalPath(ProfilePathDisplay, out var safeProfilePath))
-        {
-            return;
-        }
-
-        if (File.Exists(safeProfilePath))
-        {
-            _shellLauncher.RevealInExplorer(safeProfilePath);
-            return;
-        }
-
-        var parentDir = Path.GetDirectoryName(safeProfilePath);
-        if (!string.IsNullOrWhiteSpace(parentDir) && Directory.Exists(parentDir))
-        {
-            _shellLauncher.RevealInExplorer(parentDir);
-        }
-    }
+        => ManagedProfileEditorHelper.RevealProfileOrParentDirectory(
+            _shellLauncher,
+            ProfilePathResolved,
+            ProfilePathDisplay);
 
     private bool CanRunWriteAction() => !IsBusy;
 
@@ -1385,7 +1342,7 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
     {
         var loc = _errorCodeLocalizer.Localization;
         ProfilePathResolved = status.ProfilePathResolved;
-        ProfilePathDisplay = status.ProfilePath ?? loc.GetStringOrFallback("Terminal_Profile_PathUnavailable", "Unable to resolve local PowerShell $PROFILE path");
+        ProfilePathDisplay = ManagedProfileEditorHelper.ResolveProfilePathDisplay(status.ProfilePath, loc);
         ProfileFileExists = status.FileExists;
         _hasManagedVfox = status.ManagedComponents?.Contains(CompositeProfileSnippetGenerator.ComponentVfox, StringComparer.OrdinalIgnoreCase) == true;
         var hasTerminalHooks = status.ManagedComponents is not null
@@ -1402,13 +1359,7 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
             ? loc.GetStringOrFallback("Terminal_Profile_BlockPresent", "WinRack managed block active")
             : loc.GetStringOrFallback("Terminal_Profile_BlockAbsent", "Managed block not written");
 
-        ExecutionPolicyBadgeText = status.ExecutionPolicyStatus switch
-        {
-            PowerShellExecutionPolicyStatus.AlreadyReady => loc.GetStringOrFallback("Terminal_ExecPolicy_Ready", "Execution policy: Ready"),
-            PowerShellExecutionPolicyStatus.UpdatedCurrentUser => loc.GetStringOrFallback("Terminal_ExecPolicy_Updated", "Execution policy: RemoteSigned (CurrentUser)"),
-            PowerShellExecutionPolicyStatus.LockedByGroupPolicy => loc.GetStringOrFallback("Terminal_ExecPolicy_GpoLocked", "Execution policy: Restricted by Group Policy"),
-            _ => loc.GetStringOrFallback("Terminal_ExecPolicy_Pending", "Execution policy: RemoteSigned (CurrentUser, no admin required)"),
-        };
+        ExecutionPolicyBadgeText = ManagedProfileEditorHelper.FormatExecutionPolicyBadge(status.ExecutionPolicyStatus, loc);
     }
 
     private void RefreshSnippetPreview()
@@ -1426,9 +1377,7 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
 
         var match = _shellSnippets.FirstOrDefault(s => s.Kind == SelectedShellTab);
         ActiveSnippetPreview = match?.SnippetCommand ?? string.Empty;
-        ActiveShellNotes = match?.Notes ?? loc.GetStringOrFallback(
-            "Terminal_Profile_OtherShellNotes",
-            "Read-only snippet for manual copy. WinRack never modifies Git Bash, Nushell, or CMD profile files automatically.");
+        ActiveShellNotes = match?.Notes ?? ManagedProfileEditorHelper.ResolveOtherShellNotes(loc);
     }
 
     private ProfileSnippetSelection BuildProfileSelection()
@@ -1526,35 +1475,6 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
             ? loc.GetStringOrFallback("Terminal_Kit_Installed", "Installed")
             : $"v{comp.InstalledVersion}";
     }
-
-    private static string DescribeSelectedComponents(ProfileSnippetSelection selection)
-    {
-        var names = new List<string>(4);
-        if (selection.IncludePsReadLine)
-        {
-            names.Add("PSReadLine");
-        }
-
-        if (selection.IncludeStarship)
-        {
-            names.Add("Starship");
-        }
-
-        if (selection.IncludeVfox)
-        {
-            names.Add("vfox");
-        }
-
-        if (selection.IncludeZoxide)
-        {
-            names.Add("zoxide");
-        }
-
-        return string.Join(" → ", names);
-    }
-
-    private static string BuildMicrosoftStoreUrl(string productId)
-        => new UriBuilder(Uri.UriSchemeHttps, "apps.microsoft.com", -1, $"/detail/{productId}").Uri.AbsoluteUri;
 
     private string ResolveStarshipConfigPathDisplay()
     {

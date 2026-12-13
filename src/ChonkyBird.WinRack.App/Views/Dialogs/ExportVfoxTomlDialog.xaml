@@ -81,12 +81,12 @@
       Grid.Row="4"
       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
       TextWrapping="WrapWholeWords"
-      Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.HasExportableSdks), Mode=OneWay}" />
+      Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.HasExportableSdks), Mode=OneWay}" />
 
     <StackPanel
       Grid.Row="5"
       Spacing="8"
-      Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasExportableSdks), Mode=OneWay}">
+      Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasExportableSdks), Mode=OneWay}">
       <TextBlock x:Uid="SdksExportSdksHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
       <ListView
         MaxHeight="300"

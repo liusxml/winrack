@@ -30,14 +30,14 @@
       Padding="0,12"
       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
       TextWrapping="WrapWholeWords"
-      Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsEmpty), Mode=OneWay}" />
+      Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsEmpty), Mode=OneWay}" />
 
     <ListView
       Grid.Row="1"
       MaxHeight="380"
       ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}"
       SelectionMode="None"
-      Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.Items.Count), Mode=OneWay}">
+      Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenPositive(ViewModel.Items.Count), Mode=OneWay}">
       <ListView.ItemTemplate>
         <DataTemplate x:DataType="vmRun:BatchShortcutCandidateItem">
           <Border
@@ -94,14 +94,14 @@
                 Style="{StaticResource CaptionTextBlockStyle}"
                 Text="{x:Bind StatusMessage, Mode=OneWay}"
                 TextWrapping="WrapWholeWords"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(HasStatusMessage), Mode=OneWay}" />
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(HasStatusMessage), Mode=OneWay}" />
 
               <CheckBox
                 x:Uid="RunAddOverrideShadowCheckBox"
                 Click="OnCandidateShadowOverrideClick"
                 IsChecked="{x:Bind AllowShadowedAlias, Mode=OneWay}"
                 Tag="{x:Bind}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsShadowedWarning), Mode=OneWay}" />
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(IsShadowedWarning), Mode=OneWay}" />
             </StackPanel>
           </Border>
         </DataTemplate>

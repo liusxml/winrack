@@ -35,7 +35,6 @@ public sealed partial class AiCliPage : Page, ISearchablePage, IRefreshablePage,
         AuditSearchLabel = localization.GetStringOrFallback("AiCli_AuditSearch_AutomationName", "Filter audit log entries");
 
         InitializeComponent();
-        SyncRoleFilterSelection();
 
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
@@ -55,8 +54,9 @@ public sealed partial class AiCliPage : Page, ISearchablePage, IRefreshablePage,
     public void FocusSearchBox()
     {
         SelectTab(AiCliSubTab.AuditLog);
-        AuditSearchBox.Focus(FocusState.Programmatic);
-        AuditSearchBox.SelectAll();
+        _ = FindName(nameof(AuditLogPanel));
+        AuditSearchBox?.Focus(FocusState.Programmatic);
+        AuditSearchBox?.SelectAll();
     }
 
     /// <inheritdoc />
@@ -155,14 +155,27 @@ public sealed partial class AiCliPage : Page, ISearchablePage, IRefreshablePage,
 
     private void OnSectionSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        if (ReferencePanel is null || AuditLogPanel is null)
+        if (ReferencePanel is null)
         {
             return;
         }
 
         var tag = sender.SelectedItem?.Tag as string ?? "Reference";
+        if (tag == "AuditLog")
+        {
+            var wasUnloaded = AuditLogPanel is null;
+            _ = FindName(nameof(AuditLogPanel));
+            if (wasUnloaded)
+            {
+                SyncRoleFilterSelection();
+            }
+        }
+
         ReferencePanel.Visibility = tag == "Reference" ? Visibility.Visible : Visibility.Collapsed;
-        AuditLogPanel.Visibility = tag == "AuditLog" ? Visibility.Visible : Visibility.Collapsed;
+        if (AuditLogPanel is not null)
+        {
+            AuditLogPanel.Visibility = tag == "AuditLog" ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)

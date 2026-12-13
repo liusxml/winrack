@@ -835,9 +835,9 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                 }
 
                 var installedSet = (SelectedInstalledSdk?.Versions ?? [])
-                    .Select(static v => NormalizeVersionKey(v.Version))
+                    .Select(static v => SdkVersionCatalogHelper.NormalizeVersionKey(v.Version))
                     .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
-                var enriched = versions.Select(v => v.IsInstalled || !installedSet.Contains(NormalizeVersionKey(v.Version))
+                var enriched = versions.Select(v => v.IsInstalled || !installedSet.Contains(SdkVersionCatalogHelper.NormalizeVersionKey(v.Version))
                     ? v
                     : v with { IsInstalled = true });
 
@@ -923,7 +923,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             ? InstallAliasName.Trim()
             : null;
         var beforeInstalledKeys = sdk.Versions
-            .Select(static v => NormalizeVersionKey(v.Version))
+            .Select(static v => SdkVersionCatalogHelper.NormalizeVersionKey(v.Version))
             .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
         var title = _errorCodeLocalizer.Localization.FormatOrFallback(
@@ -1075,7 +1075,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             if (sdkEntry is not null)
             {
                 var newlyInstalled = sdkEntry.Versions
-                    .Where(v => !beforeInstalledKeys.Contains(NormalizeVersionKey(v.Version)))
+                    .Where(v => !beforeInstalledKeys.Contains(SdkVersionCatalogHelper.NormalizeVersionKey(v.Version)))
                     .ToList();
                 if (newlyInstalled.Count == 1)
                 {
@@ -1682,13 +1682,9 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
 
     private void RefreshPluginInstalledFlags()
     {
-        var installedNames = InstalledSdks
-            .Select(static s => s.SdkName)
-            .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
-
-        if (_allPlugins.Any(p => installedNames.Contains(p.Name) != p.IsInstalled))
+        if (SdkVersionCatalogHelper.TrySyncPluginInstalledFlags(_allPlugins, InstalledSdks, out var updated))
         {
-            _allPlugins = [.. _allPlugins.Select(p => p with { IsInstalled = installedNames.Contains(p.Name) })];
+            _allPlugins = updated;
         }
 
         ApplyPluginFilter();
@@ -1698,13 +1694,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     {
         var previousName = SelectedInstalledSdk?.SdkName;
         var pendingName = _pendingSdkSelection;
-        var query = InstalledSdkSearchQuery.Trim();
-
-        IEnumerable<VfoxInstalledSdk> filtered = string.IsNullOrEmpty(query)
-            ? InstalledSdks
-            : InstalledSdks.Where(s =>
-                s.SdkName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                s.Versions.Any(v => v.Version.Contains(query, StringComparison.OrdinalIgnoreCase)));
+        var filtered = SdkVersionCatalogHelper.FilterInstalledSdks(InstalledSdks, InstalledSdkSearchQuery);
 
         VfoxTaskExecutionHelper.ReplaceCollection(FilteredInstalledSdks, filtered);
         IsEmptyInstalledSdks = FilteredInstalledSdks.Count == 0;
@@ -1734,18 +1724,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             return;
         }
 
-        var aliasLookup = SelectedSdkAliases
-            .GroupBy(static a => a.ResolvedVersion, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(
-                static g => g.Key,
-                static g => string.Join(" · ", g.Select(static a => a.AliasName)),
-                StringComparer.OrdinalIgnoreCase);
-
-        var rows = SelectedInstalledVersions
-            .Select(v => new SdkInstalledVersionRowItem(
-                v,
-                aliasLookup.TryGetValue(v.Version, out var aliases) ? aliases : string.Empty));
-
+        var rows = SdkVersionCatalogHelper.BuildInstalledVersionRows(SelectedInstalledVersions, SelectedSdkAliases);
         VfoxTaskExecutionHelper.ReplaceCollection(SelectedInstalledVersionRows, rows);
         SelectedSdkSummaryText = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Sdks_Workbench_SdkSummaryFormat",
@@ -1756,89 +1735,30 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
 
     private void SyncRemoteVersionInstalledFlags(VfoxInstalledSdk? sdk)
     {
-        if (AvailableVersions.Count == 0)
+        if (!SdkVersionCatalogHelper.TrySyncRemoteVersionInstalledFlags(AvailableVersions, sdk, out var updated))
         {
             return;
         }
 
-        var installedVersions = (sdk?.Versions ?? [])
-            .Select(static v => NormalizeVersionKey(v.Version))
-            .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
-
-        if (!AvailableVersions.Any(v => v.IsInstalled != installedVersions.Contains(NormalizeVersionKey(v.Version))))
-        {
-            return;
-        }
-
-        var updated = AvailableVersions
-            .Select(v => v with { IsInstalled = installedVersions.Contains(NormalizeVersionKey(v.Version)) })
-            .ToList();
         VfoxTaskExecutionHelper.ReplaceCollection(AvailableVersions, updated);
         ApplyVersionFilter();
     }
 
-    private static string NormalizeVersionKey(string version)
-    {
-        var trimmed = version.Trim();
-        if ((trimmed.StartsWith('v') || trimmed.StartsWith('V')) &&
-            trimmed.Length > 1 &&
-            char.IsAsciiDigit(trimmed[1]))
-        {
-            return trimmed[1..];
-        }
-
-        return trimmed;
-    }
-
     private void ApplyVersionFilter()
     {
-        var query = VersionSearchQuery.Trim();
-        var ltsOnly = ShowLtsOnly;
-
-        IEnumerable<VfoxRemoteVersionInfo> filtered = AvailableVersions;
-        if (ltsOnly)
-        {
-            filtered = filtered.Where(static v => v.IsLts);
-        }
-
-        if (!string.IsNullOrEmpty(query))
-        {
-            filtered = filtered.Where(v => v.MatchesQuery(query));
-        }
-
+        var filtered = SdkVersionCatalogHelper.FilterAvailableVersions(AvailableVersions, VersionSearchQuery, ShowLtsOnly);
         VfoxTaskExecutionHelper.ReplaceCollection(FilteredAvailableVersions, filtered);
         HasAvailableVersions = AvailableVersions.Count > 0;
         HasLtsAvailableVersions = AvailableVersions.Any(static v => v.IsLts);
-        if (!HasAvailableVersions)
-        {
-            AvailableVersionsSummaryText = string.Empty;
-        }
-        else if (FilteredAvailableVersions.Count == AvailableVersions.Count)
-        {
-            AvailableVersionsSummaryText = _errorCodeLocalizer.Localization.FormatOrFallback(
-                "Sdks_RemoteVersions_TotalFormat",
-                $"{AvailableVersions.Count} versions",
-                AvailableVersions.Count);
-        }
-        else
-        {
-            AvailableVersionsSummaryText = _errorCodeLocalizer.Localization.FormatOrFallback(
-                "Sdks_RemoteVersions_FilteredFormat",
-                $"{FilteredAvailableVersions.Count} / {AvailableVersions.Count} versions",
-                FilteredAvailableVersions.Count,
-                AvailableVersions.Count);
-        }
+        AvailableVersionsSummaryText = SdkVersionCatalogHelper.FormatAvailableVersionsSummary(
+            FilteredAvailableVersions.Count,
+            AvailableVersions.Count,
+            _errorCodeLocalizer.Localization);
     }
 
     private void ApplyPluginFilter()
     {
-        var query = SearchQuery.Trim();
-        IEnumerable<VfoxPluginInfo> filtered = string.IsNullOrEmpty(query)
-            ? _allPlugins
-            : _allPlugins.Where(p =>
-                p.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                (!string.IsNullOrWhiteSpace(p.Category) && p.Category.Contains(query, StringComparison.OrdinalIgnoreCase)));
-
+        var filtered = SdkVersionCatalogHelper.FilterPlugins(_allPlugins, SearchQuery);
         VfoxTaskExecutionHelper.ReplaceCollection(FilteredPlugins, filtered);
     }
 

@@ -30,7 +30,7 @@
       Grid.Row="1"
       Height="4"
       IsIndeterminate="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
-      Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(ViewModel.IsLoading), Mode=OneWay}" />
+      Opacity="{x:Bind views:VisibilityBindHelpers.OpacityWhenTrue(ViewModel.IsLoading), Mode=OneWay}" />
 
     <Grid Grid.Row="2">
       <ListView
@@ -43,7 +43,7 @@
         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
         SelectedItem="{x:Bind ViewModel.SelectedResult, Mode=TwoWay}"
         SelectionMode="Single"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasResults), Mode=OneWay}">
+        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasResults), Mode=OneWay}">
         <ListView.ItemContainerStyle>
           <Style TargetType="ListViewItem">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -85,7 +85,7 @@
                   Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind Subtitle}"
                   TextTrimming="CharacterEllipsis"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Subtitle)}" />
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(Subtitle)}" />
               </StackPanel>
 
               <Border
@@ -96,7 +96,7 @@
                 Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
                 ToolTipService.ToolTip="{x:Bind BadgeText}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(BadgeText)}">
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(BadgeText)}">
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   Style="{StaticResource MonospaceCaptionTextBlockStyle}"
@@ -115,7 +115,7 @@
         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
         Style="{StaticResource BodyTextBlockStyle}"
         Text="No matching apps, SDKs, shortcuts, or commands found."
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNotLoadingAndEmpty(ViewModel.IsLoading, ViewModel.HasResults), Mode=OneWay}" />
+        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNotLoadingAndEmpty(ViewModel.IsLoading, ViewModel.HasResults), Mode=OneWay}" />
     </Grid>
   </Grid>
 </ContentDialog>

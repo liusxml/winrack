@@ -1,0 +1,882 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+  x:Class="ChonkyBird.WinRack.App.Views.Pages.Sdks.SdksWorkbenchView"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:ChonkyBird.WinRack.App.Views.Controls"
+  xmlns:sdkVm="using:ChonkyBird.WinRack.Presentation.ViewModels.Sdks"
+  xmlns:vfoxModels="using:ChonkyBird.WinRack.Core.Vfox.Models"
+  xmlns:views="using:ChonkyBird.WinRack.App.Views">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <StackPanel
+      Grid.Row="0"
+      Margin="0,0,0,10"
+      Spacing="8"
+      Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenAnyTrue(PluginsViewModel.HasErrorBanner, PluginsViewModel.HasStatusMessage, OverviewViewModel.HasErrorBanner, OverviewViewModel.HasStatusMessage), Mode=OneWay, FallbackValue=Collapsed}">
+      <InfoBar
+        IsClosable="False"
+        IsOpen="{x:Bind PluginsViewModel.HasErrorBanner, Mode=OneWay, FallbackValue=False}"
+        Message="{x:Bind PluginsViewModel.ErrorBanner, Mode=OneWay, FallbackValue=''}"
+        Severity="Error" />
+      <InfoBar
+        Closed="OnPluginsStatusInfoBarClosed"
+        IsClosable="True"
+        IsOpen="{x:Bind PluginsViewModel.HasStatusMessage, Mode=OneWay, FallbackValue=False}"
+        Message="{x:Bind PluginsViewModel.StatusMessage, Mode=OneWay, FallbackValue=''}"
+        Severity="Success" />
+      <InfoBar
+        IsClosable="False"
+        IsOpen="{x:Bind OverviewViewModel.HasErrorBanner, Mode=OneWay, FallbackValue=False}"
+        Message="{x:Bind OverviewViewModel.ErrorBanner, Mode=OneWay, FallbackValue=''}"
+        Severity="Error" />
+      <InfoBar
+        Closed="OnOverviewStatusInfoBarClosed"
+        IsClosable="True"
+        IsOpen="{x:Bind OverviewViewModel.HasStatusMessage, Mode=OneWay, FallbackValue=False}"
+        Message="{x:Bind OverviewViewModel.StatusMessage, Mode=OneWay, FallbackValue=''}"
+        Severity="Success" />
+    </StackPanel>
+
+    <Grid Grid.Row="1">
+      <ProgressBar
+        Height="3"
+        Margin="0,-6,0,0"
+        VerticalAlignment="Top"
+        Canvas.ZIndex="1"
+        IsHitTestVisible="False"
+        IsIndeterminate="{x:Bind PluginsViewModel.IsLoading, Mode=OneWay, FallbackValue=False}"
+        Opacity="{x:Bind views:VisibilityBindHelpers.OpacityWhenTrue(PluginsViewModel.IsLoading), Mode=OneWay, FallbackValue=0}" />
+
+      <Grid ColumnSpacing="16">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="300" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Left Rail: Installed SDKs + Add Plugin -->
+        <Border
+          Grid.Column="0"
+          Padding="12"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="{ThemeResource OverlayCornerRadius}">
+          <Grid RowSpacing="12">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" ColumnSpacing="8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+
+              <TextBlock
+                x:Uid="SdksInstalledPluginsHeading"
+                Grid.Column="0"
+                VerticalAlignment="Center"
+                Style="{StaticResource BodyStrongTextBlockStyle}" />
+
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                <Button
+                  Click="OnOpenAddPluginDialogClick"
+                  IsEnabled="{x:Bind OverviewViewModel.IsVfoxAvailable, Mode=OneWay, FallbackValue=False}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE710;" />
+                    <TextBlock x:Uid="SdksWorkbenchAddPluginButtonText" Text="Add plugin..." />
+                  </StackPanel>
+                </Button>
+                <Button
+                  AutomationProperties.Name="{x:Bind MoreActionsTooltip}"
+                  ToolTipService.ToolTip="{x:Bind MoreActionsTooltip}"
+                  VerticalAlignment="Center">
+                  <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE712;" />
+                  <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuFlyoutItem
+                        x:Uid="SdksUpdateAllPluginsMenuItem"
+                        Command="{x:Bind PluginsViewModel.UpdateAllPluginsCommand, Mode=OneWay}" />
+                      <MenuFlyoutItem
+                        x:Uid="SdksExportTomlMenuItem"
+                        Click="OnExportTomlClick"
+                        IsEnabled="{x:Bind OverviewViewModel.IsVfoxAvailable, Mode=OneWay, FallbackValue=False}" />
+                      <MenuFlyoutSeparator />
+                      <MenuFlyoutItem
+                        x:Uid="SdksRefreshMenuItem"
+                        Click="OnWorkbenchRefreshClick" />
+                    </MenuFlyout>
+                  </Button.Flyout>
+                </Button>
+              </StackPanel>
+            </Grid>
+
+            <TextBox
+              x:Name="WorkbenchSearchBox"
+              x:Uid="SdksOverviewSearchBox"
+              Grid.Row="1"
+              Text="{x:Bind PluginsViewModel.InstalledSdkSearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+            <Grid Grid.Row="2">
+              <ListView
+                ItemsSource="{x:Bind PluginsViewModel.FilteredInstalledSdks, Mode=OneWay}"
+                SelectedItem="{x:Bind PluginsViewModel.SelectedInstalledSdk, Mode=TwoWay}"
+                SelectionMode="Single">
+                <ListView.ItemTemplate>
+                  <DataTemplate x:DataType="vfoxModels:VfoxInstalledSdk">
+                    <Grid Padding="6,8" ColumnSpacing="12">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+
+                      <controls:BrandIconChip
+                        Grid.Column="0"
+                        ChipSize="30"
+                        IconSize="18"
+                        SvgUri="{x:Bind views:GlyphBindHelpers.SdkIconUri(SdkName)}" />
+
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind SdkName}" />
+                        <TextBlock
+                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                          Style="{StaticResource CaptionTextBlockStyle}"
+                          Text="{x:Bind views:ViewBindHelpers.FormatVersionsBadge(Versions.Count)}" />
+                      </StackPanel>
+
+                      <Border
+                        Grid.Column="2"
+                        Padding="8,2"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
+                        BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{ThemeResource ControlCornerRadius}"
+                        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ActiveGlobalVersion)}">
+                        <TextBlock
+                          Foreground="{ThemeResource WinRackAccentTextBrush}"
+                          Style="{StaticResource MonospaceCaptionTextBlockStyle}"
+                          Text="{x:Bind ActiveGlobalVersion}" />
+                      </Border>
+                    </Grid>
+                  </DataTemplate>
+                </ListView.ItemTemplate>
+              </ListView>
+
+              <StackPanel
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="12"
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(PluginsViewModel.IsEmptyInstalledSdks), Mode=OneWay, FallbackValue=Collapsed}">
+                <Image
+                  Width="96"
+                  Height="70"
+                  HorizontalAlignment="Center"
+                  AutomationProperties.AccessibilityView="Raw"
+                  Source="ms-appx:///Assets/Icons/illustrations/empty-sdks.svg"
+                  Stretch="Uniform" />
+                <TextBlock
+                  x:Uid="SdksOverviewEmptyText"
+                  HorizontalAlignment="Center"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                  TextAlignment="Center"
+                  TextWrapping="WrapWholeWords" />
+                <Button
+                  HorizontalAlignment="Center"
+                  Click="OnOpenAddPluginDialogClick"
+                  IsEnabled="{x:Bind OverviewViewModel.IsVfoxAvailable, Mode=OneWay, FallbackValue=False}"
+                  Style="{StaticResource AccentButtonStyle}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE710;" />
+                    <TextBlock x:Uid="SdksWorkbenchAddPluginButtonText" Text="Add plugin..." />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </Grid>
+          </Grid>
+        </Border>
+
+        <!-- Right Cockpit: Single-Language 4-Subtab Workspace -->
+        <Border
+          Grid.Column="1"
+          Padding="16"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="{ThemeResource OverlayCornerRadius}">
+          <Grid>
+            <StackPanel
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              Spacing="12"
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNull(PluginsViewModel.SelectedInstalledSdk), Mode=OneWay, FallbackValue=Visible}">
+              <Image
+                Width="112"
+                Height="82"
+                HorizontalAlignment="Center"
+                AutomationProperties.AccessibilityView="Raw"
+                Source="ms-appx:///Assets/Icons/illustrations/empty-sdks.svg"
+                Stretch="Uniform" />
+              <TextBlock
+                x:Uid="SdksWorkbenchSelectPrompt"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="WrapWholeWords" />
+            </StackPanel>
+
+            <Grid
+              RowSpacing="12"
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNotNull(PluginsViewModel.SelectedInstalledSdk), Mode=OneWay, FallbackValue=Collapsed}">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+              </Grid.RowDefinitions>
+
+              <!-- Selected SDK Cockpit Header -->
+              <Grid Grid.Row="0" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                  <controls:BrandIconChip
+                    ChipSize="36"
+                    IconSize="22"
+                    SvgUri="{x:Bind views:GlyphBindHelpers.SdkIconUri(PluginsViewModel.SelectedInstalledSdk.SdkName), Mode=OneWay, FallbackValue=''}" />
+                  <StackPanel VerticalAlignment="Center" Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <TextBlock
+                        VerticalAlignment="Center"
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        Text="{x:Bind PluginsViewModel.SelectedInstalledSdk.SdkName, Mode=OneWay, FallbackValue=''}" />
+                      <Border
+                        Padding="8,2"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+                        BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{ThemeResource ControlCornerRadius}"
+                        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(PluginsViewModel.SelectedInstalledSdk.ActiveGlobalVersion), Mode=OneWay, FallbackValue=Collapsed}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock x:Uid="SdksGlobalActiveTag" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
+                          <TextBlock
+                            Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                            Style="{StaticResource MonospaceCaptionTextBlockStyle}"
+                            Text="{x:Bind PluginsViewModel.SelectedInstalledSdk.ActiveGlobalVersion, Mode=OneWay, FallbackValue=''}" />
+                        </StackPanel>
+                      </Border>
+                      <Border
+                        Padding="8,2"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                        CornerRadius="{ThemeResource ControlCornerRadius}"
+                        Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenNonEmpty(PluginsViewModel.SelectedInstalledSdk.ActiveGlobalVersion), Mode=OneWay, FallbackValue=Collapsed}">
+                        <TextBlock
+                          x:Uid="SdksNoGlobalBadge"
+                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                          Style="{StaticResource CaptionTextBlockStyle}" />
+                      </Border>
+                    </StackPanel>
+                    <TextBlock
+                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                      Style="{StaticResource CaptionTextBlockStyle}"
+                      Text="{x:Bind PluginsViewModel.SelectedSdkSummaryText, Mode=OneWay, FallbackValue=''}"
+                      Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(PluginsViewModel.SelectedSdkSummaryText), Mode=OneWay, FallbackValue=Collapsed}" />
+                  </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <Button
+                    x:Uid="SdksClearGlobalButton"
+                    Click="OnSelectedClearGlobalClick"
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(PluginsViewModel.SelectedInstalledSdk.ActiveGlobalVersion), Mode=OneWay, FallbackValue=Collapsed}" />
+                  <Button
+                    x:Uid="SdksExportTomlButton"
+                    Click="OnExportTomlClick"
+                    IsEnabled="{x:Bind OverviewViewModel.IsVfoxAvailable, Mode=OneWay, FallbackValue=False}" />
+                  <Button
+                    AutomationProperties.Name="{x:Bind MoreActionsTooltip}"
+                    ToolTipService.ToolTip="{x:Bind MoreActionsTooltip}">
+                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE712;" />
+                    <Button.Flyout>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuFlyoutItem
+                          x:Uid="SdksPluginUpdateMenuItem"
+                          Click="OnSelectedPluginUpdateClick" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem
+                          x:Uid="SdksPluginRemoveMenuItem"
+                          Click="OnSelectedPluginRemoveClick" />
+                      </MenuFlyout>
+                    </Button.Flyout>
+                  </Button>
+                </StackPanel>
+              </Grid>
+
+              <!-- 4 Cockpit Sub-Tabs -->
+              <Border
+                Grid.Row="1"
+                Padding="0,0,0,2"
+                BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                BorderThickness="0,0,0,1">
+                <SelectorBar
+                  x:Name="CockpitSelectorBar"
+                  SelectionChanged="OnCockpitSelectionChanged">
+                  <SelectorBarItem x:Uid="SdksCockpitTabInstalled" IsSelected="True" Tag="Installed" />
+                  <SelectorBarItem x:Uid="SdksCockpitTabInstall" Tag="Install" />
+                  <SelectorBarItem x:Uid="SdksCockpitTabAliases" Tag="Aliases" />
+                  <SelectorBarItem x:Uid="SdksCockpitTabExternal" Tag="External" />
+                </SelectorBar>
+              </Border>
+
+              <!-- Sub-tab 1: Installed Versions -->
+              <Grid x:Name="CockpitInstalledPanel" Grid.Row="2" RowSpacing="8">
+                <ListView
+                  ItemsSource="{x:Bind PluginsViewModel.SelectedInstalledVersionRows, Mode=OneWay}"
+                  SelectionMode="None">
+                  <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                      <Setter Property="Padding" Value="0" />
+                      <Setter Property="MinHeight" Value="0" />
+                    </Style>
+                  </ListView.ItemContainerStyle>
+                  <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="sdkVm:SdkInstalledVersionRowItem">
+                      <Border
+                        Margin="0,3,12,3"
+                        Padding="12,8"
+                        Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+                        BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{ThemeResource ControlCornerRadius}">
+                        <Grid ColumnSpacing="12">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                          </Grid.ColumnDefinitions>
+
+                          <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <TextBlock
+                                VerticalAlignment="Center"
+                                Style="{StaticResource MonospaceBodyStrongTextBlockStyle}"
+                                Text="{x:Bind Version}" />
+                              <Border
+                                Padding="6,2"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+                                BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{ThemeResource ControlCornerRadius}"
+                                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(IsCurrentGlobal)}">
+                                <TextBlock x:Uid="SdksGlobalActiveTag" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
+                              </Border>
+                              <Border
+                                Padding="6,2"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
+                                BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{ThemeResource ControlCornerRadius}"
+                                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(IsLinkedExternal)}">
+                                <TextBlock x:Uid="SdksLinkedExternalTag" Foreground="{ThemeResource WinRackAccentTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
+                              </Border>
+                              <Border
+                                Padding="6,2"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
+                                BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{ThemeResource ControlCornerRadius}"
+                                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(HasAliases)}">
+                                <TextBlock
+                                  Foreground="{ThemeResource WinRackAccentTextBrush}"
+                                  Style="{StaticResource CaptionTextBlockStyle}"
+                                  Text="{x:Bind views:ViewBindHelpers.FormatAliasesBadge(AliasesDisplay)}" />
+                              </Border>
+                            </StackPanel>
+                            <TextBlock
+                              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                              Style="{StaticResource CaptionTextBlockStyle}"
+                              Text="{x:Bind views:ViewBindHelpers.FormatSdkVersionSubtitle(RawLabel, Version)}"
+                              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenSdkVersionSubtitleNonEmpty(RawLabel, Version)}" />
+                          </StackPanel>
+
+                          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+                            <Button
+                              x:Uid="SdksUseGlobalButton"
+                              Click="OnVersionRowUseGlobalClick"
+                              Tag="{x:Bind}"
+                              Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(IsCurrentGlobal)}" />
+                            <Button
+                              x:Uid="SdksCopyVersionPathButton"
+                              Click="OnVersionRowCopyPathClick"
+                              Content="Copy path"
+                              Tag="{x:Bind}" />
+                            <Button
+                              x:Uid="SdksQuickAliasButton"
+                              Click="OnVersionRowQuickAliasClick"
+                              Tag="{x:Bind}" />
+                            <Button
+                              x:Uid="SdksReinstallVersionButton"
+                              Click="OnVersionRowReinstallClick"
+                              Tag="{x:Bind}"
+                              Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(IsLinkedExternal)}" />
+                            <Button
+                              x:Uid="SdksUninstallVersionButton"
+                              Click="OnVersionRowUninstallClick"
+                              Tag="{x:Bind}" />
+                          </StackPanel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ListView.ItemTemplate>
+                </ListView>
+
+                <StackPanel
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Spacing="12"
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenZero(PluginsViewModel.SelectedInstalledVersionRows.Count), Mode=OneWay, FallbackValue=Collapsed}">
+                  <TextBlock
+                    x:Uid="SdksCockpitNoVersionsHint"
+                    HorizontalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextAlignment="Center"
+                    TextWrapping="WrapWholeWords" />
+                  <Button
+                    x:Uid="SdksGoToInstallButton"
+                    HorizontalAlignment="Center"
+                    Click="OnJumpToInstallTabClick"
+                    Style="{StaticResource AccentButtonStyle}" />
+                </StackPanel>
+              </Grid>
+
+              <!-- Sub-tab 2: Install New Versions (deferred via x:Load) -->
+              <Grid
+                x:Name="CockpitInstallPanel"
+                x:Load="False"
+                Grid.Row="2"
+                RowSpacing="8"
+                Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Row 0: Single Primary Toolbar -->
+                <Grid Grid.Row="0" ColumnSpacing="8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBox
+                    x:Uid="SdksVersionFilterBox"
+                    Grid.Column="0"
+                    Text="{x:Bind PluginsViewModel.VersionSearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                  <Button
+                    x:Uid="SdksSearchVersionsButton"
+                    Grid.Column="1"
+                    Command="{x:Bind PluginsViewModel.SearchVersionsCommand, Mode=OneWay}"
+                    Style="{StaticResource AccentButtonStyle}" />
+                  <DropDownButton
+                    x:Uid="SdksManualInstallButton"
+                    Grid.Column="2"
+                    AutomationProperties.AutomationId="SdksManualInstallButton"
+                    IsEnabled="{x:Bind views:VisibilityBindHelpers.IsNotNull(PluginsViewModel.SelectedInstalledSdk), Mode=OneWay, FallbackValue=False}">
+                    <DropDownButton.Flyout>
+                      <Flyout x:Name="ManualInstallFlyout" Placement="BottomEdgeAlignedRight">
+                        <StackPanel Width="300" Spacing="12">
+                          <TextBlock x:Uid="SdksManualInstallFlyoutTitle" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                          <TextBox
+                            x:Uid="SdksManualVersionBox"
+                            AutomationProperties.AutomationId="SdksManualVersionBox"
+                            Text="{x:Bind PluginsViewModel.ManualVersionInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                          <TextBox
+                            x:Uid="SdksInstallAliasBox"
+                            AutomationProperties.AutomationId="SdksInstallAliasBox"
+                            Text="{x:Bind PluginsViewModel.InstallAliasName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                          <CheckBox
+                            x:Uid="SdksInstallUseGlobalCheck"
+                            IsChecked="{x:Bind PluginsViewModel.InstallAndUseGlobal, Mode=TwoWay}" />
+                          <Button
+                            x:Uid="SdksInstallVersionButton"
+                            HorizontalAlignment="Right"
+                            Click="OnManualVersionInstallClick"
+                            IsEnabled="{x:Bind views:VisibilityBindHelpers.HasText(PluginsViewModel.ManualVersionInput), Mode=OneWay, FallbackValue=False}"
+                            Style="{StaticResource AccentButtonStyle}" />
+                        </StackPanel>
+                      </Flyout>
+                    </DropDownButton.Flyout>
+                  </DropDownButton>
+                </Grid>
+
+                <!-- Row 1: Compact Options + Filter Summary Bar -->
+                <Grid Grid.Row="1" ColumnSpacing="12">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <CheckBox
+                    x:Uid="SdksInstallUseGlobalCheck"
+                    Grid.Column="0"
+                    MinWidth="0"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="SdksInstallUseGlobalCheck"
+                    IsChecked="{x:Bind PluginsViewModel.InstallAndUseGlobal, Mode=TwoWay}" />
+                  <TextBlock
+                    Grid.Column="1"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="{x:Bind PluginsViewModel.AvailableVersionsSummaryText, Mode=OneWay, FallbackValue=''}"
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(PluginsViewModel.HasAvailableVersions), Mode=OneWay, FallbackValue=Collapsed}" />
+                  <ToggleButton
+                    x:Uid="SdksLtsOnlyToggleButton"
+                    Grid.Column="2"
+                    Padding="8,4"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="SdksLtsOnlyToggleButton"
+                    IsChecked="{x:Bind PluginsViewModel.ShowLtsOnly, Mode=TwoWay}"
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(PluginsViewModel.HasLtsAvailableVersions), Mode=OneWay, FallbackValue=Collapsed}" />
+                </Grid>
+
+                <!-- Row 2: Remote Versions List + Overlaid Slim ProgressBar + Empty States -->
+                <Grid Grid.Row="2">
+                  <ProgressBar
+                    Height="3"
+                    VerticalAlignment="Top"
+                    Canvas.ZIndex="1"
+                    IsHitTestVisible="False"
+                    IsIndeterminate="{x:Bind PluginsViewModel.IsSearchingVersions, Mode=OneWay, FallbackValue=False}"
+                    Opacity="{x:Bind views:VisibilityBindHelpers.OpacityWhenTrue(PluginsViewModel.IsSearchingVersions), Mode=OneWay, FallbackValue=0}" />
+
+                  <ListView
+                    ItemsSource="{x:Bind PluginsViewModel.FilteredAvailableVersions, Mode=OneWay}"
+                    SelectionMode="None">
+                    <ListView.ItemContainerStyle>
+                      <Style TargetType="ListViewItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="MinHeight" Value="0" />
+                      </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                      <DataTemplate x:DataType="vfoxModels:VfoxRemoteVersionInfo">
+                        <Border
+                          Margin="0,3,12,3"
+                          Padding="12,8"
+                          Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+                          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                          BorderThickness="1"
+                          CornerRadius="{ThemeResource ControlCornerRadius}">
+                          <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*" />
+                              <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                              <TextBlock
+                                VerticalAlignment="Center"
+                                Style="{StaticResource MonospaceBodyStrongTextBlockStyle}"
+                                Text="{x:Bind Version}" />
+
+                              <Border
+                                x:Phase="1"
+                                Padding="8,2"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
+                                BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{ThemeResource ControlCornerRadius}"
+                                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(IsLts)}">
+                                <TextBlock
+                                  Foreground="{ThemeResource WinRackAccentTextBrush}"
+                                  Style="{StaticResource CaptionTextBlockStyle}"
+                                  Text="{x:Bind Note}" />
+                              </Border>
+
+                              <Border
+                                x:Phase="1"
+                                Padding="8,2"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+                                CornerRadius="{ThemeResource ControlCornerRadius}"
+                                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonLtsNote(Note, IsLts)}">
+                                <TextBlock
+                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                  Style="{StaticResource CaptionTextBlockStyle}"
+                                  Text="{x:Bind Note}" />
+                              </Border>
+
+                              <TextBlock
+                                x:Phase="2"
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource MonospaceCaptionTextBlockStyle}"
+                                Text="{x:Bind AdditionsDisplay}"
+                                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(AdditionsDisplay)}" />
+                            </StackPanel>
+
+                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                              <Button
+                                x:Uid="SdksInstallVersionButton"
+                                Padding="12,4"
+                                Click="OnAvailableVersionInstallClick"
+                                Tag="{x:Bind}"
+                                Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(IsInstalled)}" />
+                              <Border
+                                Padding="8,4"
+                                Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+                                BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{ThemeResource ControlCornerRadius}"
+                                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(IsInstalled)}">
+                                <TextBlock
+                                  x:Uid="SdksRemoteVersionInstalledTag"
+                                  Foreground="{ThemeResource WinRackSuccessTextBrush}"
+                                  Style="{StaticResource CaptionTextBlockStyle}" />
+                              </Border>
+                            </Grid>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ListView.ItemTemplate>
+                  </ListView>
+
+                  <StackPanel
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="8"
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenZero(PluginsViewModel.FilteredAvailableVersions.Count), Mode=OneWay, FallbackValue=Collapsed}">
+                    <TextBlock
+                      x:Uid="SdksCockpitSearchHint"
+                      HorizontalAlignment="Center"
+                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                      TextAlignment="Center"
+                      TextWrapping="WrapWholeWords"
+                      Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(PluginsViewModel.HasAvailableVersions), Mode=OneWay, FallbackValue=Visible}" />
+                    <TextBlock
+                      x:Uid="SdksCockpitSearchNoMatchHint"
+                      HorizontalAlignment="Center"
+                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                      TextAlignment="Center"
+                      TextWrapping="WrapWholeWords"
+                      Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(PluginsViewModel.HasAvailableVersions), Mode=OneWay, FallbackValue=Collapsed}" />
+                  </StackPanel>
+                </Grid>
+              </Grid>
+
+              <!-- Sub-tab 3: Aliases (deferred via x:Load) -->
+              <Grid
+                x:Name="CockpitAliasesPanel"
+                x:Load="False"
+                Grid.Row="2"
+                RowSpacing="12"
+                Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" ColumnSpacing="8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="160" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBox
+                    x:Name="AliasNameInputBox"
+                    x:Uid="SdksAliasNameBox"
+                    Grid.Column="0"
+                    Text="{x:Bind PluginsViewModel.NewAliasName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                  <TextBox
+                    x:Uid="SdksAliasVersionBox"
+                    Grid.Column="1"
+                    Text="{x:Bind PluginsViewModel.NewAliasTargetVersion, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                  <Button
+                    x:Uid="SdksSetAliasButton"
+                    Grid.Column="2"
+                    Command="{x:Bind PluginsViewModel.SetAliasCommand, Mode=OneWay}"
+                    Style="{StaticResource AccentButtonStyle}" />
+                </Grid>
+
+                <Grid Grid.Row="1">
+                  <ListView
+                    ItemsSource="{x:Bind PluginsViewModel.SelectedSdkAliases, Mode=OneWay}"
+                    SelectionMode="None">
+                    <ListView.ItemContainerStyle>
+                      <Style TargetType="ListViewItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="MinHeight" Value="0" />
+                      </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                      <DataTemplate x:DataType="vfoxModels:VfoxAliasEntry">
+                        <Border
+                          Margin="0,3,12,3"
+                          Padding="12,8"
+                          Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+                          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                          BorderThickness="1"
+                          CornerRadius="{ThemeResource ControlCornerRadius}">
+                          <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="150" />
+                              <ColumnDefinition Width="*" />
+                              <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                              Grid.Column="0"
+                              VerticalAlignment="Center"
+                              Style="{StaticResource MonospaceBodyStrongTextBlockStyle}"
+                              Text="{x:Bind AliasName}" />
+                            <TextBlock
+                              Grid.Column="1"
+                              VerticalAlignment="Center"
+                              Style="{StaticResource MonospaceBodyTextBlockStyle}"
+                              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                              Text="{x:Bind ResolvedVersion}" />
+                            <Button
+                              x:Uid="SdksUnsetAliasButton"
+                              Grid.Column="2"
+                              Click="OnAliasRowUnsetClick"
+                              Tag="{x:Bind}" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ListView.ItemTemplate>
+                  </ListView>
+
+                  <TextBlock
+                    x:Uid="SdksCockpitNoAliasesHint"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="WrapWholeWords"
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenZero(PluginsViewModel.SelectedSdkAliases.Count), Mode=OneWay, FallbackValue=Collapsed}" />
+                </Grid>
+              </Grid>
+
+              <!-- Sub-tab 4: External Link (deferred via x:Load) -->
+              <ScrollViewer
+                x:Name="CockpitExternalPanel"
+                x:Load="False"
+                Grid.Row="2"
+                VerticalScrollBarVisibility="Auto"
+                Visibility="Collapsed">
+                <StackPanel Spacing="12">
+                  <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                      x:Uid="SdksExternalLinkHeading"
+                      Grid.Column="0"
+                      VerticalAlignment="Center"
+                      Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <Button
+                      x:Uid="SdksDetectExternalButton"
+                      Grid.Column="1"
+                      Command="{x:Bind PluginsViewModel.DetectExternalSdksCommand, Mode=OneWay}" />
+                  </Grid>
+
+                  <ProgressBar
+                    Height="4"
+                    IsIndeterminate="{x:Bind PluginsViewModel.IsDetectingExternal, Mode=OneWay, FallbackValue=False}"
+                    Opacity="{x:Bind views:VisibilityBindHelpers.OpacityWhenTrue(PluginsViewModel.IsDetectingExternal), Mode=OneWay, FallbackValue=0}" />
+
+                  <ItemsRepeater ItemsSource="{x:Bind PluginsViewModel.DetectedCandidates, Mode=OneWay}">
+                    <ItemsRepeater.Layout>
+                      <StackLayout Spacing="8" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                      <DataTemplate x:DataType="vfoxModels:VfoxLinkCandidate">
+                        <Border
+                          Padding="12"
+                          Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+                          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                          BorderThickness="1"
+                          CornerRadius="{ThemeResource ControlCornerRadius}">
+                          <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*" />
+                              <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Spacing="4">
+                              <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind DirectoryPath}" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind DetectedVersion}" />
+                            </StackPanel>
+                            <Button
+                              x:Uid="SdksUseCandidateButton"
+                              Grid.Column="1"
+                              VerticalAlignment="Center"
+                              Click="OnDetectedCandidateUseClick"
+                              Tag="{x:Bind}" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                  </ItemsRepeater>
+
+                  <Border
+                    Padding="12"
+                    Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+                    BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
+                    <StackPanel Spacing="8">
+                      <TextBlock x:Uid="SdksExternalManualHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                      <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="140" />
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                          x:Uid="SdksLinkVersionLabelBox"
+                          Grid.Column="0"
+                          Text="{x:Bind PluginsViewModel.ManualLinkVersionLabel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBox
+                          x:Uid="SdksLinkDirectoryBox"
+                          Grid.Column="1"
+                          Text="{x:Bind PluginsViewModel.ManualLinkDirectoryPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <Button
+                          x:Uid="SdksExportBrowseButton"
+                          Grid.Column="2"
+                          Command="{x:Bind PluginsViewModel.BrowseLinkDirectoryCommand, Mode=OneWay}" />
+                        <Button
+                          x:Uid="SdksLinkExternalButton"
+                          Grid.Column="3"
+                          Command="{x:Bind PluginsViewModel.LinkExternalSdkCommand, Mode=OneWay}"
+                          Style="{StaticResource AccentButtonStyle}" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </ScrollViewer>
+            </Grid>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>
