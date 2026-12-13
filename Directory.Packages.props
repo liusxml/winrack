@@ -5,17 +5,17 @@
 
   <ItemGroup>
     <!-- Core & Infrastructure -->
-    <PackageVersion Include="CliWrap" Version="3.10.5" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.0" />
-    <PackageVersion Include="VYaml" Version="1.6.1" />
-    <PackageVersion Include="Tomlyn" Version="2.11.1" />
+    <PackageVersion Include="CliWrap" Version="3.12.0" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.1" />
+    <PackageVersion Include="VYaml" Version="1.6.2" />
+    <PackageVersion Include="Tomlyn" Version="2.11.2" />
 
     <!-- Desktop UI & MVVM -->
-    <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+    <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
-    <PackageVersion Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261203" />
-    <PackageVersion Include="CommunityToolkit.WinUI.Converters" Version="8.3.261203" />
+    <PackageVersion Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261208" />
+    <PackageVersion Include="CommunityToolkit.WinUI.Converters" Version="8.3.261208" />
     <PackageVersion Include="WinUIEx" Version="2.9.3" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 
@@ -26,11 +26,11 @@
     <!-- Testing & Architecture Guards -->
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
     <PackageVersion Include="Microsoft.Testing.Extensions.HangDump" Version="2.5.3" />
     <PackageVersion Include="Microsoft.Testing.Extensions.CrashDump" Version="2.5.3" />
-    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
     <PackageVersion Include="TngTech.ArchUnitNET.xUnitV3" Version="0.13.5" />
   </ItemGroup>
 </Project>
