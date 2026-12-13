@@ -121,17 +121,20 @@ public interface IVfoxService
 
     /// <summary>
     /// Installs or reinstalls a concrete version for an SDK plugin under <c>LockDomain.Vfox</c> using non-interactive
-    /// <c>vfox install --yes</c>, optionally activating it in the current shell session (<c>--use</c>) or installing an
-    /// independent second copy under a custom name (<c>--as</c>).
+    /// <c>vfox install --yes</c>, optionally passing <c>--use</c> or installing an independent second copy under a custom
+    /// name (<c>--as</c>).
     /// </summary>
     /// <remarks>
-    /// In upstream <c>vfox v1.1.1+</c>, <c>--use</c> applies to the current shell session rather than global scope;
-    /// callers that want persistent global activation should invoke <see cref="UseGlobalVersionAsync"/> (<c>vfox use -g</c>).
+    /// In upstream <c>vfox v1.1.1+</c>, <c>--use</c> targets the current shell session when a shell hook
+    /// (<c>__VFOX_SHELL</c>) is active, but on Windows falls back to global activation when no shell hook is present in
+    /// the child environment. Because this method inherits the host process environment without forcing
+    /// <c>__VFOX_SHELL</c>, callers requiring deterministic persistent global activation should invoke
+    /// <see cref="UseGlobalVersionAsync"/> (<c>vfox use -g</c>) explicitly.
     /// </remarks>
     /// <param name="sdkName">Target SDK identifier.</param>
     /// <param name="version">Target semantic version or specifier.</param>
     /// <param name="reinstall">When <see langword="true"/>, passes <c>--reinstall</c> to repair drifted installations.</param>
-    /// <param name="useAfterInstall">When <see langword="true"/>, passes <c>--use</c> for session-scoped activation and broadcasts environment changes after lock release.</param>
+    /// <param name="useAfterInstall">When <see langword="true"/>, passes <c>--use</c> (session-scoped when a shell hook is active, with Windows global fallback when hookless) and broadcasts environment changes after lock release.</param>
     /// <param name="aliasName">Optional custom copy name passed via <c>--as</c> to install an independent second copy (disallowed when <paramref name="reinstall"/> is <see langword="true"/>).</param>
     /// <param name="onOutputLine">Optional streaming output handler.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

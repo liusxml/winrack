@@ -850,7 +850,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
             _uiDispatcher,
             _errorCodeLocalizer,
             cancellationToken,
-            $"vfox install {issue.SdkName}@{issue.Version} --reinstall").ConfigureAwait(false);
+            $"vfox install --yes --reinstall {issue.SdkName}@{issue.Version}").ConfigureAwait(false);
 
         if (!runOutcome.Succeeded || _disposed)
         {
