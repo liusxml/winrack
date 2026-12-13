@@ -82,15 +82,26 @@ public sealed class FakeDialogService : IDialogService
 
     public List<(string Title, string Message)> ConfirmationsShown { get; } = [];
 
+    public List<(string Title, string Message, string? PrimaryActionText, string? CloseActionText)> ConfirmationPromptsShown { get; } = [];
+
     public List<object> CustomDialogsShown { get; } = [];
 
     public Task<bool> ShowConfirmationAsync(
         string title,
         string message,
         CancellationToken cancellationToken = default)
+        => ShowConfirmationAsync(title, message, primaryActionText: null, closeActionText: null, cancellationToken);
+
+    public Task<bool> ShowConfirmationAsync(
+        string title,
+        string message,
+        string? primaryActionText,
+        string? closeActionText,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ConfirmationsShown.Add((title, message));
+        ConfirmationPromptsShown.Add((title, message, primaryActionText, closeActionText));
         return Task.FromResult(NextConfirmationResult);
     }
 

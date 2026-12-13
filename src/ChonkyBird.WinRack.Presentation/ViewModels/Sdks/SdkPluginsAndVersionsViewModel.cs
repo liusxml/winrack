@@ -750,6 +750,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                 "Sdks_Confirm_RemovePluginMessage",
                 $"Remove plugin '{target.SdkName}' and its installed versions via vfox remove --yes?",
                 target.SdkName),
+            _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Confirm_RemovePluginPrimaryAction", "Remove plugin"),
+            closeActionText: null,
             cancellationToken).ConfigureAwait(false);
         if (!confirmed || _disposed)
         {
@@ -1191,6 +1193,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             "Reinstall SDK version",
             "Sdks_Confirm_ReinstallVersionMessage",
             $"Reinstall {versionInfo.SdkName}@{versionInfo.Version} with a fresh copy via vfox install --reinstall?",
+            "Sdks_Confirm_ReinstallPrimaryAction",
+            "Reinstall",
             "Sdks_Task_ReinstallDrift",
             $"Reinstall {versionInfo.SdkName}@{versionInfo.Version}",
             $"vfox install --yes --reinstall {versionInfo.SdkName}@{versionInfo.Version}",
@@ -1216,6 +1220,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             "Uninstall SDK version",
             "Sdks_Confirm_UninstallVersionMessage",
             $"Uninstall {versionInfo.SdkName}@{versionInfo.Version}?",
+            "Sdks_Confirm_UninstallVersionPrimaryAction",
+            "Uninstall version",
             "Sdks_Task_UninstallVersion",
             $"Uninstall {versionInfo.SdkName}@{versionInfo.Version}",
             $"vfox uninstall {versionInfo.SdkName}@{versionInfo.Version}",
@@ -1231,6 +1237,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         string confirmTitleFallback,
         string confirmMessageKey,
         string confirmMessageFallback,
+        string confirmPrimaryActionKey,
+        string confirmPrimaryActionFallback,
         string taskTitleKey,
         string taskTitleFallback,
         string commandLine,
@@ -1243,6 +1251,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         var confirmed = await _dialogService.ShowConfirmationAsync(
             loc.GetStringOrFallback(confirmTitleKey, confirmTitleFallback),
             loc.FormatOrFallback(confirmMessageKey, confirmMessageFallback, versionInfo.SdkName, versionInfo.Version),
+            loc.GetStringOrFallback(confirmPrimaryActionKey, confirmPrimaryActionFallback),
+            closeActionText: null,
             cancellationToken).ConfigureAwait(false);
         if (!confirmed || _disposed)
         {
@@ -1347,19 +1357,6 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     private async Task UnsetAliasAsync(VfoxAliasEntry? aliasEntry, CancellationToken cancellationToken = default)
     {
         if (aliasEntry is null || _disposed)
-        {
-            return;
-        }
-
-        var confirmed = await _dialogService.ShowConfirmationAsync(
-            _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Confirm_UnsetAliasTitle", "Remove SDK alias"),
-            _errorCodeLocalizer.Localization.FormatOrFallback(
-                "Sdks_Confirm_UnsetAliasMessage",
-                $"Remove alias '{aliasEntry.SdkName}@{aliasEntry.AliasName}'?",
-                aliasEntry.SdkName,
-                aliasEntry.AliasName),
-            cancellationToken).ConfigureAwait(false);
-        if (!confirmed || _disposed)
         {
             return;
         }

@@ -43,6 +43,24 @@ internal static class CoordinatedAppUpdateRunner
             => HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(Name), IsGlobal);
     }
 
+    public static Task<bool> ConfirmUserOnlyGlobalUpdateAsync(
+        IDialogService dialogService,
+        ErrorCodeLocalizer errorCodeLocalizer,
+        CancellationToken cancellationToken)
+    {
+        var loc = errorCodeLocalizer.Localization;
+        var title = loc.GetStringOrFallback(
+            "Dialog_UpdateAllUserOnly_Title",
+            "Global Scoop updates require Administrator");
+        var message = loc.GetStringOrFallback(
+            "Dialog_UpdateAllUserOnly_Message",
+            "Global Scoop packages cannot be updated without Administrator privileges. Update user-scoped Scoop apps only?");
+        var primaryAction = loc.GetStringOrFallback(
+            "Dialog_UpdateAllUserOnly_PrimaryAction",
+            "Update user apps only");
+        return dialogService.ShowConfirmationAsync(title, message, primaryAction, closeActionText: null, cancellationToken);
+    }
+
     public static ScopedUpdatePlan PartitionScopedPlan(
         IReadOnlyList<ScoopInstalledApp> candidates,
         AppUpdateBatchPlan plan)

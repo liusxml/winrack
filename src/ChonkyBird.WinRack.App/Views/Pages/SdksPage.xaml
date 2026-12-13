@@ -178,10 +178,13 @@
 
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
                 <Button
-                  x:Uid="SdksWorkbenchAddPluginButton"
                   Click="OnOpenAddPluginDialogClick"
-                  IsEnabled="{x:Bind OverviewViewModel.IsVfoxAvailable, Mode=OneWay}"
-                  Style="{StaticResource AccentButtonStyle}" />
+                  IsEnabled="{x:Bind OverviewViewModel.IsVfoxAvailable, Mode=OneWay}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE710;" />
+                    <TextBlock x:Uid="SdksWorkbenchAddPluginButtonText" Text="Add plugin..." />
+                  </StackPanel>
+                </Button>
                 <Button
                   AutomationProperties.Name="{x:Bind MoreActionsTooltip}"
                   ToolTipService.ToolTip="{x:Bind MoreActionsTooltip}"
@@ -277,11 +280,15 @@
                   TextAlignment="Center"
                   TextWrapping="WrapWholeWords" />
                 <Button
-                  x:Uid="SdksWorkbenchAddPluginButton"
                   HorizontalAlignment="Center"
                   Click="OnOpenAddPluginDialogClick"
                   IsEnabled="{x:Bind OverviewViewModel.IsVfoxAvailable, Mode=OneWay}"
-                  Style="{StaticResource AccentButtonStyle}" />
+                  Style="{StaticResource AccentButtonStyle}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE710;" />
+                    <TextBlock x:Uid="SdksWorkbenchAddPluginButtonText" Text="Add plugin..." />
+                  </StackPanel>
+                </Button>
               </StackPanel>
             </Grid>
           </Grid>
@@ -499,7 +506,6 @@
                             <Button
                               x:Uid="SdksUseGlobalButton"
                               Click="OnVersionRowUseGlobalClick"
-                              Style="{StaticResource AccentButtonStyle}"
                               Tag="{x:Bind}"
                               Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(IsCurrentGlobal)}" />
                             <Button
@@ -1315,10 +1321,14 @@
               TitleKey="Help_Sdks_Config_Title" />
           </StackPanel>
           <Button
-            x:Uid="SdksRefreshButton"
             Grid.Column="1"
             VerticalAlignment="Center"
-            Command="{x:Bind SettingsViewModel.LoadCommand}" />
+            Command="{x:Bind SettingsViewModel.LoadCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE72C;" />
+              <TextBlock x:Uid="SdksRefreshButtonText" Text="Refresh" />
+            </StackPanel>
+          </Button>
         </Grid>
 
         <StackPanel
@@ -1375,8 +1385,7 @@
               <Button
                 x:Uid="SdksSettingsMigrateSaveButton"
                 Grid.Column="2"
-                Command="{x:Bind SettingsViewModel.SaveStorageSdkPathCommand}"
-                Style="{StaticResource AccentButtonStyle}" />
+                Command="{x:Bind SettingsViewModel.SaveStorageSdkPathCommand}" />
             </Grid>
             <Border
               Padding="12,8"
@@ -1425,8 +1434,8 @@
         <!-- Card 2: Unified Proxy Card (Sync from WinRack + Settings Jump) -->
         <Border
           Padding="16"
-          Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
-          BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
           CornerRadius="{ThemeResource OverlayCornerRadius}">
           <Grid ColumnSpacing="12">
@@ -1472,8 +1481,7 @@
                 x:Uid="SdksSettingsSyncProxyButton"
                 AutomationProperties.AutomationId="SdksSettingsSyncProxyButton"
                 Command="{x:Bind SettingsViewModel.SyncProxyFromWinRackCommand}"
-                Content="Sync from WinRack"
-                Style="{StaticResource AccentButtonStyle}" />
+                Content="Sync from WinRack" />
               <Button
                 x:Uid="SdksSettingsConfigureProxyButton"
                 Command="{x:Bind SettingsViewModel.OpenUnifiedProxySettingsCommand}" />
@@ -1830,8 +1838,7 @@
                 x:Uid="SdksProfileWriteButton"
                 AutomationProperties.AutomationId="SdksProfileWriteButton"
                 Command="{x:Bind SettingsViewModel.WriteVfoxProfileCommand}"
-                Content="Write vfox Hook..."
-                Style="{StaticResource AccentButtonStyle}"
+                Content="Write vfox hook..."
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(SettingsViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
               <Button
                 x:Uid="SdksProfileRemoveButton"

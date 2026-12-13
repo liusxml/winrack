@@ -663,14 +663,8 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
             return candidates;
         }
 
-        var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback(
-            "Dialog_UpdateAllUserOnly_Title",
-            "Global Scoop updates require Administrator");
-        var confirmMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
-            "Dialog_UpdateAllUserOnly_Message",
-            "Global Scoop packages cannot be updated without Administrator privileges. Update user-scoped Scoop apps only?");
-        var updateUserOnly = await _dialogService
-            .ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+        var updateUserOnly = await CoordinatedAppUpdateRunner
+            .ConfirmUserOnlyGlobalUpdateAsync(_dialogService, _errorCodeLocalizer, cancellationToken)
             .ConfigureAwait(false);
         return updateUserOnly ? candidates : null;
     }
@@ -834,13 +828,8 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
             }
             else
             {
-                var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback(
-                    "Dialog_UpdateAllUserOnly_Title",
-                    "Global Scoop updates require Administrator");
-                var confirmMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
-                    "Dialog_UpdateAllUserOnly_Message",
-                    "Global Scoop packages cannot be updated without Administrator privileges. Update user-scoped Scoop apps only?");
-                var updateUserOnly = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+                var updateUserOnly = await CoordinatedAppUpdateRunner
+                    .ConfirmUserOnlyGlobalUpdateAsync(_dialogService, _errorCodeLocalizer, cancellationToken)
                     .ConfigureAwait(false);
                 if (!updateUserOnly)
                 {
@@ -904,7 +893,11 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
                 $"Uninstall '{app.Name}' from Scoop?",
                 app.Name);
 
-        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+        var confirmAction = purge
+            ? _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_PurgeUninstallConfirm_PrimaryAction", "Uninstall & purge")
+            : _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_UninstallConfirm_PrimaryAction", "Uninstall");
+
+        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, confirmAction, closeActionText: null, cancellationToken)
             .ConfigureAwait(false);
         if (!confirmed)
         {

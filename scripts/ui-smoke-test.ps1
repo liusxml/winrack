@@ -497,7 +497,7 @@ try {
             Audit-CurrentPage -PageLabel 'Apps.Buckets' | Out-Null
             Save-UiScreenshot -FileName '04-apps-buckets.png'
 
-            Invoke-LocalizedTab -Candidates @('Maintenance & Checkup', '\u7EF4\u62A4\u4E0E\u4F53\u68C0', '\u7DAD\u8B77\u8207\u5065\u6AA2')
+            Invoke-LocalizedTab -Candidates @('Maintenance & checkup', 'Maintenance & Checkup', '\u7EF4\u62A4\u4E0E\u4F53\u68C0', '\u7DAD\u8B77\u8207\u5065\u6AA2')
             Start-Sleep -Milliseconds $StepDelayMs
             Audit-CurrentPage -PageLabel 'Apps.Maintenance' | Out-Null
             Save-UiScreenshot -FileName '05-apps-maintenance.png'
@@ -508,15 +508,15 @@ try {
             Invoke-Ui -Arguments @('wait-for', 'WorkbenchSearchBox', '-t', '6000') -Window $hwnd | Out-Null
             Start-Sleep -Milliseconds $StepDelayMs
 
-            Invoke-LocalizedTab -Candidates @('SDK Workbench', 'SDK \u5DE5\u4F5C\u53F0')
+            Invoke-LocalizedTab -Candidates @('SDK workbench', 'SDK Workbench', 'SDK \u5DE5\u4F5C\u53F0')
             Audit-CurrentPage -PageLabel 'Sdks.Workbench' | Out-Null
             Save-UiScreenshot -FileName '06-sdks-workbench.png'
 
-            Invoke-LocalizedTab -Candidates @('Diagnostics & PATH Conflicts', '\u8BCA\u65AD\u4E0E PATH \u51B2\u7A81', '\u8A3A\u65B7\u8207 PATH \u885D\u7A81')
+            Invoke-LocalizedTab -Candidates @('Diagnostics & PATH conflicts', 'Diagnostics & PATH Conflicts', '\u8BCA\u65AD\u4E0E PATH \u51B2\u7A81', '\u8A3A\u65B7\u8207 PATH \u885D\u7A81')
             Audit-CurrentPage -PageLabel 'Sdks.Diagnostics' | Out-Null
             Save-UiScreenshot -FileName '07-sdks-diagnostics.png'
 
-            Invoke-LocalizedTab -Candidates @('Settings & Shell Hooks', '\u914D\u7F6E\u4E0E Shell \u7247\u6BB5', '\u8A2D\u5B9A\u8207 Shell \u7247\u6BB5')
+            Invoke-LocalizedTab -Candidates @('Settings & shell hooks', 'Settings & Shell Hooks', '\u914D\u7F6E\u4E0E Shell \u7247\u6BB5', '\u8A2D\u5B9A\u8207 Shell \u7247\u6BB5')
             $sdksSettingsElements = @(Audit-CurrentPage -PageLabel 'Sdks.Settings')
             if (-not (Test-ElementInTree -Elements $sdksSettingsElements -AutomationId 'SdksProfileCopyButton')) {
                 throw "Expected migrated vfox shell hook button 'SdksProfileCopyButton' not found on SDKs Settings tab."
@@ -550,7 +550,7 @@ try {
             Audit-CurrentPage -PageLabel 'WinRackMcp.Reference' | Out-Null
             Save-UiScreenshot -FileName '12-winrackmcp-ref.png'
 
-            Invoke-LocalizedTab -Candidates @('Cross-Role Audit Log', '\u8DE8\u89D2\u8272\u5BA1\u8BA1\u65E5\u5FD7', '\u8DE8\u89D2\u8272\u7A3D\u6838\u8A18\u9304')
+            Invoke-LocalizedTab -Candidates @('Cross-role audit log', 'Cross-Role Audit Log', '\u8DE8\u89D2\u8272\u5BA1\u8BA1\u65E5\u5FD7', '\u8DE8\u89D2\u8272\u7A3D\u6838\u8A18\u9304')
             Audit-CurrentPage -PageLabel 'WinRackMcp.AuditLog' | Out-Null
             Save-UiScreenshot -FileName '13-winrackmcp-audit.png'
         }

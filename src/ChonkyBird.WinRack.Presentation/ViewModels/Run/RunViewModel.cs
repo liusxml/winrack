@@ -645,8 +645,11 @@ public sealed partial class RunViewModel : ObservableObject
             "Run_Dialog_DeleteMessage",
             $"Remove Win+R alias '{target.Alias}' and delete its shortcut file?",
             target.Alias);
+        var confirmAction = _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Run_Dialog_DeletePrimaryAction",
+            "Delete alias");
 
-        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, confirmAction, closeActionText: null, cancellationToken)
             .ConfigureAwait(false);
         if (!confirmed)
         {
@@ -685,8 +688,11 @@ public sealed partial class RunViewModel : ObservableObject
         var confirmMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
             "Run_Dialog_ResetCatalogMessage",
             "Create a fresh empty shortcuts.json catalog? The corrupt file backup has already been preserved.");
+        var confirmAction = _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Run_Dialog_ResetCatalogPrimaryAction",
+            "Reset catalog");
 
-        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, confirmAction, closeActionText: null, cancellationToken)
             .ConfigureAwait(false);
         if (!confirmed)
         {

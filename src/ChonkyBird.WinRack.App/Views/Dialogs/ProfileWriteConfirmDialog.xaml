@@ -90,7 +90,7 @@
             x:Uid="ProfileWriteConfirmStepBackup"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
             Style="{StaticResource BodyTextBlockStyle}"
-            Text="3. Automatic rollback snapshot: saves a ChangeJournal TextFile snapshot before writing; if the file did not exist previously, rollback removes it cleanly."
+            Text="3. Automatic backup: saves a rollback snapshot before writing. If the file did not exist previously, rolling back removes it cleanly."
             TextWrapping="WrapWholeWords" />
         </Border>
       </StackPanel>

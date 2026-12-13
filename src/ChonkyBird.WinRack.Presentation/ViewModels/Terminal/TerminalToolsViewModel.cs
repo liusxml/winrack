@@ -764,66 +764,43 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
             $"Overwrite {StarshipConfigPathDisplay} with the official Starship '{presetName}' preset? WinRack saves a rollback snapshot before writing.",
             StarshipConfigPathDisplay,
             presetName);
+        var confirmAction = _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Terminal_StarshipPreset_ConfirmPrimaryAction",
+            "Apply preset");
 
-        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
-            .ConfigureAwait(false);
-        if (!confirmed || _disposed)
-        {
-            return;
-        }
-
-        await _uiDispatcher.EnqueueAsync(() =>
-        {
-            IsBusy = true;
-            ErrorBanner = null;
-            StatusMessage = null;
-        }).ConfigureAwait(false);
-
-        try
-        {
-            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            using var writeScope = _taskDrawer.TrackWriteOperation(writeCts);
-
-            var applyResult = await _starshipPresetApplier
-                .ApplyPresetAsync(presetName, writeCts.Token)
-                .ConfigureAwait(false);
-
-            await _uiDispatcher.EnqueueAsync(() =>
+        await ExecuteConfirmedWriteAsync(
+            confirmTitle,
+            confirmMessage,
+            confirmAction,
+            async writeToken =>
             {
-                if (_disposed)
-                {
-                    return;
-                }
+                var applyResult = await _starshipPresetApplier
+                    .ApplyPresetAsync(presetName, writeToken)
+                    .ConfigureAwait(false);
 
-                if (!applyResult.TryGetSuccess(out var applied))
+                await _uiDispatcher.EnqueueAsync(() =>
                 {
-                    applyResult.TryGetFailure(out var failure);
-                    ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
-                    return;
-                }
+                    if (_disposed)
+                    {
+                        return;
+                    }
 
-                StarshipConfigPathDisplay = applied.ConfigPath;
-                StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
-                    "Terminal_Status_StarshipPresetApplied",
-                    $"Applied Starship preset '{applied.PresetName}' to {applied.ConfigPath}.",
-                    applied.PresetName,
-                    applied.ConfigPath);
-            }).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // Ignore cancellation triggered on window close or page unload.
-        }
-        finally
-        {
-            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
-            {
-                if (!_disposed)
-                {
-                    IsBusy = false;
-                }
-            }).ConfigureAwait(false);
-        }
+                    if (!applyResult.TryGetSuccess(out var applied))
+                    {
+                        applyResult.TryGetFailure(out var failure);
+                        ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+                        return;
+                    }
+
+                    StarshipConfigPathDisplay = applied.ConfigPath;
+                    StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+                        "Terminal_Status_StarshipPresetApplied",
+                        $"Applied Starship preset '{applied.PresetName}' to {applied.ConfigPath}.",
+                        applied.PresetName,
+                        applied.ConfigPath);
+                }).ConfigureAwait(false);
+            },
+            cancellationToken).ConfigureAwait(false);
     }
 
     [RelayCommand]
@@ -936,13 +913,83 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
 
         var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback(
             "Terminal_Profile_RemoveConfirmTitle",
-            "Remove Terminal Startup Hooks");
+            "Remove terminal startup hooks");
         var confirmMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Terminal_Profile_RemoveConfirmMessage",
             $"Remove WinRack's terminal startup hooks from {ProfilePathDisplay}? Your own profile lines (and any vfox SDK activation) remain intact, and a rollback snapshot is saved first.",
             ProfilePathDisplay);
+        var confirmAction = _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Terminal_Profile_RemoveConfirmPrimaryAction",
+            "Remove startup hooks");
 
-        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+        await ExecuteConfirmedWriteAsync(
+            confirmTitle,
+            confirmMessage,
+            confirmAction,
+            async writeToken =>
+            {
+                var patchResult = await _profileWriter.UpdateManagedComponentsAsync(
+                    new ProfileSnippetPatch(IncludePsReadLine: false, IncludeStarship: false, IncludeZoxide: false),
+                    ensureExecutionPolicy: false,
+                    writeToken).ConfigureAwait(false);
+                if (!patchResult.TryGetSuccess(out var patched))
+                {
+                    patchResult.TryGetFailure(out var patchFailure);
+                    await _uiDispatcher.EnqueueAsync(() =>
+                    {
+                        if (!_disposed)
+                        {
+                            ErrorBanner = _errorCodeLocalizer.FormatFailure(patchFailure);
+                        }
+                    }).ConfigureAwait(false);
+                    return;
+                }
+
+                await RefreshCoreAsync(writeToken).ConfigureAwait(false);
+
+                await _uiDispatcher.EnqueueAsync(() =>
+                {
+                    if (_disposed)
+                    {
+                        return;
+                    }
+
+                    if (patched.BlockRemoved)
+                    {
+                        StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                            "Terminal_Status_ProfileRemoved",
+                            "Removed WinRack's managed block from PowerShell $PROFILE.");
+                    }
+                    else if (patched.BlockUpdated)
+                    {
+                        StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                            "Terminal_Status_ProfileTerminalHooksRemoved",
+                            "Removed terminal tool hooks from PowerShell $PROFILE (other WinRack hooks preserved).");
+                    }
+                    else
+                    {
+                        StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                            "Terminal_Status_ProfileBlockNotFound",
+                            "No WinRack managed block was present in PowerShell $PROFILE.");
+                    }
+                }).ConfigureAwait(false);
+            },
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task ExecuteConfirmedWriteAsync(
+        string confirmTitle,
+        string confirmMessage,
+        string confirmAction,
+        Func<CancellationToken, Task> writeAction,
+        CancellationToken cancellationToken)
+    {
+        var confirmed = await _dialogService.ShowConfirmationAsync(
+                confirmTitle,
+                confirmMessage,
+                confirmAction,
+                closeActionText: null,
+                cancellationToken)
             .ConfigureAwait(false);
         if (!confirmed || _disposed)
         {
@@ -960,52 +1007,7 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
         {
             using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             using var writeScope = _taskDrawer.TrackWriteOperation(writeCts);
-
-            var patchResult = await _profileWriter.UpdateManagedComponentsAsync(
-                new ProfileSnippetPatch(IncludePsReadLine: false, IncludeStarship: false, IncludeZoxide: false),
-                ensureExecutionPolicy: false,
-                writeCts.Token).ConfigureAwait(false);
-            if (!patchResult.TryGetSuccess(out var patched))
-            {
-                patchResult.TryGetFailure(out var patchFailure);
-                await _uiDispatcher.EnqueueAsync(() =>
-                {
-                    if (!_disposed)
-                    {
-                        ErrorBanner = _errorCodeLocalizer.FormatFailure(patchFailure);
-                    }
-                }).ConfigureAwait(false);
-                return;
-            }
-
-            await RefreshCoreAsync(cancellationToken).ConfigureAwait(false);
-
-            await _uiDispatcher.EnqueueAsync(() =>
-            {
-                if (_disposed)
-                {
-                    return;
-                }
-
-                if (patched.BlockRemoved)
-                {
-                    StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
-                        "Terminal_Status_ProfileRemoved",
-                        "Removed WinRack's managed block from PowerShell $PROFILE.");
-                }
-                else if (patched.BlockUpdated)
-                {
-                    StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
-                        "Terminal_Status_ProfileTerminalHooksRemoved",
-                        "Removed terminal tool hooks from PowerShell $PROFILE (other WinRack hooks preserved).");
-                }
-                else
-                {
-                    StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
-                        "Terminal_Status_ProfileBlockNotFound",
-                        "No WinRack managed block was present in PowerShell $PROFILE.");
-                }
-            }).ConfigureAwait(false);
+            await writeAction(writeCts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

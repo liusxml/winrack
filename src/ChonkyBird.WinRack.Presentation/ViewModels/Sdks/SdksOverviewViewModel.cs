@@ -593,18 +593,6 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        var confirmed = await _dialogService.ShowConfirmationAsync(
-            _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Confirm_UnuseTitle", "Clear global SDK version"),
-            _errorCodeLocalizer.Localization.FormatOrFallback(
-                "Sdks_Confirm_UnuseMessage",
-                $"Clear the active global version for '{targetSdk.SdkName}' via vfox unuse -g?",
-                targetSdk.SdkName),
-            cancellationToken).ConfigureAwait(false);
-        if (!confirmed || _disposed)
-        {
-            return;
-        }
-
         await _uiDispatcher.EnqueueAsync(() =>
         {
             ErrorBanner = null;
@@ -742,17 +730,6 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        var confirmed = await _dialogService.ShowConfirmationAsync(
-            _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Confirm_AdoptTitle", "Adopt SDK receipts"),
-            _errorCodeLocalizer.Localization.GetStringOrFallback(
-                "Sdks_Confirm_AdoptMessage",
-                "Record baseline tracking receipts for pre-existing SDK installs via vfox doctor --adopt?"),
-            cancellationToken).ConfigureAwait(false);
-        if (!confirmed || _disposed)
-        {
-            return;
-        }
-
         await _uiDispatcher.EnqueueAsync(() =>
         {
             ErrorBanner = null;
@@ -823,6 +800,8 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
                 $"Reinstall {issue.SdkName}@{issue.Version} (--reinstall) to restore receipt consistency?",
                 issue.SdkName,
                 issue.Version),
+            _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Confirm_ReinstallPrimaryAction", "Reinstall"),
+            closeActionText: null,
             cancellationToken).ConfigureAwait(false);
         if (!confirmed || _disposed)
         {

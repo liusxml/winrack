@@ -50,7 +50,7 @@
             x:Uid="SelfUpdateStepClose"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
             Style="{StaticResource BodyTextBlockStyle}"
-            Text="1. WinRack releases cross-process locks, stops foreground file watchers, and exits cleanly while a detached single-shot updater waits for process exit."
+            Text="1. WinRack saves pending state and closes cleanly so its files are no longer locked."
             TextWrapping="WrapWholeWords" />
         </Border>
         <Border
@@ -63,7 +63,7 @@
             x:Uid="SelfUpdateStepScoop"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
             Style="{StaticResource BodyTextBlockStyle}"
-            Text="2. The updater runs scoop update winrack via Windows PowerShell 5.1 outside WinRack's job object to avoid locking the running executable."
+            Text="2. A temporary updater runs scoop update winrack via Windows PowerShell to install the new version."
             TextWrapping="WrapWholeWords" />
         </Border>
         <Border
@@ -76,7 +76,7 @@
             x:Uid="SelfUpdateStepRelaunch"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
             Style="{StaticResource BodyTextBlockStyle}"
-            Text="3. After updating, it relaunches the updated WinRack from current\WinRack.App.exe (if selected), removes its temporary script, and exits immediately with zero background residency."
+            Text="3. Once updated, it relaunches WinRack (if selected), deletes its temporary files, and exits immediately with zero background residency."
             TextWrapping="WrapWholeWords" />
         </Border>
       </StackPanel>

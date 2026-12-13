@@ -34,7 +34,7 @@
     <value>系統管理員權限（UAC）要求已被取消或拒絕。</value>
   </data>
   <data name="Error_SdkManagedByVfox" xml:space="preserve">
-    <value>此執行階段 SDK 由 vfox 管理，請勿透過 Scoop 安裝。</value>
+    <value>此執行階段 SDK 由 vfox 管理，請在 SDK 頁面安裝或切換版本。</value>
   </data>
   <data name="Error_SelfUpdateRequiresExternalShell" xml:space="preserve">
     <value>從 WinRack 自身執行目錄進行自我更新需要在外部終端機執行。</value>

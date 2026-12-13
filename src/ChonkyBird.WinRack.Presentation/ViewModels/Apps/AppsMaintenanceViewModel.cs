@@ -734,12 +734,13 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
         var localizedTitle = _errorCodeLocalizer.GetCheckupRuleTitle(item.RuleId, item.Title);
         if (item.RequiresElevation)
         {
-            var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_CheckupElevation_Title", "Administrator Elevation Required");
+            var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_CheckupElevation_Title", "Administrator elevation required");
             var confirmMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
                 "Dialog_CheckupElevation_Message",
                 $"Apply \"{localizedTitle}\" using administrator UAC elevation?",
                 localizedTitle);
-            var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+            var confirmAction = _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_CheckupElevation_PrimaryAction", "Apply as administrator");
+            var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, confirmAction, closeActionText: null, cancellationToken)
                 .ConfigureAwait(false);
             if (!confirmed)
             {
@@ -859,13 +860,14 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
             return;
         }
 
-        var title = _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_DefenderExclusion_Title", "Confirm Defender Exclusion");
+        var title = _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_DefenderExclusion_Title", "Add Windows Defender exclusion");
         var message = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Dialog_DefenderExclusion_Message",
             $"Add '{safeRoot}' to Windows Defender exclusions? Malware downloaded into this folder will not be scanned in real time.",
             safeRoot);
+        var confirmAction = _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_DefenderExclusion_PrimaryAction", "Add exclusion");
 
-        var confirmed = await _dialogService.ShowConfirmationAsync(title, message, cancellationToken)
+        var confirmed = await _dialogService.ShowConfirmationAsync(title, message, confirmAction, closeActionText: null, cancellationToken)
             .ConfigureAwait(false);
         if (!confirmed)
         {

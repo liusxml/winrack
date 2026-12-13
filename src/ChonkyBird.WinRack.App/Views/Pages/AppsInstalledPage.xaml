@@ -49,10 +49,14 @@
       </ComboBox>
 
       <Button
-        x:Uid="AppsInstalledRefreshButton"
         Grid.Column="2"
         AutomationProperties.AutomationId="AppsInstalledRefreshButton"
-        Command="{x:Bind ViewModel.RefreshCommand}" />
+        Command="{x:Bind ViewModel.RefreshCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE72C;" />
+          <TextBlock x:Uid="AppsInstalledRefreshButtonText" Text="Refresh" />
+        </StackPanel>
+      </Button>
 
       <Button
         x:Uid="AppsInstalledCheckUpdatesButton"
@@ -217,7 +221,6 @@
                 x:Uid="AppsInstalledRowUpdateButton"
                 Grid.Column="2"
                 Click="OnRowUpdateClick"
-                Style="{StaticResource AccentButtonStyle}"
                 Tag="{x:Bind}"
                 VerticalAlignment="Center"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(HasUpdate)}" />
@@ -339,7 +342,6 @@
                 Command="{x:Bind ViewModel.UpdateAppCommand}"
                 CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
                 Content="{x:Bind views:ViewBindHelpers.FormatUpdateToVersion(ViewModel.SelectedApp.LatestVersion), Mode=OneWay, FallbackValue=''}"
-                Style="{StaticResource AccentButtonStyle}"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenRegularAppUpdate(ViewModel.SelectedApp.HasUpdate, ViewModel.IsSelectedAppSelfUpdateEligible), Mode=OneWay, FallbackValue=Collapsed}" />
 
               <Button
@@ -349,7 +351,6 @@
                 AutomationProperties.AutomationId="AppsInstalledDetailSelfUpdateButton"
                 Command="{x:Bind ViewModel.TriggerSelfUpdateCommand}"
                 CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
-                Style="{StaticResource AccentButtonStyle}"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsSelectedAppSelfUpdateEligible), Mode=OneWay, FallbackValue=Collapsed}" />
 
               <Button

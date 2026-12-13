@@ -127,7 +127,6 @@
                     x:Uid="RunningAppsUpdateCloseAndUpdateButton"
                     Click="OnGracefulCloseAndUpdateClick"
                     IsEnabled="{x:Bind IsGracefulUpdateActionEnabled, Mode=OneWay}"
-                    Style="{StaticResource AccentButtonStyle}"
                     Tag="{x:Bind}"
                     Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(CanStartGracefulUpdate), Mode=OneWay}" />
 

@@ -212,8 +212,9 @@ public sealed partial class AppsBucketsViewModel : ObservableObject, IDisposable
             "Dialog_RemoveBucketConfirm_Message",
             $"Remove bucket '{bucket.Name}' from Scoop?",
             bucket.Name);
+        var confirmAction = _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_RemoveBucketConfirm_PrimaryAction", "Remove bucket");
 
-        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, confirmAction, closeActionText: null, cancellationToken)
             .ConfigureAwait(false);
         if (!confirmed)
         {

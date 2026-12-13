@@ -400,8 +400,15 @@ public sealed partial class MainWindow : Window
                     "Operation in progress");
                 var message = _localizationService.GetStringOrFallback(
                     "Dialog_CloseActiveTask_Message",
-                    "An active install, uninstall, or lock-holding write task is still running. Cancel it and close WinRack anyway?");
-                confirmed = await _dialogService.ShowConfirmationAsync(title, message).ConfigureAwait(true);
+                    "An active install, uninstall, or write operation is still running. Cancel it and close WinRack anyway?");
+                var primaryAction = _localizationService.GetStringOrFallback(
+                    "Dialog_CloseActiveTask_PrimaryAction",
+                    "Cancel task & close");
+                var closeAction = _localizationService.GetStringOrFallback(
+                    "Dialog_CloseActiveTask_CloseAction",
+                    "Keep running");
+                confirmed = await _dialogService.ShowConfirmationAsync(title, message, primaryAction, closeAction)
+                    .ConfigureAwait(true);
             }
             finally
             {

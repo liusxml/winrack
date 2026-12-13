@@ -59,9 +59,18 @@ public sealed class DialogService : IDialogService, IDisposable
     }
 
     /// <inheritdoc />
+    public Task<bool> ShowConfirmationAsync(
+        string title,
+        string message,
+        CancellationToken cancellationToken = default)
+        => ShowConfirmationAsync(title, message, primaryActionText: null, closeActionText: null, cancellationToken);
+
+    /// <inheritdoc />
     public async Task<bool> ShowConfirmationAsync(
         string title,
         string message,
+        string? primaryActionText,
+        string? closeActionText,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
@@ -75,8 +84,12 @@ public sealed class DialogService : IDialogService, IDisposable
             return await ShowOnUiThreadAsync(
                 () =>
                 {
-                    var confirmText = _localizationService.GetStringOrFallback("Common_Confirm", "Confirm");
-                    var cancelText = _localizationService.GetStringOrFallback("Common_Cancel", "Cancel");
+                    var confirmText = string.IsNullOrWhiteSpace(primaryActionText)
+                        ? _localizationService.GetStringOrFallback("Common_Confirm", "Confirm")
+                        : primaryActionText;
+                    var cancelText = string.IsNullOrWhiteSpace(closeActionText)
+                        ? _localizationService.GetStringOrFallback("Common_Cancel", "Cancel")
+                        : closeActionText;
                     return new ConfirmActionDialog(title, message, confirmText, cancelText);
                 },
                 static result => result == ContentDialogResult.Primary,

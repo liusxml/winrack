@@ -21,17 +21,11 @@
   <data name="AppsBucketsAddButton.Content" xml:space="preserve">
     <value>添加软件源</value>
   </data>
-  <data name="AppsBucketsManifestCountLabel.Text" xml:space="preserve">
-    <value>个清单</value>
-  </data>
   <data name="AppsBucketsNameInput.PlaceholderText" xml:space="preserve">
     <value>软件源名称</value>
   </data>
   <data name="AppsBucketsQuickAddLabel.Text" xml:space="preserve">
     <value>官方推荐源：</value>
-  </data>
-  <data name="AppsBucketsRefreshButton.Content" xml:space="preserve">
-    <value>刷新</value>
   </data>
   <data name="AppsBucketsRemoteUrlInput.PlaceholderText" xml:space="preserve">
     <value>可选 Git 远程地址（https:// 或 git@）</value>
@@ -44,9 +38,6 @@
   </data>
   <data name="AppsExploreClearBucketButton.Content" xml:space="preserve">
     <value>清除筛选</value>
-  </data>
-  <data name="AppsExploreRefreshButton.Content" xml:space="preserve">
-    <value>刷新索引</value>
   </data>
   <data name="AppsExploreRowHomepageButton.Content" xml:space="preserve">
     <value>主页</value>
@@ -96,9 +87,6 @@
   <data name="AppsInstalledNotesHeading.Text" xml:space="preserve">
     <value>安装说明 (Notes)</value>
   </data>
-  <data name="AppsInstalledRefreshButton.Content" xml:space="preserve">
-    <value>刷新</value>
-  </data>
   <data name="AppsInstalledRowUpdateButton.Content" xml:space="preserve">
     <value>更新</value>
   </data>
@@ -120,12 +108,6 @@
   <data name="AppsMaintenanceDefenderButton.Content" xml:space="preserve">
     <value>添加 Defender 排除</value>
   </data>
-  <data name="AppsMaintenanceDismissedLabel.Text" xml:space="preserve">
-    <value>已忽略：</value>
-  </data>
-  <data name="AppsMaintenanceErrorLabel.Text" xml:space="preserve">
-    <value>错误：</value>
-  </data>
   <data name="AppsMaintenanceExternalCheckupToggle.OffContent" xml:space="preserve">
     <value>仅运行内置体检</value>
   </data>
@@ -134,9 +116,6 @@
   </data>
   <data name="AppsMaintenanceExternalHeading.Text" xml:space="preserve">
     <value>外部 scoop checkup 输出提示</value>
-  </data>
-  <data name="AppsMaintenancePassLabel.Text" xml:space="preserve">
-    <value>通过：</value>
   </data>
   <data name="AppsMaintenanceRowDismissButton.Content" xml:space="preserve">
     <value>忽略 / 恢复</value>
@@ -149,9 +128,6 @@
   </data>
   <data name="AppsMaintenanceSystemHealthHeading.Text" xml:space="preserve">
     <value>系统环境检查</value>
-  </data>
-  <data name="AppsMaintenanceWarningLabel.Text" xml:space="preserve">
-    <value>警告：</value>
   </data>
   <data name="AppsTabBuckets.Text" xml:space="preserve">
     <value>软件源</value>
@@ -386,9 +362,6 @@
   </data>
   <data name="SettingsPageTitle.Text" xml:space="preserve">
     <value>设置</value>
-  </data>
-  <data name="SettingsRefreshSnapshotsButton.Content" xml:space="preserve">
-    <value>刷新</value>
   </data>
   <data name="SettingsRollbackButton.Content" xml:space="preserve">
     <value>回滚</value>
@@ -727,7 +700,7 @@
     <value>支持直接拖放程序、快捷方式（.lnk / .url）或文件夹到此处添加 Win+R 别名。</value>
   </data>
   <data name="RunEmptyStateSubtitle.Text" xml:space="preserve">
-    <value>点击“新增启动别名...”或“从桌面导入...”，或将文件/文件夹拖放到此处，即可创建 Win+R 启动别名。</value>
+    <value>点击“新增启动别名...”或在“更多操作 &gt; 从桌面导入...”中选择，或将文件/文件夹拖放到此处，即可创建 Win+R 启动别名。</value>
   </data>
   <data name="RunEmptyStateTitle.Text" xml:space="preserve">
     <value>尚未添加 Win+R 启动别名</value>
@@ -954,9 +927,6 @@
   <data name="SdksPluginsSearchBox.PlaceholderText" xml:space="preserve">
     <value>筛选可用 SDK 插件... (Ctrl+F)</value>
   </data>
-  <data name="SdksRefreshButton.Content" xml:space="preserve">
-    <value>刷新</value>
-  </data>
   <data name="SdksRunDoctorButton.Content" xml:space="preserve">
     <value>运行诊断</value>
   </data>
@@ -1083,12 +1053,6 @@
   <data name="SdksVfoxTooOldInfoBar.Message" xml:space="preserve">
     <value>WinRack 需要 vfox &gt;= 1.1.0 以支持 baseline PATH 模式与 doctor 诊断，请升级后刷新。</value>
   </data>
-  <data name="Sdks_Confirm_AdoptMessage" xml:space="preserve">
-    <value>为此前手动安装的已有 SDK 补建追踪记录，以便 vfox 诊断检测版本完整性？</value>
-  </data>
-  <data name="Sdks_Confirm_AdoptTitle" xml:space="preserve">
-    <value>登记历史 SDK 安装记录</value>
-  </data>
   <data name="Sdks_Confirm_ReinstallMessage" xml:space="preserve">
     <value>确定重新安装 {0}@{1} 以修复安装记录不一致（漂移）问题吗？此操作将替换该版本目录中的现有文件。</value>
   </data>
@@ -1106,18 +1070,6 @@
   </data>
   <data name="Sdks_Confirm_UninstallVersionTitle" xml:space="preserve">
     <value>确认卸载 SDK 版本</value>
-  </data>
-  <data name="Sdks_Confirm_UnsetAliasMessage" xml:space="preserve">
-    <value>确定移除 {0} 的版本别名“{1}”吗？</value>
-  </data>
-  <data name="Sdks_Confirm_UnsetAliasTitle" xml:space="preserve">
-    <value>移除 SDK 版本别名</value>
-  </data>
-  <data name="Sdks_Confirm_UnuseMessage" xml:space="preserve">
-    <value>确认通过 vfox unuse -g 取消“{0}”的全局激活状态？</value>
-  </data>
-  <data name="Sdks_Confirm_UnuseTitle" xml:space="preserve">
-    <value>确认取消全局激活</value>
   </data>
   <data name="Sdks_Env_Missing" xml:space="preserve">
     <value>未找到 vfox 可执行文件。</value>
@@ -1457,9 +1409,6 @@
   </data>
   <data name="AiCliPageTitle.Text" xml:space="preserve">
     <value>WinRackMcp</value>
-  </data>
-  <data name="AiCliRefreshButton.Content" xml:space="preserve">
-    <value>刷新</value>
   </data>
   <data name="AiCliReadinessHeading.Text" xml:space="preserve">
     <value>同步命令行（winrack.exe）就绪状态</value>
@@ -2094,9 +2043,6 @@
   <data name="SdksTabDiagnostics.Text" xml:space="preserve">
     <value>诊断与 PATH 冲突</value>
   </data>
-  <data name="SdksWorkbenchAddPluginButton.Content" xml:space="preserve">
-    <value>+ 添加插件...</value>
-  </data>
   <data name="SdksUpdateAllPluginsMenuItem.Text" xml:space="preserve">
     <value>更新全部插件</value>
   </data>
@@ -2107,7 +2053,7 @@
     <value>刷新列表</value>
   </data>
   <data name="SdksWorkbenchSelectPrompt.Text" xml:space="preserve">
-    <value>在左侧选择一个已安装的 SDK，或点击“+ 添加插件...”开始管理运行时。</value>
+    <value>在左侧选择一个已安装的 SDK，或点击“添加插件...”开始管理运行时。</value>
   </data>
   <data name="SdksPluginUpdateMenuItem.Text" xml:space="preserve">
     <value>更新插件</value>
@@ -2164,7 +2110,7 @@
     <value>自定义 Git / 压缩包</value>
   </data>
   <data name="SdksAddPluginRegistryHint.Text" xml:space="preserve">
-    <value>点击“获取可用插件目录”按需加载上游 vfox 官方插件列表。</value>
+    <value>点击“加载官方插件目录”按需加载上游 vfox 官方插件列表。</value>
   </data>
   <data name="SdksPluginAddedBadge.Text" xml:space="preserve">
     <value>已添加</value>
@@ -2647,7 +2593,7 @@
     <value>重新检测</value>
   </data>
   <data name="TerminalWtSnippetButton.Content" xml:space="preserve">
-    <value>查看推荐 settings.json...</value>
+    <value>查看推荐 settings.json</value>
   </data>
   <data name="TerminalSectionInfraHeading.Text" xml:space="preserve">
     <value>1. 核心终端组件</value>
@@ -2659,7 +2605,7 @@
     <value>通过官方 WinGet 安装</value>
   </data>
   <data name="TerminalWtViewSnippetButton.Content" xml:space="preserve">
-    <value>查看推荐 settings.json...</value>
+    <value>查看推荐 settings.json</value>
   </data>
   <data name="TerminalPwshInstallWinGetButton.Content" xml:space="preserve">
     <value>通过官方 WinGet 安装</value>
@@ -2907,14 +2853,11 @@
   <data name="OnboardingStep1InfraDesc.Text" xml:space="preserve">
     <value>建议安装 Microsoft 官方终端与 PowerShell 7 以获得最佳交互体验；此步骤为可选项，可直接继续。</value>
   </data>
-  <data name="OnboardingStep1RefreshButton.Content" xml:space="preserve">
-    <value>重新检测</value>
-  </data>
   <data name="OnboardingStep1WtCaption.Text" xml:space="preserve">
     <value>现代多标签 Windows 终端。</value>
   </data>
   <data name="OnboardingStep1WtSnippetButton.Content" xml:space="preserve">
-    <value>查看推荐 settings.json...</value>
+    <value>查看推荐 settings.json</value>
   </data>
   <data name="OnboardingStep1WinGetInstallButton.Content" xml:space="preserve">
     <value>通过官方 WinGet 安装</value>
@@ -3827,5 +3770,116 @@
   </data>
   <data name="Sdks_Settings_SdkPathCopied" xml:space="preserve">
     <value>已复制 SDK 目录路径：{0}</value>
+  </data>
+  <data name="AppsInstalledRefreshButtonText.Text" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="AppsExploreRefreshButtonText.Text" xml:space="preserve">
+    <value>刷新索引</value>
+  </data>
+  <data name="AppsBucketsRefreshButtonText.Text" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="SdksRefreshButtonText.Text" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="AiCliRefreshButtonText.Text" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="OnboardingStep1RefreshButtonText.Text" xml:space="preserve">
+    <value>重新检测</value>
+  </data>
+  <data name="SettingsRefreshSnapshotsButtonText.Text" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="SdksWorkbenchAddPluginButtonText.Text" xml:space="preserve">
+    <value>添加插件...</value>
+  </data>
+  <data name="AppsBuckets_ManifestCountFormat" xml:space="preserve">
+    <value>{0} 个清单</value>
+  </data>
+  <data name="AppsMaintenance_PassBadgeFormat" xml:space="preserve">
+    <value>通过：{0}</value>
+  </data>
+  <data name="AppsMaintenance_WarningBadgeFormat" xml:space="preserve">
+    <value>警告：{0}</value>
+  </data>
+  <data name="AppsMaintenance_ErrorBadgeFormat" xml:space="preserve">
+    <value>错误：{0}</value>
+  </data>
+  <data name="AppsMaintenance_DismissedBadgeFormat" xml:space="preserve">
+    <value>已忽略：{0}</value>
+  </data>
+  <data name="Dialog_CloseActiveTask_PrimaryAction" xml:space="preserve">
+    <value>取消任务并关闭</value>
+  </data>
+  <data name="Dialog_CloseActiveTask_CloseAction" xml:space="preserve">
+    <value>继续运行</value>
+  </data>
+  <data name="Dialog_RemoveBucketConfirm_PrimaryAction" xml:space="preserve">
+    <value>移除软件源</value>
+  </data>
+  <data name="Dialog_RuntimeRecommend_PrimaryAction" xml:space="preserve">
+    <value>仍用 Scoop 安装</value>
+  </data>
+  <data name="Dialog_UpdateAllUserOnly_PrimaryAction" xml:space="preserve">
+    <value>仅更新用户应用</value>
+  </data>
+  <data name="Dialog_UninstallConfirm_PrimaryAction" xml:space="preserve">
+    <value>卸载</value>
+  </data>
+  <data name="Dialog_PurgeUninstallConfirm_PrimaryAction" xml:space="preserve">
+    <value>卸载并永久删除</value>
+  </data>
+  <data name="Dialog_CheckupElevation_PrimaryAction" xml:space="preserve">
+    <value>以管理员应用</value>
+  </data>
+  <data name="Dialog_DefenderExclusion_PrimaryAction" xml:space="preserve">
+    <value>添加排除项</value>
+  </data>
+  <data name="Run_Dialog_DeletePrimaryAction" xml:space="preserve">
+    <value>删除别名</value>
+  </data>
+  <data name="Run_Dialog_ResetCatalogPrimaryAction" xml:space="preserve">
+    <value>重置目录</value>
+  </data>
+  <data name="Sdks_Confirm_RemovePluginPrimaryAction" xml:space="preserve">
+    <value>移除插件</value>
+  </data>
+  <data name="Sdks_Confirm_ReinstallPrimaryAction" xml:space="preserve">
+    <value>重新安装</value>
+  </data>
+  <data name="Sdks_Confirm_UninstallVersionPrimaryAction" xml:space="preserve">
+    <value>卸载版本</value>
+  </data>
+  <data name="Sdks_Profile_RemoveConfirmPrimaryAction" xml:space="preserve">
+    <value>移除激活片段</value>
+  </data>
+  <data name="Terminal_StarshipPreset_ConfirmPrimaryAction" xml:space="preserve">
+    <value>应用预设</value>
+  </data>
+  <data name="Terminal_Profile_RemoveConfirmPrimaryAction" xml:space="preserve">
+    <value>移除启动片段</value>
+  </data>
+  <data name="Dialog_SupportBundle_PrimaryAction" xml:space="preserve">
+    <value>选择保存位置</value>
+  </data>
+  <data name="Dialog_RollbackConfirm_PrimaryAction" xml:space="preserve">
+    <value>恢复此快照</value>
+  </data>
+  <data name="Dialog_RollbackConflict_PrimaryAction" xml:space="preserve">
+    <value>覆盖并恢复</value>
+  </data>
+  <data name="Dialog_CleanupHost_PrimaryAction" xml:space="preserve">
+    <value>清理主机注册</value>
+  </data>
+  <data name="ErrorRecovery_LockBusy" xml:space="preserve">
+    <value>请等待另一个 WinRack 窗口或 CLI 命令执行完成后重试。</value>
+  </data>
+  <data name="ErrorRecovery_DeveloperModeDisabled" xml:space="preserve">
+    <value>请在 Windows“设置 &gt; 系统 &gt; 开发者选项”中开启开发者模式，或在“维护与体检”页一键修复。</value>
+  </data>
+  <data name="ErrorRecovery_NetworkError" xml:space="preserve">
+    <value>请检查网络连接，或在“设置”页核对统一网络代理配置后重试。</value>
   </data>
 </root>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using ChonkyBird.WinRack.App.Services;
 using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Core.Foundation.Errors;
@@ -226,7 +227,7 @@ public static class ViewBindHelpers
     /// <param name="entryCount">Number of captured snapshot entries.</param>
     /// <returns>Concise single-line metadata summary.</returns>
     public static string FormatSnapshotSummary(DateTimeOffset createdAtUtc, ChangeTrigger trigger, int entryCount)
-        => $"{createdAtUtc.ToLocalTime():yyyy-MM-dd HH:mm} · {FormatChangeTrigger(trigger)} · {entryCount}";
+        => $"{createdAtUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)} · {FormatChangeTrigger(trigger)} · {entryCount}";
 
     private static string FormatChangeTrigger(ChangeTrigger trigger)
     {
@@ -391,7 +392,7 @@ public static class ViewBindHelpers
             _ => outcome.ToString(),
         };
 
-        var baseText = $"{timestampUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} · {roleToken} · {outcomeText}";
+        var baseText = $"{timestampUtc.ToLocalTime().ToString("G", CultureInfo.CurrentCulture)} · {roleToken} · {outcomeText}";
         return errorCode == WinRackErrorCode.None
             ? baseText
             : $"{baseText} · {errorCode}";
@@ -524,6 +525,51 @@ public static class ViewBindHelpers
     public static string FormatBucketsBadge(int count)
         => TryGetLocalizationService()?.FormatOrFallback("Overview_Badge_Buckets", $"{count} buckets", count)
            ?? $"{count} buckets";
+
+    /// <summary>
+    /// Formats a localized Scoop bucket manifest count badge label.
+    /// </summary>
+    /// <param name="count">Manifest count in the bucket.</param>
+    /// <returns>Localized manifest count badge text.</returns>
+    public static string FormatBucketManifestCount(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("AppsBuckets_ManifestCountFormat", $"{count} manifests", count)
+           ?? $"{count} manifests";
+
+    /// <summary>
+    /// Formats a localized Checkup passed-rules summary pill label.
+    /// </summary>
+    /// <param name="count">Passed rule count.</param>
+    /// <returns>Localized summary pill text.</returns>
+    public static string FormatCheckupPassBadge(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("AppsMaintenance_PassBadgeFormat", $"Passed: {count}", count)
+           ?? $"Passed: {count}";
+
+    /// <summary>
+    /// Formats a localized Checkup warnings summary pill label.
+    /// </summary>
+    /// <param name="count">Warning rule count.</param>
+    /// <returns>Localized summary pill text.</returns>
+    public static string FormatCheckupWarningBadge(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("AppsMaintenance_WarningBadgeFormat", $"Warnings: {count}", count)
+           ?? $"Warnings: {count}";
+
+    /// <summary>
+    /// Formats a localized Checkup errors summary pill label.
+    /// </summary>
+    /// <param name="count">Error rule count.</param>
+    /// <returns>Localized summary pill text.</returns>
+    public static string FormatCheckupErrorBadge(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("AppsMaintenance_ErrorBadgeFormat", $"Errors: {count}", count)
+           ?? $"Errors: {count}";
+
+    /// <summary>
+    /// Formats a localized Checkup dismissed-rules summary pill label.
+    /// </summary>
+    /// <param name="count">Dismissed rule count.</param>
+    /// <returns>Localized summary pill text.</returns>
+    public static string FormatCheckupDismissedBadge(int count)
+        => TryGetLocalizationService()?.FormatOrFallback("AppsMaintenance_DismissedBadgeFormat", $"Dismissed: {count}", count)
+           ?? $"Dismissed: {count}";
 
     /// <summary>
     /// Formats a localized SDK versions count badge label.

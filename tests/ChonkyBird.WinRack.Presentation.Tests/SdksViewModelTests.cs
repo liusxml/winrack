@@ -388,7 +388,7 @@ public sealed class SdksViewModelTests
         Assert.Equal(2, vm.FilteredSdks.Count);
         vm.SelectedSdk = vm.FilteredSdks[0];
 
-        // 5. Global switch (broadcast true & false) + Unuse cancelled vs confirmed.
+        // 5. Global switch (broadcast true & false) + Unuse executes directly without modal confirmation (Plan A).
         await vm.UseGlobalVersionCommand.ExecuteAsync(nodeOther);
         Assert.Contains("use:nodejs@18.20.4", service.Invocations);
         Assert.Contains("WM_SETTINGCHANGE", vm.StatusMessage, StringComparison.Ordinal);
@@ -398,15 +398,14 @@ public sealed class SdksViewModelTests
         await vm.UseGlobalVersionCommand.ExecuteAsync(nodeGlobal);
         Assert.Contains("Restart existing shells", vm.StatusMessage, StringComparison.Ordinal);
 
+        var confirmationsBeforeUnuse = dialog.ConfirmationsShown.Count;
         dialog.NextConfirmationResult = false;
         await vm.UnuseGlobalVersionCommand.ExecuteAsync(vm.FilteredSdks[0]);
-        Assert.DoesNotContain("unuse:nodejs", service.Invocations);
-
-        dialog.NextConfirmationResult = true;
-        await vm.UnuseGlobalVersionCommand.ExecuteAsync(vm.FilteredSdks[0]);
+        Assert.Equal(confirmationsBeforeUnuse, dialog.ConfirmationsShown.Count);
         Assert.Contains("unuse:nodejs", service.Invocations);
+        Assert.True(vm.HasStatusMessage);
 
-        // 6. Doctor report -> Drift reinstall -> Adopt receipts.
+        // 6. Doctor report -> Drift reinstall (action-verb confirmation) -> Adopt receipts (direct execution, Plan A).
         var driftIssue = new VfoxDoctorIssue("sdk.drift", VfoxDoctorSeverity.Warning, "Drift detected", "flutter", "3.24.0", "vfox install --reinstall flutter@3.24.0", IsSdkDrift: true, RequiresAdopt: true);
         var badDriftIssue = new VfoxDoctorIssue("sdk.drift", VfoxDoctorSeverity.Warning, "Incomplete", null, null, IsSdkDrift: true);
         service.OnDoctor = _ => WinRackResult.Ok(new VfoxDoctorReport(false, [driftIssue], "raw", true));
@@ -423,10 +422,14 @@ public sealed class SdksViewModelTests
         dialog.NextConfirmationResult = true;
         await vm.ReinstallDriftedSdkCommand.ExecuteAsync(driftIssue);
         Assert.Contains("install:flutter@3.24.0:reinstall=True", service.Invocations);
+        Assert.Equal("Reinstall", dialog.ConfirmationPromptsShown[^1].PrimaryActionText);
 
-        dialog.NextConfirmationResult = true;
+        var confirmationsBeforeAdopt = dialog.ConfirmationsShown.Count;
+        dialog.NextConfirmationResult = false;
         await vm.AdoptReceiptsCommand.ExecuteAsync(null);
+        Assert.Equal(confirmationsBeforeAdopt, dialog.ConfirmationsShown.Count);
         Assert.Contains("doctor-adopt", service.Invocations);
+        Assert.True(vm.HasStatusMessage);
 
         // 7. Export dialog factory + completion notice.
         using var exportDialogVm = vm.CreateExportDialogViewModel();
@@ -531,17 +534,21 @@ public sealed class SdksViewModelTests
         dialog.NextConfirmationResult = true;
         await vm.UninstallVersionCommand.ExecuteAsync(nodeVer);
         Assert.Contains("uninstall:nodejs@20.11.0", service.Invocations);
+        Assert.Equal("Uninstall version", dialog.ConfirmationPromptsShown[^1].PrimaryActionText);
 
-        // Aliases set & unset.
+        // Aliases set & unset (UnsetAlias executes directly without modal confirmation under Plan A).
         vm.NewAliasName = "work";
         vm.NewAliasTargetVersion = "20.11.0";
         await vm.SetAliasCommand.ExecuteAsync(null);
         Assert.Contains("alias-set:nodejs@work=20.11.0", service.Invocations);
         Assert.Equal(string.Empty, vm.NewAliasName);
 
-        dialog.NextConfirmationResult = true;
+        var confirmationsBeforeUnset = dialog.ConfirmationsShown.Count;
+        dialog.NextConfirmationResult = false;
         await vm.UnsetAliasCommand.ExecuteAsync(initialAlias);
+        Assert.Equal(confirmationsBeforeUnset, dialog.ConfirmationsShown.Count);
         Assert.Contains("alias-unset:nodejs@lts", service.Invocations);
+        Assert.True(vm.HasStatusMessage);
 
         // External link detection + browse + explicit link.
         await vm.DetectExternalSdksCommand.ExecuteAsync(null);

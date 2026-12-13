@@ -34,7 +34,7 @@
     <value>Administrator privileges (UAC) were cancelled or denied.</value>
   </data>
   <data name="Error_SdkManagedByVfox" xml:space="preserve">
-    <value>This runtime SDK is managed through vfox instead of Scoop.</value>
+    <value>This runtime SDK is managed by vfox. Install or switch versions on the SDKs page.</value>
   </data>
   <data name="Error_SelfUpdateRequiresExternalShell" xml:space="preserve">
     <value>Updating WinRack from its own running directory requires an external shell.</value>
