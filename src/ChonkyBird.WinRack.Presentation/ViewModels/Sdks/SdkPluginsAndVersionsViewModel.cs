@@ -1131,15 +1131,9 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         string sdkName,
         string targetVersion,
         string? aliasName)
-    {
-        var command = $"vfox install {sdkName}@{targetVersion}";
-        if (!string.IsNullOrWhiteSpace(aliasName))
-        {
-            command += $" --as {aliasName}";
-        }
-
-        return command;
-    }
+        => string.IsNullOrWhiteSpace(aliasName)
+            ? $"vfox install --yes {sdkName}@{targetVersion}"
+            : $"vfox install --yes --as {aliasName} {sdkName}@{targetVersion}";
 
     [RelayCommand]
     private async Task CopyVersionPathAsync(
@@ -1199,7 +1193,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             $"Reinstall {versionInfo.SdkName}@{versionInfo.Version} with a fresh copy via vfox install --reinstall?",
             "Sdks_Task_ReinstallDrift",
             $"Reinstall {versionInfo.SdkName}@{versionInfo.Version}",
-            $"vfox install --reinstall {versionInfo.SdkName}@{versionInfo.Version}",
+            $"vfox install --yes --reinstall {versionInfo.SdkName}@{versionInfo.Version}",
             (onLine, ct) => _vfoxService.InstallVersionAsync(versionInfo.SdkName, versionInfo.Version, reinstall: true, onLine, ct),
             "Sdks_Status_DriftReinstalled",
             $"Reinstalled {versionInfo.SdkName}@{versionInfo.Version}.",

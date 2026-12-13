@@ -226,7 +226,7 @@ public sealed class SdksWorkbenchRedesignTests
         await vm.InstallSpecificVersionCommand.ExecuteAsync("17.0.12");
 
         Assert.Equal(1, inventoryChangedCount);
-        Assert.Equal("vfox install java@17.0.12", drawer.ActiveCommandLine);
+        Assert.Equal("vfox install --yes java@17.0.12", drawer.ActiveCommandLine);
         Assert.Equal("keep-manual-draft", vm.ManualVersionInput);
         Assert.Equal("work", vm.InstallAliasName);
         var remoteInstallCall = Assert.Single(vfoxService.InstallCalls);
@@ -241,7 +241,7 @@ public sealed class SdksWorkbenchRedesignTests
         vm.InstallAndUseGlobal = true;
         await vm.InstallSpecificVersionCommand.ExecuteAsync("25.0.2");
         Assert.Equal("java@25.0.2", vfoxService.LastUsedGlobalSpecifier);
-        Assert.Equal("vfox install java@25.0.2 && vfox use -g java@25.0.2", drawer.ActiveCommandLine);
+        Assert.Equal("vfox install --yes java@25.0.2 && vfox use -g java@25.0.2", drawer.ActiveCommandLine);
         Assert.True(vm.HasStatusMessage);
         Assert.False(vm.HasErrorBanner);
 
@@ -286,7 +286,7 @@ public sealed class SdksWorkbenchRedesignTests
         Assert.Equal("java", reinstallCall.SdkName);
         Assert.Equal("21.0.2", reinstallCall.Version);
         Assert.True(reinstallCall.Reinstall);
-        Assert.Equal("vfox install --reinstall java@21.0.2", drawer.ActiveCommandLine);
+        Assert.Equal("vfox install --yes --reinstall java@21.0.2", drawer.ActiveCommandLine);
         Assert.True(vm.HasStatusMessage);
     }
 
