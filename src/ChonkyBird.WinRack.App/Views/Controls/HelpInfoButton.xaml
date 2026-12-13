@@ -24,12 +24,12 @@
         <StackPanel MaxWidth="340" Spacing="6">
           <TextBlock
             x:Name="TitleTextBlock"
-            Style="{ThemeResource BodyStrongTextBlockStyle}"
+            Style="{StaticResource BodyStrongTextBlockStyle}"
             TextWrapping="WrapWholeWords" />
           <TextBlock
             x:Name="BodyTextBlock"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource BodyTextBlockStyle}"
             TextWrapping="WrapWholeWords" />
         </StackPanel>
       </Flyout>

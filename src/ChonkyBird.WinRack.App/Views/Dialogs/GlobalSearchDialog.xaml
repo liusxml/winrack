@@ -71,18 +71,18 @@
                 <TextBlock
                   HorizontalAlignment="Center"
                   Foreground="{ThemeResource WinRackAccentTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind CategoryLabel}" />
               </Border>
 
               <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                 <TextBlock
-                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Style="{StaticResource BodyStrongTextBlockStyle}"
                   Text="{x:Bind Title}"
                   TextTrimming="CharacterEllipsis" />
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind Subtitle}"
                   TextTrimming="CharacterEllipsis"
                   Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Subtitle)}" />
@@ -98,9 +98,8 @@
                 ToolTipService.ToolTip="{x:Bind BadgeText}"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(BadgeText)}">
                 <TextBlock
-                  FontFamily="Cascadia Mono, Consolas"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                   Text="{x:Bind BadgeText}"
                   TextTrimming="CharacterEllipsis" />
               </Border>
@@ -114,7 +113,7 @@
         Margin="0,24"
         HorizontalAlignment="Center"
         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-        Style="{ThemeResource BodyTextBlockStyle}"
+        Style="{StaticResource BodyTextBlockStyle}"
         Text="No matching apps, SDKs, shortcuts, or commands found."
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNotLoadingAndEmpty(ViewModel.IsLoading, ViewModel.HasResults), Mode=OneWay}" />
     </Grid>

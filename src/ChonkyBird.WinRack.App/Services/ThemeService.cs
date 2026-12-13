@@ -3,6 +3,7 @@ using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
 namespace ChonkyBird.WinRack.App.Services;
@@ -40,8 +41,8 @@ public sealed class ThemeService : IDisposable
             _rootElement.ActualThemeChanged += OnRootActualThemeChanged;
         }
 
-        ApplySystemBackdrop(window);
-        UpdateTitleBarCaptionColors(_window, _rootElement, _activeTheme);
+        ApplySystemBackdrop(window, _rootElement);
+        UpdateTitleBarCaptionColors(_window, _activeTheme);
     }
 
     /// <summary>
@@ -60,6 +61,10 @@ public sealed class ThemeService : IDisposable
         {
             _rootElement = lateRoot;
             _rootElement.ActualThemeChanged += OnRootActualThemeChanged;
+            if (_window.SystemBackdrop is null)
+            {
+                ApplySolidFallbackIfNeeded(_rootElement);
+            }
         }
 
         if (_rootElement is not null)
@@ -67,7 +72,7 @@ public sealed class ThemeService : IDisposable
             _rootElement.RequestedTheme = ToElementTheme(theme);
         }
 
-        UpdateTitleBarCaptionColors(_window, _rootElement, _activeTheme);
+        UpdateTitleBarCaptionColors(_window, _activeTheme);
     }
 
     /// <inheritdoc />
@@ -83,7 +88,7 @@ public sealed class ThemeService : IDisposable
         _window = null;
     }
 
-    private static void ApplySystemBackdrop(Window window)
+    private static void ApplySystemBackdrop(Window window, FrameworkElement? rootElement)
     {
         if (MicaController.IsSupported())
         {
@@ -98,10 +103,22 @@ public sealed class ThemeService : IDisposable
         }
 
         window.SystemBackdrop = null;
+        ApplySolidFallbackIfNeeded(rootElement);
+    }
+
+    private static void ApplySolidFallbackIfNeeded(FrameworkElement? rootElement)
+    {
+        if (rootElement is Grid rootGrid &&
+            Application.Current.Resources.TryGetValue("SolidWindowRootGridStyle", out var styleObj) &&
+            styleObj is Style fallbackStyle)
+        {
+            rootGrid.ClearValue(Panel.BackgroundProperty);
+            rootGrid.Style = fallbackStyle;
+        }
     }
 
     private void OnRootActualThemeChanged(FrameworkElement sender, object args)
-        => UpdateTitleBarCaptionColors(_window, _rootElement, _activeTheme);
+        => UpdateTitleBarCaptionColors(_window, _activeTheme);
 
     private static ElementTheme ToElementTheme(WinRackTheme theme) => theme switch
     {
@@ -112,7 +129,6 @@ public sealed class ThemeService : IDisposable
 
     private static void UpdateTitleBarCaptionColors(
         Window? window,
-        FrameworkElement? rootElement,
         WinRackTheme activeTheme)
     {
         if (window is null || !AppWindowTitleBar.IsCustomizationSupported())
@@ -123,19 +139,15 @@ public sealed class ThemeService : IDisposable
         var titleBar = window.AppWindow.TitleBar;
         titleBar.ButtonBackgroundColor = Colors.Transparent;
         titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-
-        var effectiveTheme = activeTheme switch
+        titleBar.ButtonForegroundColor = null;
+        titleBar.ButtonInactiveForegroundColor = null;
+        titleBar.ButtonHoverForegroundColor = null;
+        titleBar.ButtonPressedForegroundColor = null;
+        titleBar.PreferredTheme = activeTheme switch
         {
-            WinRackTheme.Light => ElementTheme.Light,
-            WinRackTheme.Dark => ElementTheme.Dark,
-            _ => rootElement?.ActualTheme ?? ElementTheme.Default,
-        };
-
-        titleBar.ButtonForegroundColor = effectiveTheme switch
-        {
-            ElementTheme.Dark => Colors.White,
-            ElementTheme.Light => Colors.Black,
-            _ => null,
+            WinRackTheme.Light => TitleBarTheme.Light,
+            WinRackTheme.Dark => TitleBarTheme.Dark,
+            _ => TitleBarTheme.UseDefaultAppMode,
         };
     }
 

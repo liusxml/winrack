@@ -30,7 +30,7 @@
             ChipSize="34"
             IconSize="22"
             SvgUri="ms-appx:///Assets/Icons/tools/vfox.svg" />
-          <TextBlock x:Uid="SdksPageTitle" VerticalAlignment="Center" Style="{ThemeResource TitleTextBlockStyle}" />
+          <TextBlock x:Uid="SdksPageTitle" VerticalAlignment="Center" Style="{StaticResource TitleTextBlockStyle}" />
           <Border
             Padding="8,3"
             VerticalAlignment="Center"
@@ -41,9 +41,8 @@
             ToolTipService.ToolTip="{x:Bind OverviewViewModel.EnvironmentSummaryText, Mode=OneWay}"
             Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(OverviewViewModel.IsVfoxAvailable), Mode=OneWay}">
             <TextBlock
-              FontFamily="Cascadia Mono, Consolas"
               Foreground="{ThemeResource WinRackSuccessTextBrush}"
-              Style="{ThemeResource CaptionTextBlockStyle}"
+              Style="{StaticResource MonospaceCaptionTextBlockStyle}"
               Text="{x:Bind OverviewViewModel.EnvironmentVersionBadgeText, Mode=OneWay}" />
           </Border>
           <Border
@@ -52,7 +51,7 @@
             Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
             CornerRadius="4"
             Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(OverviewViewModel.IsScoopManaged), Mode=OneWay}">
-            <TextBlock x:Uid="SdksScoopManagedBadge" Style="{ThemeResource CaptionTextBlockStyle}" />
+            <TextBlock x:Uid="SdksScoopManagedBadge" Style="{StaticResource CaptionTextBlockStyle}" />
           </Border>
         </StackPanel>
       </StackPanel>
@@ -175,14 +174,14 @@
                 x:Uid="SdksInstalledPluginsHeading"
                 Grid.Column="0"
                 VerticalAlignment="Center"
-                Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                Style="{StaticResource BodyStrongTextBlockStyle}" />
 
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
                 <Button
                   x:Uid="SdksWorkbenchAddPluginButton"
                   Click="OnOpenAddPluginDialogClick"
                   IsEnabled="{x:Bind OverviewViewModel.IsVfoxAvailable, Mode=OneWay}"
-                  Style="{ThemeResource AccentButtonStyle}" />
+                  Style="{StaticResource AccentButtonStyle}" />
                 <Button
                   AutomationProperties.Name="{x:Bind MoreActionsTooltip}"
                   ToolTipService.ToolTip="{x:Bind MoreActionsTooltip}"
@@ -234,10 +233,10 @@
                         SvgUri="{x:Bind views:ViewBindHelpers.SdkIconUri(SdkName)}" />
 
                       <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind SdkName}" />
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind SdkName}" />
                         <TextBlock
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                          Style="{ThemeResource CaptionTextBlockStyle}"
+                          Style="{StaticResource CaptionTextBlockStyle}"
                           Text="{x:Bind views:ViewBindHelpers.FormatVersionsBadge(Versions.Count)}" />
                       </StackPanel>
 
@@ -251,8 +250,7 @@
                         CornerRadius="4"
                         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ActiveGlobalVersion)}">
                         <TextBlock
-                          FontFamily="Cascadia Mono, Consolas"
-                          Style="{ThemeResource CaptionTextBlockStyle}"
+                          Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                           Text="{x:Bind ActiveGlobalVersion}" />
                       </Border>
                     </Grid>
@@ -283,7 +281,7 @@
                   HorizontalAlignment="Center"
                   Click="OnOpenAddPluginDialogClick"
                   IsEnabled="{x:Bind OverviewViewModel.IsVfoxAvailable, Mode=OneWay}"
-                  Style="{ThemeResource AccentButtonStyle}" />
+                  Style="{StaticResource AccentButtonStyle}" />
               </StackPanel>
             </Grid>
           </Grid>
@@ -341,7 +339,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                       <TextBlock
                         VerticalAlignment="Center"
-                        Style="{ThemeResource SubtitleTextBlockStyle}"
+                        Style="{StaticResource SubtitleTextBlockStyle}"
                         Text="{x:Bind PluginsViewModel.SelectedInstalledSdk.SdkName, Mode=OneWay, FallbackValue=''}" />
                       <Border
                         Padding="8,2"
@@ -352,11 +350,10 @@
                         CornerRadius="4"
                         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(PluginsViewModel.SelectedInstalledSdk.ActiveGlobalVersion), Mode=OneWay, FallbackValue=Collapsed}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                          <TextBlock x:Uid="SdksGlobalActiveTag" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+                          <TextBlock x:Uid="SdksGlobalActiveTag" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                           <TextBlock
-                            FontFamily="Cascadia Mono, Consolas"
                             Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                            Style="{ThemeResource CaptionTextBlockStyle}"
+                            Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                             Text="{x:Bind PluginsViewModel.SelectedInstalledSdk.ActiveGlobalVersion, Mode=OneWay, FallbackValue=''}" />
                         </StackPanel>
                       </Border>
@@ -369,12 +366,12 @@
                         <TextBlock
                           x:Uid="SdksNoGlobalBadge"
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                          Style="{ThemeResource CaptionTextBlockStyle}" />
+                          Style="{StaticResource CaptionTextBlockStyle}" />
                       </Border>
                     </StackPanel>
                     <TextBlock
                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind PluginsViewModel.SelectedSdkSummaryText, Mode=OneWay}"
                       Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(PluginsViewModel.SelectedSdkSummaryText), Mode=OneWay}" />
                   </StackPanel>
@@ -455,8 +452,7 @@
                             <StackPanel Orientation="Horizontal" Spacing="8">
                               <TextBlock
                                 VerticalAlignment="Center"
-                                FontFamily="Cascadia Mono, Consolas"
-                                Style="{ThemeResource BodyStrongTextBlockStyle}"
+                                Style="{StaticResource MonospaceBodyStrongTextBlockStyle}"
                                 Text="{x:Bind Version}" />
                               <Border
                                 Padding="6,2"
@@ -466,7 +462,7 @@
                                 BorderThickness="1"
                                 CornerRadius="4"
                                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsCurrentGlobal)}">
-                                <TextBlock x:Uid="SdksGlobalActiveTag" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+                                <TextBlock x:Uid="SdksGlobalActiveTag" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                               </Border>
                               <Border
                                 Padding="6,2"
@@ -476,7 +472,7 @@
                                 BorderThickness="1"
                                 CornerRadius="4"
                                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsLinkedExternal)}">
-                                <TextBlock x:Uid="SdksLinkedExternalTag" Foreground="{ThemeResource WinRackAccentTextBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+                                <TextBlock x:Uid="SdksLinkedExternalTag" Foreground="{ThemeResource WinRackAccentTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                               </Border>
                               <Border
                                 Padding="6,2"
@@ -488,13 +484,13 @@
                                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(HasAliases)}">
                                 <TextBlock
                                   Foreground="{ThemeResource WinRackAccentTextBrush}"
-                                  Style="{ThemeResource CaptionTextBlockStyle}"
+                                  Style="{StaticResource CaptionTextBlockStyle}"
                                   Text="{x:Bind views:ViewBindHelpers.FormatAliasesBadge(AliasesDisplay)}" />
                               </Border>
                             </StackPanel>
                             <TextBlock
                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                              Style="{ThemeResource CaptionTextBlockStyle}"
+                              Style="{StaticResource CaptionTextBlockStyle}"
                               Text="{x:Bind views:ViewBindHelpers.FormatSdkVersionSubtitle(RawLabel, Version)}"
                               Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenSdkVersionSubtitleNonEmpty(RawLabel, Version)}" />
                           </StackPanel>
@@ -503,7 +499,7 @@
                             <Button
                               x:Uid="SdksUseGlobalButton"
                               Click="OnVersionRowUseGlobalClick"
-                              Style="{ThemeResource AccentButtonStyle}"
+                              Style="{StaticResource AccentButtonStyle}"
                               Tag="{x:Bind}"
                               Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(IsCurrentGlobal)}" />
                             <Button
@@ -546,7 +542,7 @@
                     x:Uid="SdksGoToInstallButton"
                     HorizontalAlignment="Center"
                     Click="OnJumpToInstallTabClick"
-                    Style="{ThemeResource AccentButtonStyle}" />
+                    Style="{StaticResource AccentButtonStyle}" />
                 </StackPanel>
               </Grid>
 
@@ -573,7 +569,7 @@
                     x:Uid="SdksSearchVersionsButton"
                     Grid.Column="1"
                     Command="{x:Bind PluginsViewModel.SearchVersionsCommand}"
-                    Style="{ThemeResource AccentButtonStyle}" />
+                    Style="{StaticResource AccentButtonStyle}" />
                   <DropDownButton
                     x:Uid="SdksManualInstallButton"
                     Grid.Column="2"
@@ -582,7 +578,7 @@
                     <DropDownButton.Flyout>
                       <Flyout x:Name="ManualInstallFlyout" Placement="BottomEdgeAlignedRight">
                         <StackPanel Width="300" Spacing="10">
-                          <TextBlock x:Uid="SdksManualInstallFlyoutTitle" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                          <TextBlock x:Uid="SdksManualInstallFlyoutTitle" Style="{StaticResource BodyStrongTextBlockStyle}" />
                           <TextBox
                             x:Uid="SdksManualVersionBox"
                             AutomationProperties.AutomationId="SdksManualVersionBox"
@@ -599,7 +595,7 @@
                             HorizontalAlignment="Right"
                             Click="OnManualVersionInstallClick"
                             IsEnabled="{x:Bind views:ViewBindHelpers.HasText(PluginsViewModel.ManualVersionInput), Mode=OneWay}"
-                            Style="{ThemeResource AccentButtonStyle}" />
+                            Style="{StaticResource AccentButtonStyle}" />
                         </StackPanel>
                       </Flyout>
                     </DropDownButton.Flyout>
@@ -625,7 +621,7 @@
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
                     Text="{x:Bind PluginsViewModel.AvailableVersionsSummaryText, Mode=OneWay}"
                     Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(PluginsViewModel.HasAvailableVersions), Mode=OneWay}" />
                   <ToggleButton
@@ -676,8 +672,7 @@
                             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                               <TextBlock
                                 VerticalAlignment="Center"
-                                FontFamily="Cascadia Mono, Consolas"
-                                Style="{ThemeResource BodyStrongTextBlockStyle}"
+                                Style="{StaticResource MonospaceBodyStrongTextBlockStyle}"
                                 Text="{x:Bind Version}" />
 
                               <Border
@@ -690,7 +685,7 @@
                                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsLts)}">
                                 <TextBlock
                                   Foreground="{ThemeResource WinRackAccentTextBrush}"
-                                  Style="{ThemeResource CaptionTextBlockStyle}"
+                                  Style="{StaticResource CaptionTextBlockStyle}"
                                   Text="{x:Bind Note}" />
                               </Border>
 
@@ -702,15 +697,14 @@
                                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonLtsNote(Note, IsLts)}">
                                 <TextBlock
                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                  Style="{ThemeResource CaptionTextBlockStyle}"
+                                  Style="{StaticResource CaptionTextBlockStyle}"
                                   Text="{x:Bind Note}" />
                               </Border>
 
                               <TextBlock
                                 VerticalAlignment="Center"
-                                FontFamily="Cascadia Mono, Consolas"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Style="{ThemeResource CaptionTextBlockStyle}"
+                                Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                                 Text="{x:Bind AdditionsDisplay}"
                                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(AdditionsDisplay)}" />
                             </StackPanel>
@@ -732,7 +726,7 @@
                                 <TextBlock
                                   x:Uid="SdksRemoteVersionInstalledTag"
                                   Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                                  Style="{ThemeResource CaptionTextBlockStyle}" />
+                                  Style="{StaticResource CaptionTextBlockStyle}" />
                               </Border>
                             </Grid>
                           </Grid>
@@ -790,7 +784,7 @@
                     x:Uid="SdksSetAliasButton"
                     Grid.Column="2"
                     Command="{x:Bind PluginsViewModel.SetAliasCommand}"
-                    Style="{ThemeResource AccentButtonStyle}" />
+                    Style="{StaticResource AccentButtonStyle}" />
                 </Grid>
 
                 <Grid Grid.Row="1">
@@ -822,13 +816,12 @@
                             <TextBlock
                               Grid.Column="0"
                               VerticalAlignment="Center"
-                              FontFamily="Cascadia Mono, Consolas"
-                              Style="{ThemeResource BodyStrongTextBlockStyle}"
+                              Style="{StaticResource MonospaceBodyStrongTextBlockStyle}"
                               Text="{x:Bind AliasName}" />
                             <TextBlock
                               Grid.Column="1"
                               VerticalAlignment="Center"
-                              FontFamily="Cascadia Mono, Consolas"
+                              Style="{StaticResource MonospaceBodyTextBlockStyle}"
                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                               Text="{x:Bind ResolvedVersion}" />
                             <Button
@@ -864,7 +857,7 @@
                       x:Uid="SdksExternalLinkHeading"
                       Grid.Column="0"
                       VerticalAlignment="Center"
-                      Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                      Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <Button
                       x:Uid="SdksDetectExternalButton"
                       Grid.Column="1"
@@ -894,8 +887,8 @@
                               <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Spacing="2">
-                              <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind DirectoryPath}" TextTrimming="CharacterEllipsis" />
-                              <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind DetectedVersion}" />
+                              <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind DirectoryPath}" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind DetectedVersion}" />
                             </StackPanel>
                             <Button
                               x:Uid="SdksUseCandidateButton"
@@ -916,7 +909,7 @@
                     BorderThickness="1"
                     CornerRadius="6">
                     <StackPanel Spacing="8">
-                      <TextBlock x:Uid="SdksExternalManualHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                      <TextBlock x:Uid="SdksExternalManualHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
                       <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="140" />
@@ -940,7 +933,7 @@
                           x:Uid="SdksLinkExternalButton"
                           Grid.Column="3"
                           Command="{x:Bind PluginsViewModel.LinkExternalSdkCommand}"
-                          Style="{ThemeResource AccentButtonStyle}" />
+                          Style="{StaticResource AccentButtonStyle}" />
                       </Grid>
                     </StackPanel>
                   </Border>
@@ -977,7 +970,7 @@
 
               <StackPanel Grid.Column="0" Spacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <TextBlock x:Uid="SdksDiagnosticsBannerTitle" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                  <TextBlock x:Uid="SdksDiagnosticsBannerTitle" Style="{StaticResource SubtitleTextBlockStyle}" />
                   <controls:HelpInfoButton
                     BodyKey="Help_Sdks_Diagnostics_Body"
                     HelpAutomationId="SdksHelpDiagnosticsButton"
@@ -986,7 +979,7 @@
                 <TextBlock
                   x:Uid="SdksDiagnosticsBannerSubtitle"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   TextWrapping="WrapWholeWords" />
               </StackPanel>
 
@@ -998,7 +991,7 @@
                 <Button
                   x:Uid="SdksRunDoctorButton"
                   Command="{x:Bind OverviewViewModel.RunDoctorCommand}"
-                  Style="{ThemeResource AccentButtonStyle}" />
+                  Style="{StaticResource AccentButtonStyle}" />
               </StackPanel>
             </Grid>
           </Border>
@@ -1028,7 +1021,7 @@
 
         <!-- Section A: PATH Shadow Conflicts & Effective PATH Chain -->
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <TextBlock x:Uid="SdksPathConflictsHeading" Style="{ThemeResource SubtitleTextBlockStyle}" />
+          <TextBlock x:Uid="SdksPathConflictsHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
           <Border
             Padding="7,2"
             VerticalAlignment="Center"
@@ -1039,7 +1032,7 @@
             Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(OverviewViewModel.PathConflictCount), Mode=OneWay}">
             <TextBlock
               Foreground="{ThemeResource WinRackWarningTextBrush}"
-              Style="{ThemeResource CaptionTextBlockStyle}"
+              Style="{StaticResource CaptionTextBlockStyle}"
               Text="{x:Bind views:ViewBindHelpers.FormatFindingsBadge(OverviewViewModel.PathConflictCount), Mode=OneWay}" />
           </Border>
         </StackPanel>
@@ -1051,7 +1044,7 @@
           BorderThickness="1"
           CornerRadius="6"
           Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenHealthyReport(OverviewViewModel.HasDoctorReport, OverviewViewModel.PathConflictCount), Mode=OneWay}">
-          <TextBlock x:Uid="SdksPathConflictsHealthyText" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+          <TextBlock x:Uid="SdksPathConflictsHealthyText" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{StaticResource BodyStrongTextBlockStyle}" />
         </Border>
 
         <ItemsRepeater ItemsSource="{x:Bind OverviewViewModel.PathConflicts, Mode=OneWay}">
@@ -1080,15 +1073,14 @@
                         Foreground="{ThemeResource WinRackWarningTextBrush}"
                         Glyph="&#xE7BA;" />
                       <TextBlock
-                        FontFamily="Cascadia Mono, Consolas"
-                        Style="{ThemeResource BodyStrongTextBlockStyle}"
+                        Style="{StaticResource MonospaceBodyStrongTextBlockStyle}"
                         Text="{x:Bind CommandName}" />
                       <Border
                         Padding="6,2"
                         Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                         CornerRadius="4"
                         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsIgnoredByVfox)}">
-                        <TextBlock x:Uid="SdksConflictMutedBadge" Style="{ThemeResource CaptionTextBlockStyle}" />
+                        <TextBlock x:Uid="SdksConflictMutedBadge" Style="{StaticResource CaptionTextBlockStyle}" />
                       </Border>
                     </StackPanel>
 
@@ -1115,17 +1107,14 @@
                       CornerRadius="6">
                       <StackPanel Spacing="4">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                          <TextBlock x:Uid="SdksConflictWinnerLabel" Foreground="{ThemeResource WinRackWarningTextBrush}" Style="{ThemeResource CaptionTextBlockStyle}" FontWeight="SemiBold" />
+                          <TextBlock x:Uid="SdksConflictWinnerLabel" Foreground="{ThemeResource WinRackWarningTextBrush}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                           <Border Padding="6,1" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
-                            <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind views:ViewBindHelpers.FormatPathOrigin(WinningEntry.Origin)}" />
+                            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind views:ViewBindHelpers.FormatPathOrigin(WinningEntry.Origin)}" />
                           </Border>
                         </StackPanel>
                         <TextBlock
-                          FontFamily="Cascadia Mono, Consolas"
-                          IsTextSelectionEnabled="True"
-                          Style="{ThemeResource CaptionTextBlockStyle}"
-                          Text="{x:Bind WinningEntry.FilePath}"
-                          TextWrapping="WrapWholeWords" />
+                          Style="{StaticResource MonospaceCodeBlockStyle}"
+                          Text="{x:Bind WinningEntry.FilePath}" />
                       </StackPanel>
                     </Border>
 
@@ -1140,8 +1129,7 @@
                         <TextBlock
                           x:Uid="SdksConflictShadowedLabel"
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                          Style="{ThemeResource CaptionTextBlockStyle}"
-                          FontWeight="SemiBold" />
+                          Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <ItemsRepeater ItemsSource="{x:Bind ShadowedEntries}">
                           <ItemsRepeater.Layout>
                             <StackLayout Spacing="4" />
@@ -1154,16 +1142,13 @@
                                   <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <Border Grid.Column="0" Padding="6,1" VerticalAlignment="Top" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
-                                  <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind views:ViewBindHelpers.FormatPathOrigin(Origin)}" />
+                                  <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind views:ViewBindHelpers.FormatPathOrigin(Origin)}" />
                                 </Border>
                                 <TextBlock
                                   Grid.Column="1"
-                                  FontFamily="Cascadia Mono, Consolas"
                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                  IsTextSelectionEnabled="True"
-                                  Style="{ThemeResource CaptionTextBlockStyle}"
-                                  Text="{x:Bind FilePath}"
-                                  TextWrapping="WrapWholeWords" />
+                                  Style="{StaticResource MonospaceCodeBlockStyle}"
+                                  Text="{x:Bind FilePath}" />
                               </Grid>
                             </DataTemplate>
                           </ItemsRepeater.ItemTemplate>
@@ -1205,16 +1190,14 @@
                     <TextBlock
                       Grid.Column="0"
                       VerticalAlignment="Center"
-                      FontFamily="Cascadia Mono, Consolas"
                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                       Text="{x:Bind views:ViewBindHelpers.FormatPathOrderIndex(OrderIndex)}" />
                     <TextBlock
                       Grid.Column="1"
                       VerticalAlignment="Center"
-                      FontFamily="Cascadia Mono, Consolas"
                       IsTextSelectionEnabled="True"
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                       Text="{x:Bind DirectoryPath}"
                       TextTrimming="CharacterEllipsis" />
                     <Border
@@ -1224,7 +1207,7 @@
                       Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                       CornerRadius="4">
                       <TextBlock
-                        Style="{ThemeResource CaptionTextBlockStyle}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
                         Text="{x:Bind views:ViewBindHelpers.FormatPathOrigin(Origin)}" />
                     </Border>
                   </Grid>
@@ -1235,7 +1218,7 @@
         </Expander>
 
         <!-- Section B: vfox doctor findings -->
-        <TextBlock x:Uid="SdksDoctorHeading" Margin="0,4,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" />
+        <TextBlock x:Uid="SdksDoctorHeading" Margin="0,4,0,0" Style="{StaticResource SubtitleTextBlockStyle}" />
 
         <Border
           Padding="14"
@@ -1244,7 +1227,7 @@
           BorderThickness="1"
           CornerRadius="6"
           Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenHealthyReport(OverviewViewModel.HasDoctorReport, OverviewViewModel.DoctorIssueCount), Mode=OneWay}">
-          <TextBlock x:Uid="SdksDoctorHealthyText" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+          <TextBlock x:Uid="SdksDoctorHealthyText" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{StaticResource BodyStrongTextBlockStyle}" />
         </Border>
 
         <TextBlock
@@ -1280,15 +1263,15 @@
                     VerticalAlignment="Top" />
 
                   <StackPanel Grid.Column="1" Spacing="3">
-                    <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind Code}" />
+                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Code}" />
                     <TextBlock
                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind Message}"
                       TextWrapping="WrapWholeWords" />
                     <TextBlock
                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind SuggestedAction}"
                       TextWrapping="WrapWholeWords"
                       Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(SuggestedAction)}" />
@@ -1325,7 +1308,7 @@
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-            <TextBlock x:Uid="SdksSettingsSectionHeading" Style="{ThemeResource SubtitleTextBlockStyle}" />
+            <TextBlock x:Uid="SdksSettingsSectionHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
             <controls:HelpInfoButton
               BodyKey="Help_Sdks_Config_Body"
               HelpAutomationId="SdksHelpConfigButton"
@@ -1363,7 +1346,7 @@
           CornerRadius="8">
           <StackPanel Spacing="8">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-              <TextBlock x:Uid="SdksSettingsStorageHeading" VerticalAlignment="Center" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <TextBlock x:Uid="SdksSettingsStorageHeading" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" />
               <Border
                 Padding="7,1"
                 VerticalAlignment="Center"
@@ -1374,7 +1357,7 @@
                 <TextBlock
                   x:Uid="SdksSettingsMigrateSupportBadge"
                   Foreground="{ThemeResource WinRackAccentTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}" />
+                  Style="{StaticResource CaptionTextBlockStyle}" />
               </Border>
             </StackPanel>
             <Grid ColumnSpacing="8">
@@ -1386,14 +1369,14 @@
               <TextBox
                 x:Uid="SdksSettingsStoragePathBox"
                 Grid.Column="0"
-                FontFamily="Cascadia Mono, Consolas"
+                FontFamily="{StaticResource MonospaceFontFamily}"
                 Text="{x:Bind SettingsViewModel.StorageSdkPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
               <Button x:Uid="SdksExportBrowseButton" Grid.Column="1" Command="{x:Bind SettingsViewModel.BrowseStorageSdkPathCommand}" />
               <Button
                 x:Uid="SdksSettingsMigrateSaveButton"
                 Grid.Column="2"
                 Command="{x:Bind SettingsViewModel.SaveStorageSdkPathCommand}"
-                Style="{ThemeResource AccentButtonStyle}" />
+                Style="{StaticResource AccentButtonStyle}" />
             </Grid>
             <Border
               Padding="10,8"
@@ -1413,13 +1396,12 @@
                   Grid.Column="0"
                   VerticalAlignment="Center"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}" />
+                  Style="{StaticResource CaptionTextBlockStyle}" />
                 <TextBlock
                   Grid.Column="1"
                   VerticalAlignment="Center"
-                  FontFamily="Cascadia Mono, Consolas"
                   IsTextSelectionEnabled="True"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                   Text="{x:Bind SettingsViewModel.EffectiveStorageSdkPath, Mode=OneWay}"
                   TextTrimming="CharacterEllipsis"
                   ToolTipService.ToolTip="{x:Bind SettingsViewModel.EffectiveStorageSdkPath, Mode=OneWay}" />
@@ -1459,30 +1441,29 @@
                   ChipSize="26"
                   IconSize="16"
                   SvgUri="ms-appx:///Assets/Icons/tools/proxy.svg" />
-                <TextBlock x:Uid="SdksSettingsUnifiedProxyHeading" VerticalAlignment="Center" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <TextBlock x:Uid="SdksSettingsUnifiedProxyHeading" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <Border
                   Padding="7,1"
                   VerticalAlignment="Center"
                   Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                   CornerRadius="4">
                   <TextBlock
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
                     Text="{x:Bind views:ViewBindHelpers.FormatProxySyncBadge(SettingsViewModel.IsVfoxProxySyncedWithWinRack), Mode=OneWay}" />
                 </Border>
               </StackPanel>
               <TextBlock
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="{x:Bind SettingsViewModel.UnifiedProxyStatusSummary, Mode=OneWay}" />
               <TextBlock
-                FontFamily="Cascadia Mono, Consolas"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                 Text="{x:Bind SettingsViewModel.UnifiedProxyEndpointDisplay, Mode=OneWay}"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(SettingsViewModel.UnifiedProxyEndpointDisplay), Mode=OneWay}" />
               <TextBlock
                 x:Uid="SdksSettingsUnifiedProxyHint"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 TextWrapping="WrapWholeWords" />
             </StackPanel>
 
@@ -1492,7 +1473,7 @@
                 AutomationProperties.AutomationId="SdksSettingsSyncProxyButton"
                 Command="{x:Bind SettingsViewModel.SyncProxyFromWinRackCommand}"
                 Content="Sync from WinRack"
-                Style="{ThemeResource AccentButtonStyle}" />
+                Style="{StaticResource AccentButtonStyle}" />
               <Button
                 x:Uid="SdksSettingsConfigureProxyButton"
                 Command="{x:Bind SettingsViewModel.OpenUnifiedProxySettingsCommand}" />
@@ -1531,7 +1512,7 @@
               <TextBox
                 x:Uid="SdksSettingsPathPreserveBox"
                 Grid.Column="1"
-                FontFamily="Cascadia Mono, Consolas"
+                FontFamily="{StaticResource MonospaceFontFamily}"
                 Text="{x:Bind SettingsViewModel.PathPreserveText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             </Grid>
 
@@ -1561,7 +1542,7 @@
               <TextBox
                 x:Uid="SdksSettingsRegistryBox"
                 Grid.Column="1"
-                FontFamily="Cascadia Mono, Consolas"
+                FontFamily="{StaticResource MonospaceFontFamily}"
                 Text="{x:Bind SettingsViewModel.RegistryAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             </Grid>
 
@@ -1589,7 +1570,7 @@
               <TextBox
                 x:Uid="SdksSettingsDiagnosticsIgnoreBox"
                 Grid.Column="1"
-                FontFamily="Cascadia Mono, Consolas"
+                FontFamily="{StaticResource MonospaceFontFamily}"
                 Text="{x:Bind SettingsViewModel.DiagnosticsIgnoreText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             </Grid>
 
@@ -1628,7 +1609,7 @@
                 x:Uid="SdksSettingsSaveCoreButton"
                 AutomationProperties.AutomationId="SdksSettingsSaveCoreButton"
                 Command="{x:Bind SettingsViewModel.SaveCoreConfigCommand}"
-                Style="{ThemeResource AccentButtonStyle}" />
+                Style="{StaticResource AccentButtonStyle}" />
             </StackPanel>
           </StackPanel>
         </Border>
@@ -1642,10 +1623,10 @@
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <FontIcon
                 FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                FontSize="15"
+                FontSize="16"
                 Foreground="{ThemeResource WinRackWarningTextBrush}"
                 Glyph="&#xE7BA;" />
-              <TextBlock x:Uid="SdksSettingsGithubExpanderHeader" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <TextBlock x:Uid="SdksSettingsGithubExpanderHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
             </StackPanel>
           </Expander.Header>
           <StackPanel Spacing="10">
@@ -1663,7 +1644,7 @@
                 x:Uid="SdksSettingsGithubBaseUrlBox"
                 Grid.Column="0"
                 AutomationProperties.AutomationId="SdksSettingsGithubBaseUrlBox"
-                FontFamily="Cascadia Mono, Consolas"
+                FontFamily="{StaticResource MonospaceFontFamily}"
                 Text="{x:Bind SettingsViewModel.GithubBaseUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
               <Button
                 x:Uid="SdksSettingsGithubSaveButton"
@@ -1681,20 +1662,18 @@
           HorizontalContentAlignment="Stretch"
           IsExpanded="False">
           <Expander.Header>
-            <TextBlock x:Uid="SdksSettingsCustomHomeHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+            <TextBlock x:Uid="SdksSettingsCustomHomeHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
           </Expander.Header>
           <StackPanel Spacing="8">
             <TextBlock
-              FontFamily="Cascadia Mono, Consolas"
               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
               IsTextSelectionEnabled="True"
-              Style="{ThemeResource CaptionTextBlockStyle}"
+              Style="{StaticResource MonospaceCaptionTextBlockStyle}"
               Text="{x:Bind SettingsViewModel.ResolvedVfoxHomeDisplay, Mode=OneWay}" />
             <TextBlock
-              FontFamily="Cascadia Mono, Consolas"
               Foreground="{ThemeResource TextFillColorTertiaryBrush}"
               IsTextSelectionEnabled="True"
-              Style="{ThemeResource CaptionTextBlockStyle}"
+              Style="{StaticResource MonospaceCaptionTextBlockStyle}"
               Text="{x:Bind SettingsViewModel.ConfigFilePathDisplay, Mode=OneWay}" />
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button x:Uid="SdksExportBrowseButton" Command="{x:Bind SettingsViewModel.BrowseCustomVfoxHomeCommand}" />
@@ -1718,7 +1697,7 @@
               </Grid.ColumnDefinitions>
 
               <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <TextBlock x:Uid="SdksSettingsShellHooksHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <TextBlock x:Uid="SdksSettingsShellHooksHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <controls:HelpInfoButton
                   BodyKey="Help_Sdks_ShellHooks_Body"
                   HelpAutomationId="SdksHelpShellHooksButton"
@@ -1798,10 +1777,9 @@
                 <TextBlock
                   Grid.Column="0"
                   VerticalAlignment="Center"
-                  FontFamily="Cascadia Mono, Consolas"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   IsTextSelectionEnabled="True"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                   Text="{x:Bind SettingsViewModel.ProfilePathDisplay, Mode=OneWay}"
                   TextTrimming="CharacterEllipsis" />
 
@@ -1811,7 +1789,7 @@
                     Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                     CornerRadius="4">
                     <TextBlock
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind SettingsViewModel.VfoxProfileBadgeText, Mode=OneWay}" />
                   </Border>
                   <Border
@@ -1819,7 +1797,7 @@
                     Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                     CornerRadius="4">
                     <TextBlock
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind SettingsViewModel.ExecutionPolicyBadgeText, Mode=OneWay}" />
                   </Border>
                 </StackPanel>
@@ -1834,17 +1812,14 @@
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}">
               <TextBlock
-                FontFamily="Cascadia Mono, Consolas"
-                IsTextSelectionEnabled="True"
-                Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="{x:Bind SettingsViewModel.ActiveShellSnippetPreview, Mode=OneWay}"
-                TextWrapping="WrapWholeWords" />
+                Style="{StaticResource MonospaceCodeBlockStyle}"
+                Text="{x:Bind SettingsViewModel.ActiveShellSnippetPreview, Mode=OneWay}" />
             </Border>
 
             <!-- Target destination note for read-only non-PowerShell shells (Git Bash / Nushell / CMD + Clink) -->
             <TextBlock
               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-              Style="{ThemeResource CaptionTextBlockStyle}"
+              Style="{StaticResource CaptionTextBlockStyle}"
               Text="{x:Bind SettingsViewModel.ActiveShellNotes, Mode=OneWay}"
               TextWrapping="WrapWholeWords"
               Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(SettingsViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
@@ -1856,7 +1831,7 @@
                 AutomationProperties.AutomationId="SdksProfileWriteButton"
                 Command="{x:Bind SettingsViewModel.WriteVfoxProfileCommand}"
                 Content="Write vfox Hook..."
-                Style="{ThemeResource AccentButtonStyle}"
+                Style="{StaticResource AccentButtonStyle}"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(SettingsViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
               <Button
                 x:Uid="SdksProfileRemoveButton"

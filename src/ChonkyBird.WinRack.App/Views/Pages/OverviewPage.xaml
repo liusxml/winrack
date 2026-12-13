@@ -21,7 +21,7 @@
           x:Uid="OverviewTitleText"
           Grid.Column="0"
           VerticalAlignment="Center"
-          Style="{ThemeResource TitleTextBlockStyle}"
+          Style="{StaticResource TitleTextBlockStyle}"
           Text="Workstation Overview" />
 
         <StackPanel
@@ -40,7 +40,7 @@
           <Button
             AutomationProperties.AutomationId="OverviewRefreshButton"
             Command="{x:Bind ViewModel.RefreshCommand}"
-            Style="{ThemeResource AccentButtonStyle}">
+            Style="{StaticResource AccentButtonStyle}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="13" Glyph="&#xE9D9;" />
               <TextBlock x:Uid="OverviewFullDiagnosticsButtonText" Text="Full Diagnostics" />
@@ -90,7 +90,7 @@
             Grid.Column="0"
             Margin="0,0,4,0"
             VerticalAlignment="Center"
-            Style="{ThemeResource BodyStrongTextBlockStyle}"
+            Style="{StaticResource BodyStrongTextBlockStyle}"
             Text="Environment" />
 
           <!-- Windows Terminal Pill (Ready / Missing / Unavailable) -->
@@ -108,7 +108,7 @@
               <TextBlock
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}" />
             </StackPanel>
           </Border>
@@ -126,7 +126,7 @@
               <TextBlock
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource WinRackWarningTextBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}" />
             </StackPanel>
           </Border>
@@ -142,7 +142,7 @@
               <TextBlock
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}" />
             </StackPanel>
           </Border>
@@ -162,7 +162,7 @@
               <TextBlock
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}" />
             </StackPanel>
           </Border>
@@ -180,7 +180,7 @@
               <TextBlock
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource WinRackWarningTextBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}" />
             </StackPanel>
           </Border>
@@ -196,7 +196,7 @@
               <TextBlock
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}" />
             </StackPanel>
           </Border>
@@ -216,7 +216,7 @@
               <TextBlock
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="{x:Bind ViewModel.VfoxPillText, Mode=OneWay}" />
             </StackPanel>
           </Border>
@@ -232,7 +232,7 @@
               <TextBlock
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="{x:Bind ViewModel.VfoxPillText, Mode=OneWay}" />
             </StackPanel>
           </Border>
@@ -259,7 +259,7 @@
                 Grid.Column="1"
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="{x:Bind ViewModel.ScoopPillText, Mode=OneWay}"
                 TextTrimming="CharacterEllipsis" />
             </Grid>
@@ -283,7 +283,7 @@
                 Grid.Column="1"
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="{x:Bind ViewModel.ScoopPillText, Mode=OneWay}"
                 TextTrimming="CharacterEllipsis" />
             </Grid>
@@ -333,11 +333,11 @@
           <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
             <TextBlock
               x:Uid="OverviewSelfUpdateHeading"
-              Style="{ThemeResource BodyStrongTextBlockStyle}"
+              Style="{StaticResource BodyStrongTextBlockStyle}"
               Text="WinRack Update Available" />
             <TextBlock
               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-              Style="{ThemeResource CaptionTextBlockStyle}"
+              Style="{StaticResource CaptionTextBlockStyle}"
               Text="{x:Bind ViewModel.SelfUpdateSummary, Mode=OneWay}"
               TextWrapping="WrapWholeWords" />
           </StackPanel>
@@ -347,7 +347,7 @@
               x:Uid="OverviewSelfUpdateButton"
               AutomationProperties.AutomationId="OverviewSelfUpdateButton"
               Command="{x:Bind ViewModel.OpenSelfUpdateDialogCommand}"
-              Style="{ThemeResource AccentButtonStyle}"
+              Style="{StaticResource AccentButtonStyle}"
               Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasSelfUpdateAvailable), Mode=OneWay}" />
             <Button
               x:Uid="OverviewManualWinRackUpdateButton"
@@ -387,7 +387,7 @@
                 x:Uid="OverviewKpiAppsLabel"
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="Scoop Apps" />
               <controls:BrandIconChip
                 HorizontalAlignment="Right"
@@ -397,14 +397,14 @@
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="6">
               <TextBlock
-                Style="{ThemeResource TitleTextBlockStyle}"
+                Style="{StaticResource TitleTextBlockStyle}"
                 Text="{x:Bind ViewModel.InstalledAppsCount, Mode=OneWay}" />
               <TextBlock
                 x:Uid="OverviewKpiAppsUnit"
                 Margin="0,0,0,4"
                 VerticalAlignment="Bottom"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="installed" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -417,7 +417,7 @@
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.UpdatableAppsCount), Mode=OneWay}">
                 <TextBlock
                   Foreground="{ThemeResource WinRackAccentTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind views:ViewBindHelpers.FormatUpdatesBadge(ViewModel.UpdatableAppsCount), Mode=OneWay}" />
               </Border>
               <Border
@@ -430,7 +430,7 @@
                 <TextBlock
                   x:Uid="OverviewKpiAppsUpToDateBadge"
                   Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="All up to date" />
               </Border>
               <Border
@@ -439,7 +439,7 @@
                 CornerRadius="{ThemeResource ControlCornerRadius}">
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind views:ViewBindHelpers.FormatBucketsBadge(ViewModel.BucketsCount), Mode=OneWay}" />
               </Border>
             </StackPanel>
@@ -465,7 +465,7 @@
                 x:Uid="OverviewKpiSdksLabel"
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="vfox Runtimes" />
               <controls:BrandIconChip
                 HorizontalAlignment="Right"
@@ -475,14 +475,14 @@
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="6">
               <TextBlock
-                Style="{ThemeResource TitleTextBlockStyle}"
+                Style="{StaticResource TitleTextBlockStyle}"
                 Text="{x:Bind ViewModel.InstalledSdksCount, Mode=OneWay}" />
               <TextBlock
                 x:Uid="OverviewKpiSdksUnit"
                 Margin="0,0,0,4"
                 VerticalAlignment="Bottom"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="SDKs" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -494,7 +494,7 @@
                 CornerRadius="{ThemeResource ControlCornerRadius}">
                 <TextBlock
                   Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind views:ViewBindHelpers.FormatActiveGlobalSdksBadge(ViewModel.ActiveGlobalSdksCount), Mode=OneWay}" />
               </Border>
               <Border
@@ -503,9 +503,8 @@
                 CornerRadius="{ThemeResource ControlCornerRadius}"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.VfoxPathModeDisplay), Mode=OneWay}">
                 <TextBlock
-                  FontFamily="Cascadia Mono, Consolas"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                   Text="{x:Bind ViewModel.VfoxPathModeDisplay, Mode=OneWay}" />
               </Border>
             </StackPanel>
@@ -531,7 +530,7 @@
                 x:Uid="OverviewKpiRunLabel"
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="Quick Launch" />
               <Border
                 Width="28"
@@ -552,14 +551,14 @@
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="6">
               <TextBlock
-                Style="{ThemeResource TitleTextBlockStyle}"
+                Style="{StaticResource TitleTextBlockStyle}"
                 Text="{x:Bind ViewModel.ShortcutsCount, Mode=OneWay}" />
               <TextBlock
                 x:Uid="OverviewKpiRunUnit"
                 Margin="0,0,0,4"
                 VerticalAlignment="Bottom"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="aliases" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -573,7 +572,7 @@
                 <TextBlock
                   x:Uid="OverviewKpiRunPathReadyBadge"
                   Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="PATH ready" />
               </Border>
               <Border
@@ -586,7 +585,7 @@
                 <TextBlock
                   x:Uid="OverviewKpiRunPathUnregisteredBadge"
                   Foreground="{ThemeResource WinRackWarningTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="PATH not set" />
               </Border>
               <Border
@@ -598,7 +597,7 @@
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.BrokenShortcutsCount), Mode=OneWay}">
                 <TextBlock
                   Foreground="{ThemeResource WinRackDangerTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind views:ViewBindHelpers.FormatBrokenBadge(ViewModel.BrokenShortcutsCount), Mode=OneWay}" />
               </Border>
             </StackPanel>
@@ -624,7 +623,7 @@
                 x:Uid="OverviewKpiHealthLabel"
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="Environment &amp; PATH" />
               <Border
                 Width="28"
@@ -645,14 +644,14 @@
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="6">
               <TextBlock
-                Style="{ThemeResource TitleTextBlockStyle}"
+                Style="{StaticResource TitleTextBlockStyle}"
                 Text="{x:Bind ViewModel.HealthIssuesCount, Mode=OneWay}" />
               <TextBlock
                 x:Uid="OverviewKpiHealthUnit"
                 Margin="0,0,0,4"
                 VerticalAlignment="Bottom"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="attention" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -665,7 +664,7 @@
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.PathConflictsCount), Mode=OneWay}">
                 <TextBlock
                   Foreground="{ThemeResource WinRackWarningTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind views:ViewBindHelpers.FormatPathConflictsBadge(ViewModel.PathConflictsCount), Mode=OneWay}" />
               </Border>
               <Border
@@ -678,7 +677,7 @@
                 <TextBlock
                   x:Uid="OverviewKpiPathClearBadge"
                   Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="PATH clear" />
               </Border>
               <Border
@@ -688,7 +687,7 @@
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.PendingCheckupIssuesCount), Mode=OneWay}">
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind views:ViewBindHelpers.FormatBaselinesBadge(ViewModel.PendingCheckupIssuesCount), Mode=OneWay}" />
               </Border>
             </StackPanel>
@@ -714,7 +713,7 @@
               <TextBlock
                 x:Uid="OverviewSdkQuickSwitchHeading"
                 VerticalAlignment="Center"
-                Style="{ThemeResource SubtitleTextBlockStyle}"
+                Style="{StaticResource SubtitleTextBlockStyle}"
                 Text="Global SDK Quick Switch (vfox use -g)" />
               <controls:HelpInfoButton
                 BodyKey="Help_Overview_SdkSwitch_Body"
@@ -760,7 +759,7 @@
                 x:Uid="OverviewRuntimesEmptyText"
                 HorizontalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="No vfox SDK plugins installed yet." />
             </StackPanel>
           </Border>
@@ -818,9 +817,8 @@
                         CornerRadius="4"
                         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(HasActiveGlobal)}">
                         <TextBlock
-                          FontFamily="Cascadia Mono, Consolas"
                           Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                          Style="{ThemeResource CaptionTextBlockStyle}"
+                          Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                           Text="{x:Bind ActiveBadgeText}" />
                       </Border>
 
@@ -833,7 +831,7 @@
                         Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(HasActiveGlobal)}">
                         <TextBlock
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                          Style="{ThemeResource CaptionTextBlockStyle}"
+                          Style="{StaticResource CaptionTextBlockStyle}"
                           Text="{x:Bind ActiveBadgeText}" />
                       </Border>
                     </Grid>
@@ -841,7 +839,7 @@
                     <ComboBox
                       HorizontalAlignment="Stretch"
                       AutomationProperties.Name="{x:Bind ComboAccessibleName}"
-                      FontFamily="Cascadia Mono, Consolas"
+                      FontFamily="{StaticResource MonospaceFontFamily}"
                       FontSize="12"
                       IsEnabled="{x:Bind IsInteractionEnabled, Mode=OneWay}"
                       ItemsSource="{x:Bind VersionOptions}"
@@ -888,7 +886,7 @@
               <TextBlock
                 Grid.Column="0"
                 VerticalAlignment="Center"
-                Style="{ThemeResource SubtitleTextBlockStyle}"
+                Style="{StaticResource SubtitleTextBlockStyle}"
                 Text="{x:Bind views:ViewBindHelpers.FormatUpdatableSectionHeading(ViewModel.NormalUpdatableAppsCount), Mode=OneWay}" />
 
               <Button
@@ -897,7 +895,7 @@
                 AutomationProperties.AutomationId="OverviewUpdateAllAppsButton"
                 Command="{x:Bind ViewModel.UpdateAllAppsCommand}"
                 Content="Update All"
-                Style="{ThemeResource AccentButtonStyle}"
+                Style="{StaticResource AccentButtonStyle}"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasNormalUpdatableApps), Mode=OneWay}" />
             </Grid>
 
@@ -913,7 +911,7 @@
                 x:Uid="OverviewUpdatableAppsEmptyText"
                 HorizontalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="All regular Scoop applications are up to date." />
             </Border>
 
@@ -950,7 +948,7 @@
                       <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                           <TextBlock
-                            Style="{ThemeResource BodyStrongTextBlockStyle}"
+                            Style="{StaticResource BodyStrongTextBlockStyle}"
                             Text="{x:Bind Name}" />
                           <Border
                             Padding="6,1"
@@ -960,14 +958,13 @@
                             Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Bucket)}">
                             <TextBlock
                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                              Style="{ThemeResource CaptionTextBlockStyle}"
+                              Style="{StaticResource CaptionTextBlockStyle}"
                               Text="{x:Bind Bucket}" />
                           </Border>
                         </StackPanel>
                         <TextBlock
-                          FontFamily="Cascadia Mono, Consolas"
                           Foreground="{ThemeResource WinRackAccentTextBrush}"
-                          Style="{ThemeResource CaptionTextBlockStyle}"
+                          Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                           Text="{x:Bind views:ViewBindHelpers.FormatVersionTransition(Version, LatestVersion)}" />
                       </StackPanel>
 
@@ -998,7 +995,7 @@
           <StackPanel Spacing="12">
             <TextBlock
               x:Uid="OverviewAttentionHeading"
-              Style="{ThemeResource SubtitleTextBlockStyle}"
+              Style="{StaticResource SubtitleTextBlockStyle}"
               Text="Health &amp; Configuration Todos" />
 
             <!-- All Clear Empty State -->
@@ -1026,7 +1023,7 @@
                   x:Uid="OverviewAllClearTitle"
                   Grid.Column="1"
                   VerticalAlignment="Center"
-                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Style="{StaticResource BodyStrongTextBlockStyle}"
                   Text="No PATH conflicts, pending baselines, or broken shortcuts."
                   TextWrapping="WrapWholeWords" />
               </Grid>
@@ -1054,12 +1051,26 @@
                         <ColumnDefinition Width="Auto" />
                       </Grid.ColumnDefinitions>
 
-                      <FontIcon
-                        Grid.Column="0"
-                        VerticalAlignment="Center"
-                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                        FontSize="15"
-                        Glyph="{x:Bind views:ViewBindHelpers.AttentionSeverityGlyph(Severity)}" />
+                      <Grid Grid.Column="0" VerticalAlignment="Center">
+                        <FontIcon
+                          FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                          FontSize="16"
+                          Foreground="{ThemeResource WinRackDangerTextBrush}"
+                          Glyph="&#xEA39;"
+                          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenAttentionError(Severity)}" />
+                        <FontIcon
+                          FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                          FontSize="16"
+                          Foreground="{ThemeResource WinRackWarningTextBrush}"
+                          Glyph="&#xE7BA;"
+                          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenAttentionWarning(Severity)}" />
+                        <FontIcon
+                          FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                          FontSize="16"
+                          Foreground="{ThemeResource WinRackAccentTextBrush}"
+                          Glyph="&#xE946;"
+                          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenAttentionInfo(Severity)}" />
+                      </Grid>
 
                       <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                         <Grid ColumnSpacing="6">
@@ -1069,7 +1080,7 @@
                           </Grid.ColumnDefinitions>
                           <TextBlock
                             Grid.Column="0"
-                            Style="{ThemeResource BodyStrongTextBlockStyle}"
+                            Style="{StaticResource BodyStrongTextBlockStyle}"
                             Text="{x:Bind Title}"
                             TextWrapping="WrapWholeWords" />
                           <Border
@@ -1083,15 +1094,14 @@
                             Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(RequiresElevation)}">
                             <TextBlock
                               x:Uid="OverviewTodoUacBadge"
-                              FontSize="10"
-                              FontWeight="SemiBold"
                               Foreground="{ThemeResource WinRackWarningTextBrush}"
+                              Style="{StaticResource CaptionTextBlockStyle}"
                               Text="UAC" />
                           </Border>
                         </Grid>
                         <TextBlock
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                          Style="{ThemeResource CaptionTextBlockStyle}"
+                          Style="{StaticResource CaptionTextBlockStyle}"
                           Text="{x:Bind Subtitle}"
                           TextWrapping="WrapWholeWords" />
                       </StackPanel>

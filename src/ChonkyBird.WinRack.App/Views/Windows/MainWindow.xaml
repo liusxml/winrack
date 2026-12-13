@@ -65,7 +65,7 @@
               Grid.Column="1"
               VerticalAlignment="Center"
               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-              Style="{ThemeResource CaptionTextBlockStyle}"
+              Style="{StaticResource CaptionTextBlockStyle}"
               Text="Search apps, SDKs, shortcuts, commands..."
               TextTrimming="CharacterEllipsis" />
             <Border
@@ -77,9 +77,8 @@
               BorderThickness="1"
               CornerRadius="4">
               <TextBlock
-                FontFamily="Cascadia Mono, Consolas"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                 Text="Ctrl+K" />
             </Border>
           </Grid>
@@ -113,7 +112,7 @@
                 Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.TaskDrawer.IsRunning), Mode=OneWay}" />
               <TextBlock
                 x:Uid="TitleBarConsoleButtonText"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="Console" />
               <Border
                 Padding="5,0"
@@ -121,7 +120,7 @@
                 CornerRadius="4"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.TaskDrawer.HistoryCount), Mode=OneWay}">
                 <TextBlock
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind ViewModel.TaskDrawer.HistoryCount, Mode=OneWay}" />
               </Border>
             </StackPanel>
@@ -139,7 +138,7 @@
                 <StackPanel MinWidth="260" Spacing="10">
                   <TextBlock
                     x:Uid="ShortcutsFlyoutHeading"
-                    Style="{ThemeResource BodyStrongTextBlockStyle}"
+                    Style="{StaticResource BodyStrongTextBlockStyle}"
                     Text="Keyboard Shortcuts" />
 
                   <Grid ColumnSpacing="16">
@@ -151,7 +150,7 @@
                       x:Uid="ShortcutsFlyoutGlobalSearch"
                       Grid.Column="0"
                       VerticalAlignment="Center"
-                      Style="{ThemeResource BodyTextBlockStyle}"
+                      Style="{StaticResource BodyTextBlockStyle}"
                       Text="Global search &amp; quick jump" />
                     <Border
                       Grid.Column="1"
@@ -160,7 +159,7 @@
                       BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
                       BorderThickness="1"
                       CornerRadius="4">
-                      <TextBlock FontFamily="Cascadia Mono, Consolas" Style="{ThemeResource CaptionTextBlockStyle}" Text="Ctrl+K" />
+                      <TextBlock Style="{StaticResource MonospaceCaptionTextBlockStyle}" Text="Ctrl+K" />
                     </Border>
                   </Grid>
 
@@ -173,7 +172,7 @@
                       x:Uid="ShortcutsFlyoutPageSearch"
                       Grid.Column="0"
                       VerticalAlignment="Center"
-                      Style="{ThemeResource BodyTextBlockStyle}"
+                      Style="{StaticResource BodyTextBlockStyle}"
                       Text="Focus active page filter" />
                     <Border
                       Grid.Column="1"
@@ -182,7 +181,7 @@
                       BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
                       BorderThickness="1"
                       CornerRadius="4">
-                      <TextBlock FontFamily="Cascadia Mono, Consolas" Style="{ThemeResource CaptionTextBlockStyle}" Text="Ctrl+F" />
+                      <TextBlock Style="{StaticResource MonospaceCaptionTextBlockStyle}" Text="Ctrl+F" />
                     </Border>
                   </Grid>
 
@@ -195,7 +194,7 @@
                       x:Uid="ShortcutsFlyoutRefresh"
                       Grid.Column="0"
                       VerticalAlignment="Center"
-                      Style="{ThemeResource BodyTextBlockStyle}"
+                      Style="{StaticResource BodyTextBlockStyle}"
                       Text="Refresh current page" />
                     <Border
                       Grid.Column="1"
@@ -204,7 +203,7 @@
                       BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
                       BorderThickness="1"
                       CornerRadius="4">
-                      <TextBlock FontFamily="Cascadia Mono, Consolas" Style="{ThemeResource CaptionTextBlockStyle}" Text="F5" />
+                      <TextBlock Style="{StaticResource MonospaceCaptionTextBlockStyle}" Text="F5" />
                     </Border>
                   </Grid>
 
@@ -217,7 +216,7 @@
                       x:Uid="ShortcutsFlyoutConsole"
                       Grid.Column="0"
                       VerticalAlignment="Center"
-                      Style="{ThemeResource BodyTextBlockStyle}"
+                      Style="{StaticResource BodyTextBlockStyle}"
                       Text="Toggle task console drawer" />
                     <Border
                       Grid.Column="1"
@@ -226,7 +225,7 @@
                       BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
                       BorderThickness="1"
                       CornerRadius="4">
-                      <TextBlock FontFamily="Cascadia Mono, Consolas" Style="{ThemeResource CaptionTextBlockStyle}" Text="Ctrl+`" />
+                      <TextBlock Style="{StaticResource MonospaceCaptionTextBlockStyle}" Text="Ctrl+`" />
                     </Border>
                   </Grid>
 
@@ -239,7 +238,7 @@
                       x:Uid="ShortcutsFlyoutEscape"
                       Grid.Column="0"
                       VerticalAlignment="Center"
-                      Style="{ThemeResource BodyTextBlockStyle}"
+                      Style="{StaticResource BodyTextBlockStyle}"
                       Text="Collapse output drawer" />
                     <Border
                       Grid.Column="1"
@@ -248,7 +247,7 @@
                       BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
                       BorderThickness="1"
                       CornerRadius="4">
-                      <TextBlock FontFamily="Cascadia Mono, Consolas" Style="{ThemeResource CaptionTextBlockStyle}" Text="Esc" />
+                      <TextBlock Style="{StaticResource MonospaceCaptionTextBlockStyle}" Text="Esc" />
                     </Border>
                   </Grid>
                 </StackPanel>
@@ -345,9 +344,8 @@
                 BorderThickness="1"
                 CornerRadius="4">
                 <TextBlock
-                  FontSize="10"
-                  FontWeight="SemiBold"
                   Foreground="{ThemeResource WinRackAccentTextBrush}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind NavAiCliBetaLabel}" />
               </Border>
             </StackPanel>

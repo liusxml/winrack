@@ -57,7 +57,7 @@
 
       <TextBlock
         Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-        Style="{ThemeResource CaptionTextBlockStyle}"
+        Style="{StaticResource CaptionTextBlockStyle}"
         Text="{x:Bind ViewModel.TargetValidationMessage, Mode=OneWay}"
         TextWrapping="WrapWholeWords"
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasTargetValidationMessage), Mode=OneWay}" />
@@ -70,13 +70,13 @@
 
       <TextBox
         x:Uid="RunAddAliasTextBox"
-        FontFamily="Cascadia Mono, Consolas"
+        FontFamily="{StaticResource MonospaceFontFamily}"
         MaxLength="32"
         Text="{x:Bind ViewModel.Alias, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
       <TextBlock
         Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-        Style="{ThemeResource CaptionTextBlockStyle}"
+        Style="{StaticResource CaptionTextBlockStyle}"
         Text="{x:Bind ViewModel.AliasValidationMessage, Mode=OneWay}"
         TextWrapping="WrapWholeWords"
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasHardAliasError), Mode=OneWay}" />
@@ -90,7 +90,7 @@
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsShadowedByPathWarning), Mode=OneWay}">
         <StackPanel Spacing="6">
           <TextBlock
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource CaptionTextBlockStyle}"
             Text="{x:Bind ViewModel.AliasValidationMessage, Mode=OneWay}"
             TextWrapping="WrapWholeWords" />
           <CheckBox

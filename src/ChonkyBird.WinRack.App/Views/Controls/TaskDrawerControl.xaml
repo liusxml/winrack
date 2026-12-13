@@ -10,8 +10,7 @@
     <DataTemplate x:Key="StandardLogEntryTemplate" x:DataType="shell:TaskLogEntry">
       <TextBlock
         Padding="0,2"
-        FontFamily="Cascadia Mono, Consolas"
-        FontSize="12"
+        Style="{StaticResource MonospaceCaptionTextBlockStyle}"
         Foreground="{ThemeResource TextFillColorPrimaryBrush}"
         IsTextSelectionEnabled="True"
         Text="{x:Bind views:ViewBindHelpers.FormatLogTimestampAndText(TimestampUtc, Text)}"
@@ -33,8 +32,7 @@
           Glyph="&#xEA39;" />
         <TextBlock
           Grid.Column="1"
-          FontFamily="Cascadia Mono, Consolas"
-          FontSize="12"
+          Style="{StaticResource MonospaceCaptionTextBlockStyle}"
           Foreground="{ThemeResource WinRackDangerTextBrush}"
           IsTextSelectionEnabled="True"
           Text="{x:Bind views:ViewBindHelpers.FormatErrorLogTimestampAndText(TimestampUtc, Text)}"
@@ -92,13 +90,13 @@
 
           <Grid Grid.Column="0" VerticalAlignment="Center">
             <TextBlock
-              Style="{ThemeResource BodyStrongTextBlockStyle}"
+              Style="{StaticResource BodyStrongTextBlockStyle}"
               Text="{x:Bind ViewModel.TaskTitle, Mode=OneWay}"
               TextTrimming="CharacterEllipsis"
               Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.TaskTitle), Mode=OneWay}" />
             <TextBlock
               x:Uid="TaskDrawerIdleTitle"
-              Style="{ThemeResource BodyStrongTextBlockStyle}"
+              Style="{StaticResource BodyStrongTextBlockStyle}"
               Text="Task Output Console"
               Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenNonEmpty(ViewModel.TaskTitle), Mode=OneWay}" />
           </Grid>
@@ -118,7 +116,7 @@
             CornerRadius="4"
             Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.LineCount), Mode=OneWay}">
             <TextBlock
-              Style="{ThemeResource CaptionTextBlockStyle}"
+              Style="{StaticResource CaptionTextBlockStyle}"
               Text="{x:Bind ViewModel.LineCount, Mode=OneWay}" />
           </Border>
         </Grid>
@@ -189,8 +187,7 @@
         CornerRadius="{ThemeResource ControlCornerRadius}"
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenExpandedAndHasText(ViewModel.IsExpanded, ViewModel.ActiveCommandLine), Mode=OneWay}">
         <TextBlock
-          FontFamily="Cascadia Mono, Consolas"
-          FontSize="12"
+          Style="{StaticResource MonospaceCaptionTextBlockStyle}"
           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
           IsTextSelectionEnabled="True"
           Text="{x:Bind ViewModel.ActiveCommandLine, Mode=OneWay}"
@@ -210,7 +207,7 @@
             x:Uid="TaskDrawerRecentLabel"
             VerticalAlignment="Center"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource CaptionTextBlockStyle}"
             Text="Recent:" />
           <ItemsRepeater ItemsSource="{x:Bind ViewModel.RecentTasks, Mode=OneWay}">
             <ItemsRepeater.Layout>
@@ -225,11 +222,11 @@
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon
                       FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                      FontSize="11"
+                      FontSize="12"
                       Glyph="{x:Bind views:ViewBindHelpers.TaskStateGlyph(State)}" />
                     <TextBlock
                       MaxWidth="160"
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind Title}"
                       TextTrimming="CharacterEllipsis" />
                   </StackPanel>
@@ -258,7 +255,7 @@
           x:Uid="TaskDrawerIdleEmptyText"
           Margin="0,12"
           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-          Style="{ThemeResource CaptionTextBlockStyle}"
+          Style="{StaticResource CaptionTextBlockStyle}"
           Text="No command output yet. Live logs from Scoop and vfox tasks appear here."
           Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenDrawerIdleEmpty(ViewModel.IsExpanded, ViewModel.IsRunning, ViewModel.LineCount), Mode=OneWay}" />
       </Grid>

@@ -31,7 +31,7 @@
 
         <StackPanel Grid.Column="0" Spacing="3">
           <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-            <TextBlock x:Uid="RunPageTitle" Style="{ThemeResource TitleTextBlockStyle}" />
+            <TextBlock x:Uid="RunPageTitle" Style="{StaticResource TitleTextBlockStyle}" />
             <Border
               Padding="8,3"
               VerticalAlignment="Center"
@@ -40,15 +40,13 @@
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}">
               <TextBlock
-                FontFamily="Cascadia Mono, Consolas"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                 Text="Win+R" />
             </Border>
           </StackPanel>
           <TextBlock
-            FontFamily="Cascadia Mono, Consolas"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource MonospaceCaptionTextBlockStyle}"
             Text="{x:Bind ViewModel.RunDirectoryPath}"
             TextTrimming="CharacterEllipsis" />
         </StackPanel>
@@ -57,7 +55,7 @@
           <Button
             x:Uid="RunAddShortcutButton"
             Click="OnAddShortcutClick"
-            Style="{ThemeResource AccentButtonStyle}" />
+            Style="{StaticResource AccentButtonStyle}" />
 
           <controls:HelpInfoButton
             HelpAutomationId="RunHelpUipiButton"
@@ -190,8 +188,7 @@
                         BorderThickness="1"
                         CornerRadius="4">
                         <TextBlock
-                          FontFamily="Cascadia Mono, Consolas"
-                          Style="{ThemeResource BodyStrongTextBlockStyle}"
+                          Style="{StaticResource MonospaceBodyStrongTextBlockStyle}"
                           Text="{x:Bind Alias}" />
                       </Border>
 
@@ -203,7 +200,7 @@
                         BorderThickness="1"
                         CornerRadius="4"
                         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsHealthy)}">
-                        <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind HealthDisplay}" />
+                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind HealthDisplay}" />
                       </Border>
 
                       <Border
@@ -214,7 +211,7 @@
                         BorderThickness="1"
                         CornerRadius="4"
                         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsBroken)}">
-                        <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind HealthDisplay}" />
+                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind HealthDisplay}" />
                       </Border>
 
                       <Border
@@ -222,7 +219,7 @@
                         VerticalAlignment="Center"
                         Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                         CornerRadius="4">
-                        <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind OwnerDisplay}" />
+                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind OwnerDisplay}" />
                       </Border>
 
                       <Border
@@ -230,13 +227,13 @@
                         VerticalAlignment="Center"
                         Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                         CornerRadius="4">
-                        <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind KindDisplay}" />
+                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind KindDisplay}" />
                       </Border>
                     </StackPanel>
 
                     <TextBlock
                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind TargetPath}"
                       TextTrimming="CharacterEllipsis" />
                   </StackPanel>
@@ -271,7 +268,7 @@
             <TextBlock
               x:Uid="RunEmptyStateTitle"
               HorizontalAlignment="Center"
-              Style="{ThemeResource SubtitleTextBlockStyle}" />
+              Style="{StaticResource SubtitleTextBlockStyle}" />
             <TextBlock
               x:Uid="RunEmptyStateSubtitle"
               MaxWidth="420"
@@ -322,8 +319,8 @@
                     BorderThickness="1"
                     CornerRadius="6">
                     <TextBlock
-                      FontFamily="Cascadia Mono, Consolas"
-                      Style="{ThemeResource SubtitleTextBlockStyle}"
+                      FontFamily="{StaticResource MonospaceFontFamily}"
+                      Style="{StaticResource SubtitleTextBlockStyle}"
                       Text="{x:Bind ViewModel.SelectedShortcut.Alias, Mode=OneWay, FallbackValue=''}" />
                   </Border>
                   <Border
@@ -334,7 +331,7 @@
                     BorderThickness="1"
                     CornerRadius="4"
                     Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.SelectedShortcut.IsHealthy), Mode=OneWay, FallbackValue=Collapsed}">
-                    <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.SelectedShortcut.HealthDisplay, Mode=OneWay, FallbackValue=''}" />
+                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.SelectedShortcut.HealthDisplay, Mode=OneWay, FallbackValue=''}" />
                   </Border>
                   <Border
                     Padding="8,3"
@@ -344,7 +341,7 @@
                     BorderThickness="1"
                     CornerRadius="4"
                     Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.SelectedShortcut.IsBroken), Mode=OneWay, FallbackValue=Collapsed}">
-                    <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.SelectedShortcut.HealthDisplay, Mode=OneWay, FallbackValue=''}" />
+                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.SelectedShortcut.HealthDisplay, Mode=OneWay, FallbackValue=''}" />
                   </Border>
                 </StackPanel>
 
@@ -360,7 +357,7 @@
                     HorizontalAlignment="Stretch"
                     Command="{x:Bind ViewModel.LaunchShortcutCommand}"
                     CommandParameter="{x:Bind ViewModel.SelectedShortcut, Mode=OneWay}"
-                    Style="{ThemeResource AccentButtonStyle}" />
+                    Style="{StaticResource AccentButtonStyle}" />
                   <Button
                     x:Uid="RunDetailEditButton"
                     Grid.Column="1"
@@ -400,10 +397,9 @@
                       <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0" Spacing="2">
-                      <TextBlock x:Uid="RunDetailCliHeading" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+                      <TextBlock x:Uid="RunDetailCliHeading" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                       <TextBlock
-                        FontFamily="Cascadia Mono, Consolas"
-                        FontSize="12"
+                        Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                         IsTextSelectionEnabled="True"
                         Text="{x:Bind ViewModel.SelectedShortcut.CliLaunchCommand, Mode=OneWay, FallbackValue=''}"
                         TextTrimming="CharacterEllipsis" />
@@ -426,40 +422,40 @@
                   CornerRadius="6"
                   Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.HealthDetail), Mode=OneWay, FallbackValue=Collapsed}">
                   <TextBlock
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
                     Text="{x:Bind ViewModel.SelectedShortcut.HealthDetail, Mode=OneWay, FallbackValue=''}"
                     TextWrapping="WrapWholeWords" />
                 </Border>
 
                 <!-- Metadata -->
                 <StackPanel Spacing="2">
-                  <TextBlock x:Uid="RunDetailTargetLabel" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                  <TextBlock x:Uid="RunDetailTargetLabel" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                   <TextBlock IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.SelectedShortcut.TargetPath, Mode=OneWay, FallbackValue=''}" TextWrapping="WrapWholeWords" />
                 </StackPanel>
 
                 <StackPanel
                   Spacing="2"
                   Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.Arguments), Mode=OneWay, FallbackValue=Collapsed}">
-                  <TextBlock x:Uid="RunDetailArgsLabel" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                  <TextBlock FontFamily="Cascadia Mono, Consolas" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.SelectedShortcut.Arguments, Mode=OneWay, FallbackValue=''}" TextWrapping="WrapWholeWords" />
+                  <TextBlock x:Uid="RunDetailArgsLabel" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                  <TextBlock Style="{StaticResource MonospaceBodyTextBlockStyle}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.SelectedShortcut.Arguments, Mode=OneWay, FallbackValue=''}" TextWrapping="WrapWholeWords" />
                 </StackPanel>
 
                 <StackPanel
                   Spacing="2"
                   Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.WorkingDirectory), Mode=OneWay, FallbackValue=Collapsed}">
-                  <TextBlock x:Uid="RunDetailWorkingDirLabel" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                  <TextBlock x:Uid="RunDetailWorkingDirLabel" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                   <TextBlock IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.SelectedShortcut.WorkingDirectory, Mode=OneWay, FallbackValue=''}" TextWrapping="WrapWholeWords" />
                 </StackPanel>
 
                 <StackPanel Spacing="2">
-                  <TextBlock x:Uid="RunDetailShortcutFileLabel" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                  <TextBlock FontFamily="Cascadia Mono, Consolas" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.SelectedShortcut.ShortcutFilePath, Mode=OneWay, FallbackValue=''}" TextWrapping="WrapWholeWords" />
+                  <TextBlock x:Uid="RunDetailShortcutFileLabel" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                  <TextBlock Style="{StaticResource MonospaceBodyTextBlockStyle}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.SelectedShortcut.ShortcutFilePath, Mode=OneWay, FallbackValue=''}" TextWrapping="WrapWholeWords" />
                 </StackPanel>
 
                 <StackPanel
                   Spacing="2"
                   Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.ScoopSourceDisplay), Mode=OneWay, FallbackValue=Collapsed}">
-                  <TextBlock x:Uid="RunDetailScoopSourceLabel" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                  <TextBlock x:Uid="RunDetailScoopSourceLabel" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                   <TextBlock Text="{x:Bind ViewModel.SelectedShortcut.ScoopSourceDisplay, Mode=OneWay, FallbackValue=''}" />
                 </StackPanel>
               </StackPanel>
@@ -474,7 +470,7 @@
                 <TextBlock
                   x:Uid="RunDropHintText"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   TextWrapping="WrapWholeWords" />
               </Border>
             </StackPanel>
@@ -495,7 +491,7 @@
       Visibility="Collapsed">
       <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
         <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="32" Glyph="&#xE896;" />
-        <TextBlock x:Uid="RunDropOverlayTitle" Style="{ThemeResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" />
+        <TextBlock x:Uid="RunDropOverlayTitle" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" />
       </StackPanel>
     </Border>
   </Grid>

@@ -16,7 +16,7 @@
     <StackPanel MinWidth="420" MaxWidth="620" Spacing="12">
     <TextBlock
       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-      Style="{ThemeResource BodyTextBlockStyle}"
+      Style="{StaticResource BodyTextBlockStyle}"
       Text="{x:Bind IntroText}"
       TextWrapping="WrapWholeWords" />
 
@@ -28,13 +28,11 @@
       CornerRadius="6">
       <StackPanel Spacing="4">
         <TextBlock
-          FontFamily="Cascadia Mono, Consolas"
-          Style="{ThemeResource CaptionTextBlockStyle}"
+          Style="{StaticResource MonospaceCaptionTextBlockStyle}"
           Text="{x:Bind CurrentPathLine}"
           TextWrapping="WrapWholeWords" />
         <TextBlock
-          FontFamily="Cascadia Mono, Consolas"
-          Style="{ThemeResource CaptionTextBlockStyle}"
+          Style="{StaticResource MonospaceCaptionTextBlockStyle}"
           Text="{x:Bind TargetPathLine}"
           TextWrapping="WrapWholeWords" />
       </StackPanel>
@@ -50,18 +48,17 @@
         <StackPanel Spacing="6">
           <TextBlock
             x:Uid="VfoxMigrateOptionMoveTitle"
-            Style="{ThemeResource BodyStrongTextBlockStyle}"
+            Style="{StaticResource BodyStrongTextBlockStyle}"
             Text="Migrate existing SDKs (Recommended)" />
           <TextBlock
             x:Uid="VfoxMigrateOptionMoveDesc"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource CaptionTextBlockStyle}"
             Text="Runs vfox migrate to move installed SDKs, update symlinks, and synchronize config.yaml."
             TextWrapping="WrapWholeWords" />
           <TextBlock
-            FontFamily="Cascadia Mono, Consolas"
             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource MonospaceCaptionTextBlockStyle}"
             Text="{x:Bind ViewModel.MigrateCommandPreview}"
             TextWrapping="WrapWholeWords" />
         </StackPanel>
@@ -76,18 +73,17 @@
         <StackPanel Spacing="6">
           <TextBlock
             x:Uid="VfoxMigrateOptionConfigTitle"
-            Style="{ThemeResource BodyStrongTextBlockStyle}"
+            Style="{StaticResource BodyStrongTextBlockStyle}"
             Text="Update config.yaml only" />
           <TextBlock
             x:Uid="VfoxMigrateOptionConfigDesc"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource CaptionTextBlockStyle}"
             Text="Updates storage.sdkPath without moving existing files. Use if you already moved the directory manually."
             TextWrapping="WrapWholeWords" />
           <TextBlock
-            FontFamily="Cascadia Mono, Consolas"
             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource MonospaceCaptionTextBlockStyle}"
             Text="{x:Bind ViewModel.ConfigOnlyCommandPreview}"
             TextWrapping="WrapWholeWords" />
         </StackPanel>

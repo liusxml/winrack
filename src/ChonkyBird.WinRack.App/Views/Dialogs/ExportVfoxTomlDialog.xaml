@@ -29,7 +29,7 @@
     </Grid.RowDefinitions>
 
     <StackPanel Grid.Row="0" Spacing="4">
-      <TextBlock x:Uid="SdksExportProjectDirLabel" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+      <TextBlock x:Uid="SdksExportProjectDirLabel" Style="{StaticResource BodyStrongTextBlockStyle}" />
       <Grid ColumnSpacing="8">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
@@ -54,7 +54,7 @@
       Severity="Informational" />
 
     <StackPanel Grid.Row="2" Spacing="4">
-      <TextBlock x:Uid="SdksExportWriteModeLabel" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+      <TextBlock x:Uid="SdksExportWriteModeLabel" Style="{StaticResource BodyStrongTextBlockStyle}" />
       <ComboBox
         x:Name="WriteModeComboBox"
         MinWidth="260"
@@ -87,7 +87,7 @@
       Grid.Row="5"
       Spacing="6"
       Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasExportableSdks), Mode=OneWay}">
-      <TextBlock x:Uid="SdksExportSdksHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+      <TextBlock x:Uid="SdksExportSdksHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
       <ListView
         MaxHeight="300"
         ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}"
@@ -117,10 +117,10 @@
                   Tag="{x:Bind}" />
 
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                  <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind SdkName}" />
+                  <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind SdkName}" />
                   <TextBlock
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
                     Text="{x:Bind ResolvedSemVerPreview, Mode=OneWay}"
                     TextTrimming="CharacterEllipsis" />
                 </StackPanel>
