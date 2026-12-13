@@ -5,6 +5,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:controls="using:ChonkyBird.WinRack.App.Views.Controls"
   xmlns:shell="using:ChonkyBird.WinRack.Presentation.ViewModels.Shell"
+  xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
   xmlns:views="using:ChonkyBird.WinRack.App.Views">
   <UserControl.Resources>
     <DataTemplate x:Key="StandardLogEntryTemplate" x:DataType="shell:TaskLogEntry">
@@ -49,8 +50,9 @@
     BorderBrush="{ThemeResource WinRackCardBorderBrush}"
     BorderThickness="0,1,0,0"
     Visibility="{x:Bind views:VisibilityBindHelpers.IsDrawerVisible(ViewModel.IsVisible, ViewModel.IsRunning, ViewModel.IsExpanded), Mode=OneWay}">
-    <Grid Padding="16,8" RowSpacing="8">
+    <Grid Padding="16,4,16,8" RowSpacing="8">
       <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
@@ -58,7 +60,7 @@
       </Grid.RowDefinitions>
 
       <!-- Header Bar -->
-      <Grid Grid.Row="0" ColumnSpacing="12">
+      <Grid Grid.Row="1" ColumnSpacing="12">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="*" />
@@ -191,7 +193,7 @@
       <Border
         x:Name="ExpandedCommandBanner"
         x:Load="{x:Bind ViewModel.IsExpanded, Mode=OneWay}"
-        Grid.Row="1"
+        Grid.Row="2"
         Padding="8,4"
         Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
         CornerRadius="{ThemeResource ControlCornerRadius}"
@@ -208,7 +210,7 @@
       <ScrollViewer
         x:Name="ExpandedHistoryStrip"
         x:Load="{x:Bind ViewModel.IsExpanded, Mode=OneWay}"
-        Grid.Row="2"
+        Grid.Row="3"
         HorizontalScrollBarVisibility="Auto"
         HorizontalScrollMode="Auto"
         VerticalScrollBarVisibility="Disabled"
@@ -230,6 +232,7 @@
                 <Button
                   MinHeight="32"
                   Padding="8,4"
+                  AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('TaskDrawerHistory', Title)}"
                   Click="OnHistoryItemClick"
                   Tag="{x:Bind}">
                   <StackPanel Orientation="Horizontal" Spacing="8">
@@ -254,10 +257,12 @@
       <Grid
         x:Name="ExpandedLogPanel"
         x:Load="{x:Bind ViewModel.IsExpanded, Mode=OneWay}"
-        Grid.Row="3">
+        Grid.Row="4"
+        Height="200"
+        MinHeight="120"
+        MaxHeight="480">
         <ListView
           x:Name="LogListView"
-          MaxHeight="220"
           IsItemClickEnabled="False"
           ItemTemplateSelector="{StaticResource TaskLogTemplateSelector}"
           ItemsSource="{x:Bind ViewModel.LogEntries, Mode=OneWay}"
@@ -273,6 +278,18 @@
           Text="No command output yet. Live logs from Scoop and vfox tasks appear here."
           Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenDrawerIdleEmpty(ViewModel.IsExpanded, ViewModel.IsRunning, ViewModel.LineCount), Mode=OneWay}" />
       </Grid>
+
+      <!-- Drag-resize handle declared after ExpandedLogPanel so TargetControl is already realized when IsExpanded flips true -->
+      <toolkit:ContentSizer
+        x:Name="DrawerHeightSizer"
+        x:Load="{x:Bind ViewModel.IsExpanded, Mode=OneWay}"
+        Grid.Row="0"
+        Margin="0,-2,0,-2"
+        HorizontalAlignment="Stretch"
+        AutomationProperties.AutomationId="TaskDrawerHeightSizer"
+        IsDragInverted="True"
+        Orientation="Horizontal"
+        TargetControl="{x:Bind ExpandedLogPanel}" />
     </Grid>
   </Border>
 </UserControl>
