@@ -59,10 +59,11 @@
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
-        <TextBox
+        <AutoSuggestBox
           x:Name="PluginSearchBox"
           x:Uid="SdksPluginsSearchBox"
           Grid.Column="0"
+          QueryIcon="Find"
           Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         <Button
           x:Uid="SdksFetchPluginsButton"

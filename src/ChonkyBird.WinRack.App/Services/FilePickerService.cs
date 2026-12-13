@@ -1,12 +1,12 @@
 using ChonkyBird.WinRack.Presentation.Services;
 using Microsoft.UI.Xaml;
-using Windows.Storage.Pickers;
-using WinUIEx;
+using Microsoft.Windows.Storage.Pickers;
 
 namespace ChonkyBird.WinRack.App.Services;
 
 /// <summary>
-/// Invokes native Windows folder and save-file pickers bound cleanly to the host window HWND.
+/// Invokes native Windows App SDK 2.7 file and folder pickers bound directly to the host window's
+/// <see cref="Microsoft.UI.WindowId"/> without legacy <c>IInitializeWithWindow</c> interop.
 /// </summary>
 public sealed class FilePickerService : IFilePickerService
 {
@@ -24,7 +24,7 @@ public sealed class FilePickerService : IFilePickerService
     }
 
     /// <summary>
-    /// Attaches the desktop host window required to initialize HWND-owned WinUI file pickers.
+    /// Attaches the desktop host window required to bind pickers to <see cref="Microsoft.UI.Windowing.AppWindow.Id"/>.
     /// </summary>
     /// <param name="window">Host desktop window.</param>
     public void Attach(Window window)
@@ -41,9 +41,10 @@ public sealed class FilePickerService : IFilePickerService
 
         var pickOperation = await _uiDispatcher.EnqueueAsync(() =>
         {
-            var picker = window.CreateFolderPicker();
-            picker.SuggestedStartLocation = PickerLocationId.ComputerFolder;
-            picker.FileTypeFilter.Add("*");
+            var picker = new FolderPicker(window.AppWindow.Id)
+            {
+                SuggestedStartLocation = PickerLocationId.ComputerFolder,
+            };
             return picker.PickSingleFolderAsync().AsTask(cancellationToken);
         }).ConfigureAwait(false);
 
@@ -61,8 +62,11 @@ public sealed class FilePickerService : IFilePickerService
 
         var pickOperation = await _uiDispatcher.EnqueueAsync(() =>
         {
-            var picker = window.CreateOpenFilePicker();
-            picker.SuggestedStartLocation = PickerLocationId.ComputerFolder;
+            var picker = new FileOpenPicker(window.AppWindow.Id)
+            {
+                SuggestedStartLocation = PickerLocationId.ComputerFolder,
+            };
+
             if (fileTypeFilters is { Count: > 0 })
             {
                 foreach (var filter in fileTypeFilters)
@@ -106,9 +110,12 @@ public sealed class FilePickerService : IFilePickerService
 
         var saveOperation = await _uiDispatcher.EnqueueAsync(() =>
         {
-            var picker = window.CreateSaveFilePicker();
-            picker.SuggestedStartLocation = PickerLocationId.Downloads;
-            picker.SuggestedFileName = suggestedFileName;
+            var picker = new FileSavePicker(window.AppWindow.Id)
+            {
+                SuggestedStartLocation = PickerLocationId.Downloads,
+                SuggestedFileName = suggestedFileName,
+                DefaultFileExtension = normalizedExt,
+            };
             picker.FileTypeChoices.Add(fileTypeLabel, [normalizedExt]);
             return picker.PickSaveFileAsync().AsTask(cancellationToken);
         }).ConfigureAwait(false);

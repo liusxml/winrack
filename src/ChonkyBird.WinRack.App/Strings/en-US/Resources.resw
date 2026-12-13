@@ -3882,4 +3882,76 @@
   <data name="ErrorRecovery_NetworkError" xml:space="preserve">
     <value>Check your internet connection or verify the unified proxy settings on the Settings page, then retry.</value>
   </data>
+  <data name="AppsInstalledCtxUpdate.Text" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="AppsInstalledCtxOpenFolder.Text" xml:space="preserve">
+    <value>Open install folder</value>
+  </data>
+  <data name="AppsInstalledCtxHold.Text" xml:space="preserve">
+    <value>Hold version</value>
+  </data>
+  <data name="AppsInstalledCtxUnhold.Text" xml:space="preserve">
+    <value>Unhold version</value>
+  </data>
+  <data name="AppsInstalledCtxBindRun.Text" xml:space="preserve">
+    <value>Manage Win+R alias...</value>
+  </data>
+  <data name="AppsInstalledCtxUninstall.Text" xml:space="preserve">
+    <value>Uninstall...</value>
+  </data>
+  <data name="AppsExplore_Row_InstalledBadge" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="AppsExplore_Row_InstallButton" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="AppsExplore_Row_ReinstallButton" xml:space="preserve">
+    <value>Reinstall</value>
+  </data>
+  <data name="AppsExploreCtxInstall.Text" xml:space="preserve">
+    <value>Install package</value>
+  </data>
+  <data name="AppsExploreCtxHomepage.Text" xml:space="preserve">
+    <value>Open homepage</value>
+  </data>
+  <data name="AppsExploreCtxCopySpec.Text" xml:space="preserve">
+    <value>Copy package name</value>
+  </data>
+  <data name="RunCtxLaunch.Text" xml:space="preserve">
+    <value>Launch</value>
+  </data>
+  <data name="RunCtxOpenTarget.Text" xml:space="preserve">
+    <value>Open target location</value>
+  </data>
+  <data name="RunCtxEdit.Text" xml:space="preserve">
+    <value>Edit...</value>
+  </data>
+  <data name="RunCtxCopyAlias.Text" xml:space="preserve">
+    <value>Copy CLI command</value>
+  </data>
+  <data name="RunCtxDelete.Text" xml:space="preserve">
+    <value>Delete...</value>
+  </data>
+  <data name="SdksVersionMenuUseGlobal.Text" xml:space="preserve">
+    <value>Set as global</value>
+  </data>
+  <data name="SdksVersionMenuCopyPath.Text" xml:space="preserve">
+    <value>Copy path</value>
+  </data>
+  <data name="SdksVersionMenuQuickAlias.Text" xml:space="preserve">
+    <value>Create alias...</value>
+  </data>
+  <data name="SdksVersionMenuReinstall.Text" xml:space="preserve">
+    <value>Reinstall</value>
+  </data>
+  <data name="SdksVersionMenuUninstall.Text" xml:space="preserve">
+    <value>Uninstall...</value>
+  </data>
+  <data name="AiCliAuditCtxCopySummary.Text" xml:space="preserve">
+    <value>Copy entry summary</value>
+  </data>
+  <data name="AiCliAuditCtxOpenFolder.Text" xml:space="preserve">
+    <value>Open audit log folder</value>
+  </data>
 </root>

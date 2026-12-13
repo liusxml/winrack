@@ -24,6 +24,7 @@ public sealed record ArchitectureOption(string Value, string Label);
 public sealed partial class AppsExplorePage : Page, ISearchablePage, IRefreshablePage, IDeepLinkTarget
 {
     private readonly IServiceScope _serviceScope;
+    private readonly IClipboardService _clipboardService;
     private bool _isSyncingArch;
     private bool _disposed;
 
@@ -35,6 +36,7 @@ public sealed partial class AppsExplorePage : Page, ISearchablePage, IRefreshabl
         _serviceScope = App.CurrentInstance.Services.CreateScope();
         var services = _serviceScope.ServiceProvider;
         ViewModel = services.GetRequiredService<AppsExploreViewModel>();
+        _clipboardService = services.GetRequiredService<IClipboardService>();
 
         var localization = services.GetRequiredService<ILocalizationService>();
         ArchitectureOptions =
@@ -151,6 +153,23 @@ public sealed partial class AppsExplorePage : Page, ISearchablePage, IRefreshabl
             ViewModel.InstallPackageCommand.CanExecute(entry))
         {
             _ = ViewModel.InstallPackageCommand.ExecuteAsync(entry);
+        }
+    }
+
+    private void OnRowHomepageClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ScoopCatalogEntry entry } &&
+            ViewModel.OpenHomepageCommand.CanExecute(entry))
+        {
+            ViewModel.OpenHomepageCommand.Execute(entry);
+        }
+    }
+
+    private void OnRowCopySpecClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ScoopCatalogEntry entry })
+        {
+            _clipboardService.SetText($"{entry.BucketName}/{entry.PackageName}");
         }
     }
 }

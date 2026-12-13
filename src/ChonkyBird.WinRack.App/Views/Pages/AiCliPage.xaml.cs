@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using ChonkyBird.WinRack.App.Services;
+using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.AiCli;
@@ -17,6 +18,7 @@ namespace ChonkyBird.WinRack.App.Views.Pages;
 public sealed partial class AiCliPage : Page, ISearchablePage, IRefreshablePage, IDeepLinkTarget
 {
     private readonly IServiceScope _serviceScope;
+    private readonly IClipboardService _clipboardService;
     private AiCliNavigationRequest? _pendingRequest;
     private bool _isSyncingRoleFilter;
     private bool _subscribed;
@@ -30,6 +32,7 @@ public sealed partial class AiCliPage : Page, ISearchablePage, IRefreshablePage,
         _serviceScope = App.CurrentInstance.Services.CreateScope();
         var services = _serviceScope.ServiceProvider;
         ViewModel = services.GetRequiredService<AiCliViewModel>();
+        _clipboardService = services.GetRequiredService<IClipboardService>();
 
         var localization = services.GetRequiredService<ILocalizationService>();
         AuditSearchLabel = localization.GetStringOrFallback("AiCli_AuditSearch_AutomationName", "Filter audit log entries");
@@ -56,7 +59,6 @@ public sealed partial class AiCliPage : Page, ISearchablePage, IRefreshablePage,
         SelectTab(AiCliSubTab.AuditLog);
         _ = FindName(nameof(AuditLogPanel));
         AuditSearchBox?.Focus(FocusState.Programmatic);
-        AuditSearchBox?.SelectAll();
     }
 
     /// <inheritdoc />
@@ -220,6 +222,28 @@ public sealed partial class AiCliPage : Page, ISearchablePage, IRefreshablePage,
         finally
         {
             _isSyncingRoleFilter = false;
+        }
+    }
+
+    private void OnAuditEntryCopySummaryClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: AuditLogEntry entry })
+        {
+            return;
+        }
+
+        var meta = ViewBindHelpers.FormatAuditEntryMeta(entry.TimestampUtc, entry.Role, entry.Outcome, entry.ErrorCode);
+        var summary = string.IsNullOrWhiteSpace(entry.Detail)
+            ? $"{entry.Operation} {entry.Target} ({meta})".Trim()
+            : $"{entry.Operation} {entry.Target} ({meta}) — {entry.Detail}".Trim();
+        _clipboardService.SetText(summary);
+    }
+
+    private void OnAuditEntryOpenFolderClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.OpenAuditFolderCommand.CanExecute(null))
+        {
+            ViewModel.OpenAuditFolderCommand.Execute(null);
         }
     }
 }

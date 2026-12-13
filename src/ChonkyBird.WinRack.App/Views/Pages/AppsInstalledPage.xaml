@@ -27,11 +27,12 @@
         <ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
 
-      <TextBox
+      <AutoSuggestBox
         x:Name="SearchBox"
         x:Uid="AppsInstalledSearchBox"
         Grid.Column="0"
         AutomationProperties.AutomationId="AppsInstalledSearchBox"
+        QueryIcon="Find"
         Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
       <ComboBox
@@ -125,7 +126,63 @@
         SelectionMode="Single">
         <ListView.ItemTemplate>
           <DataTemplate x:DataType="models:ScoopInstalledApp">
-            <Grid Padding="8,10" ColumnSpacing="12">
+            <Grid Padding="8,10" Background="Transparent" ColumnSpacing="12">
+              <Grid.ContextFlyout>
+                <MenuFlyout>
+                  <MenuFlyoutItem
+                    x:Uid="AppsInstalledCtxUpdate"
+                    Click="OnRowUpdateClick"
+                    Tag="{x:Bind}"
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(HasUpdate)}">
+                    <MenuFlyoutItem.Icon>
+                      <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE898;" />
+                    </MenuFlyoutItem.Icon>
+                  </MenuFlyoutItem>
+                  <MenuFlyoutItem
+                    x:Uid="AppsInstalledCtxOpenFolder"
+                    Click="OnRowOpenFolderClick"
+                    Tag="{x:Bind}">
+                    <MenuFlyoutItem.Icon>
+                      <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE838;" />
+                    </MenuFlyoutItem.Icon>
+                  </MenuFlyoutItem>
+                  <MenuFlyoutItem
+                    x:Uid="AppsInstalledCtxHold"
+                    Click="OnRowHoldClick"
+                    Tag="{x:Bind}"
+                    Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(IsHeld)}">
+                    <MenuFlyoutItem.Icon>
+                      <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE72E;" />
+                    </MenuFlyoutItem.Icon>
+                  </MenuFlyoutItem>
+                  <MenuFlyoutItem
+                    x:Uid="AppsInstalledCtxUnhold"
+                    Click="OnRowUnholdClick"
+                    Tag="{x:Bind}"
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(IsHeld)}">
+                    <MenuFlyoutItem.Icon>
+                      <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE785;" />
+                    </MenuFlyoutItem.Icon>
+                  </MenuFlyoutItem>
+                  <MenuFlyoutItem
+                    x:Uid="AppsInstalledCtxBindRun"
+                    Click="OnRowManageShortcutClick"
+                    Tag="{x:Bind}">
+                    <MenuFlyoutItem.Icon>
+                      <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE768;" />
+                    </MenuFlyoutItem.Icon>
+                  </MenuFlyoutItem>
+                  <MenuFlyoutSeparator />
+                  <MenuFlyoutItem
+                    x:Uid="AppsInstalledCtxUninstall"
+                    Click="OnRowUninstallClick"
+                    Tag="{x:Bind}">
+                    <MenuFlyoutItem.Icon>
+                      <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE74D;" />
+                    </MenuFlyoutItem.Icon>
+                  </MenuFlyoutItem>
+                </MenuFlyout>
+              </Grid.ContextFlyout>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />

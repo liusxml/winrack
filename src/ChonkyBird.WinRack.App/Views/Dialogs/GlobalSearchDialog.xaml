@@ -17,13 +17,15 @@
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
 
-    <TextBox
+    <AutoSuggestBox
       x:Name="SearchInputBox"
       x:Uid="GlobalSearchInputBox"
       Grid.Row="0"
       AutomationProperties.AutomationId="GlobalSearchInputBox"
-      KeyDown="OnSearchInputKeyDown"
-      PlaceholderText="Search installed apps, SDKs, Win+R shortcuts, or commands..."
+      PlaceholderText="Search installed apps, SDKs, shortcuts, or commands..."
+      PreviewKeyDown="OnSearchInputKeyDown"
+      QueryIcon="Find"
+      QuerySubmitted="OnSearchQuerySubmitted"
       Text="{x:Bind ViewModel.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
     <ProgressBar

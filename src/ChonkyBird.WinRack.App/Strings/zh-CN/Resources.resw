@@ -3882,4 +3882,76 @@
   <data name="ErrorRecovery_NetworkError" xml:space="preserve">
     <value>请检查网络连接，或在“设置”页核对统一网络代理配置后重试。</value>
   </data>
+  <data name="AppsInstalledCtxUpdate.Text" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="AppsInstalledCtxOpenFolder.Text" xml:space="preserve">
+    <value>打开安装文件夹</value>
+  </data>
+  <data name="AppsInstalledCtxHold.Text" xml:space="preserve">
+    <value>锁定版本</value>
+  </data>
+  <data name="AppsInstalledCtxUnhold.Text" xml:space="preserve">
+    <value>取消锁定</value>
+  </data>
+  <data name="AppsInstalledCtxBindRun.Text" xml:space="preserve">
+    <value>配置 Win+R 别名...</value>
+  </data>
+  <data name="AppsInstalledCtxUninstall.Text" xml:space="preserve">
+    <value>卸载...</value>
+  </data>
+  <data name="AppsExplore_Row_InstalledBadge" xml:space="preserve">
+    <value>已安装</value>
+  </data>
+  <data name="AppsExplore_Row_InstallButton" xml:space="preserve">
+    <value>安装</value>
+  </data>
+  <data name="AppsExplore_Row_ReinstallButton" xml:space="preserve">
+    <value>重装</value>
+  </data>
+  <data name="AppsExploreCtxInstall.Text" xml:space="preserve">
+    <value>安装软件包</value>
+  </data>
+  <data name="AppsExploreCtxHomepage.Text" xml:space="preserve">
+    <value>打开主页</value>
+  </data>
+  <data name="AppsExploreCtxCopySpec.Text" xml:space="preserve">
+    <value>复制包名</value>
+  </data>
+  <data name="RunCtxLaunch.Text" xml:space="preserve">
+    <value>立即启动</value>
+  </data>
+  <data name="RunCtxOpenTarget.Text" xml:space="preserve">
+    <value>打开目标位置</value>
+  </data>
+  <data name="RunCtxEdit.Text" xml:space="preserve">
+    <value>编辑...</value>
+  </data>
+  <data name="RunCtxCopyAlias.Text" xml:space="preserve">
+    <value>复制启动命令</value>
+  </data>
+  <data name="RunCtxDelete.Text" xml:space="preserve">
+    <value>删除...</value>
+  </data>
+  <data name="SdksVersionMenuUseGlobal.Text" xml:space="preserve">
+    <value>设为全局</value>
+  </data>
+  <data name="SdksVersionMenuCopyPath.Text" xml:space="preserve">
+    <value>复制路径</value>
+  </data>
+  <data name="SdksVersionMenuQuickAlias.Text" xml:space="preserve">
+    <value>设为别名...</value>
+  </data>
+  <data name="SdksVersionMenuReinstall.Text" xml:space="preserve">
+    <value>重装</value>
+  </data>
+  <data name="SdksVersionMenuUninstall.Text" xml:space="preserve">
+    <value>卸载...</value>
+  </data>
+  <data name="AiCliAuditCtxCopySummary.Text" xml:space="preserve">
+    <value>复制日志摘要</value>
+  </data>
+  <data name="AiCliAuditCtxOpenFolder.Text" xml:space="preserve">
+    <value>打开审计目录</value>
+  </data>
 </root>

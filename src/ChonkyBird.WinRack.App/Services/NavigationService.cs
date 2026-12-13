@@ -3,6 +3,7 @@ using ChonkyBird.WinRack.Core.Foundation.Diagnostics;
 using ChonkyBird.WinRack.Presentation.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace ChonkyBird.WinRack.App.Services;
 
@@ -78,7 +79,7 @@ public sealed partial class NavigationService : INavigationService
         bool navigated;
         try
         {
-            navigated = _frame.Navigate(pageType, effectiveParameter);
+            navigated = _frame.Navigate(pageType, effectiveParameter, new EntranceNavigationTransitionInfo());
         }
         catch (Exception ex) when (ex is not OutOfMemoryException and not AccessViolationException)
         {

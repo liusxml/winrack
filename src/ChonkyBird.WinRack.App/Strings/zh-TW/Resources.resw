@@ -3882,4 +3882,76 @@
   <data name="ErrorRecovery_NetworkError" xml:space="preserve">
     <value>請檢查網路連線，或在「設定」頁核對統一網路代理設定後重試。</value>
   </data>
+  <data name="AppsInstalledCtxUpdate.Text" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="AppsInstalledCtxOpenFolder.Text" xml:space="preserve">
+    <value>開啟安裝資料夾</value>
+  </data>
+  <data name="AppsInstalledCtxHold.Text" xml:space="preserve">
+    <value>鎖定版本</value>
+  </data>
+  <data name="AppsInstalledCtxUnhold.Text" xml:space="preserve">
+    <value>取消鎖定</value>
+  </data>
+  <data name="AppsInstalledCtxBindRun.Text" xml:space="preserve">
+    <value>設定 Win+R 別名...</value>
+  </data>
+  <data name="AppsInstalledCtxUninstall.Text" xml:space="preserve">
+    <value>解除安裝...</value>
+  </data>
+  <data name="AppsExplore_Row_InstalledBadge" xml:space="preserve">
+    <value>已安裝</value>
+  </data>
+  <data name="AppsExplore_Row_InstallButton" xml:space="preserve">
+    <value>安裝</value>
+  </data>
+  <data name="AppsExplore_Row_ReinstallButton" xml:space="preserve">
+    <value>重裝</value>
+  </data>
+  <data name="AppsExploreCtxInstall.Text" xml:space="preserve">
+    <value>安裝套件</value>
+  </data>
+  <data name="AppsExploreCtxHomepage.Text" xml:space="preserve">
+    <value>開啟首頁</value>
+  </data>
+  <data name="AppsExploreCtxCopySpec.Text" xml:space="preserve">
+    <value>複製套件名稱</value>
+  </data>
+  <data name="RunCtxLaunch.Text" xml:space="preserve">
+    <value>立即啟動</value>
+  </data>
+  <data name="RunCtxOpenTarget.Text" xml:space="preserve">
+    <value>開啟目標位置</value>
+  </data>
+  <data name="RunCtxEdit.Text" xml:space="preserve">
+    <value>編輯...</value>
+  </data>
+  <data name="RunCtxCopyAlias.Text" xml:space="preserve">
+    <value>複製啟動命令</value>
+  </data>
+  <data name="RunCtxDelete.Text" xml:space="preserve">
+    <value>刪除...</value>
+  </data>
+  <data name="SdksVersionMenuUseGlobal.Text" xml:space="preserve">
+    <value>設為全域</value>
+  </data>
+  <data name="SdksVersionMenuCopyPath.Text" xml:space="preserve">
+    <value>複製路徑</value>
+  </data>
+  <data name="SdksVersionMenuQuickAlias.Text" xml:space="preserve">
+    <value>設為別名...</value>
+  </data>
+  <data name="SdksVersionMenuReinstall.Text" xml:space="preserve">
+    <value>重裝</value>
+  </data>
+  <data name="SdksVersionMenuUninstall.Text" xml:space="preserve">
+    <value>解除安裝...</value>
+  </data>
+  <data name="AiCliAuditCtxCopySummary.Text" xml:space="preserve">
+    <value>複製日誌摘要</value>
+  </data>
+  <data name="AiCliAuditCtxOpenFolder.Text" xml:space="preserve">
+    <value>開啟稽核目錄</value>
+  </data>
 </root>

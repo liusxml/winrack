@@ -64,6 +64,14 @@ public sealed partial class GlobalSearchDialog : ContentDialog
         }
     }
 
+    private void OnSearchQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    {
+        if (ViewModel.SelectedResult is { } selected)
+        {
+            ExecuteAndClose(selected);
+        }
+    }
+
     private void OnResultItemClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is GlobalSearchResultItem item)

@@ -186,4 +186,52 @@ public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefresha
             _ = ViewModel.UpdateAppCommand.ExecuteAsync(app);
         }
     }
+
+    private void OnRowOpenFolderClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ScoopInstalledApp app } &&
+            ViewModel.OpenAppDirectoryCommand.CanExecute(app))
+        {
+            ViewModel.OpenAppDirectoryCommand.Execute(app);
+        }
+    }
+
+    private void OnRowHoldClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ScoopInstalledApp app } &&
+            ViewModel.HoldAppCommand.CanExecute(app))
+        {
+            _ = ViewModel.HoldAppCommand.ExecuteAsync(app);
+        }
+    }
+
+    private void OnRowUnholdClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ScoopInstalledApp app } &&
+            ViewModel.UnholdAppCommand.CanExecute(app))
+        {
+            _ = ViewModel.UnholdAppCommand.ExecuteAsync(app);
+        }
+    }
+
+    private void OnRowManageShortcutClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ScoopInstalledApp app })
+        {
+            ViewModel.SelectedApp = app;
+            if (ViewModel.ManageShortcutCommand.CanExecute(null))
+            {
+                ViewModel.ManageShortcutCommand.Execute(null);
+            }
+        }
+    }
+
+    private void OnRowUninstallClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ScoopInstalledApp app } &&
+            ViewModel.UninstallAppCommand.CanExecute(app))
+        {
+            _ = ViewModel.UninstallAppCommand.ExecuteAsync(app);
+        }
+    }
 }
