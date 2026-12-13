@@ -6,6 +6,7 @@
   xmlns:controls="using:ChonkyBird.WinRack.App.Views.Controls"
   xmlns:overview="using:ChonkyBird.WinRack.Presentation.ViewModels.Overview"
   xmlns:scoop="using:ChonkyBird.WinRack.Core.Scoop.Models"
+  xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
   <Grid Background="Transparent">
@@ -32,7 +33,7 @@
             <Setter Target="BottomAttentionCard.(Grid.Column)" Value="0" />
             <Setter Target="EnvStripActions.(Grid.Row)" Value="1" />
             <Setter Target="EnvStripActions.(Grid.Column)" Value="0" />
-            <Setter Target="EnvStripActions.(Grid.ColumnSpan)" Value="6" />
+            <Setter Target="EnvStripActions.(Grid.ColumnSpan)" Value="3" />
             <Setter Target="EnvStripActions.HorizontalAlignment" Value="Left" />
           </VisualState.Setters>
         </VisualState>
@@ -56,7 +57,7 @@
             <Setter Target="BottomAttentionCard.(Grid.Column)" Value="0" />
             <Setter Target="EnvStripActions.(Grid.Row)" Value="1" />
             <Setter Target="EnvStripActions.(Grid.Column)" Value="0" />
-            <Setter Target="EnvStripActions.(Grid.ColumnSpan)" Value="6" />
+            <Setter Target="EnvStripActions.(Grid.ColumnSpan)" Value="3" />
             <Setter Target="EnvStripActions.HorizontalAlignment" Value="Left" />
           </VisualState.Setters>
         </VisualState>
@@ -139,9 +140,6 @@
           </Grid.RowDefinitions>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
@@ -154,34 +152,35 @@
             Style="{StaticResource BodyStrongTextBlockStyle}"
             Text="Environment" />
 
-          <controls:StatusPill
+          <toolkit:WrapPanel
             Grid.Column="1"
-            IconSvgUri="ms-appx:///Assets/Icons/tools/windows-terminal.svg"
-            Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}"
-            Tone="{x:Bind views:VisibilityBindHelpers.InfraPillTone(ViewModel.WtPillReady, ViewModel.WtPillMissing), Mode=OneWay}" />
+            VerticalAlignment="Center"
+            HorizontalSpacing="8"
+            VerticalSpacing="6">
+            <controls:StatusPill
+              IconSvgUri="ms-appx:///Assets/Icons/tools/windows-terminal.svg"
+              Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}"
+              Tone="{x:Bind views:VisibilityBindHelpers.InfraPillTone(ViewModel.WtPillReady, ViewModel.WtPillMissing), Mode=OneWay}" />
 
-          <controls:StatusPill
-            Grid.Column="2"
-            IconSvgUri="ms-appx:///Assets/Icons/tools/powershell.svg"
-            Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}"
-            Tone="{x:Bind views:VisibilityBindHelpers.InfraPillTone(ViewModel.PwshPillReady, ViewModel.PwshPillMissing), Mode=OneWay}" />
+            <controls:StatusPill
+              IconSvgUri="ms-appx:///Assets/Icons/tools/powershell.svg"
+              Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}"
+              Tone="{x:Bind views:VisibilityBindHelpers.InfraPillTone(ViewModel.PwshPillReady, ViewModel.PwshPillMissing), Mode=OneWay}" />
 
-          <controls:StatusPill
-            Grid.Column="3"
-            IconSvgUri="ms-appx:///Assets/Icons/tools/vfox.svg"
-            Text="{x:Bind ViewModel.VfoxPillText, Mode=OneWay}"
-            Tone="{x:Bind views:VisibilityBindHelpers.ReadyOrNeutralTone(ViewModel.VfoxPillReady), Mode=OneWay}" />
+            <controls:StatusPill
+              IconSvgUri="ms-appx:///Assets/Icons/tools/vfox.svg"
+              Text="{x:Bind ViewModel.VfoxPillText, Mode=OneWay}"
+              Tone="{x:Bind views:VisibilityBindHelpers.ReadyOrNeutralTone(ViewModel.VfoxPillReady), Mode=OneWay}" />
 
-          <controls:StatusPill
-            Grid.Column="4"
-            HorizontalAlignment="Left"
-            IconSvgUri="ms-appx:///Assets/Icons/tools/scoop.svg"
-            Text="{x:Bind ViewModel.ScoopPillText, Mode=OneWay}"
-            Tone="{x:Bind views:VisibilityBindHelpers.ReadyOrNeutralTone(ViewModel.ScoopPillReady), Mode=OneWay}"
-            ToolTipService.ToolTip="{x:Bind ViewModel.ScoopRootDisplay, Mode=OneWay}" />
+            <controls:StatusPill
+              IconSvgUri="ms-appx:///Assets/Icons/tools/scoop.svg"
+              Text="{x:Bind ViewModel.ScoopPillText, Mode=OneWay}"
+              Tone="{x:Bind views:VisibilityBindHelpers.ReadyOrNeutralTone(ViewModel.ScoopPillReady), Mode=OneWay}"
+              ToolTipService.ToolTip="{x:Bind ViewModel.ScoopRootDisplay, Mode=OneWay}" />
+          </toolkit:WrapPanel>
 
           <!-- Right Action Buttons -->
-          <StackPanel x:Name="EnvStripActions" Grid.Column="5" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <StackPanel x:Name="EnvStripActions" Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <Button
               x:Uid="OverviewTerminalManageButton"
               MinHeight="32"
@@ -308,13 +307,8 @@
                 Style="{StaticResource CaptionTextBlockStyle}"
                 Text="installed" />
             </StackPanel>
-            <Grid ColumnSpacing="6">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
+            <toolkit:WrapPanel HorizontalSpacing="6" VerticalSpacing="4">
               <Border
-                Grid.Column="0"
                 Padding="8,2"
                 Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
@@ -327,7 +321,6 @@
                   Text="{x:Bind views:ViewBindHelpers.FormatUpdatesBadge(ViewModel.UpdatableAppsCount), Mode=OneWay}" />
               </Border>
               <Border
-                Grid.Column="0"
                 Padding="8,2"
                 Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
@@ -341,8 +334,6 @@
                   Text="All up to date" />
               </Border>
               <Border
-                Grid.Column="1"
-                HorizontalAlignment="Left"
                 Padding="8,2"
                 Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
@@ -354,7 +345,7 @@
                   TextTrimming="CharacterEllipsis"
                   TextWrapping="NoWrap" />
               </Border>
-            </Grid>
+            </toolkit:WrapPanel>
           </StackPanel>
         </Button>
 
@@ -399,13 +390,8 @@
                 Style="{StaticResource CaptionTextBlockStyle}"
                 Text="SDKs" />
             </StackPanel>
-            <Grid ColumnSpacing="6">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
+            <toolkit:WrapPanel HorizontalSpacing="6" VerticalSpacing="4">
               <Border
-                Grid.Column="0"
                 Padding="8,2"
                 Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
@@ -417,8 +403,6 @@
                   Text="{x:Bind views:ViewBindHelpers.FormatActiveGlobalSdksBadge(ViewModel.ActiveGlobalSdksCount), Mode=OneWay}" />
               </Border>
               <Border
-                Grid.Column="1"
-                HorizontalAlignment="Left"
                 Padding="8,2"
                 Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
@@ -431,7 +415,7 @@
                   TextTrimming="CharacterEllipsis"
                   TextWrapping="NoWrap" />
               </Border>
-            </Grid>
+            </toolkit:WrapPanel>
           </StackPanel>
         </Button>
 
@@ -487,13 +471,8 @@
                 Style="{StaticResource CaptionTextBlockStyle}"
                 Text="aliases" />
             </StackPanel>
-            <Grid ColumnSpacing="6">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
+            <toolkit:WrapPanel HorizontalSpacing="6" VerticalSpacing="4">
               <Border
-                Grid.Column="0"
                 Padding="8,2"
                 Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
@@ -507,7 +486,6 @@
                   Text="PATH ready" />
               </Border>
               <Border
-                Grid.Column="0"
                 Padding="8,2"
                 Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
@@ -521,8 +499,6 @@
                   Text="PATH not set" />
               </Border>
               <Border
-                Grid.Column="1"
-                HorizontalAlignment="Left"
                 Padding="8,2"
                 Background="{ThemeResource WinRackDangerTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackDangerTintBorderBrush}"
@@ -537,7 +513,7 @@
                   TextTrimming="CharacterEllipsis"
                   TextWrapping="NoWrap" />
               </Border>
-            </Grid>
+            </toolkit:WrapPanel>
           </StackPanel>
         </Button>
 
@@ -593,13 +569,8 @@
                 Style="{StaticResource CaptionTextBlockStyle}"
                 Text="attention" />
             </StackPanel>
-            <Grid ColumnSpacing="6">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
+            <toolkit:WrapPanel HorizontalSpacing="6" VerticalSpacing="4">
               <Border
-                Grid.Column="0"
                 Padding="8,2"
                 Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
@@ -612,7 +583,6 @@
                   Text="{x:Bind views:ViewBindHelpers.FormatPathConflictsBadge(ViewModel.PathConflictsCount), Mode=OneWay}" />
               </Border>
               <Border
-                Grid.Column="0"
                 Padding="8,2"
                 Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
@@ -626,8 +596,6 @@
                   Text="PATH clear" />
               </Border>
               <Border
-                Grid.Column="1"
-                HorizontalAlignment="Left"
                 Padding="8,2"
                 Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
@@ -640,7 +608,7 @@
                   TextTrimming="CharacterEllipsis"
                   TextWrapping="NoWrap" />
               </Border>
-            </Grid>
+            </toolkit:WrapPanel>
           </StackPanel>
         </Button>
       </Grid>

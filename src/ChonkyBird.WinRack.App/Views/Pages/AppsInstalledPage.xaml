@@ -6,6 +6,7 @@
   xmlns:controls="using:ChonkyBird.WinRack.App.Views.Controls"
   xmlns:local="using:ChonkyBird.WinRack.App.Views.Pages"
   xmlns:models="using:ChonkyBird.WinRack.Core.Scoop.Models"
+  xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
   <Grid RowSpacing="12" Background="Transparent">
@@ -21,7 +22,7 @@
             <AdaptiveTrigger MinWindowWidth="0" />
           </VisualState.StateTriggers>
           <VisualState.Setters>
-            <Setter Target="AppsInstalledDetailHost.MaxWidth" Value="300" />
+            <Setter Target="AppsInstalledDetailHost.MaxWidth" Value="336" />
           </VisualState.Setters>
         </VisualState>
       </VisualStateGroup>
@@ -130,7 +131,7 @@
       Severity="Error" />
 
     <!-- Master-Detail Workbench -->
-    <Grid Grid.Row="4" ColumnSpacing="16">
+    <Grid Grid.Row="4">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="Auto" />
@@ -216,7 +217,7 @@
                 KnownAppKey="{x:Bind Name}" />
 
               <StackPanel Grid.Column="1" Spacing="4">
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                <toolkit:WrapPanel HorizontalSpacing="8" VerticalSpacing="4">
                   <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" />
                   <TextBlock
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -280,7 +281,7 @@
                     Style="{StaticResource CaptionTextBlockStyle}"
                     Text="{x:Bind Bucket}"
                     Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(Bucket)}" />
-                </StackPanel>
+                </toolkit:WrapPanel>
 
                 <TextBlock
                   x:Phase="2"
@@ -320,17 +321,26 @@
           Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNotLoadingAndZero(ViewModel.IsLoading, ViewModel.FilteredApps.Count), Mode=OneWay}" />
       </Grid>
 
-      <!-- Detail Inspector (Deferred via x:Load) -->
-      <Grid x:Name="AppsInstalledDetailHost" Grid.Column="1" MaxWidth="372">
-        <Border
-          x:Name="DetailInspectorBorder"
-          x:Load="{x:Bind views:VisibilityBindHelpers.IsNotNull(ViewModel.SelectedApp), Mode=OneWay}"
-          Width="{x:Bind AppsInstalledDetailHost.MaxWidth, Mode=OneWay}"
-          Padding="18"
-          Background="{ThemeResource WinRackCardBackgroundBrush}"
-          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-          BorderThickness="1"
-          CornerRadius="{ThemeResource OverlayCornerRadius}">
+      <!-- Detail Inspector with drag-resizable ContentSizer (Deferred atomically via x:Load) -->
+      <Grid x:Name="AppsInstalledDetailHost" Grid.Column="1" MaxWidth="560">
+        <Grid
+          x:Name="AppsInstalledDetailShell"
+          x:Load="{x:Bind views:VisibilityBindHelpers.IsNotNull(ViewModel.SelectedApp), Mode=OneWay}">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Border
+            x:Name="DetailInspectorBorder"
+            Grid.Column="1"
+            Width="372"
+            MinWidth="260"
+            MaxWidth="540"
+            Padding="18"
+            Background="{ThemeResource WinRackCardBackgroundBrush}"
+            BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Spacing="16">
             <!-- Header & Badges -->
@@ -348,7 +358,7 @@
                   Text="{x:Bind ViewModel.SelectedApp.Name, Mode=OneWay, FallbackValue=''}" />
               </StackPanel>
 
-              <StackPanel Orientation="Horizontal" Spacing="8">
+              <toolkit:WrapPanel HorizontalSpacing="8" VerticalSpacing="4">
                 <Border
                   Padding="8,2"
                   Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
@@ -395,7 +405,7 @@
                     Style="{StaticResource CaptionTextBlockStyle}"
                     Text="Held" />
                 </Border>
-              </StackPanel>
+              </toolkit:WrapPanel>
 
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock
@@ -613,7 +623,15 @@
             </StackPanel>
           </StackPanel>
         </ScrollViewer>
-      </Border>
+          </Border>
+          <toolkit:ContentSizer
+            Grid.Column="0"
+            Margin="4,0"
+            AutomationProperties.AutomationId="AppsInstalledDetailSizer"
+            IsDragInverted="True"
+            Orientation="Vertical"
+            TargetControl="{x:Bind DetailInspectorBorder}" />
+        </Grid>
       </Grid>
     </Grid>
   </Grid>
