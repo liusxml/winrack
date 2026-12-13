@@ -19,7 +19,7 @@
     <TextBlock
       x:Uid="WtSettingsSnippetDialogIntro"
       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-      Style="{ThemeResource BodyTextBlockStyle}"
+      Style="{StaticResource BodyTextBlockStyle}"
       Text="WinRack never modifies Windows Terminal settings.json automatically. Hold Shift and click Settings in Windows Terminal to open settings.json and merge the fields you want:"
       TextWrapping="WrapWholeWords" />
 
@@ -30,11 +30,8 @@
       BorderThickness="1"
       CornerRadius="{ThemeResource ControlCornerRadius}">
       <TextBlock
-        FontFamily="Cascadia Mono, Consolas"
-        IsTextSelectionEnabled="True"
-        Style="{ThemeResource CaptionTextBlockStyle}"
-        Text="{x:Bind ViewModel.RecommendedSnippet}"
-        TextWrapping="WrapWholeWords" />
+        Style="{StaticResource MonospaceCodeBlockStyle}"
+        Text="{x:Bind ViewModel.RecommendedSnippet}" />
     </Border>
 
     <InfoBar

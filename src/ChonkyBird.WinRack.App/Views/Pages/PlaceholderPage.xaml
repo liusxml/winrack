@@ -26,19 +26,19 @@
             Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
             CornerRadius="4">
             <TextBlock
-              Style="{ThemeResource CaptionTextBlockStyle}"
+              Style="{StaticResource CaptionTextBlockStyle}"
               Text="{x:Bind BadgeText}" />
           </Border>
         </StackPanel>
 
         <TextBlock
-          Style="{ThemeResource TitleTextBlockStyle}"
+          Style="{StaticResource TitleTextBlockStyle}"
           Text="{x:Bind PageTitle}"
           TextWrapping="WrapWholeWords" />
 
         <TextBlock
           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-          Style="{ThemeResource BodyTextBlockStyle}"
+          Style="{StaticResource BodyTextBlockStyle}"
           Text="{x:Bind PageDescription}"
           TextWrapping="WrapWholeWords" />
       </StackPanel>

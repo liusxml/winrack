@@ -23,15 +23,12 @@
         CornerRadius="{ThemeResource ControlCornerRadius}">
         <StackPanel Spacing="4">
           <TextBlock
-            Style="{ThemeResource BodyStrongTextBlockStyle}"
+            Style="{StaticResource BodyStrongTextBlockStyle}"
             Text="{x:Bind ViewModel.VersionTransitionDisplay}" />
           <TextBlock
-            FontFamily="Cascadia Mono, Consolas"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            IsTextSelectionEnabled="True"
-            Style="{ThemeResource CaptionTextBlockStyle}"
-            Text="{x:Bind ViewModel.RelaunchExecutablePath}"
-            TextWrapping="WrapWholeWords" />
+            Style="{StaticResource MonospaceCodeBlockStyle}"
+            Text="{x:Bind ViewModel.RelaunchExecutablePath}" />
         </StackPanel>
       </Border>
 
@@ -52,7 +49,7 @@
           <TextBlock
             x:Uid="SelfUpdateStepClose"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource BodyTextBlockStyle}"
             Text="1. WinRack releases cross-process locks, stops foreground file watchers, and exits cleanly while a detached single-shot updater waits for process exit."
             TextWrapping="WrapWholeWords" />
         </Border>
@@ -65,7 +62,7 @@
           <TextBlock
             x:Uid="SelfUpdateStepScoop"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource BodyTextBlockStyle}"
             Text="2. The updater runs scoop update winrack via Windows PowerShell 5.1 outside WinRack's job object to avoid locking the running executable."
             TextWrapping="WrapWholeWords" />
         </Border>
@@ -78,7 +75,7 @@
           <TextBlock
             x:Uid="SelfUpdateStepRelaunch"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource BodyTextBlockStyle}"
             Text="3. After updating, it relaunches the updated WinRack from current\WinRack.App.exe (if selected), removes its temporary script, and exits immediately with zero background residency."
             TextWrapping="WrapWholeWords" />
         </Border>

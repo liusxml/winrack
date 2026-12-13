@@ -21,7 +21,7 @@
     <TextBlock
       Grid.Row="0"
       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-      Style="{ThemeResource BodyTextBlockStyle}"
+      Style="{StaticResource BodyTextBlockStyle}"
       Text="{x:Bind ViewModel.SummaryText, Mode=OneWay}" />
 
     <TextBlock
@@ -66,15 +66,15 @@
 
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind SourceFileName}" />
+                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind SourceFileName}" />
                     <TextBlock
                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind KindDisplay}" />
                   </StackPanel>
                   <TextBlock
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
                     Text="{x:Bind TargetPath}"
                     TextTrimming="CharacterEllipsis" />
                 </StackPanel>
@@ -83,7 +83,7 @@
                   x:Uid="RunBatchAliasBox"
                   Grid.Column="2"
                   VerticalAlignment="Center"
-                  FontFamily="Cascadia Mono, Consolas"
+                  FontFamily="{StaticResource MonospaceFontFamily}"
                   IsEnabled="{x:Bind CanToggleSelection}"
                   MaxLength="32"
                   Text="{x:Bind Alias, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
@@ -91,7 +91,7 @@
 
               <TextBlock
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="{x:Bind StatusMessage, Mode=OneWay}"
                 TextWrapping="WrapWholeWords"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(HasStatusMessage), Mode=OneWay}" />

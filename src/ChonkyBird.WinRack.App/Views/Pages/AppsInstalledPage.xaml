@@ -65,7 +65,7 @@
         AutomationProperties.AutomationId="AppsInstalledUpdateAllButton"
         Command="{x:Bind ViewModel.UpdateAllAppsCommand}"
         Content="{x:Bind views:ViewBindHelpers.FormatUpdateAllLabel(ViewModel.UpdatableAppsCount), Mode=OneWay}"
-        Style="{ThemeResource AccentButtonStyle}"
+        Style="{StaticResource AccentButtonStyle}"
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.UpdatableAppsCount), Mode=OneWay}" />
     </Grid>
 
@@ -138,11 +138,10 @@
 
               <StackPanel Grid.Column="1" Spacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" />
+                  <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" />
                   <TextBlock
-                    FontFamily="Cascadia Mono, Consolas"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                     VerticalAlignment="Center"
                     Text="{x:Bind Version}" />
                   <Border
@@ -153,9 +152,8 @@
                     CornerRadius="{ThemeResource ControlCornerRadius}"
                     Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(HasUpdate)}">
                     <TextBlock
-                      FontFamily="Cascadia Mono, Consolas"
                       Foreground="{ThemeResource WinRackAccentTextBrush}"
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                       Text="{x:Bind views:ViewBindHelpers.FormatUpdateArrow(LatestVersion)}" />
                   </Border>
                   <Border
@@ -168,7 +166,7 @@
                     <TextBlock
                       x:Uid="AppsInstalledBadgeHeld"
                       Foreground="{ThemeResource WinRackWarningTextBrush}"
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource CaptionTextBlockStyle}"
                       Text="Held" />
                   </Border>
                   <Border
@@ -181,7 +179,7 @@
                     <TextBlock
                       x:Uid="AppsInstalledBadgeBroken"
                       Foreground="{ThemeResource WinRackDangerTextBrush}"
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource CaptionTextBlockStyle}"
                       Text="Broken" />
                   </Border>
                   <Border
@@ -189,13 +187,13 @@
                     Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                     CornerRadius="{ThemeResource ControlCornerRadius}">
                     <TextBlock
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind views:ViewBindHelpers.FormatScopeTag(Scope)}" />
                   </Border>
                   <TextBlock
                     VerticalAlignment="Center"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
                     Text="{x:Bind Bucket}"
                     Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Bucket)}" />
                 </StackPanel>
@@ -203,14 +201,14 @@
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   MaxLines="2"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind Description}"
                   TextTrimming="CharacterEllipsis"
                   Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Description)}" />
 
                 <TextBlock
                   Foreground="{ThemeResource WinRackDangerTextBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind BrokenReason}"
                   Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsBroken)}" />
               </StackPanel>
@@ -219,7 +217,7 @@
                 x:Uid="AppsInstalledRowUpdateButton"
                 Grid.Column="2"
                 Click="OnRowUpdateClick"
-                Style="{ThemeResource AccentButtonStyle}"
+                Style="{StaticResource AccentButtonStyle}"
                 Tag="{x:Bind}"
                 VerticalAlignment="Center"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(HasUpdate)}" />
@@ -251,7 +249,7 @@
                   KnownAppKey="{x:Bind ViewModel.SelectedApp.Name, Mode=OneWay, FallbackValue=''}" />
                 <TextBlock
                   VerticalAlignment="Center"
-                  Style="{ThemeResource SubtitleTextBlockStyle}"
+                  Style="{StaticResource SubtitleTextBlockStyle}"
                   Text="{x:Bind ViewModel.SelectedApp.Name, Mode=OneWay, FallbackValue=''}" />
               </StackPanel>
 
@@ -261,8 +259,7 @@
                   Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                   CornerRadius="{ThemeResource ControlCornerRadius}">
                   <TextBlock
-                    FontFamily="Cascadia Mono, Consolas"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                     Text="{x:Bind ViewModel.SelectedApp.Version, Mode=OneWay, FallbackValue=''}" />
                 </Border>
                 <Border
@@ -273,9 +270,8 @@
                   CornerRadius="{ThemeResource ControlCornerRadius}"
                   Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.SelectedApp.HasUpdate), Mode=OneWay, FallbackValue=Collapsed}">
                   <TextBlock
-                    FontFamily="Cascadia Mono, Consolas"
                     Foreground="{ThemeResource WinRackAccentTextBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                     Text="{x:Bind views:ViewBindHelpers.FormatUpdateArrow(ViewModel.SelectedApp.LatestVersion), Mode=OneWay, FallbackValue=''}" />
                 </Border>
                 <Border
@@ -288,7 +284,7 @@
                   <TextBlock
                     x:Uid="AppsInstalledDetailUpToDateBadge"
                     Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
                     Text="Up to date" />
                 </Border>
                 <Border
@@ -301,7 +297,7 @@
                   <TextBlock
                     x:Uid="AppsInstalledDetailHeldBadge"
                     Foreground="{ThemeResource WinRackWarningTextBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
                     Text="Held" />
                 </Border>
               </StackPanel>
@@ -309,21 +305,21 @@
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind ViewModel.SelectedApp.Bucket, Mode=OneWay, FallbackValue=''}" />
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind ViewModel.SelectedApp.Architecture, Mode=OneWay, FallbackValue=''}" />
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind ViewModel.SelectedApp.License, Mode=OneWay, FallbackValue=''}" />
               </StackPanel>
             </StackPanel>
 
             <TextBlock
-              Style="{ThemeResource BodyTextBlockStyle}"
+              Style="{StaticResource BodyTextBlockStyle}"
               Text="{x:Bind ViewModel.SelectedApp.Description, Mode=OneWay, FallbackValue=''}"
               TextWrapping="WrapWholeWords"
               Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedApp.Description), Mode=OneWay, FallbackValue=Collapsed}" />
@@ -343,7 +339,7 @@
                 Command="{x:Bind ViewModel.UpdateAppCommand}"
                 CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
                 Content="{x:Bind views:ViewBindHelpers.FormatUpdateToVersion(ViewModel.SelectedApp.LatestVersion), Mode=OneWay, FallbackValue=''}"
-                Style="{ThemeResource AccentButtonStyle}"
+                Style="{StaticResource AccentButtonStyle}"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenRegularAppUpdate(ViewModel.SelectedApp.HasUpdate, ViewModel.IsSelectedAppSelfUpdateEligible), Mode=OneWay, FallbackValue=Collapsed}" />
 
               <Button
@@ -353,7 +349,7 @@
                 AutomationProperties.AutomationId="AppsInstalledDetailSelfUpdateButton"
                 Command="{x:Bind ViewModel.TriggerSelfUpdateCommand}"
                 CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
-                Style="{ThemeResource AccentButtonStyle}"
+                Style="{StaticResource AccentButtonStyle}"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsSelectedAppSelfUpdateEligible), Mode=OneWay, FallbackValue=Collapsed}" />
 
               <Button
@@ -466,19 +462,18 @@
                 <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                   <TextBlock
                     x:Uid="AppsInstalledShortcutCardHeading"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Text="Win+R Quick Launch" />
                   <TextBlock
-                    FontFamily="Cascadia Mono, Consolas"
                     Foreground="{ThemeResource WinRackAccentTextBrush}"
-                    Style="{ThemeResource BodyStrongTextBlockStyle}"
+                    Style="{StaticResource MonospaceBodyStrongTextBlockStyle}"
                     Text="{x:Bind ViewModel.SelectedAppShortcutAlias, Mode=OneWay}"
                     Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasSelectedAppShortcut), Mode=OneWay}" />
                   <TextBlock
                     x:Uid="AppsInstalledShortcutUnboundText"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
                     Text="Not bound to a Win+R alias yet"
                     Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.HasSelectedAppShortcut), Mode=OneWay}" />
                 </StackPanel>
@@ -499,32 +494,26 @@
               <TextBlock
                 x:Uid="AppsInstalledPathHeading"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="Install Location" />
               <TextBlock
-                FontFamily="Cascadia Mono, Consolas"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                IsTextSelectionEnabled="True"
-                Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="{x:Bind ViewModel.SelectedApp.AppDirectory, Mode=OneWay, FallbackValue=''}"
-                TextWrapping="WrapWholeWords" />
+                Style="{StaticResource MonospaceCodeBlockStyle}"
+                Text="{x:Bind ViewModel.SelectedApp.AppDirectory, Mode=OneWay, FallbackValue=''}" />
             </StackPanel>
 
             <!-- Expanded Install Notes -->
             <StackPanel
               Spacing="6"
               Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.SelectedAppNotes.Count), Mode=OneWay}">
-              <TextBlock x:Uid="AppsInstalledNotesHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+              <TextBlock x:Uid="AppsInstalledNotesHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
               <ItemsRepeater ItemsSource="{x:Bind ViewModel.SelectedAppNotes, Mode=OneWay}">
                 <ItemsRepeater.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
                     <TextBlock
-                      FontFamily="Cascadia Mono, Consolas"
-                      FontSize="12"
+                      Style="{StaticResource MonospaceCodeBlockStyle}"
                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                      IsTextSelectionEnabled="True"
-                      Text="{x:Bind}"
-                      TextWrapping="WrapWholeWords" />
+                      Text="{x:Bind}" />
                   </DataTemplate>
                 </ItemsRepeater.ItemTemplate>
               </ItemsRepeater>

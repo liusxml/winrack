@@ -25,17 +25,14 @@
           <TextBlock
             x:Uid="ProfileWriteConfirmPathLabel"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource CaptionTextBlockStyle}"
             Text="Target PowerShell $PROFILE:" />
           <TextBlock
-            FontFamily="Cascadia Mono, Consolas"
-            IsTextSelectionEnabled="True"
-            Style="{ThemeResource CaptionTextBlockStyle}"
-            Text="{x:Bind ViewModel.ProfilePath}"
-            TextWrapping="WrapWholeWords" />
+            Style="{StaticResource MonospaceCodeBlockStyle}"
+            Text="{x:Bind ViewModel.ProfilePath}" />
           <TextBlock
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource CaptionTextBlockStyle}"
             Text="{x:Bind ViewModel.SelectedComponentsSummary}"
             TextWrapping="WrapWholeWords" />
         </StackPanel>
@@ -65,7 +62,7 @@
           <TextBlock
             x:Uid="ProfileWriteConfirmStepPolicy"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource BodyTextBlockStyle}"
             Text="1. Execution policy: configures Set-ExecutionPolicy RemoteSigned -Scope CurrentUser without administrator elevation (never overrides Group Policy)."
             TextWrapping="WrapWholeWords" />
         </Border>
@@ -78,7 +75,7 @@
           <TextBlock
             x:Uid="ProfileWriteConfirmStepFence"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource BodyTextBlockStyle}"
             Text="2. WinRack Managed Block: inserts or updates only # &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt;, preserving existing lines and skipping external duplicates."
             TextWrapping="WrapWholeWords" />
         </Border>
@@ -91,7 +88,7 @@
           <TextBlock
             x:Uid="ProfileWriteConfirmStepBackup"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource BodyTextBlockStyle}"
             Text="3. Automatic rollback snapshot: saves a ChangeJournal TextFile snapshot before writing; if the file did not exist previously, rollback removes it cleanly."
             TextWrapping="WrapWholeWords" />
         </Border>
@@ -104,11 +101,8 @@
         BorderThickness="1"
         CornerRadius="{ThemeResource ControlCornerRadius}">
         <TextBlock
-          FontFamily="Cascadia Mono, Consolas"
-          IsTextSelectionEnabled="True"
-          Style="{ThemeResource CaptionTextBlockStyle}"
-          Text="{x:Bind ViewModel.PreviewSnippet}"
-          TextWrapping="WrapWholeWords" />
+          Style="{StaticResource MonospaceCodeBlockStyle}"
+          Text="{x:Bind ViewModel.PreviewSnippet}" />
       </Border>
     </StackPanel>
   </ScrollViewer>

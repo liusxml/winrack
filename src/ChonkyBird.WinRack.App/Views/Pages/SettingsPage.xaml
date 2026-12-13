@@ -11,7 +11,7 @@
   Background="Transparent">
   <ScrollViewer Padding="24,16,24,24" Background="Transparent" VerticalScrollBarVisibility="Auto">
     <StackPanel MaxWidth="940" HorizontalAlignment="Left" Spacing="12">
-      <TextBlock x:Uid="SettingsPageTitle" Style="{ThemeResource TitleTextBlockStyle}" />
+      <TextBlock x:Uid="SettingsPageTitle" Style="{StaticResource TitleTextBlockStyle}" />
 
       <ProgressBar
         Height="4"
@@ -86,7 +86,7 @@
           </StackPanel>
           <TextBlock
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Style="{ThemeResource CaptionTextBlockStyle}"
+            Style="{StaticResource CaptionTextBlockStyle}"
             Text="{x:Bind ViewModel.ResolvedScoopRoot, Mode=OneWay}" />
         </StackPanel>
       </toolkit:SettingsCard>
@@ -95,13 +95,13 @@
         <Button
           x:Uid="SettingsSaveButton"
           Command="{x:Bind ViewModel.SaveSettingsCommand}"
-          Style="{ThemeResource AccentButtonStyle}" />
+          Style="{StaticResource AccentButtonStyle}" />
       </StackPanel>
 
       <!-- ================================================================ -->
       <!-- Unified Network Proxy Control Center (Scoop + vfox)              -->
       <!-- ================================================================ -->
-      <TextBlock x:Uid="SettingsProxySectionHeading" Margin="0,12,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" />
+      <TextBlock x:Uid="SettingsProxySectionHeading" Margin="0,12,0,0" Style="{StaticResource SubtitleTextBlockStyle}" />
 
       <Border
         x:Name="UnifiedProxyCard"
@@ -124,7 +124,7 @@
                   ChipSize="26"
                   IconSize="16"
                   SvgUri="ms-appx:///Assets/Icons/tools/proxy.svg" />
-                <TextBlock x:Uid="SettingsProxyCardTitle" VerticalAlignment="Center" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <TextBlock x:Uid="SettingsProxyCardTitle" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <controls:HelpInfoButton
                   BodyKey="Help_Settings_Proxy_Body"
                   HelpAutomationId="SettingsHelpProxyButton"
@@ -133,7 +133,7 @@
               <TextBlock
                 x:Uid="SettingsProxyCardSubtitle"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 TextWrapping="WrapWholeWords" />
             </StackPanel>
 
@@ -145,7 +145,7 @@
                 BorderThickness="1"
                 CornerRadius="4"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsUnifiedProxyAligned), Mode=OneWay}">
-                <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.UnifiedProxyAlignmentSummary, Mode=OneWay}" />
+                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.UnifiedProxyAlignmentSummary, Mode=OneWay}" />
               </Border>
               <Border
                 Padding="8,3"
@@ -154,7 +154,7 @@
                 BorderThickness="1"
                 CornerRadius="4"
                 Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.IsUnifiedProxyAligned), Mode=OneWay}">
-                <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.UnifiedProxyAlignmentSummary, Mode=OneWay}" />
+                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.UnifiedProxyAlignmentSummary, Mode=OneWay}" />
               </Border>
             </StackPanel>
           </Grid>
@@ -185,14 +185,13 @@
                     ChipSize="22"
                     IconSize="14"
                     SvgUri="ms-appx:///Assets/Icons/tools/scoop.svg" />
-                  <TextBlock x:Uid="SettingsProxyScoopStatusLabel" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+                  <TextBlock x:Uid="SettingsProxyScoopStatusLabel" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                   <Border Grid.Column="2" Padding="6,1" VerticalAlignment="Center" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
-                    <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind views:ViewBindHelpers.FormatProxySyncBadge(ViewModel.ScoopProxySyncedWithWinRack), Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind views:ViewBindHelpers.FormatProxySyncBadge(ViewModel.ScoopProxySyncedWithWinRack), Mode=OneWay}" />
                   </Border>
                 </Grid>
                 <TextBlock
-                  FontFamily="Cascadia Mono, Consolas"
-                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Style="{StaticResource MonospaceBodyStrongTextBlockStyle}"
                   Text="{x:Bind ViewModel.ScoopProxyDisplay, Mode=OneWay}"
                   TextTrimming="CharacterEllipsis" />
               </StackPanel>
@@ -217,14 +216,13 @@
                     ChipSize="22"
                     IconSize="14"
                     SvgUri="ms-appx:///Assets/Icons/tools/vfox.svg" />
-                  <TextBlock x:Uid="SettingsProxyVfoxStatusLabel" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
+                  <TextBlock x:Uid="SettingsProxyVfoxStatusLabel" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                   <Border Grid.Column="2" Padding="6,1" VerticalAlignment="Center" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
-                    <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind views:ViewBindHelpers.FormatProxySyncBadge(ViewModel.VfoxProxySyncedWithWinRack), Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind views:ViewBindHelpers.FormatProxySyncBadge(ViewModel.VfoxProxySyncedWithWinRack), Mode=OneWay}" />
                   </Border>
                 </Grid>
                 <TextBlock
-                  FontFamily="Cascadia Mono, Consolas"
-                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Style="{StaticResource MonospaceBodyStrongTextBlockStyle}"
                   Text="{x:Bind ViewModel.VfoxProxyDisplay, Mode=OneWay}"
                   TextTrimming="CharacterEllipsis" />
               </StackPanel>
@@ -268,15 +266,15 @@
               <TextBlock
                 x:Uid="SettingsProxyPreviewHeading"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="Target configuration format preview" />
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" Text="Scoop →" />
-                <TextBlock FontFamily="Cascadia Mono, Consolas" Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.ScoopProxyPreviewDisplay, Mode=OneWay}" />
+                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="Scoop →" />
+                <TextBlock Style="{StaticResource MonospaceCaptionTextBlockStyle}" Text="{x:Bind ViewModel.ScoopProxyPreviewDisplay, Mode=OneWay}" />
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" Text="vfox →" />
-                <TextBlock FontFamily="Cascadia Mono, Consolas" Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.VfoxProxyPreviewDisplay, Mode=OneWay}" />
+                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="vfox →" />
+                <TextBlock Style="{StaticResource MonospaceCaptionTextBlockStyle}" Text="{x:Bind ViewModel.VfoxProxyPreviewDisplay, Mode=OneWay}" />
               </StackPanel>
             </StackPanel>
           </Border>
@@ -298,7 +296,7 @@
               AutomationProperties.AutomationId="SettingsProxySaveSyncButton"
               Command="{x:Bind ViewModel.SaveAndSyncUnifiedProxyCommand}"
               Content="Save &amp; Sync to Scoop &amp; vfox"
-              Style="{ThemeResource AccentButtonStyle}" />
+              Style="{StaticResource AccentButtonStyle}" />
             <Button
               x:Uid="SettingsProxySyncAllButton"
               AutomationProperties.AutomationId="SettingsProxySyncAllButton"
@@ -312,7 +310,7 @@
       </Border>
 
       <!-- Data, Diagnostics & Setup -->
-      <TextBlock x:Uid="SettingsDataSectionHeading" Margin="0,12,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" />
+      <TextBlock x:Uid="SettingsDataSectionHeading" Margin="0,12,0,0" Style="{StaticResource SubtitleTextBlockStyle}" />
 
       <toolkit:SettingsCard x:Uid="SettingsDataRootCard" Description="{x:Bind ViewModel.DataRoot, Mode=OneWay}">
         <toolkit:SettingsCard.HeaderIcon>
@@ -342,7 +340,7 @@
 
       <TextBlock
         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-        Style="{ThemeResource CaptionTextBlockStyle}"
+        Style="{StaticResource CaptionTextBlockStyle}"
         Text="{x:Bind ViewModel.LastExportedBundlePath, Mode=OneWay}"
         TextWrapping="WrapWholeWords"
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.LastExportedBundlePath), Mode=OneWay}" />
@@ -355,7 +353,7 @@
       </toolkit:SettingsCard>
 
       <!-- Host Integration -->
-      <TextBlock x:Uid="SettingsHostIntegrationHeading" Margin="0,12,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" />
+      <TextBlock x:Uid="SettingsHostIntegrationHeading" Margin="0,12,0,0" Style="{StaticResource SubtitleTextBlockStyle}" />
 
       <toolkit:SettingsCard x:Uid="SettingsClassicContextMenuCard" Description="{x:Bind ViewModel.ClassicContextMenuStatusText, Mode=OneWay}">
         <toolkit:SettingsCard.HeaderIcon>
@@ -376,7 +374,7 @@
       </toolkit:SettingsCard>
 
       <!-- Manual Updates -->
-      <TextBlock x:Uid="SettingsUpdatesSectionHeading" Margin="0,12,0,0" Style="{ThemeResource SubtitleTextBlockStyle}" />
+      <TextBlock x:Uid="SettingsUpdatesSectionHeading" Margin="0,12,0,0" Style="{StaticResource SubtitleTextBlockStyle}" />
 
       <toolkit:SettingsCard x:Uid="SettingsUpdatesCard" Description="{x:Bind ViewModel.CurrentVersion, Mode=OneWay}">
         <toolkit:SettingsCard.HeaderIcon>
@@ -388,7 +386,7 @@
             x:Uid="SettingsDetachedSelfUpdateButton"
             AutomationProperties.AutomationId="SettingsDetachedSelfUpdateButton"
             Command="{x:Bind ViewModel.LaunchDetachedSelfUpdateCommand}"
-            Style="{ThemeResource AccentButtonStyle}"
+            Style="{StaticResource AccentButtonStyle}"
             Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowDetachedSelfUpdateButton), Mode=OneWay}" />
           <Button
             x:Uid="SettingsOpenReleaseButton"
@@ -412,7 +410,7 @@
         <TextBlock
           x:Uid="SettingsSnapshotsHeading"
           Grid.Column="0"
-          Style="{ThemeResource SubtitleTextBlockStyle}"
+          Style="{StaticResource SubtitleTextBlockStyle}"
           VerticalAlignment="Center" />
         <Button
           x:Uid="SettingsRefreshSnapshotsButton"
@@ -437,10 +435,10 @@
                   </Grid.ColumnDefinitions>
 
                   <StackPanel Grid.Column="0" Spacing="3">
-                    <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind SourceSummary}" />
+                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind SourceSummary}" />
                     <TextBlock
                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind views:ViewBindHelpers.FormatSnapshotSummary(CreatedAtUtc, Trigger, Entries.Count)}" />
                   </StackPanel>
 
@@ -470,18 +468,14 @@
                         </Grid.ColumnDefinitions>
                         <Border Grid.Column="0" Padding="6,1" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
                           <TextBlock
-                            FontFamily="Cascadia Mono, Consolas"
-                            Style="{ThemeResource CaptionTextBlockStyle}"
+                            Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                             Text="{x:Bind views:ViewBindHelpers.FormatSnapshotEntryKind(TargetKind)}" />
                         </Border>
                         <TextBlock
                           Grid.Column="1"
-                          FontFamily="Cascadia Mono, Consolas"
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                          IsTextSelectionEnabled="True"
-                          Style="{ThemeResource CaptionTextBlockStyle}"
-                          Text="{x:Bind views:ViewBindHelpers.FormatSnapshotEntryTarget(TargetKind, TargetPath, RegistryKey, ValueName)}"
-                          TextWrapping="WrapWholeWords" />
+                          Style="{StaticResource MonospaceCodeBlockStyle}"
+                          Text="{x:Bind views:ViewBindHelpers.FormatSnapshotEntryTarget(TargetKind, TargetPath, RegistryKey, ValueName)}" />
                       </Grid>
                     </Border>
                   </DataTemplate>

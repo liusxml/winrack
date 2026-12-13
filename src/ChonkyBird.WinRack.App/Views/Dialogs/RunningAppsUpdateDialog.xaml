@@ -19,7 +19,7 @@
       <TextBlock
         x:Uid="RunningAppsUpdateIntro"
         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-        Style="{ThemeResource BodyTextBlockStyle}"
+        Style="{StaticResource BodyTextBlockStyle}"
         Text="Running Scoop applications were detected on demand. Approve each app below to close gracefully, update via Scoop, and optionally relaunch."
         TextWrapping="WrapWholeWords" />
 
@@ -63,11 +63,10 @@
                   </Grid.ColumnDefinitions>
 
                   <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind AppName}" />
+                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind AppName}" />
                     <TextBlock
-                      FontFamily="Cascadia Mono, Consolas"
                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                       VerticalAlignment="Center"
                       Text="{x:Bind VersionTransition}"
                       Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(VersionTransition)}" />
@@ -84,19 +83,16 @@
                       Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                       CornerRadius="{ThemeResource ControlCornerRadius}">
                       <TextBlock
-                        Style="{ThemeResource CaptionTextBlockStyle}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
                         Text="{x:Bind views:ViewBindHelpers.FormatOccupiedUpdateStage(Stage), Mode=OneWay}" />
                     </Border>
                   </StackPanel>
                 </Grid>
 
                 <TextBlock
-                  FontFamily="Cascadia Mono, Consolas"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  IsTextSelectionEnabled="True"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource MonospaceCodeBlockStyle}"
                   Text="{x:Bind ProcessesSummary}"
-                  TextWrapping="WrapWholeWords"
                   Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ProcessesSummary)}" />
 
                 <Border
@@ -108,14 +104,14 @@
                   Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(RequiresManualClose)}">
                   <TextBlock
                     Foreground="{ThemeResource WinRackWarningTextBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
                     Text="{x:Bind ManualCloseGuidance}"
                     TextWrapping="WrapWholeWords" />
                 </Border>
 
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind StatusDetail, Mode=OneWay}"
                   TextWrapping="WrapWholeWords"
                   Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(StatusDetail), Mode=OneWay}" />
@@ -131,7 +127,7 @@
                     x:Uid="RunningAppsUpdateCloseAndUpdateButton"
                     Click="OnGracefulCloseAndUpdateClick"
                     IsEnabled="{x:Bind IsGracefulUpdateActionEnabled, Mode=OneWay}"
-                    Style="{ThemeResource AccentButtonStyle}"
+                    Style="{StaticResource AccentButtonStyle}"
                     Tag="{x:Bind}"
                     Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(CanStartGracefulUpdate), Mode=OneWay}" />
 

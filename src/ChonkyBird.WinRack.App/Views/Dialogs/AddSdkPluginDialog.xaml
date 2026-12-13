@@ -68,14 +68,14 @@
           x:Uid="SdksFetchPluginsButton"
           Grid.Column="1"
           Command="{x:Bind ViewModel.FetchAvailablePluginsCommand}"
-          Style="{ThemeResource AccentButtonStyle}" />
+          Style="{StaticResource AccentButtonStyle}" />
       </Grid>
 
       <TextBlock
         x:Uid="SdksAddPluginRegistryHint"
         Grid.Row="1"
         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-        Style="{ThemeResource CaptionTextBlockStyle}"
+        Style="{StaticResource CaptionTextBlockStyle}"
         TextWrapping="WrapWholeWords"
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenZero(ViewModel.FilteredPlugins.Count), Mode=OneWay}" />
 
@@ -99,18 +99,18 @@
                 SvgUri="{x:Bind views:ViewBindHelpers.SdkIconUri(Name)}" />
               <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" />
+                  <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" />
                   <Border
                     Padding="6,1"
                     Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                     CornerRadius="4"
                     Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Category)}">
-                    <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind Category}" />
+                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind Category}" />
                   </Border>
                 </StackPanel>
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind SourceUrl}"
                   TextTrimming="CharacterEllipsis"
                   Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(SourceUrl)}" />
@@ -124,7 +124,7 @@
                   BorderThickness="1"
                   CornerRadius="4"
                   Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsInstalled)}">
-                  <TextBlock x:Uid="SdksPluginAddedBadge" Style="{ThemeResource CaptionTextBlockStyle}" />
+                  <TextBlock x:Uid="SdksPluginAddedBadge" Style="{StaticResource CaptionTextBlockStyle}" />
                 </Border>
                 <Button
                   x:Uid="SdksPluginAddButton"
@@ -143,7 +143,7 @@
       <TextBlock
         x:Uid="SdksAddPluginCustomHint"
         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-        Style="{ThemeResource CaptionTextBlockStyle}"
+        Style="{StaticResource CaptionTextBlockStyle}"
         TextWrapping="WrapWholeWords" />
       <TextBox
         x:Uid="SdksCustomPluginNameBox"
@@ -155,7 +155,7 @@
         x:Uid="SdksPluginAddButton"
         HorizontalAlignment="Left"
         Command="{x:Bind ViewModel.AddCustomPluginCommand}"
-        Style="{ThemeResource AccentButtonStyle}" />
+        Style="{StaticResource AccentButtonStyle}" />
     </StackPanel>
   </Grid>
 </ContentDialog>

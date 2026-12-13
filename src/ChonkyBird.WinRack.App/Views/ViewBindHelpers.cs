@@ -409,6 +409,32 @@ public static class ViewBindHelpers
     };
 
     /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when <paramref name="severity"/> is <see cref="OverviewAttentionSeverity.Error"/>.
+    /// </summary>
+    /// <param name="severity">Overview attention item severity.</param>
+    /// <returns>Visibility state.</returns>
+    public static Visibility VisibleWhenAttentionError(OverviewAttentionSeverity severity)
+        => severity == OverviewAttentionSeverity.Error ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when <paramref name="severity"/> is <see cref="OverviewAttentionSeverity.Warning"/>.
+    /// </summary>
+    /// <param name="severity">Overview attention item severity.</param>
+    /// <returns>Visibility state.</returns>
+    public static Visibility VisibleWhenAttentionWarning(OverviewAttentionSeverity severity)
+        => severity == OverviewAttentionSeverity.Warning ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when <paramref name="severity"/> is informational.
+    /// </summary>
+    /// <param name="severity">Overview attention item severity.</param>
+    /// <returns>Visibility state.</returns>
+    public static Visibility VisibleWhenAttentionInfo(OverviewAttentionSeverity severity)
+        => severity is not (OverviewAttentionSeverity.Error or OverviewAttentionSeverity.Warning)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+    /// <summary>
     /// Formats a ratio pair such as passing Checkup rules over total active rules.
     /// </summary>
     /// <param name="passed">Passing count.</param>

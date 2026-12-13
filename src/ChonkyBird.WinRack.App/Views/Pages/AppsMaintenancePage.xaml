@@ -56,19 +56,19 @@
             <StackPanel Spacing="10">
               <TextBlock
                 x:Uid="AppsMaintenanceStorageHeading"
-                Style="{ThemeResource BodyStrongTextBlockStyle}"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
                 Text="Disk &amp; Cache Cleanup" />
               <TextBlock
-                Style="{ThemeResource TitleTextBlockStyle}"
+                Style="{StaticResource TitleTextBlockStyle}"
                 Text="{x:Bind ViewModel.CacheSizeDisplay, Mode=OneWay}" />
               <StackPanel Spacing="2">
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind views:ViewBindHelpers.FormatCacheFilesCount(ViewModel.CacheFileCount), Mode=OneWay}" />
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind views:ViewBindHelpers.FormatOldVersionsSummary(ViewModel.OldVersionDirectoryCount, ViewModel.AppsWithOldVersionsCount), Mode=OneWay}" />
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="8">
@@ -108,7 +108,7 @@
                   x:Uid="AppsMaintenanceProxyHeading"
                   Grid.Column="1"
                   VerticalAlignment="Center"
-                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Style="{StaticResource BodyStrongTextBlockStyle}"
                   Text="Unified Network Proxy" />
                 <Border
                   Grid.Column="2"
@@ -117,13 +117,13 @@
                   Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                   CornerRadius="{ThemeResource ControlCornerRadius}">
                   <TextBlock
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
                     Text="{x:Bind views:ViewBindHelpers.FormatProxySyncBadge(ViewModel.IsScoopProxySyncedWithWinRack), Mode=OneWay}" />
                 </Border>
               </Grid>
               <TextBlock
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{ThemeResource BodyTextBlockStyle}"
+                Style="{StaticResource BodyTextBlockStyle}"
                 Text="{x:Bind ViewModel.ProxyStatusSummary, Mode=OneWay}"
                 TextWrapping="WrapWholeWords" />
               <Border
@@ -132,16 +132,15 @@
                 CornerRadius="{ThemeResource ControlCornerRadius}"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.ProxyEndpointDisplay), Mode=OneWay}">
                 <TextBlock
-                  FontFamily="Cascadia Mono, Consolas"
                   IsTextSelectionEnabled="True"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                   Text="{x:Bind ViewModel.ProxyEndpointDisplay, Mode=OneWay}"
                   TextTrimming="CharacterEllipsis" />
               </Border>
               <TextBlock
                 x:Uid="AppsMaintenanceProxyUnifiedHint"
                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                Style="{ThemeResource CaptionTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="Scoop and vfox proxy settings are managed together in Settings."
                 TextWrapping="WrapWholeWords" />
               <StackPanel Orientation="Horizontal" Spacing="8">
@@ -150,7 +149,7 @@
                   AutomationProperties.AutomationId="AppsMaintenanceSyncProxyButton"
                   Command="{x:Bind ViewModel.SyncProxyFromWinRackCommand}"
                   Content="Sync from WinRack"
-                  Style="{ThemeResource AccentButtonStyle}" />
+                  Style="{StaticResource AccentButtonStyle}" />
                 <Button
                   x:Uid="AppsMaintenanceOpenProxySettingsButton"
                   AutomationProperties.AutomationId="AppsMaintenanceOpenProxySettingsButton"
@@ -178,7 +177,7 @@
               <TextBlock
                 x:Uid="AppsMaintenanceDirsHeading"
                 VerticalAlignment="Center"
-                Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                Style="{StaticResource BodyStrongTextBlockStyle}" />
               <controls:HelpInfoButton
                 BodyKey="Help_Onboarding_ScoopDirs_Body"
                 HelpAutomationId="AppsHelpScoopDirsButton"
@@ -209,7 +208,7 @@
                       x:Uid="AppsMaintenanceUserDirLabel"
                       Grid.Column="0"
                       VerticalAlignment="Center"
-                      Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                      Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                       <Button
                         x:Uid="AppsMaintenanceCopyPathButton"
@@ -224,10 +223,9 @@
                     </StackPanel>
                   </Grid>
                   <TextBlock
-                    FontFamily="Cascadia Mono, Consolas"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     IsTextSelectionEnabled="True"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                     Text="{x:Bind ViewModel.ScoopUserRootDisplay, Mode=OneWay}"
                     TextTrimming="CharacterEllipsis"
                     ToolTipService.ToolTip="{x:Bind ViewModel.ScoopUserRootDisplay, Mode=OneWay}" />
@@ -252,7 +250,7 @@
                       <TextBlock
                         x:Uid="AppsMaintenanceGlobalDirLabel"
                         VerticalAlignment="Center"
-                        Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                        Style="{StaticResource BodyStrongTextBlockStyle}" />
                       <Border
                         Padding="6,1"
                         VerticalAlignment="Center"
@@ -262,7 +260,7 @@
                         <TextBlock
                           x:Uid="AppsMaintenanceDirNotCreatedBadge"
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                          Style="{ThemeResource CaptionTextBlockStyle}" />
+                          Style="{StaticResource CaptionTextBlockStyle}" />
                       </Border>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
@@ -279,10 +277,9 @@
                     </StackPanel>
                   </Grid>
                   <TextBlock
-                    FontFamily="Cascadia Mono, Consolas"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     IsTextSelectionEnabled="True"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                     Text="{x:Bind ViewModel.ScoopGlobalRootDisplay, Mode=OneWay}"
                     TextTrimming="CharacterEllipsis"
                     ToolTipService.ToolTip="{x:Bind ViewModel.ScoopGlobalRootDisplay, Mode=OneWay}" />
@@ -298,15 +295,14 @@
                       Grid.Column="0"
                       VerticalAlignment="Center"
                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource CaptionTextBlockStyle}"
                       Text="global_path:" />
                     <TextBlock
                       Grid.Column="1"
                       VerticalAlignment="Center"
-                      FontFamily="Cascadia Mono, Consolas"
                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                       IsTextSelectionEnabled="True"
-                      Style="{ThemeResource CaptionTextBlockStyle}"
+                      Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                       Text="{x:Bind ViewModel.ConfiguredGlobalPathOverrideDisplay, Mode=OneWay}"
                       TextTrimming="CharacterEllipsis"
                       ToolTipService.ToolTip="{x:Bind ViewModel.ConfiguredGlobalPathOverrideDisplay, Mode=OneWay}" />
@@ -344,7 +340,7 @@
                 <TextBlock
                   x:Uid="AppsMaintenanceConfigHeading"
                   VerticalAlignment="Center"
-                  Style="{ThemeResource BodyStrongTextBlockStyle}"
+                  Style="{StaticResource BodyStrongTextBlockStyle}"
                   Text="Scoop Core Settings" />
                 <controls:HelpInfoButton
                   BodyKey="Help_Apps_ScoopConfig_Body"
@@ -358,7 +354,7 @@
                 Command="{x:Bind ViewModel.SaveScoopConfigCommand}"
                 Content="Save Scoop Settings"
                 IsEnabled="{x:Bind views:ViewBindHelpers.Negate(ViewModel.IsSavingScoopConfig), Mode=OneWay}"
-                Style="{ThemeResource AccentButtonStyle}" />
+                Style="{StaticResource AccentButtonStyle}" />
             </Grid>
 
             <Grid ColumnSpacing="20" RowSpacing="8">
@@ -448,7 +444,7 @@
             Grid.Column="0"
             AutomationProperties.AutomationId="AppsMaintenanceRunCheckupButton"
             Command="{x:Bind ViewModel.RunCheckupCommand}"
-            Style="{ThemeResource AccentButtonStyle}" />
+            Style="{StaticResource AccentButtonStyle}" />
 
           <ToggleSwitch
             x:Uid="AppsMaintenanceExternalCheckupToggle"
@@ -464,8 +460,8 @@
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock x:Uid="AppsMaintenancePassLabel" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
-                <TextBlock Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.PassCount, Mode=OneWay}" />
+                <TextBlock x:Uid="AppsMaintenancePassLabel" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
+                <TextBlock Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.PassCount, Mode=OneWay}" />
               </StackPanel>
             </Border>
             <Border
@@ -475,8 +471,8 @@
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock x:Uid="AppsMaintenanceWarningLabel" Foreground="{ThemeResource WinRackWarningTextBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
-                <TextBlock Foreground="{ThemeResource WinRackWarningTextBrush}" Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.WarningCount, Mode=OneWay}" />
+                <TextBlock x:Uid="AppsMaintenanceWarningLabel" Foreground="{ThemeResource WinRackWarningTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
+                <TextBlock Foreground="{ThemeResource WinRackWarningTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.WarningCount, Mode=OneWay}" />
               </StackPanel>
             </Border>
             <Border
@@ -486,8 +482,8 @@
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock x:Uid="AppsMaintenanceErrorLabel" Foreground="{ThemeResource WinRackDangerTextBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
-                <TextBlock Foreground="{ThemeResource WinRackDangerTextBrush}" Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.ErrorCount, Mode=OneWay}" />
+                <TextBlock x:Uid="AppsMaintenanceErrorLabel" Foreground="{ThemeResource WinRackDangerTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
+                <TextBlock Foreground="{ThemeResource WinRackDangerTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.ErrorCount, Mode=OneWay}" />
               </StackPanel>
             </Border>
             <Border
@@ -495,8 +491,8 @@
               Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
               CornerRadius="{ThemeResource ControlCornerRadius}">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock x:Uid="AppsMaintenanceDismissedLabel" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" />
-                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.DismissedCount, Mode=OneWay}" />
+                <TextBlock x:Uid="AppsMaintenanceDismissedLabel" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
+                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.DismissedCount, Mode=OneWay}" />
               </StackPanel>
             </Border>
           </StackPanel>
@@ -504,7 +500,7 @@
 
         <!-- Baseline Rules -->
         <StackPanel Spacing="10">
-          <TextBlock x:Uid="AppsMaintenanceBaselineHeading" Style="{ThemeResource SubtitleTextBlockStyle}" />
+          <TextBlock x:Uid="AppsMaintenanceBaselineHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
           <ItemsRepeater ItemsSource="{x:Bind ViewModel.BaselineItems, Mode=OneWay}">
             <ItemsRepeater.Layout>
               <StackLayout Spacing="8" />
@@ -532,11 +528,11 @@
                       VerticalAlignment="Top" />
 
                     <StackPanel Grid.Column="1" Spacing="4">
-                      <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind Title}" />
+                      <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Title}" />
                       <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind Summary}" TextWrapping="WrapWholeWords" />
                       <TextBlock
                         Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                        Style="{ThemeResource CaptionTextBlockStyle}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
                         Text="{x:Bind RemediationHint}"
                         TextWrapping="WrapWholeWords"
                         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(RemediationHint)}" />
@@ -557,7 +553,7 @@
                         <TextBlock
                           x:Uid="AppsMaintenanceRulePassBadge"
                           Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                          Style="{ThemeResource CaptionTextBlockStyle}"
+                          Style="{StaticResource CaptionTextBlockStyle}"
                           Text="Ready" />
                       </Border>
                       <Border
@@ -568,13 +564,13 @@
                         <TextBlock
                           x:Uid="AppsMaintenanceRuleDismissedBadge"
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                          Style="{ThemeResource CaptionTextBlockStyle}"
+                          Style="{StaticResource CaptionTextBlockStyle}"
                           Text="Ignored" />
                       </Border>
                       <Button
                         x:Uid="AppsMaintenanceRowFixButton"
                         Click="OnApplyFixClick"
-                        Style="{ThemeResource AccentButtonStyle}"
+                        Style="{StaticResource AccentButtonStyle}"
                         Tag="{x:Bind}"
                         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenCanAutoFixRule(CanAutoFix, IsDismissed, Severity)}" />
                       <Button
@@ -592,7 +588,7 @@
 
         <!-- System Health Rules -->
         <StackPanel Spacing="10">
-          <TextBlock x:Uid="AppsMaintenanceSystemHealthHeading" Style="{ThemeResource SubtitleTextBlockStyle}" />
+          <TextBlock x:Uid="AppsMaintenanceSystemHealthHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
           <ItemsRepeater ItemsSource="{x:Bind ViewModel.SystemHealthItems, Mode=OneWay}">
             <ItemsRepeater.Layout>
               <StackLayout Spacing="8" />
@@ -620,11 +616,11 @@
                       VerticalAlignment="Top" />
 
                     <StackPanel Grid.Column="1" Spacing="4">
-                      <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind Title}" />
+                      <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Title}" />
                       <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind Summary}" TextWrapping="WrapWholeWords" />
                       <TextBlock
                         Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                        Style="{ThemeResource CaptionTextBlockStyle}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
                         Text="{x:Bind RemediationHint}"
                         TextWrapping="WrapWholeWords"
                         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(RemediationHint)}" />
@@ -645,13 +641,13 @@
                         <TextBlock
                           x:Uid="AppsMaintenanceRulePassBadge"
                           Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                          Style="{ThemeResource CaptionTextBlockStyle}"
+                          Style="{StaticResource CaptionTextBlockStyle}"
                           Text="Ready" />
                       </Border>
                       <Button
                         x:Uid="AppsMaintenanceRowFixButton"
                         Click="OnApplyFixClick"
-                        Style="{ThemeResource AccentButtonStyle}"
+                        Style="{StaticResource AccentButtonStyle}"
                         Tag="{x:Bind}"
                         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenCanAutoFixRule(CanAutoFix, IsDismissed, Severity)}" />
                     </StackPanel>
@@ -666,7 +662,7 @@
         <StackPanel
           Spacing="8"
           Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.ExternalNotices.Count), Mode=OneWay}">
-          <TextBlock x:Uid="AppsMaintenanceExternalHeading" Style="{ThemeResource SubtitleTextBlockStyle}" />
+          <TextBlock x:Uid="AppsMaintenanceExternalHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
           <ItemsRepeater ItemsSource="{x:Bind ViewModel.ExternalNotices, Mode=OneWay}">
             <ItemsRepeater.Layout>
               <StackLayout Spacing="6" />
@@ -711,7 +707,7 @@
             <TextBlock
               x:Uid="AppsMaintenanceDefenderWarningText"
               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-              Style="{ThemeResource BodyTextBlockStyle}"
+              Style="{StaticResource BodyTextBlockStyle}"
               Text="Excluding the Scoop directory can speed up package extraction, but real-time antivirus scanning will skip executables unpacked inside Scoop. Only apply if you understand the security trade-off."
               TextWrapping="WrapWholeWords" />
             <Button

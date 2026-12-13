@@ -57,7 +57,7 @@
         CornerRadius="{ThemeResource ControlCornerRadius}">
         <TextBlock
           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-          Style="{ThemeResource CaptionTextBlockStyle}"
+          Style="{StaticResource CaptionTextBlockStyle}"
           Text="{x:Bind views:ViewBindHelpers.FormatCatalogResultsCount(ViewModel.ResultCount), Mode=OneWay}" />
       </Border>
 
@@ -66,7 +66,7 @@
         Grid.Column="4"
         AutomationProperties.AutomationId="AppsExploreRefreshButton"
         Command="{x:Bind ViewModel.RefreshCatalogCommand}"
-        Style="{ThemeResource AccentButtonStyle}" />
+        Style="{StaticResource AccentButtonStyle}" />
     </Grid>
 
     <ProgressBar
@@ -122,23 +122,22 @@
 
               <StackPanel Grid.Column="0" Spacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="{x:Bind PackageName}" />
+                  <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind PackageName}" />
                   <TextBlock
-                    FontFamily="Cascadia Mono, Consolas"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                     VerticalAlignment="Center"
                     Text="{x:Bind Version}" />
                   <Border
                     Padding="6,1"
                     Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                     CornerRadius="{ThemeResource ControlCornerRadius}">
-                    <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind BucketName}" />
+                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind BucketName}" />
                   </Border>
                   <TextBlock
                     VerticalAlignment="Center"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
                     Text="{x:Bind License}"
                     Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(License)}" />
                 </StackPanel>
@@ -146,7 +145,7 @@
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   MaxLines="2"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind Description}"
                   TextTrimming="CharacterEllipsis"
                   Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Description)}" />
@@ -156,7 +155,7 @@
                 x:Uid="AppsExploreRowInstallButton"
                 Grid.Column="1"
                 Click="OnInstallClick"
-                Style="{ThemeResource AccentButtonStyle}"
+                Style="{StaticResource AccentButtonStyle}"
                 Tag="{x:Bind}"
                 VerticalAlignment="Center" />
             </Grid>
@@ -179,7 +178,7 @@
             <StackPanel Spacing="6">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock
-                  Style="{ThemeResource SubtitleTextBlockStyle}"
+                  Style="{StaticResource SubtitleTextBlockStyle}"
                   Text="{x:Bind ViewModel.SelectedEntry.PackageName, Mode=OneWay, FallbackValue=''}" />
                 <Border
                   Padding="8,2"
@@ -192,7 +191,7 @@
                   <TextBlock
                     x:Uid="AppsExploreDetailInstalledBadge"
                     Foreground="{ThemeResource WinRackSuccessTextBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
                     Text="Installed" />
                 </Border>
               </StackPanel>
@@ -203,8 +202,7 @@
                   Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                   CornerRadius="{ThemeResource ControlCornerRadius}">
                   <TextBlock
-                    FontFamily="Cascadia Mono, Consolas"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                     Text="{x:Bind ViewModel.SelectedEntry.Version, Mode=OneWay, FallbackValue=''}" />
                 </Border>
                 <Border
@@ -212,26 +210,26 @@
                   Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                   CornerRadius="{ThemeResource ControlCornerRadius}">
                   <TextBlock
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
                     Text="{x:Bind ViewModel.SelectedEntry.BucketName, Mode=OneWay, FallbackValue=''}" />
                 </Border>
                 <TextBlock
                   VerticalAlignment="Center"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{ThemeResource CaptionTextBlockStyle}"
+                  Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind ViewModel.SelectedEntry.Architecture, Mode=OneWay, FallbackValue=''}" />
               </StackPanel>
             </StackPanel>
 
             <TextBlock
-              Style="{ThemeResource BodyTextBlockStyle}"
+              Style="{StaticResource BodyTextBlockStyle}"
               Text="{x:Bind ViewModel.SelectedEntry.Description, Mode=OneWay, FallbackValue=''}"
               TextWrapping="WrapWholeWords"
               Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedEntry.Description), Mode=OneWay, FallbackValue=Collapsed}" />
 
             <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedEntry.License), Mode=OneWay, FallbackValue=Collapsed}">
-              <TextBlock x:Uid="AppsInstalledLicenseLabel" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-              <TextBlock Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.SelectedEntry.License, Mode=OneWay, FallbackValue=''}" />
+              <TextBlock x:Uid="AppsInstalledLicenseLabel" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+              <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.SelectedEntry.License, Mode=OneWay, FallbackValue=''}" />
             </StackPanel>
 
             <!-- Orthogonal Runtime Boundary Guidance -->
@@ -265,7 +263,7 @@
                 Command="{x:Bind ViewModel.InstallPackageCommand}"
                 CommandParameter="{x:Bind ViewModel.SelectedEntry, Mode=OneWay}"
                 Content="Install"
-                Style="{ThemeResource AccentButtonStyle}" />
+                Style="{StaticResource AccentButtonStyle}" />
 
               <Button
                 x:Uid="AppsExploreRowHomepageButton"
@@ -294,7 +292,7 @@
                 <StackPanel Spacing="4">
                   <TextBlock
                     x:Uid="AppsExploreArchLabel"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
                     Text="Architecture (--arch)" />
                   <ComboBox
                     x:Name="ArchitectureComboBox"
