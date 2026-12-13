@@ -133,15 +133,15 @@ public sealed partial class OverviewPage : Page, IRefreshablePage
             return;
         }
 
-        using var dialogViewModel = ViewModel.CreateExportTomlDialogViewModel();
+        var dialogViewModel = ViewModel.CreateExportTomlDialogViewModel();
         if (dialogViewModel is null)
         {
             return;
         }
 
-        var result = await _dialogService.ShowContentDialogAsync(
-            () => new ExportVfoxTomlDialog(dialogViewModel, _localization)).ConfigureAwait(true);
-        if (!_disposed && result == ContentDialogResult.Primary && dialogViewModel.LastResult is { } exported)
+        if (await ExportVfoxTomlDialog.ShowAndExportAsync(_dialogService, dialogViewModel, _localization)
+                .ConfigureAwait(true) is { } exported
+            && !_disposed)
         {
             ViewModel.ReportExportSuccess(exported);
         }

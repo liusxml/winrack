@@ -386,6 +386,11 @@ public sealed partial class MainWindow : Window
         var hasActiveBlockingTask = ViewModel.TaskDrawer.HasActiveBlockingOperation;
         if (hasActiveBlockingTask)
         {
+            if (_dialogService is DialogService hostDialogService)
+            {
+                hostDialogService.DismissActiveDialog();
+            }
+
             _isCloseConfirmationOpen = true;
             bool confirmed;
             try
@@ -440,6 +445,11 @@ public sealed partial class MainWindow : Window
     {
         try
         {
+            if (_dialogService is DialogService hostDialogService)
+            {
+                hostDialogService.DismissActiveDialog();
+            }
+
             ContentFrame.Content = null;
             _watcherController.Stop();
             await SaveWindowPlacementBoundedAsync(placement).ConfigureAwait(true);

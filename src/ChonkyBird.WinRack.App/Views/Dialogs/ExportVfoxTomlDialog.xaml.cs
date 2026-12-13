@@ -20,6 +20,7 @@ public sealed record TomlWriteModeOption(VfoxTomlWriteMode Mode, string Label);
 /// </summary>
 public sealed partial class ExportVfoxTomlDialog : ContentDialog
 {
+    private readonly CancellationToken _dismissToken;
     private bool _isSyncingWriteMode;
     private bool _subscribed;
 
@@ -28,14 +29,17 @@ public sealed partial class ExportVfoxTomlDialog : ContentDialog
     /// </summary>
     /// <param name="viewModel">Dialog state ViewModel.</param>
     /// <param name="localization">Host localization service.</param>
+    /// <param name="dismissToken">Optional token signaling host-requested dismissal so shutdown confirmation is not blocked.</param>
     public ExportVfoxTomlDialog(
         ExportVfoxTomlViewModel viewModel,
-        ILocalizationService localization)
+        ILocalizationService localization,
+        CancellationToken dismissToken = default)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         ArgumentNullException.ThrowIfNull(localization);
 
         ViewModel = viewModel;
+        _dismissToken = dismissToken;
         WriteModeLabel = localization.GetStringOrFallback("Sdks_Export_WriteMode_Label", "Write mode");
         WriteModeOptions =
         [
@@ -68,6 +72,51 @@ public sealed partial class ExportVfoxTomlDialog : ContentDialog
     /// Gets localized write mode choices.
     /// </summary>
     public IReadOnlyList<TomlWriteModeOption> WriteModeOptions { get; }
+
+    /// <summary>
+    /// Gets the active export task started by clicking the primary button, if any.
+    /// </summary>
+    internal Task<bool>? PendingExportTask { get; private set; }
+
+    /// <summary>
+    /// Presents the export dialog behind <paramref name="dialogService"/>, awaits any in-flight export if the
+    /// dialog yields to a window-close confirmation, and disposes <paramref name="dialogViewModel"/> on completion.
+    /// </summary>
+    /// <param name="dialogService">Host dialog service providing serialized presentation and dismissal coordination.</param>
+    /// <param name="dialogViewModel">Scoped export dialog ViewModel (disposed before returning).</param>
+    /// <param name="localization">Host localization service.</param>
+    /// <returns>The persisted generation result when export succeeded; otherwise <see langword="null"/>.</returns>
+    internal static async Task<VfoxTomlGenerationResult?> ShowAndExportAsync(
+        DialogService dialogService,
+        ExportVfoxTomlViewModel dialogViewModel,
+        ILocalizationService localization)
+    {
+        ArgumentNullException.ThrowIfNull(dialogService);
+        ArgumentNullException.ThrowIfNull(dialogViewModel);
+        ArgumentNullException.ThrowIfNull(localization);
+
+        try
+        {
+            ExportVfoxTomlDialog? activeDialog = null;
+            var result = await dialogService.ShowContentDialogAsync(dismissToken =>
+            {
+                activeDialog = new ExportVfoxTomlDialog(dialogViewModel, localization, dismissToken);
+                return activeDialog;
+            }).ConfigureAwait(true);
+
+            var succeeded = result == ContentDialogResult.Primary;
+            if (!succeeded && activeDialog?.PendingExportTask is { } pendingExport)
+            {
+                succeeded = await pendingExport.ConfigureAwait(true);
+            }
+
+            return succeeded ? dialogViewModel.LastResult : null;
+        }
+        finally
+        {
+            dialogViewModel.Dispose();
+        }
+    }
 
     private void SyncWriteModeSelection()
     {
@@ -122,9 +171,25 @@ public sealed partial class ExportVfoxTomlDialog : ContentDialog
     private async void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         var deferral = args.GetDeferral();
+        var dismissedWhileRunning = false;
         try
         {
-            if (!await ViewModel.ExportAsync().ConfigureAwait(true))
+            // Explicitly opt out of _dismissToken: yielding the modal for a window-close prompt
+            // must not cancel the tracked write before the user confirms shutdown.
+            var exportTask = ViewModel.ExportAsync(CancellationToken.None);
+            PendingExportTask = exportTask;
+            var (completed, succeeded) = await DialogService.AwaitSubmissionOrDismissAsync(
+                exportTask,
+                _dismissToken).ConfigureAwait(true);
+
+            if (!completed)
+            {
+                dismissedWhileRunning = true;
+                args.Cancel = true;
+                return;
+            }
+
+            if (!succeeded)
             {
                 args.Cancel = true;
             }
@@ -132,6 +197,10 @@ public sealed partial class ExportVfoxTomlDialog : ContentDialog
         finally
         {
             deferral.Complete();
+            if (dismissedWhileRunning)
+            {
+                Hide();
+            }
         }
     }
 

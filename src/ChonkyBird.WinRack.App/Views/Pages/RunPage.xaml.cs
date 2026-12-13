@@ -304,8 +304,10 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage, I
             return false;
         }
 
-        _ = await _dialogService.ShowContentDialogAsync(
-            () => new AddShortcutDialog(
+        AddShortcutDialog? activeDialog = null;
+        _ = await _dialogService.ShowContentDialogAsync(dismissToken =>
+        {
+            activeDialog = new AddShortcutDialog(
                 dialogViewModel,
                 _localization,
                 async vm =>
@@ -322,7 +324,15 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage, I
                     }
 
                     return saved;
-                })).ConfigureAwait(true);
+                },
+                dismissToken);
+            return activeDialog;
+        }).ConfigureAwait(true);
+
+        if (activeDialog?.PendingCommitTask is { IsCompleted: false } pendingCommit)
+        {
+            _ = await pendingCommit.ConfigureAwait(true);
+        }
 
         return !_disposed;
     }

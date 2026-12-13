@@ -435,10 +435,10 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
             return;
         }
 
-        using var dialogViewModel = OverviewViewModel.CreateExportDialogViewModel();
-        var result = await _dialogService.ShowContentDialogAsync(
-            () => new ExportVfoxTomlDialog(dialogViewModel, _localization)).ConfigureAwait(true);
-        if (!_disposed && result == ContentDialogResult.Primary && dialogViewModel.LastResult is { } generated)
+        var dialogViewModel = OverviewViewModel.CreateExportDialogViewModel();
+        if (await ExportVfoxTomlDialog.ShowAndExportAsync(_dialogService, dialogViewModel, _localization)
+                .ConfigureAwait(true) is { } generated
+            && !_disposed)
         {
             OverviewViewModel.ReportExportSuccess(generated);
         }

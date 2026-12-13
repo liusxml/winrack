@@ -20,6 +20,7 @@ public sealed record TargetKindOption(ShortcutTargetKind Value, string Label);
 public sealed partial class AddShortcutDialog : ContentDialog
 {
     private readonly Func<AddShortcutDialogViewModel, Task<bool>>? _commitAsync;
+    private readonly CancellationToken _dismissToken;
     private bool _isSyncingKind;
     private bool _subscribed;
 
@@ -29,16 +30,19 @@ public sealed partial class AddShortcutDialog : ContentDialog
     /// <param name="viewModel">Validation and state ViewModel backing the form.</param>
     /// <param name="localization">Localized string provider.</param>
     /// <param name="commitAsync">Optional in-place commit callback evaluated before closing on primary button click.</param>
+    /// <param name="dismissToken">Optional token signaling host-requested dismissal so shutdown confirmation is not blocked.</param>
     public AddShortcutDialog(
         AddShortcutDialogViewModel viewModel,
         ILocalizationService localization,
-        Func<AddShortcutDialogViewModel, Task<bool>>? commitAsync = null)
+        Func<AddShortcutDialogViewModel, Task<bool>>? commitAsync = null,
+        CancellationToken dismissToken = default)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         ArgumentNullException.ThrowIfNull(localization);
 
         ViewModel = viewModel;
         _commitAsync = commitAsync;
+        _dismissToken = dismissToken;
         KindOptions =
         [
             new TargetKindOption(ShortcutTargetKind.Executable, localization.GetStringOrFallback("Run_Kind_Executable", "Executable")),
@@ -63,6 +67,11 @@ public sealed partial class AddShortcutDialog : ContentDialog
     /// </summary>
     public IReadOnlyList<TargetKindOption> KindOptions { get; }
 
+    /// <summary>
+    /// Gets the active commit task started by clicking the primary button, if any.
+    /// </summary>
+    internal Task<bool>? PendingCommitTask { get; private set; }
+
     private async void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         if (_commitAsync is null)
@@ -71,10 +80,24 @@ public sealed partial class AddShortcutDialog : ContentDialog
         }
 
         var deferral = args.GetDeferral();
+        var dismissedWhileRunning = false;
         try
         {
             ViewModel.SaveErrorMessage = null;
-            if (!await _commitAsync(ViewModel).ConfigureAwait(true))
+            var commitTask = _commitAsync(ViewModel);
+            PendingCommitTask = commitTask;
+            var (completed, saved) = await DialogService.AwaitSubmissionOrDismissAsync(
+                commitTask,
+                _dismissToken).ConfigureAwait(true);
+
+            if (!completed)
+            {
+                dismissedWhileRunning = true;
+                args.Cancel = true;
+                return;
+            }
+
+            if (!saved)
             {
                 args.Cancel = true;
             }
@@ -82,6 +105,10 @@ public sealed partial class AddShortcutDialog : ContentDialog
         finally
         {
             deferral.Complete();
+            if (dismissedWhileRunning)
+            {
+                Hide();
+            }
         }
     }
 
