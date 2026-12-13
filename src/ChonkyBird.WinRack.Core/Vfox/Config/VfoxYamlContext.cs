@@ -53,6 +53,8 @@ internal sealed partial class VfoxYamlRoot
     public VfoxYamlGitIgnore? GitIgnore { get; set; }
 
     public VfoxYamlGithub? Github { get; set; }
+
+    public VfoxYamlPlugin? Plugin { get; set; }
 }
 
 [YamlObject(NamingConvention.LowerCamelCase)]
@@ -119,4 +121,19 @@ internal sealed partial class VfoxYamlGithub
 {
     [YamlMember("baseUrl")]
     public string? BaseUrl { get; set; }
+}
+
+[YamlObject(NamingConvention.LowerCamelCase)]
+internal sealed partial class VfoxYamlPlugin
+{
+    public VfoxYamlPluginHttp? Http { get; set; }
+}
+
+[YamlObject(NamingConvention.LowerCamelCase)]
+internal sealed partial class VfoxYamlPluginHttp
+{
+    public string? Timeout { get; set; }
+
+    [YamlMember("downloadTimeout")]
+    public string? DownloadTimeout { get; set; }
 }

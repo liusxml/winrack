@@ -39,6 +39,11 @@
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
               <Button
+                AutomationProperties.AutomationId="SdksClearSessionIgnoresButton"
+                Command="{x:Bind OverviewViewModel.ClearSessionIgnoredDoctorFindingsCommand, Mode=OneWay}"
+                Content="{x:Bind views:ViewBindHelpers.FormatClearSessionIgnoresLabel(OverviewViewModel.SessionIgnoredDoctorFindingCount), Mode=OneWay, FallbackValue=''}"
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(OverviewViewModel.HasSessionIgnoredDoctorFindings), Mode=OneWay, FallbackValue=Collapsed}" />
+              <Button
                 x:Uid="SdksAdoptReceiptsButton"
                 AutomationProperties.AutomationId="SdksAdoptReceiptsButton"
                 Command="{x:Bind OverviewViewModel.AdoptReceiptsCommand, Mode=OneWay}"
@@ -335,14 +340,20 @@
                     Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(SuggestedAction)}" />
                 </StackPanel>
 
-                <Button
-                  x:Uid="SdksDoctorReinstallButton"
-                  Grid.Column="2"
-                  VerticalAlignment="Center"
-                  AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('SdksDoctorReinstall', Code)}"
-                  Click="OnOverviewReinstallDriftClick"
-                  Tag="{x:Bind}"
-                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenDoctorReinstallable(IsSdkDrift, SdkName, Version)}" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <Button
+                    x:Uid="SdksDoctorMuteRunButton"
+                    AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatDoctorIssueAutomationId('SdksDoctorMuteRun', Code, SdkName, Version)}"
+                    Click="OnOverviewMuteDoctorFindingClick"
+                    Tag="{x:Bind}"
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenDoctorMuteable(Ignored, Code)}" />
+                  <Button
+                    x:Uid="SdksDoctorReinstallButton"
+                    AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatDoctorIssueAutomationId('SdksDoctorReinstall', Code, SdkName, Version)}"
+                    Click="OnOverviewReinstallDriftClick"
+                    Tag="{x:Bind}"
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenDoctorReinstallable(IsSdkDrift, SdkName, Version)}" />
+                </StackPanel>
               </Grid>
             </Border>
           </DataTemplate>

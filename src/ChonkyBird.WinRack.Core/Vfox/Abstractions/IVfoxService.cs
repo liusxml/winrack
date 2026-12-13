@@ -327,6 +327,18 @@ public interface IVfoxService
     ValueTask<WinRackResult<VfoxDoctorReport>> RunDoctorAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Runs <c>vfox doctor --json</c> with optional one-shot <c>--ignore</c> finding filters
+    /// (each formatted as <c>&lt;finding-id&gt;[:&lt;sdk&gt;[@&lt;version&gt;]]</c>).
+    /// </summary>
+    /// <param name="ignoredFindings">Optional finding selectors muted for this diagnostic run only.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Parsed doctor report including <c>sdk.drift</c> and receipt adoption flags.</returns>
+    ValueTask<WinRackResult<VfoxDoctorReport>> RunDoctorAsync(
+        IReadOnlyList<string>? ignoredFindings,
+        CancellationToken cancellationToken = default)
+        => RunDoctorAsync(cancellationToken);
+
+    /// <summary>
     /// Runs read-only <c>vfox doctor --json</c> using the supplied <paramref name="settings"/> snapshot without
     /// reloading or triggering corruption recovery on <c>settings.json</c>.
     /// </summary>

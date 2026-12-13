@@ -3984,4 +3984,55 @@
   <data name="SettingsSnapshotsEmptyPanel.Subtitle" xml:space="preserve">
     <value>Automatic backup snapshots appear here whenever WinRack updates settings, profiles, proxy configs, or registry entries.</value>
   </data>
+  <data name="AppsMaintenanceAria2FallbackToggle.Header" xml:space="preserve">
+    <value>Fall back to default downloader on aria2 failure</value>
+  </data>
+  <data name="AppsMaintenanceGitHistoryToggle.Header" xml:space="preserve">
+    <value>Search Git history for pinned package versions</value>
+  </data>
+  <data name="AppsInstalledCtxReset.Text" xml:space="preserve">
+    <value>Repair shims &amp; shortcuts (reset)</value>
+  </data>
+  <data name="AppsInstalledMenuReset.Text" xml:space="preserve">
+    <value>Repair shims &amp; shortcuts (scoop reset)</value>
+  </data>
+  <data name="Task_ResetAppTitle" xml:space="preserve">
+    <value>Resetting {0}</value>
+  </data>
+  <data name="SdksSettingsHttpTimeoutsExpanderHeader.Text" xml:space="preserve">
+    <value>Advanced: Plugin HTTP timeouts</value>
+  </data>
+  <data name="SdksSettingsHttpTimeoutsHint.Text" xml:space="preserve">
+    <value>Configure vfox v1.1.1 plugin HTTP request and archive download timeouts using Go duration format (such as 30s or 5m). Leave blank or enter 0s to use vfox defaults.</value>
+  </data>
+  <data name="SdksSettingsHttpTimeoutBox.Header" xml:space="preserve">
+    <value>Request timeout (plugin.http.timeout)</value>
+  </data>
+  <data name="SdksSettingsHttpTimeoutBox.PlaceholderText" xml:space="preserve">
+    <value>Default (e.g. 30s or 0s)</value>
+  </data>
+  <data name="SdksSettingsDownloadTimeoutBox.Header" xml:space="preserve">
+    <value>Download timeout (plugin.http.downloadTimeout)</value>
+  </data>
+  <data name="SdksSettingsDownloadTimeoutBox.PlaceholderText" xml:space="preserve">
+    <value>Default (e.g. 5m or 0s)</value>
+  </data>
+  <data name="SdksSettingsHttpTimeoutsSaveButton.Content" xml:space="preserve">
+    <value>Save timeouts</value>
+  </data>
+  <data name="Sdks_Settings_HttpTimeoutsSaved" xml:space="preserve">
+    <value>Saved vfox plugin HTTP timeout settings.</value>
+  </data>
+  <data name="SdksDoctorMuteRunButton.Content" xml:space="preserve">
+    <value>Mute this run</value>
+  </data>
+  <data name="Sdks_Diagnostics_ClearSessionIgnoresFormat" xml:space="preserve">
+    <value>Clear temporary ignores ({0})</value>
+  </data>
+  <data name="Sdks_Status_DoctorFindingMutedForRun" xml:space="preserve">
+    <value>Muted '{0}' for this diagnostic session (--ignore).</value>
+  </data>
+  <data name="Sdks_Status_DoctorSessionIgnoresCleared" xml:space="preserve">
+    <value>Cleared temporary diagnostic ignores for this session.</value>
+  </data>
 </root>

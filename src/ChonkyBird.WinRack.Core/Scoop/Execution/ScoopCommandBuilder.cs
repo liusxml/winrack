@@ -205,6 +205,28 @@ public static partial class ScoopCommandBuilder
     }
 
     /// <summary>
+    /// Builds validated arguments for <c>scoop reset &lt;app&gt;</c> to repair shims, Start Menu shortcuts,
+    /// and PATH entries in favor of the target application.
+    /// </summary>
+    /// <remarks>
+    /// Upstream Scoop <c>reset</c> does not accept a <c>--global</c> flag and automatically detects whether the
+    /// named application is installed in user or global scope.
+    /// </remarks>
+    /// <param name="appName">Installed application name.</param>
+    /// <returns>Discrete Scoop arguments or <see cref="WinRackErrorCode.ValidationFailed"/>.</returns>
+    public static WinRackResult<IReadOnlyList<string>> BuildResetArgs(string appName)
+    {
+        if (!IsValidBucketOrAppName(appName))
+        {
+            return WinRackResult.Fail<IReadOnlyList<string>>(
+                WinRackErrorCode.ValidationFailed,
+                "Invalid Scoop application name for reset.");
+        }
+
+        return WinRackResult.Ok<IReadOnlyList<string>>(["reset", appName.Trim()]);
+    }
+
+    /// <summary>
     /// Builds validated arguments for <c>scoop cleanup</c>.
     /// </summary>
     /// <param name="appName">Optional app name; defaults to <c>*</c>.</param>

@@ -982,6 +982,24 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     }
 
     [RelayCommand]
+    private Task ResetAppAsync(ScoopInstalledApp? app, CancellationToken cancellationToken = default)
+    {
+        if (app is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var argsResult = ScoopCommandBuilder.BuildResetArgs(app.Name);
+        var title = _errorCodeLocalizer.Localization.FormatOrFallback("Task_ResetAppTitle", $"Resetting {app.Name}", app.Name);
+        return ExecuteValidatedScoopCommandAsync(
+            title,
+            argsResult,
+            refreshAfterSuccess: true,
+            BuildRootExpectation(app.Scope),
+            cancellationToken);
+    }
+
+    [RelayCommand]
     private void OpenAppDirectory(ScoopInstalledApp? app)
     {
         var candidate = app?.CurrentDirectory ?? app?.AppDirectory;

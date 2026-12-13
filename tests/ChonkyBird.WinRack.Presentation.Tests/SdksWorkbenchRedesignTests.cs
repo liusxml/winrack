@@ -728,6 +728,135 @@ public sealed class SdksWorkbenchRedesignTests
         Assert.False(vm.OpenEffectiveStorageSdkPathCommand.CanExecute(null));
     }
 
+    [Fact]
+    public async Task VfoxSettingsAndOverviewSupportPluginHttpTimeoutsAndDoctorSessionIgnore()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new PresentationSandbox();
+        await sandbox.SeedScoopWorkspaceAsync(ct);
+
+        var vfoxHome = Path.Combine(sandbox.RootDirectory, "vfox-http-home");
+        Directory.CreateDirectory(vfoxHome);
+        var configPath = Path.Combine(vfoxHome, "config.yaml");
+        await File.WriteAllTextAsync(
+            configPath,
+            "path:\n  mode: baseline\nplugin:\n  http:\n    timeout: 30s\n    downloadTimeout: 5m0s\n",
+            ct);
+
+        var fakeExe = Path.Combine(vfoxHome, "vfox.exe");
+        await File.WriteAllTextAsync(fakeExe, string.Empty, ct);
+        var env = new VfoxEnvironmentInfo(
+            vfoxHome,
+            VfoxHomeSource.CustomSettings,
+            HasBothDotVfoxAndLegacyHome: false,
+            fakeExe,
+            VfoxExecutableSource.CustomVfoxHome,
+            new VfoxSemVer(1, 1, 1),
+            IsVersionSupported: true,
+            IsScoopManaged: false,
+            ConfigFilePath: configPath);
+
+        var resolver = new MutableSdksVfoxPathResolver(() => env);
+        var processStub = new StubPolicyProcessRunner("vfox version 1.1.1");
+        var runner = new VfoxCommandRunner(
+            resolver,
+            processStub,
+            sandbox.LockManager,
+            sandbox.SettingsStore,
+            timeProvider: sandbox.TimeProvider,
+            useFreshEnvironment: false);
+        var configStore = new VfoxConfigStore(
+            resolver,
+            runner,
+            sandbox.LockManager,
+            AtomicFileWriter.Default,
+            sandbox.SettingsStore,
+            sandbox.ChangeJournal,
+            timeProvider: sandbox.TimeProvider);
+        var scoopConfigStore = new ScoopConfigStore(sandbox.ScoopPathResolver, sandbox.LockManager, AtomicFileWriter.Default, sandbox.ChangeJournal);
+
+        var localization = new FakeLocalizationService();
+        var localizer = new ErrorCodeLocalizer(localization);
+        var dispatcher = new InlineUiDispatcher();
+        var clipboard = new FakeClipboardService();
+        var picker = new FakeFilePickerService();
+        var dialog = new FakeDialogService();
+        using var drawer = new TaskDrawerViewModel(dispatcher, clipboard, localizer, sandbox.TimeProvider);
+
+        using var settingsVm = new VfoxSettingsViewModel(
+            configStore,
+            resolver,
+            new ShellHookSnippetProvider(),
+            sandbox.SettingsStore,
+            scoopConfigStore,
+            drawer,
+            picker,
+            clipboard,
+            localizer,
+            dispatcher);
+
+        await settingsVm.LoadCommand.ExecuteAsync(null);
+        Assert.True(settingsVm.HasLoadedConfig);
+        Assert.Equal("30s", settingsVm.PluginHttpTimeout);
+        Assert.Equal("5m0s", settingsVm.PluginHttpDownloadTimeout);
+
+        // Invalid timeout fails pre-validation cleanly without invoking vfox CLI.
+        settingsVm.PluginHttpTimeout = "-1";
+        await settingsVm.SavePluginHttpTimeoutsCommand.ExecuteAsync(null);
+        Assert.NotNull(settingsVm.ErrorBanner);
+        Assert.Empty(processStub.RecordedCalls);
+
+        // Valid update + empty unset execute `vfox config` and `vfox config --unset`.
+        settingsVm.PluginHttpTimeout = "45s";
+        settingsVm.PluginHttpDownloadTimeout = string.Empty;
+        await settingsVm.SavePluginHttpTimeoutsCommand.ExecuteAsync(null);
+        Assert.Null(settingsVm.ErrorBanner);
+        Assert.NotNull(settingsVm.StatusMessage);
+        Assert.Contains(processStub.RecordedCalls, static args => args.SequenceEqual(["config", "plugin.http.timeout", "45s"]));
+        Assert.Contains(processStub.RecordedCalls, static args => args.SequenceEqual(["config", "--unset", "plugin.http.downloadTimeout"]));
+
+        // Verify SdksOverviewViewModel session-scoped doctor --ignore muting and clearing.
+        var issueWithSdk = new VfoxDoctorIssue(
+            "sdk.drift",
+            VfoxDoctorSeverity.Warning,
+            "Drifted files",
+            SdkName: "nodejs",
+            Version: "20.11.0");
+        var issueGlobal = new VfoxDoctorIssue("path.shadowed", VfoxDoctorSeverity.Warning, "Shadowed");
+        Assert.Equal("sdk.drift:nodejs@20.11.0", SdksOverviewViewModel.BuildDoctorIgnoreSelector(issueWithSdk));
+        Assert.Equal("path.shadowed", SdksOverviewViewModel.BuildDoctorIgnoreSelector(issueGlobal));
+        Assert.Null(SdksOverviewViewModel.BuildDoctorIgnoreSelector(null));
+
+        var fakeVfoxService = new StubSdksWorkbenchVfoxService(
+            [],
+            doctorReport: new VfoxDoctorReport(false, [issueWithSdk, issueGlobal], string.Empty, true));
+        using var overviewVm = new SdksOverviewViewModel(
+            fakeVfoxService,
+            new VfoxTomlGenerator(fakeVfoxService, AtomicFileWriter.Default, sandbox.LockManager, sandbox.SettingsStore),
+            drawer,
+            dialog,
+            picker,
+            localizer,
+            dispatcher);
+
+        await overviewVm.LoadCommand.ExecuteAsync(null);
+        Assert.False(overviewVm.HasSessionIgnoredDoctorFindings);
+
+        await overviewVm.MuteDoctorFindingForRunCommand.ExecuteAsync(issueWithSdk);
+        Assert.Equal(1, overviewVm.SessionIgnoredDoctorFindingCount);
+        Assert.True(overviewVm.HasSessionIgnoredDoctorFindings);
+        Assert.Equal(["sdk.drift:nodejs@20.11.0"], fakeVfoxService.LastIgnoredDoctorFindings);
+
+        // Muting the same finding twice does not duplicate the selector.
+        await overviewVm.MuteDoctorFindingForRunCommand.ExecuteAsync(issueWithSdk);
+        Assert.Equal(1, overviewVm.SessionIgnoredDoctorFindingCount);
+
+        await overviewVm.ClearSessionIgnoredDoctorFindingsCommand.ExecuteAsync(null);
+        Assert.Equal(0, overviewVm.SessionIgnoredDoctorFindingCount);
+        Assert.False(overviewVm.HasSessionIgnoredDoctorFindings);
+        Assert.Null(fakeVfoxService.LastIgnoredDoctorFindings);
+    }
+
     private sealed class MutableSdksVfoxPathResolver(Func<VfoxEnvironmentInfo> envFactory) : IVfoxPathResolver
     {
         public WinRackResult<VfoxEnvironmentInfo> ResolvePaths(WinRackSettings? settings = null)
@@ -788,10 +917,13 @@ public sealed class SdksWorkbenchRedesignTests
     {
         public string? FailOnArgumentContaining { get; set; }
 
+        public List<IReadOnlyList<string>> RecordedCalls { get; } = [];
+
         public ValueTask<WinRackResult<ProcessExecutionResult>> RunAsync(
             ProcessExecutionRequest request,
             CancellationToken cancellationToken = default)
         {
+            RecordedCalls.Add([.. request.Arguments]);
             if (!string.IsNullOrEmpty(FailOnArgumentContaining) &&
                 request.Arguments.Any(a => a.Contains(FailOnArgumentContaining, StringComparison.OrdinalIgnoreCase)))
             {
@@ -951,7 +1083,20 @@ public sealed class SdksWorkbenchRedesignTests
             => ValueTask.FromResult(WinRackResult.Ok(new VfoxCommandResult(0, string.Empty, string.Empty)));
 
         public ValueTask<WinRackResult<VfoxDoctorReport>> RunDoctorAsync(CancellationToken cancellationToken = default)
-            => ValueTask.FromResult(WinRackResult.Ok(doctorReport ?? new VfoxDoctorReport(true, [], string.Empty, true)));
+        {
+            LastIgnoredDoctorFindings = null;
+            return ValueTask.FromResult(WinRackResult.Ok(doctorReport ?? new VfoxDoctorReport(true, [], string.Empty, true)));
+        }
+
+        public ValueTask<WinRackResult<VfoxDoctorReport>> RunDoctorAsync(
+            IReadOnlyList<string>? ignoredFindings,
+            CancellationToken cancellationToken = default)
+        {
+            LastIgnoredDoctorFindings = ignoredFindings is null ? null : [.. ignoredFindings];
+            return ValueTask.FromResult(WinRackResult.Ok(doctorReport ?? new VfoxDoctorReport(true, [], string.Empty, true)));
+        }
+
+        public IReadOnlyList<string>? LastIgnoredDoctorFindings { get; private set; }
 
         public ValueTask<WinRackResult<VfoxCommandResult>> AdoptDoctorReceiptsAsync(Action<ProcessOutputLine>? onOutputLine = null, CancellationToken cancellationToken = default)
             => ValueTask.FromResult(WinRackResult.Ok(new VfoxCommandResult(0, string.Empty, string.Empty)));

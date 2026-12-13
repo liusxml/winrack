@@ -780,27 +780,58 @@ public sealed partial class VfoxService : IVfoxService
 
     /// <inheritdoc />
     public ValueTask<WinRackResult<VfoxDoctorReport>> RunDoctorAsync(CancellationToken cancellationToken = default)
-        => RunDoctorCoreAsync(useExplicitSettings: false, explicitSettings: null, cancellationToken);
+        => RunDoctorCoreAsync(useExplicitSettings: false, explicitSettings: null, ignoredFindings: null, cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<WinRackResult<VfoxDoctorReport>> RunDoctorAsync(
+        IReadOnlyList<string>? ignoredFindings,
+        CancellationToken cancellationToken = default)
+        => RunDoctorCoreAsync(useExplicitSettings: false, explicitSettings: null, ignoredFindings, cancellationToken);
 
     /// <inheritdoc />
     public ValueTask<WinRackResult<VfoxDoctorReport>> RunDoctorWithSettingsAsync(
         WinRackSettings? settings,
         CancellationToken cancellationToken = default)
-        => RunDoctorCoreAsync(useExplicitSettings: true, explicitSettings: settings, cancellationToken);
+        => RunDoctorCoreAsync(useExplicitSettings: true, explicitSettings: settings, ignoredFindings: null, cancellationToken);
 
     private async ValueTask<WinRackResult<VfoxDoctorReport>> RunDoctorCoreAsync(
         bool useExplicitSettings,
         WinRackSettings? explicitSettings,
+        IReadOnlyList<string>? ignoredFindings,
         CancellationToken cancellationToken)
     {
+        List<string> args = ["doctor", "--json"];
+        if (ignoredFindings is { Count: > 0 })
+        {
+            foreach (var rawSelector in ignoredFindings)
+            {
+                if (string.IsNullOrWhiteSpace(rawSelector))
+                {
+                    continue;
+                }
+
+                if (!VfoxCommandRunner.TryValidateToken(rawSelector, out var selector) ||
+                    selector.StartsWith('-') ||
+                    selector.Any(static ch => char.IsWhiteSpace(ch)))
+                {
+                    return WinRackResult.Fail<VfoxDoctorReport>(
+                        WinRackErrorCode.ValidationFailed,
+                        "Each vfox doctor --ignore selector must be a valid non-empty token without leading dashes or whitespace.");
+                }
+
+                args.Add("--ignore");
+                args.Add(selector);
+            }
+        }
+
         var result = useExplicitSettings
             ? await _commandRunner.RunReadWithSettingsAsync(
                 explicitSettings,
-                ["doctor", "--json"],
+                args,
                 allowNonZeroExit: true,
                 cancellationToken: cancellationToken).ConfigureAwait(false)
             : await _commandRunner.RunReadAsync(
-                ["doctor", "--json"],
+                args,
                 allowNonZeroExit: true,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
         if (!result.TryGetSuccess(out var cmd))

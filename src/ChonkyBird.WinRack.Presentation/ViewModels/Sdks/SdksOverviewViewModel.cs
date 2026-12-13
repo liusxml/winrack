@@ -32,6 +32,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
 
     private IReadOnlyList<VfoxInstalledSdk> _allSdks = [];
     private IReadOnlyList<VfoxAliasEntry> _allAliases = [];
+    private readonly List<string> _sessionIgnoredDoctorFindings = [];
     private string? _pendingSdkSelection;
     private CancellationTokenSource? _loadCts;
     private CancellationTokenSource? _doctorCts;
@@ -104,6 +105,7 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
         IsDoctorHealthy = true;
         HasAdoptableReceipts = false;
         DoctorIssueCount = 0;
+        SessionIgnoredDoctorFindingCount = 0;
         PathConflictCount = 0;
         HasPathConflicts = false;
         EffectivePathEntryCount = 0;
@@ -129,6 +131,8 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
     [NotifyCanExecuteChangedFor(nameof(RunDoctorCommand))]
     [NotifyCanExecuteChangedFor(nameof(AdoptReceiptsCommand))]
     [NotifyCanExecuteChangedFor(nameof(ReinstallDriftedSdkCommand))]
+    [NotifyCanExecuteChangedFor(nameof(MuteDoctorFindingForRunCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ClearSessionIgnoredDoctorFindingsCommand))]
     public partial bool IsVfoxAvailable { get; set; }
 
     /// <summary>
@@ -217,6 +221,8 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
     [NotifyCanExecuteChangedFor(nameof(RunDoctorCommand))]
     [NotifyCanExecuteChangedFor(nameof(AdoptReceiptsCommand))]
     [NotifyCanExecuteChangedFor(nameof(ReinstallDriftedSdkCommand))]
+    [NotifyCanExecuteChangedFor(nameof(MuteDoctorFindingForRunCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ClearSessionIgnoredDoctorFindingsCommand))]
     public partial bool IsDoctorRunning { get; set; }
 
     /// <summary>
@@ -245,6 +251,19 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
     [NotifyPropertyChangedFor(nameof(TotalDiagnosticsCount))]
     [NotifyPropertyChangedFor(nameof(DiagnosticsTabLabel))]
     public partial int DoctorIssueCount { get; set; }
+
+    /// <summary>
+    /// Gets the number of diagnostic finding selectors muted for the current session via <c>vfox doctor --ignore</c>.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSessionIgnoredDoctorFindings))]
+    [NotifyCanExecuteChangedFor(nameof(ClearSessionIgnoredDoctorFindingsCommand))]
+    public partial int SessionIgnoredDoctorFindingCount { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether any finding selectors are currently muted via <c>vfox doctor --ignore</c>.
+    /// </summary>
+    public bool HasSessionIgnoredDoctorFindings => SessionIgnoredDoctorFindingCount > 0;
 
     /// <summary>
     /// Gets the count of active (non-muted) <c>PATH</c> shadow conflicts detected across effective Windows <c>PATH</c>.
@@ -660,9 +679,19 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
             }
         }).ConfigureAwait(false);
 
+        string[] ignoredSnapshot;
+        lock (_syncLock)
+        {
+            ignoredSnapshot = _sessionIgnoredDoctorFindings.Count > 0
+                ? [.. _sessionIgnoredDoctorFindings]
+                : [];
+        }
+
         try
         {
-            var result = await _vfoxService.RunDoctorAsync(doctorCts.Token).ConfigureAwait(false);
+            var result = ignoredSnapshot.Length > 0
+                ? await _vfoxService.RunDoctorAsync(ignoredSnapshot, doctorCts.Token).ConfigureAwait(false)
+                : await _vfoxService.RunDoctorAsync(doctorCts.Token).ConfigureAwait(false);
             var conflictResult = _pathConflictAnalyzer is not null
                 ? await _pathConflictAnalyzer.AnalyzeAsync(cancellationToken: doctorCts.Token).ConfigureAwait(false)
                 : (WinRackResult<PathConflictAnalysisReport>?)null;
@@ -850,6 +879,102 @@ public sealed partial class SdksOverviewViewModel : ObservableObject, IDisposabl
                 InventoryChanged?.Invoke(this, EventArgs.Empty);
             }
         }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Formats a <c>vfox doctor --ignore</c> selector (<c>&lt;finding-id&gt;[:&lt;sdk&gt;[@&lt;version&gt;]]</c>)
+    /// for <paramref name="issue"/>.
+    /// </summary>
+    /// <param name="issue">Diagnostic finding to mute for the current session.</param>
+    /// <returns>Normalized selector token, or <see langword="null"/> when the finding has no code.</returns>
+    public static string? BuildDoctorIgnoreSelector(VfoxDoctorIssue? issue)
+    {
+        if (issue is null || string.IsNullOrWhiteSpace(issue.Code))
+        {
+            return null;
+        }
+
+        var code = issue.Code.Trim();
+        if (string.IsNullOrWhiteSpace(issue.SdkName))
+        {
+            return code;
+        }
+
+        var sdk = issue.SdkName.Trim();
+        return string.IsNullOrWhiteSpace(issue.Version)
+            ? $"{code}:{sdk}"
+            : $"{code}:{sdk}@{issue.Version.Trim()}";
+    }
+
+    private bool CanMuteDoctorFinding() => IsVfoxAvailable && !IsDoctorRunning;
+
+    [RelayCommand(CanExecute = nameof(CanMuteDoctorFinding))]
+    private async Task MuteDoctorFindingForRunAsync(
+        VfoxDoctorIssue? issue,
+        CancellationToken cancellationToken = default)
+    {
+        var selector = BuildDoctorIgnoreSelector(issue);
+        if (string.IsNullOrWhiteSpace(selector) || _disposed)
+        {
+            return;
+        }
+
+        int count;
+        lock (_syncLock)
+        {
+            if (!_sessionIgnoredDoctorFindings.Contains(selector, StringComparer.OrdinalIgnoreCase))
+            {
+                _sessionIgnoredDoctorFindings.Add(selector);
+            }
+
+            count = _sessionIgnoredDoctorFindings.Count;
+        }
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            if (!_disposed)
+            {
+                SessionIgnoredDoctorFindingCount = count;
+                ErrorBanner = null;
+                StatusMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
+                    "Sdks_Status_DoctorFindingMutedForRun",
+                    $"Muted '{selector}' for this diagnostic session (--ignore).",
+                    selector);
+            }
+        }).ConfigureAwait(false);
+
+        await RunDoctorAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private bool CanClearSessionIgnoredDoctorFindings()
+        => IsVfoxAvailable && !IsDoctorRunning && HasSessionIgnoredDoctorFindings;
+
+    [RelayCommand(CanExecute = nameof(CanClearSessionIgnoredDoctorFindings))]
+    private async Task ClearSessionIgnoredDoctorFindingsAsync(CancellationToken cancellationToken = default)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        lock (_syncLock)
+        {
+            _sessionIgnoredDoctorFindings.Clear();
+        }
+
+        await _uiDispatcher.EnqueueAsync(() =>
+        {
+            if (!_disposed)
+            {
+                SessionIgnoredDoctorFindingCount = 0;
+                ErrorBanner = null;
+                StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                    "Sdks_Status_DoctorSessionIgnoresCleared",
+                    "Cleared temporary diagnostic ignores for this session.");
+            }
+        }).ConfigureAwait(false);
+
+        await RunDoctorAsync(cancellationToken).ConfigureAwait(false);
     }
 
     [RelayCommand]

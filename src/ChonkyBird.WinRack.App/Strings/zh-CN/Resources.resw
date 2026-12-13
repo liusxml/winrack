@@ -3984,4 +3984,55 @@
   <data name="SettingsSnapshotsEmptyPanel.Subtitle" xml:space="preserve">
     <value>当 WinRack 修改设置、终端配置、代理或注册表项时，自动生成的备份快照会显示在此处。</value>
   </data>
+  <data name="AppsMaintenanceAria2FallbackToggle.Header" xml:space="preserve">
+    <value>aria2 下载失败时自动回退默认下载器</value>
+  </data>
+  <data name="AppsMaintenanceGitHistoryToggle.Header" xml:space="preserve">
+    <value>安装指定版本时搜索软件源 Git 历史</value>
+  </data>
+  <data name="AppsInstalledCtxReset.Text" xml:space="preserve">
+    <value>修复 Shims 与快捷方式 (reset)</value>
+  </data>
+  <data name="AppsInstalledMenuReset.Text" xml:space="preserve">
+    <value>修复 Shims 与快捷方式 (scoop reset)</value>
+  </data>
+  <data name="Task_ResetAppTitle" xml:space="preserve">
+    <value>正在修复 {0} 的 Shims 与快捷方式</value>
+  </data>
+  <data name="SdksSettingsHttpTimeoutsExpanderHeader.Text" xml:space="preserve">
+    <value>高级：插件 HTTP 超时设置</value>
+  </data>
+  <data name="SdksSettingsHttpTimeoutsHint.Text" xml:space="preserve">
+    <value>配置 vfox v1.1.1 插件网络请求与安装包下载超时（使用 Go 时长格式，例如 30s、5m）。留空或填写 0s 将恢复 vfox 默认超时。</value>
+  </data>
+  <data name="SdksSettingsHttpTimeoutBox.Header" xml:space="preserve">
+    <value>接口请求超时 (plugin.http.timeout)</value>
+  </data>
+  <data name="SdksSettingsHttpTimeoutBox.PlaceholderText" xml:space="preserve">
+    <value>默认（例如 30s 或 0s）</value>
+  </data>
+  <data name="SdksSettingsDownloadTimeoutBox.Header" xml:space="preserve">
+    <value>安装包下载超时 (plugin.http.downloadTimeout)</value>
+  </data>
+  <data name="SdksSettingsDownloadTimeoutBox.PlaceholderText" xml:space="preserve">
+    <value>默认（例如 5m 或 0s）</value>
+  </data>
+  <data name="SdksSettingsHttpTimeoutsSaveButton.Content" xml:space="preserve">
+    <value>保存超时设置</value>
+  </data>
+  <data name="Sdks_Settings_HttpTimeoutsSaved" xml:space="preserve">
+    <value>已保存 vfox 插件 HTTP 超时设置。</value>
+  </data>
+  <data name="SdksDoctorMuteRunButton.Content" xml:space="preserve">
+    <value>本次忽略</value>
+  </data>
+  <data name="Sdks_Diagnostics_ClearSessionIgnoresFormat" xml:space="preserve">
+    <value>清除临时忽略 ({0})</value>
+  </data>
+  <data name="Sdks_Status_DoctorFindingMutedForRun" xml:space="preserve">
+    <value>已在本次诊断会话中临时忽略 “{0}”（--ignore）。</value>
+  </data>
+  <data name="Sdks_Status_DoctorSessionIgnoresCleared" xml:space="preserve">
+    <value>已清除本次诊断会话的全部临时忽略项。</value>
+  </data>
 </root>

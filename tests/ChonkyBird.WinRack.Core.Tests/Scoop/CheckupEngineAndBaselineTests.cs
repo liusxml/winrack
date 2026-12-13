@@ -56,6 +56,12 @@ public sealed class CheckupEngineAndBaselineTests
         Assert.True(ScoopCommandBuilder.BuildHoldArgs("node", hold: false).TryGetSuccess(out var unholdArgs));
         Assert.Equal(["unhold", "node"], unholdArgs);
 
+        Assert.True(ScoopCommandBuilder.BuildResetArgs("ripgrep").TryGetSuccess(out var resetArgs));
+        Assert.Equal(["reset", "ripgrep"], resetArgs);
+        Assert.True(ScoopCommandBuilder.BuildResetArgs("bad;cmd").IsFailure);
+        Assert.True(ScoopCommandBuilder.BuildResetArgs("--all").IsFailure);
+        Assert.True(ScoopCommandBuilder.BuildResetArgs(string.Empty).IsFailure);
+
         Assert.True(ScoopCommandBuilder.BuildCleanupArgs(clearCache: true, global: true).TryGetSuccess(out var cleanupArgs));
         Assert.Equal(["cleanup", "*", "--global", "--cache"], cleanupArgs);
 
@@ -442,6 +448,21 @@ public sealed class CheckupEngineAndBaselineTests
         Assert.True(extractRes.TryGetSuccess(out var extractCfg));
         Assert.True(extractCfg.UseLessMsi);
         Assert.False(extractCfg.UseExternal7Zip);
+        Assert.Null(extractCfg.UseGitHistory);
+        Assert.Null(extractCfg.Aria2FallbackEnabled);
+
+        sandbox.TimeProvider.Advance(TimeSpan.FromSeconds(1));
+        var v060Res = await store.UpdateValuesAsync(
+            new Dictionary<string, ScoopConfigValue>
+            {
+                ["use_git_history"] = ScoopConfigValue.FromBoolean(false),
+                ["aria2-fallback-enabled"] = ScoopConfigValue.FromBoolean(false),
+            },
+            "Configure Scoop v0.6.0 options",
+            TestContext.Current.CancellationToken);
+        Assert.True(v060Res.TryGetSuccess(out var v060Cfg));
+        Assert.False(v060Cfg.UseGitHistory);
+        Assert.False(v060Cfg.Aria2FallbackEnabled);
 
         // Confirm unrelated upstream fields and case-distinct keys survived intact on disk.
         var updatedRaw = await File.ReadAllTextAsync(configPath, TestContext.Current.CancellationToken);
@@ -449,6 +470,8 @@ public sealed class CheckupEngineAndBaselineTests
         Assert.Contains("scoop_repo", updatedRaw, StringComparison.Ordinal);
         Assert.Contains("\"VendorKey\": 1", updatedRaw, StringComparison.Ordinal);
         Assert.Contains("\"vendorkey\": 2", updatedRaw, StringComparison.Ordinal);
+        Assert.Contains("\"use_git_history\": false", updatedRaw, StringComparison.Ordinal);
+        Assert.Contains("\"aria2-fallback-enabled\": false", updatedRaw, StringComparison.Ordinal);
 
         // Reject serialized config updates exceeding 1 MiB MaxConfigBytes limit.
         var oversizedRes = await store.UpdateValuesAsync(
@@ -460,7 +483,7 @@ public sealed class CheckupEngineAndBaselineTests
         // Verify FileChangeJournal rollback acquires LockDomain.Scoop for Scoop config snapshots.
         var snapsRes = await changeJournal.ListSnapshotsAsync(TestContext.Current.CancellationToken);
         Assert.True(snapsRes.TryGetSuccess(out var snaps));
-        Assert.Equal(2, snaps.Count);
+        Assert.Equal(3, snaps.Count);
 
         var shortJournal = new FileChangeJournal(
             paths,
@@ -477,8 +500,9 @@ public sealed class CheckupEngineAndBaselineTests
         // Verify multi-step ChangeJournal rollback restores original UTF-8 BOM bytes matching PreviousHash cleanly (even on retry).
         Assert.True((await changeJournal.RollbackAsync(snaps[0].SnapshotId, cancellationToken: TestContext.Current.CancellationToken)).IsSuccess);
         Assert.True((await changeJournal.RollbackAsync(snaps[1].SnapshotId, cancellationToken: TestContext.Current.CancellationToken)).IsSuccess);
+        Assert.True((await changeJournal.RollbackAsync(snaps[2].SnapshotId, cancellationToken: TestContext.Current.CancellationToken)).IsSuccess);
         Assert.Equal(originalBomBytes, await File.ReadAllBytesAsync(configPath, TestContext.Current.CancellationToken));
-        Assert.True((await changeJournal.RollbackAsync(snaps[1].SnapshotId, cancellationToken: TestContext.Current.CancellationToken)).IsSuccess);
+        Assert.True((await changeJournal.RollbackAsync(snaps[2].SnapshotId, cancellationToken: TestContext.Current.CancellationToken)).IsSuccess);
 
         // Malformed JSON or invalid UTF-8 bytes inside comments triggers ConfigCorrupted without overwriting user file.
         await File.WriteAllTextAsync(configPath, "{not valid json", TestContext.Current.CancellationToken);

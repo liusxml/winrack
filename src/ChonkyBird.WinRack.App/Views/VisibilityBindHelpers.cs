@@ -355,6 +355,18 @@ public static class VisibilityBindHelpers
             : Visibility.Collapsed;
 
     /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when a <c>vfox doctor</c> finding is active (not already muted)
+    /// and carries a non-empty finding code eligible for one-shot <c>--ignore</c> muting.
+    /// </summary>
+    /// <param name="ignored">Whether the finding is already muted.</param>
+    /// <param name="code">Finding identifier code.</param>
+    /// <returns><see cref="Visibility.Visible"/> when the finding can be muted for this run; otherwise <see cref="Visibility.Collapsed"/>.</returns>
+    public static Visibility VisibleWhenDoctorMuteable(bool ignored, string? code)
+        => !ignored && !string.IsNullOrWhiteSpace(code)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+    /// <summary>
     /// Maps an infrastructure readiness pair onto a <see cref="StatusPillTone"/>.
     /// </summary>
     /// <param name="isReady">Whether the tool is installed and ready.</param>
