@@ -578,13 +578,22 @@ public sealed partial class MainWindow : Window
         _isGlobalSearchOpen = true;
         try
         {
-            var searchVm = App.CurrentInstance.Services.GetRequiredService<GlobalSearchViewModel>();
-            var dialog = new GlobalSearchDialog(searchVm)
+            using var scope = App.CurrentInstance.Services.CreateScope();
+            var searchVm = scope.ServiceProvider.GetRequiredService<GlobalSearchViewModel>();
+            if (_dialogService is DialogService hostDialogService)
             {
-                XamlRoot = xamlRoot,
-                RequestedTheme = RootLayout.ActualTheme,
-            };
-            await dialog.ShowAsync().AsTask().ConfigureAwait(true);
+                _ = await hostDialogService.ShowContentDialogAsync(
+                    () => new GlobalSearchDialog(searchVm)).ConfigureAwait(true);
+            }
+            else
+            {
+                var dialog = new GlobalSearchDialog(searchVm)
+                {
+                    XamlRoot = xamlRoot,
+                    RequestedTheme = RootLayout.ActualTheme,
+                };
+                await dialog.ShowAsync().AsTask().ConfigureAwait(true);
+            }
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
         {

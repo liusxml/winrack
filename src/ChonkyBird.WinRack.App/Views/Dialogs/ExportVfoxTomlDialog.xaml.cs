@@ -119,6 +119,22 @@ public sealed partial class ExportVfoxTomlDialog : ContentDialog
         }
     }
 
+    private async void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    {
+        var deferral = args.GetDeferral();
+        try
+        {
+            if (!await ViewModel.ExportAsync().ConfigureAwait(true))
+            {
+                args.Cancel = true;
+            }
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+    }
+
     private void OnDialogClosed(ContentDialog sender, ContentDialogClosedEventArgs args)
     {
         Closed -= OnDialogClosed;

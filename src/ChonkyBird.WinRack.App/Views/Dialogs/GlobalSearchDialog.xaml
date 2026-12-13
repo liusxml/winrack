@@ -10,7 +10,7 @@
   CloseButtonText="Close"
   DefaultButton="None"
   Title="Quick Jump &amp; Search">
-  <Grid MinWidth="460" MaxWidth="500" RowSpacing="12">
+  <Grid MinWidth="420" MaxWidth="500" RowSpacing="12">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
@@ -116,7 +116,7 @@
         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
         Style="{ThemeResource BodyTextBlockStyle}"
         Text="No matching apps, SDKs, shortcuts, or commands found."
-        Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.HasResults), Mode=OneWay}" />
+        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNotLoadingAndEmpty(ViewModel.IsLoading, ViewModel.HasResults), Mode=OneWay}" />
     </Grid>
   </Grid>
 </ContentDialog>

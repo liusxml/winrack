@@ -14,6 +14,7 @@ namespace ChonkyBird.WinRack.App.Views.Pages;
 /// </summary>
 public sealed partial class OnboardingPage : Page, IDeepLinkTarget
 {
+    private readonly IServiceScope _serviceScope;
     private bool _disposed;
 
     /// <summary>
@@ -21,7 +22,8 @@ public sealed partial class OnboardingPage : Page, IDeepLinkTarget
     /// </summary>
     public OnboardingPage()
     {
-        ViewModel = App.CurrentInstance.Services.GetRequiredService<OnboardingViewModel>();
+        _serviceScope = App.CurrentInstance.Services.CreateScope();
+        ViewModel = _serviceScope.ServiceProvider.GetRequiredService<OnboardingViewModel>();
         InitializeComponent();
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
@@ -63,7 +65,7 @@ public sealed partial class OnboardingPage : Page, IDeepLinkTarget
         if (!_disposed)
         {
             _disposed = true;
-            ViewModel.Dispose();
+            _serviceScope.Dispose();
         }
     }
 

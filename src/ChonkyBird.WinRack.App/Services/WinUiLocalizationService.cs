@@ -24,7 +24,7 @@ public sealed class WinUiLocalizationService : ILocalizationService
     {
         ArgumentNullException.ThrowIfNull(settingsStore);
 
-        var loaded = settingsStore.LoadSync();
+        var loaded = Program.InitialSettingsLoadResult ?? settingsStore.LoadSync();
         CurrentLanguage = loaded.TryGetSuccess(out var result)
             ? result.Settings.Language
             : WinRackLanguage.System;

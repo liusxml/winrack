@@ -69,13 +69,17 @@ public sealed partial class AppsPage : Page, ISearchablePage, IRefreshablePage, 
 
         var match = AppsSelectorBar.Items
             .FirstOrDefault(item => string.Equals(item.Tag as string, targetTag, StringComparison.Ordinal));
-        if (match is not null)
+        if (match is not null && !ReferenceEquals(AppsSelectorBar.SelectedItem, match))
         {
+            // Changing SelectedItem synchronously invokes OnSelectorSelectionChanged,
+            // which navigates and delivers _pendingRequest to the sub-page once.
             AppsSelectorBar.SelectedItem = match;
+            return;
         }
 
         if (SubPageFrame.Content is IDeepLinkTarget subTarget)
         {
+            _pendingRequest = null;
             subTarget.ApplyNavigationParameter(request);
         }
     }
@@ -109,6 +113,7 @@ public sealed partial class AppsPage : Page, ISearchablePage, IRefreshablePage, 
         if (SubPageFrame.CurrentSourcePageType != destination)
         {
             SubPageFrame.Navigate(destination, request);
+            SubPageFrame.BackStack.Clear();
         }
         else if (SubPageFrame.Content is IDeepLinkTarget subTarget && request is not null)
         {

@@ -145,7 +145,8 @@
           Severity="Error" />
 
         <InfoBar
-          IsClosable="False"
+          Closed="OnStatusInfoBarClosed"
+          IsClosable="True"
           IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=OneWay}"
           Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
           Severity="Success" />

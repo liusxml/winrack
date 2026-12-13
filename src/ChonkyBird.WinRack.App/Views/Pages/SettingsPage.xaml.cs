@@ -25,19 +25,22 @@ public sealed record LanguageOption(WinRackLanguage Value, string Label);
 /// </summary>
 public sealed partial class SettingsPage : Page, IRefreshablePage, IDeepLinkTarget
 {
+    private readonly IServiceScope _serviceScope;
     private readonly ThemeService _themeService;
     private readonly ScoopWatcherController _watcherController;
     private readonly INavigationService _navigationService;
     private SettingsNavigationRequest? _pendingRequest;
     private bool _isSyncingSelectors;
     private bool _subscribed;
+    private bool _disposed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SettingsPage"/> class.
     /// </summary>
     public SettingsPage()
     {
-        var services = App.CurrentInstance.Services;
+        _serviceScope = App.CurrentInstance.Services.CreateScope();
+        var services = _serviceScope.ServiceProvider;
         ViewModel = services.GetRequiredService<SettingsViewModel>();
         _themeService = services.GetRequiredService<ThemeService>();
         _watcherController = services.GetRequiredService<ScoopWatcherController>();
@@ -73,7 +76,7 @@ public sealed partial class SettingsPage : Page, IRefreshablePage, IDeepLinkTarg
 
     /// <inheritdoc />
     public Task RefreshAsync()
-        => ViewModel.LoadCommand.CanExecute(null)
+        => !_disposed && ViewModel.LoadCommand.CanExecute(null)
             ? ViewModel.LoadCommand.ExecuteAsync(null)
             : Task.CompletedTask;
 
@@ -125,6 +128,11 @@ public sealed partial class SettingsPage : Page, IRefreshablePage, IDeepLinkTarg
 
     private void OnPageLoaded(object sender, RoutedEventArgs e)
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         if (!_subscribed)
         {
             ViewModel.PropertyChanged += OnViewModelPropertyChanged;
@@ -150,6 +158,21 @@ public sealed partial class SettingsPage : Page, IRefreshablePage, IDeepLinkTarg
         {
             ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _subscribed = false;
+        }
+
+        if (!_disposed)
+        {
+            _disposed = true;
+            ViewModel.LoadCommand.Cancel();
+            _serviceScope.Dispose();
+        }
+    }
+
+    private void OnStatusInfoBarClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (!_disposed && args.Reason == InfoBarCloseReason.CloseButton)
+        {
+            ViewModel.StatusMessage = null;
         }
     }
 

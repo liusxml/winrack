@@ -15,7 +15,6 @@
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <PackageVersion Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261208" />
-    <PackageVersion Include="CommunityToolkit.WinUI.Converters" Version="8.3.261208" />
     <PackageVersion Include="WinUIEx" Version="2.9.3" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 

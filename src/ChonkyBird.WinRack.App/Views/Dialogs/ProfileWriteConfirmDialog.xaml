@@ -6,8 +6,15 @@
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   x:Uid="ProfileWriteConfirmDialog"
   DefaultButton="Primary">
-  <ScrollViewer MaxHeight="520" VerticalScrollBarVisibility="Auto">
-    <StackPanel MinWidth="500" MaxWidth="620" Spacing="12">
+  <ContentDialog.Resources>
+    <x:Double x:Key="ContentDialogMaxWidth">680</x:Double>
+  </ContentDialog.Resources>
+  <ScrollViewer
+    MaxHeight="520"
+    Padding="0,0,14,0"
+    HorizontalScrollMode="Disabled"
+    VerticalScrollBarVisibility="Auto">
+    <StackPanel MinWidth="420" MaxWidth="620" Spacing="12">
       <Border
         Padding="12"
         Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"

@@ -23,7 +23,8 @@
 
     <InfoBar
       Grid.Row="1"
-      IsClosable="False"
+      Closed="OnStatusInfoBarClosed"
+      IsClosable="True"
       IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.StatusMessage), Mode=OneWay}"
       Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
       Severity="Informational" />
@@ -678,13 +679,20 @@
                   BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                   BorderThickness="1"
                   CornerRadius="{ThemeResource ControlCornerRadius}">
-                  <StackPanel Orientation="Horizontal" Spacing="10">
+                  <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
                     <FontIcon
+                      Grid.Column="0"
+                      VerticalAlignment="Top"
+                      Margin="0,2,0,0"
                       FontFamily="{ThemeResource SymbolThemeFontFamily}"
                       FontSize="14"
                       Glyph="{x:Bind views:ViewBindHelpers.SeverityGlyph(Severity)}" />
-                    <TextBlock Text="{x:Bind Message}" TextWrapping="WrapWholeWords" />
-                  </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{x:Bind Message}" TextWrapping="WrapWholeWords" />
+                  </Grid>
                 </Border>
               </DataTemplate>
             </ItemsRepeater.ItemTemplate>

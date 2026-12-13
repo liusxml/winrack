@@ -62,6 +62,7 @@
         Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
         Severity="Error" />
       <InfoBar
+        Closed="OnStatusInfoBarClosed"
         IsClosable="True"
         IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=OneWay}"
         Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
@@ -1008,8 +1009,13 @@
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}"
               Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.HasAttentionItems), Mode=OneWay}">
-              <StackPanel Orientation="Horizontal" Spacing="10">
+              <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
                 <Image
+                  Grid.Column="0"
                   Width="28"
                   Height="28"
                   VerticalAlignment="Center"
@@ -1018,11 +1024,12 @@
                   Stretch="Uniform" />
                 <TextBlock
                   x:Uid="OverviewAllClearTitle"
+                  Grid.Column="1"
                   VerticalAlignment="Center"
                   Style="{ThemeResource BodyStrongTextBlockStyle}"
                   Text="No PATH conflicts, pending baselines, or broken shortcuts."
                   TextWrapping="WrapWholeWords" />
-              </StackPanel>
+              </Grid>
             </Border>
 
             <!-- Actionable Cross-Domain Todo List -->

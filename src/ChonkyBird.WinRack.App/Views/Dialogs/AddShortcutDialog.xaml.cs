@@ -19,6 +19,7 @@ public sealed record TargetKindOption(ShortcutTargetKind Value, string Label);
 /// </summary>
 public sealed partial class AddShortcutDialog : ContentDialog
 {
+    private readonly Func<AddShortcutDialogViewModel, Task<bool>>? _commitAsync;
     private bool _isSyncingKind;
     private bool _subscribed;
 
@@ -27,14 +28,17 @@ public sealed partial class AddShortcutDialog : ContentDialog
     /// </summary>
     /// <param name="viewModel">Validation and state ViewModel backing the form.</param>
     /// <param name="localization">Localized string provider.</param>
+    /// <param name="commitAsync">Optional in-place commit callback evaluated before closing on primary button click.</param>
     public AddShortcutDialog(
         AddShortcutDialogViewModel viewModel,
-        ILocalizationService localization)
+        ILocalizationService localization,
+        Func<AddShortcutDialogViewModel, Task<bool>>? commitAsync = null)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         ArgumentNullException.ThrowIfNull(localization);
 
         ViewModel = viewModel;
+        _commitAsync = commitAsync;
         KindOptions =
         [
             new TargetKindOption(ShortcutTargetKind.Executable, localization.GetStringOrFallback("Run_Kind_Executable", "Executable")),
@@ -58,6 +62,28 @@ public sealed partial class AddShortcutDialog : ContentDialog
     /// Gets localized target kind selector choices.
     /// </summary>
     public IReadOnlyList<TargetKindOption> KindOptions { get; }
+
+    private async void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    {
+        if (_commitAsync is null)
+        {
+            return;
+        }
+
+        var deferral = args.GetDeferral();
+        try
+        {
+            ViewModel.SaveErrorMessage = null;
+            if (!await _commitAsync(ViewModel).ConfigureAwait(true))
+            {
+                args.Cancel = true;
+            }
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+    }
 
     private void OnDialogClosed(ContentDialog sender, ContentDialogClosedEventArgs args)
     {

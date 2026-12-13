@@ -8,8 +8,17 @@
   xmlns:vmSdks="using:ChonkyBird.WinRack.Presentation.ViewModels.Sdks"
   x:Uid="SdksExportDialog"
   DefaultButton="Primary"
-  IsPrimaryButtonEnabled="{x:Bind ViewModel.CanExport, Mode=OneWay}">
-  <Grid MinWidth="540" MaxWidth="640" RowSpacing="12">
+  IsPrimaryButtonEnabled="{x:Bind ViewModel.CanExport, Mode=OneWay}"
+  PrimaryButtonClick="OnPrimaryButtonClick">
+  <ContentDialog.Resources>
+    <x:Double x:Key="ContentDialogMaxWidth">680</x:Double>
+  </ContentDialog.Resources>
+  <ScrollViewer
+    MaxHeight="560"
+    Padding="0,0,14,0"
+    HorizontalScrollMode="Disabled"
+    VerticalScrollBarVisibility="Auto">
+    <Grid MinWidth="420" MaxWidth="620" RowSpacing="12">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
@@ -131,4 +140,5 @@
       </ListView>
     </StackPanel>
   </Grid>
+  </ScrollViewer>
 </ContentDialog>

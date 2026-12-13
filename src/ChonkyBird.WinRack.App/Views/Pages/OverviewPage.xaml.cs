@@ -123,37 +123,35 @@ public sealed partial class OverviewPage : Page, IRefreshablePage
         }
     }
 
-    private async void OnExportTomlClick(object sender, RoutedEventArgs e)
+    private void OnExportTomlClick(object sender, RoutedEventArgs e)
+        => _ = PresentExportTomlDialogAsync();
+
+    private async Task PresentExportTomlDialogAsync()
     {
         if (_disposed)
         {
             return;
         }
 
-        var dialogViewModel = ViewModel.CreateExportTomlDialogViewModel();
+        using var dialogViewModel = ViewModel.CreateExportTomlDialogViewModel();
         if (dialogViewModel is null)
         {
             return;
         }
 
-        while (!_disposed)
+        var result = await _dialogService.ShowContentDialogAsync(
+            () => new ExportVfoxTomlDialog(dialogViewModel, _localization)).ConfigureAwait(true);
+        if (!_disposed && result == ContentDialogResult.Primary && dialogViewModel.LastResult is { } exported)
         {
-            var result = await _dialogService.ShowContentDialogAsync(
-                () => new ExportVfoxTomlDialog(dialogViewModel, _localization)).ConfigureAwait(true);
-            if (_disposed || result != ContentDialogResult.Primary)
-            {
-                return;
-            }
+            ViewModel.ReportExportSuccess(exported);
+        }
+    }
 
-            if (await dialogViewModel.ExportAsync().ConfigureAwait(true))
-            {
-                if (!_disposed && dialogViewModel.LastResult is { } exported)
-                {
-                    ViewModel.ReportExportSuccess(exported);
-                }
-
-                return;
-            }
+    private void OnStatusInfoBarClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (!_disposed && args.Reason == InfoBarCloseReason.CloseButton)
+        {
+            ViewModel.StatusMessage = null;
         }
     }
 }
