@@ -576,6 +576,8 @@ public enum VfoxLegacyVersionStrategy
 /// <param name="GitignoreEnable">Whether <c>gitignore.enable</c> is active.</param>
 /// <param name="DiagnosticsOnUse">Whether <c>diagnostics.onUse</c> lightweight shadowing checks are active.</param>
 /// <param name="GithubBaseUrl">Optional custom <c>github.baseUrl</c> HTTPS mirror prefix.</param>
+/// <param name="PluginHttpTimeout">Optional <c>plugin.http.timeout</c> Go duration override (for example <c>30s</c> or <c>0s</c>).</param>
+/// <param name="PluginHttpDownloadTimeout">Optional <c>plugin.http.downloadTimeout</c> Go duration override (for example <c>5m</c> or <c>0s</c>).</param>
 public sealed record VfoxConfigDocument(
     string? ConfigFilePath,
     bool ConfigFileExists,
@@ -591,7 +593,9 @@ public sealed record VfoxConfigDocument(
     string? CacheAvailableHookDuration = null,
     bool GitignoreEnable = false,
     bool DiagnosticsOnUse = false,
-    string? GithubBaseUrl = null)
+    string? GithubBaseUrl = null,
+    string? PluginHttpTimeout = null,
+    string? PluginHttpDownloadTimeout = null)
 {
     /// <summary>
     /// Gets the proxy URL sanitized with <see cref="SensitiveDataRedactor.Redact(string?)"/> for safe display/logging.
@@ -621,7 +625,9 @@ public sealed record VfoxConfigDocument(
             CacheAvailableHookDuration: null,
             GitignoreEnable: false,
             DiagnosticsOnUse: false,
-            GithubBaseUrl: null);
+            GithubBaseUrl: null,
+            PluginHttpTimeout: null,
+            PluginHttpDownloadTimeout: null);
 }
 
 /// <summary>

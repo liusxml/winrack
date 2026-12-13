@@ -229,6 +229,15 @@ public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefresha
         }
     }
 
+    private void OnRowResetClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ScoopInstalledApp app } &&
+            ViewModel.ResetAppCommand.CanExecute(app))
+        {
+            _ = ViewModel.ResetAppCommand.ExecuteAsync(app);
+        }
+    }
+
     private void OnRowManageShortcutClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: ScoopInstalledApp app })

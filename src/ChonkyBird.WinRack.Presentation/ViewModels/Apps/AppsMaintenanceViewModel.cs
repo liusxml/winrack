@@ -123,6 +123,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
             ApplyStorageMetrics(initialStorage);
         }
         Aria2Enabled = false;
+        Aria2FallbackEnabled = true;
         Aria2SplitCount = 8;
         UseLessMsi = false;
         UseExternal7Zip = false;
@@ -130,6 +131,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
         UseSqliteCache = false;
         ShowUpdateLog = true;
         AutostashOnConflict = false;
+        UseGitHistory = true;
         CatStyleFull = false;
         GlobalPathDisplay = null;
         ScoopUserRootDisplay = null;
@@ -234,6 +236,12 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
     public partial bool Aria2Enabled { get; set; }
 
     /// <summary>
+    /// Gets or sets Scoop's <c>aria2-fallback-enabled</c> configuration toggle (Scoop v0.6.0 default: <see langword="true"/>).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool Aria2FallbackEnabled { get; set; }
+
+    /// <summary>
     /// Gets or sets Scoop's <c>aria2-split</c> download concurrency value (<c>5</c>, <c>8</c>, or <c>16</c>).
     /// </summary>
     [ObservableProperty]
@@ -274,6 +282,12 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
     /// </summary>
     [ObservableProperty]
     public partial bool AutostashOnConflict { get; set; }
+
+    /// <summary>
+    /// Gets or sets Scoop's <c>use_git_history</c> configuration toggle (Scoop v0.6.0 default: <see langword="true"/>).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool UseGitHistory { get; set; }
 
     /// <summary>
     /// Gets or sets whether Scoop's <c>cat_style</c> is configured to <c>full</c> for syntax-highlighted manifest viewing.
@@ -483,6 +497,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
                 if (scoopConfig is { } cfgResult && cfgResult.TryGetSuccess(out var cfg))
                 {
                     Aria2Enabled = cfg.Aria2Enabled == true;
+                    Aria2FallbackEnabled = cfg.Aria2FallbackEnabled != false;
                     Aria2SplitCount = NormalizeAria2Split(cfg.Aria2Split);
                     UseLessMsi = cfg.UseLessMsi == true;
                     UseExternal7Zip = cfg.UseExternal7Zip == true;
@@ -490,6 +505,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
                     UseSqliteCache = cfg.UseSqliteCache == true;
                     ShowUpdateLog = cfg.ShowUpdateLog != false;
                     AutostashOnConflict = cfg.AutostashOnConflict == true;
+                    UseGitHistory = cfg.UseGitHistory != false;
                     CatStyleFull = string.Equals(cfg.CatStyle?.Trim(), "full", StringComparison.OrdinalIgnoreCase);
                     GlobalPathDisplay = string.IsNullOrWhiteSpace(cfg.GlobalPath) ? null : cfg.GlobalPath;
                     if (string.IsNullOrWhiteSpace(ScoopGlobalRootDisplay) && !string.IsNullOrWhiteSpace(GlobalPathDisplay))
@@ -558,6 +574,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
             var updates = new Dictionary<string, ScoopConfigValue>(StringComparer.Ordinal)
             {
                 ["aria2-enabled"] = ScoopConfigValue.FromBoolean(Aria2Enabled),
+                ["aria2-fallback-enabled"] = ScoopConfigValue.FromBoolean(Aria2FallbackEnabled),
                 ["aria2-split"] = ScoopConfigValue.FromInt32(split),
                 ["aria2-max-connection-per-server"] = ScoopConfigValue.FromInt32(split),
                 ["use_lessmsi"] = ScoopConfigValue.FromBoolean(UseLessMsi),
@@ -566,6 +583,7 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
                 ["use_sqlite_cache"] = ScoopConfigValue.FromBoolean(UseSqliteCache),
                 ["show_update_log"] = ScoopConfigValue.FromBoolean(ShowUpdateLog),
                 ["autostash_on_conflict"] = ScoopConfigValue.FromBoolean(AutostashOnConflict),
+                ["use_git_history"] = ScoopConfigValue.FromBoolean(UseGitHistory),
                 ["cat_style"] = CatStyleFull ? ScoopConfigValue.FromString("full") : ScoopConfigValue.Remove,
             };
 

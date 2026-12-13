@@ -377,6 +377,49 @@
         </StackPanel>
       </Expander>
 
+      <!-- Card 4b (Collapsed by Default): Plugin HTTP Timeouts (vfox v1.1.1 plugin.http.*) -->
+      <Expander
+        HorizontalAlignment="Stretch"
+        HorizontalContentAlignment="Stretch"
+        AutomationProperties.AutomationId="SdksSettingsHttpTimeoutsExpander"
+        IsExpanded="False">
+        <Expander.Header>
+          <TextBlock x:Uid="SdksSettingsHttpTimeoutsExpanderHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+        </Expander.Header>
+        <StackPanel Spacing="12">
+          <TextBlock
+            x:Uid="SdksSettingsHttpTimeoutsHint"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Style="{StaticResource CaptionTextBlockStyle}"
+            TextWrapping="WrapWholeWords" />
+          <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox
+              x:Uid="SdksSettingsHttpTimeoutBox"
+              Grid.Column="0"
+              AutomationProperties.AutomationId="SdksSettingsHttpTimeoutBox"
+              FontFamily="{StaticResource MonospaceFontFamily}"
+              Text="{x:Bind SettingsViewModel.PluginHttpTimeout, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBox
+              x:Uid="SdksSettingsDownloadTimeoutBox"
+              Grid.Column="1"
+              AutomationProperties.AutomationId="SdksSettingsDownloadTimeoutBox"
+              FontFamily="{StaticResource MonospaceFontFamily}"
+              Text="{x:Bind SettingsViewModel.PluginHttpDownloadTimeout, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <Button
+              x:Uid="SdksSettingsHttpTimeoutsSaveButton"
+              Grid.Column="2"
+              VerticalAlignment="Bottom"
+              AutomationProperties.AutomationId="SdksSettingsHttpTimeoutsSaveButton"
+              Command="{x:Bind SettingsViewModel.SavePluginHttpTimeoutsCommand, Mode=OneWay}" />
+          </Grid>
+        </StackPanel>
+      </Expander>
+
       <!-- Card 5 (Collapsed by Default): Custom vfox Home Override -->
       <Expander
         HorizontalAlignment="Stretch"

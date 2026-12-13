@@ -399,6 +399,12 @@
               </StackPanel>
             </toolkit:SettingsCard>
 
+            <toolkit:SettingsCard x:Uid="AppsMaintenanceAria2FallbackToggle" Description="aria2-fallback-enabled">
+              <ToggleSwitch
+                AutomationProperties.AutomationId="AppsMaintenanceAria2FallbackToggle"
+                IsOn="{x:Bind ViewModel.Aria2FallbackEnabled, Mode=TwoWay}" />
+            </toolkit:SettingsCard>
+
             <toolkit:SettingsCard x:Uid="AppsMaintenanceLessMsiToggle" Description="use_lessmsi">
               <ToggleSwitch
                 AutomationProperties.AutomationId="AppsMaintenanceLessMsiToggle"
@@ -433,6 +439,12 @@
               <ToggleSwitch
                 AutomationProperties.AutomationId="AppsMaintenanceAutostashToggle"
                 IsOn="{x:Bind ViewModel.AutostashOnConflict, Mode=TwoWay}" />
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard x:Uid="AppsMaintenanceGitHistoryToggle" Description="use_git_history">
+              <ToggleSwitch
+                AutomationProperties.AutomationId="AppsMaintenanceGitHistoryToggle"
+                IsOn="{x:Bind ViewModel.UseGitHistory, Mode=TwoWay}" />
             </toolkit:SettingsCard>
 
             <toolkit:SettingsCard x:Uid="AppsMaintenanceCatStyleToggle" Description="cat_style = full">

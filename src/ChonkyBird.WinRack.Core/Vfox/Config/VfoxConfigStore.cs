@@ -43,6 +43,8 @@ public sealed partial class VfoxConfigStore
                 new KeyValuePair<string, string>("gitignore.enable", "gitignore.enable"),
                 new KeyValuePair<string, string>("diagnostics.onUse", "diagnostics.onUse"),
                 new KeyValuePair<string, string>("github.baseUrl", "github.baseUrl"),
+                new KeyValuePair<string, string>("plugin.http.timeout", "plugin.http.timeout"),
+                new KeyValuePair<string, string>("plugin.http.downloadTimeout", "plugin.http.downloadTimeout"),
             ],
             StringComparer.OrdinalIgnoreCase);
 
@@ -175,6 +177,17 @@ public sealed partial class VfoxConfigStore
             return await ResetGithubBaseUrlAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        if ((canonicalKey.Equals("plugin.http.timeout", StringComparison.Ordinal) ||
+             canonicalKey.Equals("plugin.http.downloadTimeout", StringComparison.Ordinal)) &&
+            string.IsNullOrWhiteSpace(value))
+        {
+            return await ExecuteConfigCliWriteAsync(
+                "vfox.config.unset",
+                ["config", "--unset", canonicalKey],
+                $"Reset vfox {canonicalKey} override",
+                cancellationToken).ConfigureAwait(false);
+        }
+
         var valueValidation = ValidateAndNormalizeConfigValue(canonicalKey, value);
         if (!valueValidation.TryGetSuccess(out var normalizedValue))
         {
@@ -182,13 +195,26 @@ public sealed partial class VfoxConfigStore
             return WinRackResult.Fail<VfoxConfigMutationResult>(valFailure.Code, valFailure.Detail, valFailure.Parameters);
         }
 
-        string? recordedSnapshotId = null;
-        VfoxEnvironmentInfo? resolvedEnv = null;
         var summary = SensitiveDataRedactor.Redact($"Update vfox {canonicalKey} = {normalizedValue}");
-
-        var runResult = await _commandRunner.RunWriteAsync(
+        return await ExecuteConfigCliWriteAsync(
             "vfox.config.set",
             ["config", canonicalKey, normalizedValue],
+            summary,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<WinRackResult<VfoxConfigMutationResult>> ExecuteConfigCliWriteAsync(
+        string operationName,
+        IReadOnlyList<string> cliArguments,
+        string summary,
+        CancellationToken cancellationToken)
+    {
+        string? recordedSnapshotId = null;
+        VfoxEnvironmentInfo? resolvedEnv = null;
+
+        var runResult = await _commandRunner.RunWriteAsync(
+            operationName,
+            cliArguments,
             timeout: null,
             hasExplicitTimeout: false,
             beforeWriteUnderLock: async (env, ct) =>
@@ -339,7 +365,9 @@ public sealed partial class VfoxConfigStore
         }
 
         if ((canonicalKey.Equals("registry.address", StringComparison.Ordinal) ||
-             canonicalKey.Equals("github.baseUrl", StringComparison.Ordinal)) &&
+             canonicalKey.Equals("github.baseUrl", StringComparison.Ordinal) ||
+             canonicalKey.Equals("plugin.http.timeout", StringComparison.Ordinal) ||
+             canonicalKey.Equals("plugin.http.downloadTimeout", StringComparison.Ordinal)) &&
             string.IsNullOrWhiteSpace(value))
         {
             return WinRackResult.Ok(string.Empty);
@@ -1595,6 +1623,19 @@ public sealed partial class VfoxConfigStore
             return WinRackResult.Ok(token);
         }
 
+        if (canonicalKey.Equals("plugin.http.timeout", StringComparison.Ordinal) ||
+            canonicalKey.Equals("plugin.http.downloadTimeout", StringComparison.Ordinal))
+        {
+            if (!HttpTimeoutDurationRegex().IsMatch(token))
+            {
+                return WinRackResult.Fail<string>(
+                    WinRackErrorCode.ValidationFailed,
+                    $"vfox {canonicalKey} must be '0', '0s', or a non-negative Go duration such as '30s' or '5m'.");
+            }
+
+            return WinRackResult.Ok(token);
+        }
+
         if (canonicalKey.Equals("registry.address", StringComparison.Ordinal))
         {
             if (!TryValidateRegistryAddress(token))
@@ -1727,6 +1768,9 @@ public sealed partial class VfoxConfigStore
 
     [GeneratedRegex(@"^(?:-1|0|(?:[1-9]\d*[hms])+)$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 500)]
     private static partial Regex DurationTokenRegex();
+
+    [GeneratedRegex(@"^(?:0|(?:(?:0|[1-9]\d*)(?:ms|[hms]))+)$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 500)]
+    private static partial Regex HttpTimeoutDurationRegex();
 
     private static async ValueTask<WinRackResult<VfoxConfigDocument>> LoadFromEnvironmentAsync(
         VfoxEnvironmentInfo env,
@@ -1869,6 +1913,14 @@ public sealed partial class VfoxConfigStore
             {
                 BaseUrl = NullIfWhiteSpace(user.Github?.BaseUrl) ?? NullIfWhiteSpace(shared.Github?.BaseUrl),
             },
+            Plugin = new VfoxYamlPlugin
+            {
+                Http = new VfoxYamlPluginHttp
+                {
+                    Timeout = NullIfWhiteSpace(user.Plugin?.Http?.Timeout) ?? NullIfWhiteSpace(shared.Plugin?.Http?.Timeout),
+                    DownloadTimeout = NullIfWhiteSpace(user.Plugin?.Http?.DownloadTimeout) ?? NullIfWhiteSpace(shared.Plugin?.Http?.DownloadTimeout),
+                },
+            },
         };
     }
 
@@ -1928,7 +1980,9 @@ public sealed partial class VfoxConfigStore
             CacheAvailableHookDuration: NullIfWhiteSpace(root.Cache?.AvailableHookDuration),
             GitignoreEnable: root.GitIgnore?.Enable ?? false,
             DiagnosticsOnUse: root.Diagnostics?.OnUse ?? false,
-            GithubBaseUrl: NullIfWhiteSpace(root.Github?.BaseUrl));
+            GithubBaseUrl: NullIfWhiteSpace(root.Github?.BaseUrl),
+            PluginHttpTimeout: NullIfWhiteSpace(root.Plugin?.Http?.Timeout),
+            PluginHttpDownloadTimeout: NullIfWhiteSpace(root.Plugin?.Http?.DownloadTimeout));
     }
 
     private static VfoxPathMode ParsePathMode(string? raw)

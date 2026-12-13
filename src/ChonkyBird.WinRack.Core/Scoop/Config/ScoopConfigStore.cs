@@ -127,6 +127,8 @@ public sealed record ScoopConfigValue
 /// <param name="AutostashOnConflict">Value of <c>autostash_on_conflict</c>.</param>
 /// <param name="CatStyle">Value of <c>cat_style</c>, if configured.</param>
 /// <param name="GlobalPath">Configured upstream Scoop <c>global_path</c> string (read-only), if any.</param>
+/// <param name="UseGitHistory">Value of <c>use_git_history</c> (Scoop v0.6.0 default: <see langword="true"/>).</param>
+/// <param name="Aria2FallbackEnabled">Value of <c>aria2-fallback-enabled</c> (Scoop v0.6.0 default: <see langword="true"/>).</param>
 public sealed record ScoopConfigSnapshot(
     string ConfigFilePath,
     bool FileExists,
@@ -144,12 +146,14 @@ public sealed record ScoopConfigSnapshot(
     bool? ShowUpdateLog = null,
     bool? AutostashOnConflict = null,
     string? CatStyle = null,
-    string? GlobalPath = null);
+    string? GlobalPath = null,
+    bool? UseGitHistory = null,
+    bool? Aria2FallbackEnabled = null);
 
 /// <summary>
 /// Manages reflection-free reads and locked, snapshot-journaled updates to Scoop's <c>config.json</c>
 /// (<c>aria2-*</c>, <c>use_lessmsi</c>, <c>use_external_7zip</c>, <c>use_isolated_path</c>, <c>use_sqlite_cache</c>,
-/// <c>show_update_log</c>, <c>autostash_on_conflict</c>, <c>cat_style</c>) while preserving all unknown keys.
+/// <c>show_update_log</c>, <c>autostash_on_conflict</c>, <c>use_git_history</c>, <c>cat_style</c>) while preserving all unknown keys.
 /// </summary>
 public sealed class ScoopConfigStore
 {
@@ -606,7 +610,9 @@ public sealed class ScoopConfigStore
             ShowUpdateLog: TryReadBoolean(obj, "show_update_log"),
             AutostashOnConflict: TryReadBoolean(obj, "autostash_on_conflict"),
             CatStyle: TryReadString(obj, "cat_style"),
-            GlobalPath: TryReadString(obj, "global_path"));
+            GlobalPath: TryReadString(obj, "global_path"),
+            UseGitHistory: TryReadBoolean(obj, "use_git_history"),
+            Aria2FallbackEnabled: TryReadBoolean(obj, "aria2-fallback-enabled"));
 
     private static bool? TryReadIsolatedPath(JsonObject obj)
     {

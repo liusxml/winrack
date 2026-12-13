@@ -2103,6 +2103,84 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True(VfoxConfigStore.ValidateStringList("path.mode", ["baseline"]).IsFailure);
     }
 
+    [Fact]
+    public async Task VfoxConfigStoreSupportsPluginHttpTimeoutsAndDoctorIgnoreFilters()
+    {
+        using var sandbox = new IsolatedWinRackSandbox();
+        var ct = TestContext.Current.CancellationToken;
+        var harness = CreateHarness(sandbox);
+        var utf8NoBom = new UTF8Encoding(false);
+
+        WriteFixture(harness.FixturesDir, "doctor.txt", """{"ok":true,"findings":[]}""");
+        WriteDispatchVfoxCmd(harness.VfoxExePath, harness.FixturesDir, harness.ArgsLogPath);
+
+        // Validate plugin.http.timeout and plugin.http.downloadTimeout duration rules.
+        Assert.True(VfoxConfigStore.ValidateConfigValue("plugin.http.timeout", string.Empty).IsSuccess);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("plugin.http.timeout", "0").IsSuccess);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("plugin.http.timeout", "0s").IsSuccess);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("plugin.http.timeout", "30s").IsSuccess);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("plugin.http.timeout", "500ms").IsSuccess);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("plugin.http.downloadTimeout", "5m0s").IsSuccess);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("plugin.http.downloadTimeout", "1h30m").IsSuccess);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("plugin.http.downloadTimeout", string.Empty).IsSuccess);
+
+        Assert.True(VfoxConfigStore.ValidateConfigValue("plugin.http.timeout", "-1").IsFailure);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("plugin.http.timeout", "-5s").IsFailure);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("plugin.http.timeout", "30").IsFailure);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("plugin.http.downloadTimeout", "invalid").IsFailure);
+        Assert.True(VfoxConfigStore.ValidateConfigValue("plugin.http.downloadTimeout", "--flag").IsFailure);
+
+        // Shared + user config.yaml merge preserves shared defaults and lets user overrides win.
+        await File.WriteAllTextAsync(
+            harness.SharedConfigFilePath,
+            "plugin:\n  http:\n    timeout: 15s\n    downloadTimeout: 3m\n",
+            utf8NoBom,
+            ct);
+        await File.WriteAllTextAsync(
+            harness.UserConfigFilePath,
+            "plugin:\n  http:\n    timeout: 45s\n",
+            utf8NoBom,
+            ct);
+
+        var mergedRes = await harness.ConfigStore.LoadAsync(ct);
+        Assert.True(mergedRes.TryGetSuccess(out var mergedDoc));
+        Assert.Equal("45s", mergedDoc.PluginHttpTimeout);
+        Assert.Equal("3m", mergedDoc.PluginHttpDownloadTimeout);
+
+        // SetValueAsync delegates non-empty values to `vfox config` and empty values to `vfox config --unset`.
+        var setTimeoutRes = await harness.ConfigStore.SetValueAsync("plugin.http.timeout", "30s", ct);
+        Assert.True(setTimeoutRes.IsSuccess);
+        var setDownloadRes = await harness.ConfigStore.SetValueAsync("plugin.http.downloadTimeout", "5m", ct);
+        Assert.True(setDownloadRes.IsSuccess);
+        var unsetTimeoutRes = await harness.ConfigStore.SetValueAsync("plugin.http.timeout", string.Empty, ct);
+        Assert.True(unsetTimeoutRes.IsSuccess);
+        var unsetDownloadRes = await harness.ConfigStore.SetValueAsync("plugin.http.downloadTimeout", "   ", ct);
+        Assert.True(unsetDownloadRes.IsSuccess);
+
+        // RunDoctorAsync with repeatable --ignore filters passes each validated selector and rejects bad tokens.
+        var service = new VfoxService(harness.PathResolver, harness.CommandRunner, harness.SettingsStore);
+        var doctorIgnoredRes = await service.RunDoctorAsync(
+            ["sdk.drift:nodejs@20.11.0", "  ", "path.shadowed"],
+            ct);
+        Assert.True(doctorIgnoredRes.TryGetSuccess(out var doctorReport));
+        Assert.True(doctorReport.Healthy);
+
+        var invalidIgnoreWhitespace = await service.RunDoctorAsync(["bad selector"], ct);
+        Assert.True(invalidIgnoreWhitespace.TryGetFailure(out var badWsFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, badWsFailure.Code);
+
+        var invalidIgnoreFlag = await service.RunDoctorAsync(["--inject"], ct);
+        Assert.True(invalidIgnoreFlag.TryGetFailure(out var badFlagFailure));
+        Assert.Equal(WinRackErrorCode.ValidationFailed, badFlagFailure.Code);
+
+        var argsLog = await File.ReadAllTextAsync(harness.ArgsLogPath, ct);
+        Assert.Contains("config plugin.http.timeout 30s", argsLog, StringComparison.Ordinal);
+        Assert.Contains("config plugin.http.downloadTimeout 5m", argsLog, StringComparison.Ordinal);
+        Assert.Contains("config --unset plugin.http.timeout", argsLog, StringComparison.Ordinal);
+        Assert.Contains("config --unset plugin.http.downloadTimeout", argsLog, StringComparison.Ordinal);
+        Assert.Contains("doctor --json --ignore sdk.drift:nodejs@20.11.0 --ignore path.shadowed", argsLog, StringComparison.Ordinal);
+    }
+
     private sealed class StubVfoxTimeoutProcessRunner(string listOutput, string currentOutput) : IProcessRunner
     {
         public ValueTask<WinRackResult<ProcessExecutionResult>> RunAsync(

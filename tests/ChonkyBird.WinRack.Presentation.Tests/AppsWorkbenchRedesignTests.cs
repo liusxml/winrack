@@ -110,6 +110,14 @@ public sealed class AppsWorkbenchRedesignTests
         var runNav = Assert.IsType<RunNavigationRequest>(navigation.CurrentParameter);
         Assert.Equal(savedEntry.AliasId, runNav.SelectedAliasId);
 
+        // Scoop reset runs directly without a modal confirmation dialog and emits `reset <app>` without `--global`.
+        var dialogsBeforeReset = dialog.ConfirmationPromptsShown.Count;
+        await vm.ResetAppCommand.ExecuteAsync(vm.SelectedApp);
+        Assert.Equal(dialogsBeforeReset, dialog.ConfirmationPromptsShown.Count);
+        Assert.Contains(
+            sandbox.ReadCapturedScoopCommands(),
+            c => c == $"{sandbox.ScoopUserRoot}|reset ripgrep");
+
         vm.OpenAppPersistDirectoryCommand.Execute(vm.SelectedApp);
         var revealedPersist = Assert.Single(shellLauncher.RevealedPaths);
         Assert.Equal(persistDir, revealedPersist, StringComparer.OrdinalIgnoreCase);
@@ -369,10 +377,14 @@ public sealed class AppsWorkbenchRedesignTests
         vm.CopyConfiguredGlobalPathCommand.Execute(null);
         Assert.Equal(configuredGlobalOverride, clipboard.LastCopiedText);
 
-        // Save Scoop core settings to real config.json and verify round-trip.
+        // Save Scoop core settings (including Scoop v0.6.0 use_git_history & aria2-fallback-enabled) to real config.json and verify round-trip.
+        Assert.True(vm.Aria2FallbackEnabled);
+        Assert.True(vm.UseGitHistory);
         vm.Aria2Enabled = true;
+        vm.Aria2FallbackEnabled = false;
         vm.UseLessMsi = true;
         vm.UseExternal7Zip = true;
+        vm.UseGitHistory = false;
         await vm.SaveScoopConfigCommand.ExecuteAsync(null);
         Assert.Null(vm.ErrorBanner);
         Assert.NotNull(vm.StatusMessage);
@@ -380,8 +392,17 @@ public sealed class AppsWorkbenchRedesignTests
         var readBack = scoopConfigStore.ReadConfig();
         Assert.True(readBack.TryGetSuccess(out var savedCfg));
         Assert.True(savedCfg.Aria2Enabled);
+        Assert.False(savedCfg.Aria2FallbackEnabled);
         Assert.True(savedCfg.UseLessMsi);
         Assert.True(savedCfg.UseExternal7Zip);
+        Assert.False(savedCfg.UseGitHistory);
+
+        // Reloading RunCheckupCommand preserves false Scoop v0.6.0 toggle values from disk.
+        vm.Aria2FallbackEnabled = true;
+        vm.UseGitHistory = true;
+        await vm.RunCheckupCommand.ExecuteAsync(null);
+        Assert.False(vm.Aria2FallbackEnabled);
+        Assert.False(vm.UseGitHistory);
 
         // Verify read-only proxy card deep-links straight to Settings proxy section.
         vm.OpenProxySettingsCommand.Execute(null);

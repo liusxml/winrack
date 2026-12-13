@@ -63,6 +63,15 @@ public sealed partial class SdksDiagnosticsView : UserControl
         }
     }
 
+    private void OnOverviewMuteDoctorFindingClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: VfoxDoctorIssue issue } &&
+            OverviewViewModel?.MuteDoctorFindingForRunCommand.CanExecute(issue) == true)
+        {
+            _ = OverviewViewModel.MuteDoctorFindingForRunCommand.ExecuteAsync(issue);
+        }
+    }
+
     private void OnConflictActionClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: PathShadowConflict conflict } &&

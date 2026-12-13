@@ -184,6 +184,14 @@
                     </MenuFlyoutItem.Icon>
                   </MenuFlyoutItem>
                   <MenuFlyoutItem
+                    x:Uid="AppsInstalledCtxReset"
+                    Click="OnRowResetClick"
+                    Tag="{x:Bind}">
+                    <MenuFlyoutItem.Icon>
+                      <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE90F;" />
+                    </MenuFlyoutItem.Icon>
+                  </MenuFlyoutItem>
+                  <MenuFlyoutItem
                     x:Uid="AppsInstalledCtxBindRun"
                     Click="OnRowManageShortcutClick"
                     Tag="{x:Bind}">
@@ -492,9 +500,18 @@
                       x:Uid="AppsInstalledMenuForceUpdate"
                       Command="{x:Bind ViewModel.UpdateAppCommand}"
                       CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
-                      Text="Check / Re-run Update">
+                      Text="Check / re-run update">
                       <MenuFlyoutItem.Icon>
                         <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE895;" />
+                      </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem
+                      x:Uid="AppsInstalledMenuReset"
+                      Command="{x:Bind ViewModel.ResetAppCommand}"
+                      CommandParameter="{x:Bind ViewModel.SelectedApp, Mode=OneWay}"
+                      Text="Repair shims &amp; shortcuts (scoop reset)">
+                      <MenuFlyoutItem.Icon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE90F;" />
                       </MenuFlyoutItem.Icon>
                     </MenuFlyoutItem>
                     <MenuFlyoutItem

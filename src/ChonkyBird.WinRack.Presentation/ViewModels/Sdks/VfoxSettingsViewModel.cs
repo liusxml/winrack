@@ -58,6 +58,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         Proxy = 5,
         CoreConfig = 6,
         GithubMirror = 7,
+        HttpTimeouts = 8,
     }
 
     private bool _hasSavedProxyUrl;
@@ -158,6 +159,8 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         GitignoreEnable = false;
         DiagnosticsOnUse = false;
         GithubBaseUrl = string.Empty;
+        PluginHttpTimeout = string.Empty;
+        PluginHttpDownloadTimeout = string.Empty;
         ProxyEnable = false;
         ProxyUrlInput = string.Empty;
         CurrentProxyDisplay = _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Settings_ProxyNone", "Not configured");
@@ -198,6 +201,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     [NotifyCanExecuteChangedFor(nameof(SaveRegistryAndDiagnosticsCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveCoreConfigCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveGithubBaseUrlCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SavePluginHttpTimeoutsCommand))]
     [NotifyCanExecuteChangedFor(nameof(ResetRegistryAddressCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveProxyCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearProxyCommand))]
@@ -219,6 +223,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     [NotifyCanExecuteChangedFor(nameof(SaveRegistryAndDiagnosticsCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveCoreConfigCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveGithubBaseUrlCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SavePluginHttpTimeoutsCommand))]
     [NotifyCanExecuteChangedFor(nameof(ResetRegistryAddressCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveProxyCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearProxyCommand))]
@@ -347,6 +352,18 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
     /// </summary>
     [ObservableProperty]
     public partial string GithubBaseUrl { get; set; }
+
+    /// <summary>
+    /// Gets or sets optional <c>plugin.http.timeout</c> Go duration override (for example <c>30s</c>; empty resets to default).
+    /// </summary>
+    [ObservableProperty]
+    public partial string PluginHttpTimeout { get; set; }
+
+    /// <summary>
+    /// Gets or sets optional <c>plugin.http.downloadTimeout</c> Go duration override (for example <c>5m</c>; empty resets to default).
+    /// </summary>
+    [ObservableProperty]
+    public partial string PluginHttpDownloadTimeout { get; set; }
 
     /// <summary>
     /// Gets or sets whether <c>proxy.enable</c> is turned on.
@@ -1096,6 +1113,29 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             SettingsSection.GithubMirror,
             successKey,
             successFallback,
+            cancellationToken);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEditConfig))]
+    private Task SavePluginHttpTimeoutsAsync(CancellationToken cancellationToken = default)
+    {
+        var timeout = PluginHttpTimeout.Trim();
+        var downloadTimeout = PluginHttpDownloadTimeout.Trim();
+
+        return SaveMutationBatchAsync(
+            [
+                new ConfigMutationStep(
+                    ct => _vfoxConfigStore.SetValueAsync("plugin.http.timeout", timeout, ct),
+                    Validate: () => ValidateScalarStep("plugin.http.timeout", timeout),
+                    ApplyCommitted: doc => PluginHttpTimeout = doc.PluginHttpTimeout ?? string.Empty),
+                new ConfigMutationStep(
+                    ct => _vfoxConfigStore.SetValueAsync("plugin.http.downloadTimeout", downloadTimeout, ct),
+                    Validate: () => ValidateScalarStep("plugin.http.downloadTimeout", downloadTimeout),
+                    ApplyCommitted: doc => PluginHttpDownloadTimeout = doc.PluginHttpDownloadTimeout ?? string.Empty),
+            ],
+            SettingsSection.HttpTimeouts,
+            "Sdks_Settings_HttpTimeoutsSaved",
+            "Saved vfox plugin HTTP timeout settings.",
             cancellationToken);
     }
 
@@ -1922,6 +1962,12 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         {
             _loadedGithubBaseUrl = string.IsNullOrWhiteSpace(doc.GithubBaseUrl) ? null : doc.GithubBaseUrl.Trim();
             GithubBaseUrl = doc.GithubBaseUrl ?? string.Empty;
+        }
+
+        if (section is SettingsSection.All or SettingsSection.HttpTimeouts)
+        {
+            PluginHttpTimeout = doc.PluginHttpTimeout ?? string.Empty;
+            PluginHttpDownloadTimeout = doc.PluginHttpDownloadTimeout ?? string.Empty;
         }
 
         if (section is SettingsSection.All or SettingsSection.Proxy)

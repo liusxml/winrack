@@ -677,6 +677,39 @@ public static class ViewBindHelpers
     public static string FormatAttentionAutomationId(AppPageKey targetPage, OverviewAttentionSeverity severity)
         => $"OverviewAttentionAction_{targetPage}_{severity}";
 
+    /// <summary>
+    /// Builds a deterministic UI Automation identifier for a <c>vfox doctor</c> finding row action button.
+    /// </summary>
+    /// <param name="prefix">Stable control prefix (for example <c>SdksDoctorMuteRun</c>).</param>
+    /// <param name="code">Diagnostic finding code.</param>
+    /// <param name="sdkName">Optional affected SDK name.</param>
+    /// <param name="version">Optional affected SDK version.</param>
+    /// <returns>Sanitized alphanumeric-and-underscore automation identifier.</returns>
+    public static string FormatDoctorIssueAutomationId(string prefix, string? code, string? sdkName, string? version)
+    {
+        var baseId = FormatAutomationId(prefix, code);
+        if (string.IsNullOrWhiteSpace(sdkName))
+        {
+            return baseId;
+        }
+
+        return string.IsNullOrWhiteSpace(version)
+            ? $"{baseId}_{SanitizeAutomationToken(sdkName)}"
+            : $"{baseId}_{SanitizeAutomationToken(sdkName)}_{SanitizeAutomationToken(version)}";
+    }
+
+    /// <summary>
+    /// Formats the localized button text showing how many one-shot <c>vfox doctor --ignore</c> filters are active.
+    /// </summary>
+    /// <param name="count">Active session ignore selector count.</param>
+    /// <returns>Localized action label.</returns>
+    public static string FormatClearSessionIgnoresLabel(int count)
+        => _localizationService?.FormatOrFallback(
+               "Sdks_Diagnostics_ClearSessionIgnoresFormat",
+               $"Clear temporary ignores ({count})",
+               count)
+           ?? $"Clear temporary ignores ({count})";
+
     private static string SanitizeAutomationToken(string? rawKey)
     {
         if (string.IsNullOrWhiteSpace(rawKey))
