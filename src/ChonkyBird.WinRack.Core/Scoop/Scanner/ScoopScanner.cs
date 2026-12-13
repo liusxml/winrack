@@ -307,7 +307,7 @@ public sealed partial class ScoopScanner : IScoopScanner
                 appDir,
                 currentDirectory,
                 persistDir,
-                "Missing or invalid manifest.json.",
+                "Missing or invalid scoop-manifest.json / manifest.json.",
                 installMeta);
         }
 

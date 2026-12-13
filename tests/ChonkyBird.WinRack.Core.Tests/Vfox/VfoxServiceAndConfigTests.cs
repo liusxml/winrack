@@ -704,6 +704,7 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True((await service.AddPluginAsync("nodejs", "https://github.com/version-fox/vfox-nodejs/releases/download/v0.0.5/vfox-nodejs_0.0.5.zip", cancellationToken: ct)).IsSuccess);
         Assert.True((await service.UpdatePluginAsync("nodejs", cancellationToken: ct)).IsSuccess);
         Assert.True((await service.UpdateAllPluginsAsync(cancellationToken: ct)).IsSuccess);
+        Assert.True((await service.InstallVersionAsync("go", "1.23.0", reinstall: false, cancellationToken: ct)).IsSuccess);
         Assert.True((await service.InstallVersionAsync("flutter", "3.24.0", reinstall: true, cancellationToken: ct)).IsSuccess);
         Assert.True((await service.UseGlobalVersionAsync("nodejs", "20.11.0", cancellationToken: ct)).IsSuccess);
         Assert.True((await service.UnuseGlobalVersionAsync("nodejs", cancellationToken: ct)).IsSuccess);
@@ -749,7 +750,8 @@ public sealed class VfoxServiceAndConfigTests
             static line => line.Contains("add -s", StringComparison.Ordinal) && line.Contains("java", StringComparison.Ordinal));
         Assert.Contains("add -s https://github.com/version-fox/vfox-nodejs/releases/download/v0.0.5/vfox-nodejs_0.0.5.zip nodejs", loggedArgs, StringComparison.Ordinal);
         Assert.Contains("remove --yes nodejs", loggedArgs, StringComparison.Ordinal);
-        Assert.Contains("install --reinstall flutter@3.24.0", loggedArgs, StringComparison.Ordinal);
+        Assert.Contains("install --yes go@1.23.0", loggedArgs, StringComparison.Ordinal);
+        Assert.Contains("install --yes --reinstall flutter@3.24.0", loggedArgs, StringComparison.Ordinal);
         Assert.Contains("use -g nodejs@20.11.0", loggedArgs, StringComparison.Ordinal);
         Assert.Contains("unuse -g nodejs", loggedArgs, StringComparison.Ordinal);
         Assert.Contains("doctor --adopt", loggedArgs, StringComparison.Ordinal);
@@ -1939,7 +1941,7 @@ public sealed class VfoxServiceAndConfigTests
         Assert.True((await service.GetVersionHomePathAsync("-bad", "21.0.5", ct)).IsFailure);
 
         var loggedArgs = await File.ReadAllTextAsync(harness.ArgsLogPath, ct);
-        Assert.Contains("install --use --as lts nodejs@22.12.0", loggedArgs, StringComparison.Ordinal);
+        Assert.Contains("install --yes --use --as lts nodejs@22.12.0", loggedArgs, StringComparison.Ordinal);
         Assert.Contains($"migrate {targetSdkDir}", loggedArgs, StringComparison.Ordinal);
         Assert.Contains("info --json java@21.0.5-tem", loggedArgs, StringComparison.Ordinal);
         Assert.Contains("config cache.availableHookDuration 24h", loggedArgs, StringComparison.Ordinal);

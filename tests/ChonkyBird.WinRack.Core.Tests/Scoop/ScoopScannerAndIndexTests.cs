@@ -1105,6 +1105,36 @@ public sealed class ScoopScannerAndIndexTests
         liveWatcher.Stop();
     }
 
+    [Fact]
+    public async Task ScoopScannerReportsMissingManifestUsingV060DiagnosticMessage()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new IsolatedWinRackSandbox();
+        var paths = sandbox.CreatePathProvider(allowCustomHome: true);
+        paths.EnsureDirectoriesExist();
+
+        var scoopUser = Path.Combine(sandbox.RootDirectory, "scoop-user");
+        var missingManifestVer = Path.Combine(scoopUser, "apps", "corrupt-app", "1.0.0");
+        var missingManifestCurrent = Path.Combine(scoopUser, "apps", "corrupt-app", "current");
+        Directory.CreateDirectory(missingManifestVer);
+        CreateDirectoryJunction(missingManifestCurrent, missingManifestVer);
+
+        var resolver = new ScoopPathResolver(
+            k => string.Equals(k, "SCOOP", StringComparison.OrdinalIgnoreCase) ? scoopUser : null,
+            sandbox.UserProfileDirectory,
+            sandbox.RootDirectory);
+        var scanner = new ScoopScanner(
+            resolver,
+            new CatalogIndexStore(paths, timeProvider: sandbox.TimeProvider),
+            sandbox.TimeProvider);
+
+        var snapshot = await scanner.ScanWorkspaceAsync(cancellationToken: ct);
+        var broken = Assert.Single(snapshot.InstalledApps);
+        Assert.Equal("corrupt-app", broken.Name);
+        Assert.True(broken.IsBroken);
+        Assert.Equal("Missing or invalid scoop-manifest.json / manifest.json.", broken.BrokenReason);
+    }
+
     private static void CreateDirectoryJunction(string linkPath, string targetPath)
     {
         var startInfo = new ProcessStartInfo

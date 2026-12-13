@@ -18,7 +18,7 @@ namespace ChonkyBird.WinRack.Core.Vfox.Runner;
 
 /// <summary>
 /// Default implementation of <see cref="IVfoxService"/> backed by <see cref="IVfoxPathResolver"/>
-/// and <see cref="VfoxCommandRunner"/> aligned with upstream <c>vfox v1.1.0</c> CLI contracts.
+/// and <see cref="VfoxCommandRunner"/> aligned with upstream <c>vfox v1.1.1</c> CLI contracts.
 /// </summary>
 public sealed partial class VfoxService : IVfoxService
 {
@@ -328,18 +328,18 @@ public sealed partial class VfoxService : IVfoxService
             {
                 return ValueTask.FromResult(WinRackResult.Fail<VfoxCommandResult>(
                     WinRackErrorCode.ValidationFailed,
-                    "Cannot combine '--reinstall' with '--as' alias assignment."));
+                    "Cannot combine '--reinstall' with '--as' custom copy installation."));
             }
 
             if (!VfoxCommandRunner.TryValidateIdentifier(aliasName, out normalizedAlias))
             {
                 return ValueTask.FromResult(WinRackResult.Fail<VfoxCommandResult>(
                     WinRackErrorCode.ValidationFailed,
-                    "Invalid alias identifier for vfox install --as."));
+                    "Invalid custom copy name identifier for vfox install --as."));
             }
         }
 
-        var args = new List<string>(6) { "install" };
+        var args = new List<string>(7) { "install", "--yes" };
         if (reinstall)
         {
             args.Add("--reinstall");
