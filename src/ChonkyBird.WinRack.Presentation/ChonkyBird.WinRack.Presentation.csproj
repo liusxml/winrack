@@ -10,4 +10,8 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
   </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ChonkyBird.WinRack.Presentation.Tests" />
+  </ItemGroup>
 </Project>

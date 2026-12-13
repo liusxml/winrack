@@ -826,7 +826,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
             var selection = HasCompleted && Succeeded
                 ? BuildUnwrittenManualProfileSelection()
                 : BuildManualFallbackProfileSelection();
-            return HasAnySelection(selection)
+            return ManagedProfileEditorHelper.HasAnySelection(selection)
                 ? CompositeProfileSnippetGenerator.GenerateManagedBlock(selection)
                 : string.Empty;
         }
@@ -845,18 +845,18 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     /// Gets a concise label listing the terminal-domain components controlled by Step 3's <c>$PROFILE</c> checkbox.
     /// </summary>
     public string TerminalProfileComponentsSummary
-        => FormatComponentsSummary(new ProfileSnippetSelection(
+        => ManagedProfileEditorHelper.DescribeComponents(new ProfileSnippetSelection(
             IncludePsReadLine: true,
             IncludeStarship: InstallKitStarship,
             IncludeVfox: false,
-            IncludeZoxide: InstallKitZoxide));
+            IncludeZoxide: InstallKitZoxide), " · ");
 
     /// <summary>
     /// Gets a concise label listing the selected components included in <see cref="ManagedProfilePreviewSnippet"/>.
     /// </summary>
     public string ManagedProfileComponentsSummary
         => ShowManagedProfileCard
-            ? FormatComponentsSummary(BuildProfileSnippetSelection())
+            ? ManagedProfileEditorHelper.DescribeComponents(BuildProfileSnippetSelection(), " · ")
             : string.Empty;
 
     /// <summary>
@@ -1172,11 +1172,11 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void OpenWindowsTerminalStore()
-        => _shellLauncher?.OpenUrl(BuildMicrosoftStoreUrl(WindowsTerminalStoreProductId));
+        => _shellLauncher?.OpenUrl(ManagedProfileEditorHelper.BuildMicrosoftStoreUrl(WindowsTerminalStoreProductId));
 
     [RelayCommand]
     private void OpenPowerShell7Store()
-        => _shellLauncher?.OpenUrl(BuildMicrosoftStoreUrl(PowerShell7StoreProductId));
+        => _shellLauncher?.OpenUrl(ManagedProfileEditorHelper.BuildMicrosoftStoreUrl(PowerShell7StoreProductId));
 
     [RelayCommand]
     private void CopyWindowsTerminalWinGet()
@@ -1259,13 +1259,13 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
         var selection = useManualFallbackSelection
             ? BuildUnwrittenManualProfileSelection()
             : BuildProfileSnippetSelection();
-        if (!HasAnySelection(selection))
+        if (!ManagedProfileEditorHelper.HasAnySelection(selection))
         {
             selection = BuildManualFallbackProfileSelection();
         }
 
         var previewSnippet = CompositeProfileSnippetGenerator.GenerateManagedBlock(selection);
-        var componentsSummary = FormatComponentsSummary(selection);
+        var componentsSummary = ManagedProfileEditorHelper.DescribeComponents(selection, " · ");
         if (string.IsNullOrWhiteSpace(previewSnippet))
         {
             return;
@@ -1373,7 +1373,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
 
             if (result.TryGetSuccess(out var written))
             {
-                _lastWrittenProfileSelection = MergeWrittenSelection(_lastWrittenProfileSelection, selection);
+                _lastWrittenProfileSelection = ManagedProfileEditorHelper.MergeWrittenSelection(_lastWrittenProfileSelection, selection);
                 ProfilePath = written.ProfilePath;
                 ManagedProfileWritten = true;
                 ProfileManagedBlockExists = true;
@@ -1685,7 +1685,7 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
         CancellationToken cancellationToken)
     {
         var isDriveDFixedNtfs = _driveInspector is not null
-            ? IsInspectorFixedNtfs(_driveInspector, RecommendedDriveRoot)
+            ? OnboardingBootstrapPlanHelper.IsInspectorFixedNtfs(_driveInspector, RecommendedDriveRoot)
             : BootstrapOrchestrator.IsFixedNtfsDrive(RecommendedDriveRoot);
         if (!isDriveDFixedNtfs)
         {
@@ -1714,14 +1714,6 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
         }
 
         return (!scoopInstalled, !vfoxInstalled);
-    }
-
-    private static bool IsInspectorFixedNtfs(
-        Func<string, (bool IsFixed, string? DriveFormat)> inspector,
-        string root)
-    {
-        var (isFixed, format) = inspector(root);
-        return isFixed && string.Equals(format, "NTFS", StringComparison.OrdinalIgnoreCase);
     }
 
     private void HandleDirectoryFieldChanged(string propertyName, string? updatedValue)
@@ -1807,152 +1799,44 @@ public sealed partial class OnboardingViewModel : ObservableObject, IDisposable
     }
 
     private ProfileSnippetSelection BuildProfileSnippetSelection()
-        => new(
-            IncludePsReadLine: AutoWriteTerminalProfile,
-            IncludeStarship: AutoWriteTerminalProfile && InstallKitStarship,
-            IncludeVfox: EnableVfox && AutoWriteVfoxProfile,
-            IncludeZoxide: AutoWriteTerminalProfile && InstallKitZoxide);
+        => OnboardingBootstrapPlanHelper.BuildProfileSnippetSelection(
+            AutoWriteTerminalProfile,
+            InstallKitStarship,
+            EnableVfox,
+            AutoWriteVfoxProfile,
+            InstallKitZoxide);
 
     private ProfileSnippetSelection BuildManualFallbackProfileSelection()
-        => new(
-            IncludePsReadLine: true,
-            IncludeStarship: InstallKitStarship,
-            IncludeVfox: EnableVfox,
-            IncludeZoxide: InstallKitZoxide);
+        => OnboardingBootstrapPlanHelper.BuildManualFallbackProfileSelection(
+            InstallKitStarship,
+            EnableVfox,
+            InstallKitZoxide);
 
     private ProfileSnippetSelection BuildUnwrittenManualProfileSelection()
-    {
-        var parsedManaged = CompositeProfileSnippetGenerator.ParseManagedSelection(AppliedManagedProfileBlock);
-        var external = _detectedExternalProfileComponents.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
-
-        var hasPsReadLine = parsedManaged.IncludePsReadLine ||
-            external.Contains(CompositeProfileSnippetGenerator.ComponentPsReadLine) ||
-            (ManagedProfileWritten && _lastWrittenProfileSelection?.IncludePsReadLine == true);
-        var hasStarship = parsedManaged.IncludeStarship ||
-            external.Contains(CompositeProfileSnippetGenerator.ComponentStarship) ||
-            (ManagedProfileWritten && _lastWrittenProfileSelection?.IncludeStarship == true);
-        var hasVfox = parsedManaged.IncludeVfox ||
-            external.Contains(CompositeProfileSnippetGenerator.ComponentVfox) ||
-            (ManagedProfileWritten && _lastWrittenProfileSelection?.IncludeVfox == true);
-        var hasZoxide = parsedManaged.IncludeZoxide ||
-            external.Contains(CompositeProfileSnippetGenerator.ComponentZoxide) ||
-            (ManagedProfileWritten && _lastWrittenProfileSelection?.IncludeZoxide == true);
-
-        var missingStarship = InstallKitStarship && !hasStarship;
-        var missingVfox = EnableVfox && !hasVfox;
-        var missingZoxide = InstallKitZoxide && !hasZoxide;
-        var includePsReadLine = !hasPsReadLine && (missingStarship || missingZoxide || (!ProfileManagedBlockExists && missingVfox));
-
-        return new ProfileSnippetSelection(
-            IncludePsReadLine: includePsReadLine,
-            IncludeStarship: missingStarship,
-            IncludeVfox: missingVfox,
-            IncludeZoxide: missingZoxide);
-    }
-
-    private static bool HasAnySelection(ProfileSnippetSelection selection)
-        => selection.IncludePsReadLine ||
-           selection.IncludeStarship ||
-           selection.IncludeVfox ||
-           selection.IncludeZoxide;
-
-    private static ProfileSnippetSelection MergeWrittenSelection(
-        ProfileSnippetSelection? existing,
-        ProfileSnippetSelection added)
-        => existing is null
-            ? added
-            : new ProfileSnippetSelection(
-                IncludePsReadLine: existing.IncludePsReadLine || added.IncludePsReadLine,
-                IncludeStarship: existing.IncludeStarship || added.IncludeStarship,
-                IncludeVfox: existing.IncludeVfox || added.IncludeVfox,
-                IncludeZoxide: existing.IncludeZoxide || added.IncludeZoxide);
-
-    private static string FormatComponentsSummary(ProfileSnippetSelection selection)
-    {
-        var parts = new List<string>(4);
-        if (selection.IncludePsReadLine)
-        {
-            parts.Add("PSReadLine");
-        }
-
-        if (selection.IncludeStarship)
-        {
-            parts.Add("Starship");
-        }
-
-        if (selection.IncludeVfox)
-        {
-            parts.Add("vfox");
-        }
-
-        if (selection.IncludeZoxide)
-        {
-            parts.Add("zoxide");
-        }
-
-        return string.Join(" · ", parts);
-    }
+        => OnboardingBootstrapPlanHelper.BuildUnwrittenManualProfileSelection(
+            AppliedManagedProfileBlock,
+            _detectedExternalProfileComponents,
+            ManagedProfileWritten,
+            _lastWrittenProfileSelection,
+            ProfileManagedBlockExists,
+            InstallKitStarship,
+            EnableVfox,
+            InstallKitZoxide);
 
     private string[] BuildSelectedBaselineRuleIds()
-    {
-        var selected = new List<string>(4);
-        if (ApplyAria2Baseline)
-        {
-            selected.Add(BaselineAria2Rule.CanonicalRuleId);
-        }
-
-        if (ApplyExtractToolsBaseline)
-        {
-            selected.Add(BaselineExtractToolsRule.CanonicalRuleId);
-        }
-
-        if (ApplyExtrasBucketBaseline)
-        {
-            selected.Add(BaselineExtrasBucketRule.CanonicalRuleId);
-        }
-
-        if (ApplyScoopPolishBaseline)
-        {
-            selected.Add(BaselineScoopPolishRule.CanonicalRuleId);
-        }
-
-        // Return a non-null empty array when unchecked so BootstrapOptions does not re-enable defaults.
-        return [.. selected];
-    }
+        => OnboardingBootstrapPlanHelper.BuildSelectedBaselineRuleIds(
+            ApplyAria2Baseline,
+            ApplyExtractToolsBaseline,
+            ApplyExtrasBucketBaseline,
+            ApplyScoopPolishBaseline);
 
     private string[] BuildSelectedTerminalKitPackages()
-    {
-        var selected = new List<string>(5);
-        if (InstallKitStarship)
-        {
-            selected.Add("starship");
-        }
-
-        if (InstallKitZoxide)
-        {
-            selected.Add("zoxide");
-        }
-
-        if (InstallKitFzf)
-        {
-            selected.Add("fzf");
-        }
-
-        if (InstallKitBat)
-        {
-            selected.Add("bat");
-        }
-
-        if (InstallKitNerdFont)
-        {
-            selected.Add("JetBrainsMono-NF");
-        }
-
-        return [.. selected];
-    }
-
-    private static string BuildMicrosoftStoreUrl(string productId)
-        => new UriBuilder(Uri.UriSchemeHttps, "apps.microsoft.com", -1, $"/detail/{productId}").Uri.AbsoluteUri;
+        => OnboardingBootstrapPlanHelper.BuildSelectedTerminalKitPackages(
+            InstallKitStarship,
+            InstallKitZoxide,
+            InstallKitFzf,
+            InstallKitBat,
+            InstallKitNerdFont);
 
     private void HandleBootstrapProgress(BootstrapStepProgress? progress)
     {

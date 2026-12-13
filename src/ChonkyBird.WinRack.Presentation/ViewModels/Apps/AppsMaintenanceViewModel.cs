@@ -13,6 +13,7 @@ using ChonkyBird.WinRack.Core.Scoop.Scanner;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.Overview;
+using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -943,22 +944,13 @@ public sealed partial class AppsMaintenanceViewModel : ObservableObject, IDispos
 
     private void ApplyProxySummary(UnifiedProxySnapshot proxy)
     {
-        var loc = _errorCodeLocalizer.Localization;
         var enabled = proxy.ScoopProxyEnabled || proxy.VfoxProxyEnabled;
         IsScoopProxySyncedWithWinRack = proxy.ScoopSyncedWithWinRack;
-        if (!enabled)
-        {
-            ProxyStatusSummary = loc.GetStringOrFallback("Overview_Proxy_Disabled", "Direct connection (proxy off)");
-        }
-        else if (!proxy.IsAligned)
-        {
-            ProxyStatusSummary = loc.GetStringOrFallback("Overview_Proxy_OutOfSync", "Scoop & vfox proxy out of sync");
-        }
-        else
-        {
-            ProxyStatusSummary = loc.GetStringOrFallback("Overview_Proxy_Aligned", "Unified proxy active and synced");
-        }
-
+        ProxyStatusSummary = UnifiedProxyStatusHelper.FormatSimpleProxySummary(
+            enabled,
+            proxy.IsAligned,
+            _errorCodeLocalizer.Localization,
+            "Unified proxy active and synced");
         ProxyEndpointDisplay = proxy.EffectiveEndpointDisplay;
     }
 

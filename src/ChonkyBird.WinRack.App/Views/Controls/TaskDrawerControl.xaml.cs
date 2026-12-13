@@ -98,7 +98,7 @@ public sealed partial class TaskDrawerControl : UserControl
     private void ScrollToLatestEntry()
     {
         Interlocked.Exchange(ref _scrollPending, 0);
-        if (!IsLoaded || !ViewModel.IsExpanded || ViewModel.LogEntries.Count == 0)
+        if (!IsLoaded || !ViewModel.IsExpanded || ViewModel.LogEntries.Count == 0 || LogListView is null)
         {
             return;
         }

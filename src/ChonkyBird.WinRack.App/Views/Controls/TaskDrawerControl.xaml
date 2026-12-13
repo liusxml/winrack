@@ -48,7 +48,7 @@
     Background="{ThemeResource WinRackDrawerBackgroundBrush}"
     BorderBrush="{ThemeResource WinRackCardBorderBrush}"
     BorderThickness="0,1,0,0"
-    Visibility="{x:Bind views:ViewBindHelpers.IsDrawerVisible(ViewModel.IsVisible, ViewModel.IsRunning, ViewModel.IsExpanded), Mode=OneWay}">
+    Visibility="{x:Bind views:VisibilityBindHelpers.IsDrawerVisible(ViewModel.IsVisible, ViewModel.IsRunning, ViewModel.IsExpanded), Mode=OneWay}">
     <Grid Padding="16,8" RowSpacing="8">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
@@ -70,12 +70,12 @@
             Width="18"
             Height="18"
             IsActive="{x:Bind ViewModel.IsRunning, Mode=OneWay}"
-            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
+            Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
           <FontIcon
             FontFamily="{ThemeResource SymbolThemeFontFamily}"
             FontSize="16"
-            Glyph="{x:Bind views:ViewBindHelpers.TaskStateGlyph(ViewModel.State), Mode=OneWay}"
-            Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
+            Glyph="{x:Bind views:GlyphBindHelpers.TaskStateGlyph(ViewModel.State), Mode=OneWay}"
+            Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
         </Grid>
 
         <Grid
@@ -93,12 +93,12 @@
               Style="{StaticResource BodyStrongTextBlockStyle}"
               Text="{x:Bind ViewModel.TaskTitle, Mode=OneWay}"
               TextTrimming="CharacterEllipsis"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.TaskTitle), Mode=OneWay}" />
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.TaskTitle), Mode=OneWay}" />
             <TextBlock
               x:Uid="TaskDrawerIdleTitle"
               Style="{StaticResource BodyStrongTextBlockStyle}"
               Text="Task Output Console"
-              Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenNonEmpty(ViewModel.TaskTitle), Mode=OneWay}" />
+              Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenNonEmpty(ViewModel.TaskTitle), Mode=OneWay}" />
           </Grid>
 
           <TextBlock
@@ -114,7 +114,7 @@
             VerticalAlignment="Center"
             Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
             CornerRadius="{ThemeResource ControlCornerRadius}"
-            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.LineCount), Mode=OneWay}">
+            Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenPositive(ViewModel.LineCount), Mode=OneWay}">
             <TextBlock
               Style="{StaticResource CaptionTextBlockStyle}"
               Text="{x:Bind ViewModel.LineCount, Mode=OneWay}" />
@@ -131,7 +131,7 @@
             AutomationProperties.AutomationId="TaskDrawerCancelButton"
             AutomationProperties.Name="{x:Bind CancelButtonLabel}"
             Command="{x:Bind ViewModel.CancelCurrentTaskCommand}"
-            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
+            Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
 
           <Button
             MinWidth="32"
@@ -165,12 +165,12 @@
                 FontFamily="{ThemeResource SymbolThemeFontFamily}"
                 FontSize="14"
                 Glyph="&#xE70E;"
-                Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.IsExpanded), Mode=OneWay}" />
+                Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.IsExpanded), Mode=OneWay}" />
               <FontIcon
                 FontFamily="{ThemeResource SymbolThemeFontFamily}"
                 FontSize="14"
                 Glyph="&#xE70D;"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsExpanded), Mode=OneWay}" />
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsExpanded), Mode=OneWay}" />
             </Grid>
           </Button>
 
@@ -181,19 +181,21 @@
             AutomationProperties.Name="{x:Bind CloseDrawerButtonLabel}"
             Command="{x:Bind ViewModel.CloseDrawerCommand}"
             ToolTipService.ToolTip="{x:Bind CloseDrawerButtonLabel}"
-            Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.IsRunning), Mode=OneWay}">
+            Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.IsRunning), Mode=OneWay}">
             <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE711;" />
           </Button>
         </StackPanel>
       </Grid>
 
-      <!-- Redacted Command Line Banner -->
+      <!-- Redacted Command Line Banner (deferred via x:Load) -->
       <Border
+        x:Name="ExpandedCommandBanner"
+        x:Load="{x:Bind ViewModel.IsExpanded, Mode=OneWay}"
         Grid.Row="1"
         Padding="8,4"
         Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
         CornerRadius="{ThemeResource ControlCornerRadius}"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenExpandedAndHasText(ViewModel.IsExpanded, ViewModel.ActiveCommandLine), Mode=OneWay}">
+        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.ActiveCommandLine), Mode=OneWay}">
         <TextBlock
           Style="{StaticResource MonospaceCaptionTextBlockStyle}"
           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -202,14 +204,16 @@
           TextTrimming="CharacterEllipsis" />
       </Border>
 
-      <!-- Recent 5 Tasks History Strip -->
+      <!-- Recent 5 Tasks History Strip (deferred via x:Load) -->
       <ScrollViewer
+        x:Name="ExpandedHistoryStrip"
+        x:Load="{x:Bind ViewModel.IsExpanded, Mode=OneWay}"
         Grid.Row="2"
         HorizontalScrollBarVisibility="Auto"
         HorizontalScrollMode="Auto"
         VerticalScrollBarVisibility="Disabled"
         VerticalScrollMode="Disabled"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenExpandedAndPositive(ViewModel.IsExpanded, ViewModel.HistoryCount), Mode=OneWay}">
+        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenPositive(ViewModel.HistoryCount), Mode=OneWay}">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <TextBlock
             x:Uid="TaskDrawerRecentLabel"
@@ -232,7 +236,7 @@
                     <FontIcon
                       FontFamily="{ThemeResource SymbolThemeFontFamily}"
                       FontSize="12"
-                      Glyph="{x:Bind views:ViewBindHelpers.TaskStateGlyph(State)}" />
+                      Glyph="{x:Bind views:GlyphBindHelpers.TaskStateGlyph(State)}" />
                     <TextBlock
                       MaxWidth="160"
                       Style="{StaticResource CaptionTextBlockStyle}"
@@ -246,10 +250,11 @@
         </StackPanel>
       </ScrollViewer>
 
-      <!-- Live / Selected Output List or Empty State -->
+      <!-- Live / Selected Output List or Empty State (deferred via x:Load) -->
       <Grid
-        Grid.Row="3"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsExpanded), Mode=OneWay}">
+        x:Name="ExpandedLogPanel"
+        x:Load="{x:Bind ViewModel.IsExpanded, Mode=OneWay}"
+        Grid.Row="3">
         <ListView
           x:Name="LogListView"
           MaxHeight="220"
@@ -258,7 +263,7 @@
           ItemsSource="{x:Bind ViewModel.LogEntries, Mode=OneWay}"
           ScrollViewer.HorizontalScrollBarVisibility="Auto"
           SelectionMode="None"
-          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.LineCount), Mode=OneWay}" />
+          Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenPositive(ViewModel.LineCount), Mode=OneWay}" />
 
         <TextBlock
           x:Uid="TaskDrawerIdleEmptyText"
@@ -266,7 +271,7 @@
           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
           Style="{StaticResource CaptionTextBlockStyle}"
           Text="No command output yet. Live logs from Scoop and vfox tasks appear here."
-          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenDrawerIdleEmpty(ViewModel.IsExpanded, ViewModel.IsRunning, ViewModel.LineCount), Mode=OneWay}" />
+          Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenDrawerIdleEmpty(ViewModel.IsExpanded, ViewModel.IsRunning, ViewModel.LineCount), Mode=OneWay}" />
       </Grid>
     </Grid>
   </Border>

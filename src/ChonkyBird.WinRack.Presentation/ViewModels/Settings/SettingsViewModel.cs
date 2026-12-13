@@ -1280,33 +1280,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             await _uiDispatcher.EnqueueAsync(() =>
             {
                 ApplySnapshotsResult(snapshotsResult);
-                if (!applyResult.TryGetSuccess(out var outcome))
-                {
-                    applyResult.TryGetFailure(out var failure);
-                    ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
-                    return;
-                }
-
-                ApplyUnifiedProxySnapshot(outcome.Snapshot);
-                if (outcome.IsFullySucceeded)
-                {
-                    UnifiedProxyUrlInput = string.Empty;
-                    StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(successKey, successFallback);
-                    return;
-                }
-
-                List<string> errors = [];
-                if (outcome.ScoopFailure is { } scoopFail)
-                {
-                    errors.Add($"Scoop: {_errorCodeLocalizer.FormatFailure(scoopFail)}");
-                }
-
-                if (outcome.VfoxFailure is { } vfoxFail)
-                {
-                    errors.Add($"vfox: {_errorCodeLocalizer.FormatFailure(vfoxFail)}");
-                }
-
-                ErrorBanner = string.Join(" | ", errors);
+                ApplyUnifiedProxyOutcome(applyResult, successKey, successFallback);
             }).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -1339,23 +1313,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             return;
         }
 
-        List<string> errors = [];
-        if (outcome.SettingsFailure is { } settingsFail)
-        {
-            errors.Add($"WinRack: {_errorCodeLocalizer.FormatFailure(settingsFail)}");
-        }
-
-        if (outcome.ScoopFailure is { } scoopFail)
-        {
-            errors.Add($"Scoop: {_errorCodeLocalizer.FormatFailure(scoopFail)}");
-        }
-
-        if (outcome.VfoxFailure is { } vfoxFail)
-        {
-            errors.Add($"vfox: {_errorCodeLocalizer.FormatFailure(vfoxFail)}");
-        }
-
-        ErrorBanner = string.Join(" | ", errors);
+        ErrorBanner = UnifiedProxyStatusHelper.FormatPartialApplyErrors(outcome, _errorCodeLocalizer);
     }
 
     private void ApplyUnifiedProxySnapshot(UnifiedProxySnapshot snapshot)
@@ -1366,7 +1324,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         ScoopProxyDetected = snapshot.ScoopDetected;
         ScoopProxyEnabled = snapshot.ScoopProxyEnabled;
-        ScoopProxyDisplay = ResolveEngineProxyDisplay(
+        ScoopProxyDisplay = UnifiedProxyStatusHelper.ResolveEngineProxyDisplay(
             snapshot.ScoopDetected,
             snapshot.ScoopProxyEnabled,
             snapshot.ScoopProxyDisplay,
@@ -1375,7 +1333,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         VfoxProxyDetected = snapshot.VfoxDetected;
         VfoxProxyEnabled = snapshot.VfoxProxyEnabled;
-        VfoxProxyDisplay = ResolveEngineProxyDisplay(
+        VfoxProxyDisplay = UnifiedProxyStatusHelper.ResolveEngineProxyDisplay(
             snapshot.VfoxDetected,
             snapshot.VfoxProxyEnabled,
             snapshot.VfoxProxyDisplay,
@@ -1390,103 +1348,23 @@ public sealed partial class SettingsViewModel : ObservableObject
             : snapshot.WinRackProxyDisplay;
         WinRackSavedProxyDisplay = _persistedWinRackProxyDisplay ?? offLabel;
 
-        var anyEnabled = snapshot.ScoopProxyEnabled || snapshot.VfoxProxyEnabled;
-        IsUnifiedProxyEnabled = anyEnabled;
+        IsUnifiedProxyEnabled = snapshot.ScoopProxyEnabled || snapshot.VfoxProxyEnabled;
         IsUnifiedProxyAligned = snapshot.IsAligned;
-
-        if (!anyEnabled && snapshot.WinRackMode == WinRackProxyMode.None)
-        {
-            UnifiedProxyAlignmentSummary = loc.GetStringOrFallback("Overview_Proxy_Disabled", "Direct connection (proxy off)");
-        }
-        else if (!snapshot.IsAligned || !snapshot.ScoopSyncedWithWinRack || !snapshot.VfoxSyncedWithWinRack)
-        {
-            UnifiedProxyAlignmentSummary = loc.GetStringOrFallback("Overview_Proxy_OutOfSync", "Scoop & vfox proxy out of sync");
-        }
-        else if (snapshot.WinRackMode == WinRackProxyMode.System)
-        {
-            UnifiedProxyAlignmentSummary = loc.GetStringOrFallback("Settings_Proxy_ModeSystemSummary", "Follow system proxy (synced)");
-        }
-        else
-        {
-            UnifiedProxyAlignmentSummary = loc.GetStringOrFallback("Overview_Proxy_Aligned", "Unified proxy active & aligned");
-        }
+        UnifiedProxyAlignmentSummary = UnifiedProxyStatusHelper.FormatSettingsAlignmentSummary(snapshot, loc);
 
         RefreshProxyPreviews(snapshot.WinRackProxyDisplay, snapshot.HasScoopSocksCompatibilityWarning);
     }
 
     private void RefreshProxyPreviews(string? persistedCustomDisplay = null, bool snapshotHasSocksWarning = false)
     {
-        if (SelectedProxyMode == WinRackProxyMode.System)
-        {
-            ScoopProxyPreviewDisplay = "default";
-            VfoxProxyPreviewDisplay = "enable: false (system env)";
-            HasScoopSocksWarning = false;
-            return;
-        }
-
-        if (SelectedProxyMode == WinRackProxyMode.None)
-        {
-            ScoopProxyPreviewDisplay = "none";
-            VfoxProxyPreviewDisplay = "enable: false";
-            HasScoopSocksWarning = false;
-            return;
-        }
-
-        var draft = UnifiedProxyUrlInput?.Trim();
-        var effectivePreview = !string.IsNullOrWhiteSpace(draft)
-            ? draft
-            : persistedCustomDisplay ?? _persistedWinRackProxyDisplay;
-
-        if (string.IsNullOrWhiteSpace(effectivePreview))
-        {
-            ScoopProxyPreviewDisplay = "(enter proxy URL)";
-            VfoxProxyPreviewDisplay = "(enter proxy URL)";
-            HasScoopSocksWarning = snapshotHasSocksWarning;
-            return;
-        }
-
-        var candidate = effectivePreview.Contains("://", StringComparison.Ordinal)
-            ? effectivePreview
-            : $"{Uri.UriSchemeHttp}://{effectivePreview}";
-        if (Uri.TryCreate(candidate, UriKind.Absolute, out var uri) && !string.IsNullOrWhiteSpace(uri.Host))
-        {
-            var host = uri.HostNameType == UriHostNameType.IPv6 ? $"[{uri.IdnHost}]" : uri.IdnHost;
-            var auth = string.IsNullOrEmpty(uri.UserInfo) ? string.Empty : "***@";
-            var port = !uri.IsDefaultPort && uri.Port > 0 ? $":{uri.Port}" : string.Empty;
-            var isSocks = uri.Scheme.StartsWith("socks", StringComparison.OrdinalIgnoreCase);
-
-            HasScoopSocksWarning = isSocks;
-            ScoopProxyPreviewDisplay = isSocks
-                ? $"{uri.Scheme}://{auth}{host}{port}"
-                : $"{auth}{host}{port}";
-            VfoxProxyPreviewDisplay = $"enable: true · {uri.Scheme}://{auth}{host}{port}";
-            return;
-        }
-
-        HasScoopSocksWarning = snapshotHasSocksWarning ||
-                               effectivePreview.StartsWith("socks", StringComparison.OrdinalIgnoreCase);
-        ScoopProxyPreviewDisplay = effectivePreview;
-        VfoxProxyPreviewDisplay = $"enable: true · {effectivePreview}";
-    }
-
-    private static string ResolveEngineProxyDisplay(
-        bool detected,
-        bool enabled,
-        string? redactedDisplay,
-        string offLabel,
-        string notDetectedLabel)
-    {
-        if (!detected)
-        {
-            return notDetectedLabel;
-        }
-
-        if (enabled)
-        {
-            return string.IsNullOrWhiteSpace(redactedDisplay) ? "On" : redactedDisplay;
-        }
-
-        return string.IsNullOrWhiteSpace(redactedDisplay) ? offLabel : $"{offLabel} ({redactedDisplay})";
+        var projection = UnifiedProxyStatusHelper.BuildProxyPreviews(
+            SelectedProxyMode,
+            UnifiedProxyUrlInput,
+            persistedCustomDisplay ?? _persistedWinRackProxyDisplay,
+            snapshotHasSocksWarning);
+        ScoopProxyPreviewDisplay = projection.ScoopPreviewDisplay;
+        VfoxProxyPreviewDisplay = projection.VfoxPreviewDisplay;
+        HasScoopSocksWarning = projection.HasScoopSocksWarning;
     }
 
     [RelayCommand(CanExecute = nameof(CanToggleClassicContextMenu))]

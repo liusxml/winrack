@@ -51,8 +51,8 @@
       <!-- Zero-Layout-Shift Activity Indicator -->
       <ProgressBar
         Height="4"
-        IsIndeterminate="{x:Bind views:ViewBindHelpers.AnyTrue(ViewModel.IsLoading, ViewModel.IsBusy), Mode=OneWay}"
-        Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenAnyTrue(ViewModel.IsLoading, ViewModel.IsBusy), Mode=OneWay}" />
+        IsIndeterminate="{x:Bind views:VisibilityBindHelpers.AnyTrue(ViewModel.IsLoading, ViewModel.IsBusy), Mode=OneWay}"
+        Opacity="{x:Bind views:VisibilityBindHelpers.OpacityWhenAnyTrue(ViewModel.IsLoading, ViewModel.IsBusy), Mode=OneWay}" />
 
       <!-- Error & Status InfoBars -->
       <StackPanel>
@@ -98,26 +98,26 @@
             Grid.Column="1"
             IconSvgUri="ms-appx:///Assets/Icons/tools/windows-terminal.svg"
             Text="{x:Bind ViewModel.WtPillText, Mode=OneWay}"
-            Tone="{x:Bind views:ViewBindHelpers.InfraPillTone(ViewModel.WtPillReady, ViewModel.WtPillMissing), Mode=OneWay}" />
+            Tone="{x:Bind views:VisibilityBindHelpers.InfraPillTone(ViewModel.WtPillReady, ViewModel.WtPillMissing), Mode=OneWay}" />
 
           <controls:StatusPill
             Grid.Column="2"
             IconSvgUri="ms-appx:///Assets/Icons/tools/powershell.svg"
             Text="{x:Bind ViewModel.PwshPillText, Mode=OneWay}"
-            Tone="{x:Bind views:ViewBindHelpers.InfraPillTone(ViewModel.PwshPillReady, ViewModel.PwshPillMissing), Mode=OneWay}" />
+            Tone="{x:Bind views:VisibilityBindHelpers.InfraPillTone(ViewModel.PwshPillReady, ViewModel.PwshPillMissing), Mode=OneWay}" />
 
           <controls:StatusPill
             Grid.Column="3"
             IconSvgUri="ms-appx:///Assets/Icons/tools/vfox.svg"
             Text="{x:Bind ViewModel.VfoxPillText, Mode=OneWay}"
-            Tone="{x:Bind views:ViewBindHelpers.ReadyOrNeutralTone(ViewModel.VfoxPillReady), Mode=OneWay}" />
+            Tone="{x:Bind views:VisibilityBindHelpers.ReadyOrNeutralTone(ViewModel.VfoxPillReady), Mode=OneWay}" />
 
           <controls:StatusPill
             Grid.Column="4"
             HorizontalAlignment="Left"
             IconSvgUri="ms-appx:///Assets/Icons/tools/scoop.svg"
             Text="{x:Bind ViewModel.ScoopPillText, Mode=OneWay}"
-            Tone="{x:Bind views:ViewBindHelpers.ReadyOrNeutralTone(ViewModel.ScoopPillReady), Mode=OneWay}"
+            Tone="{x:Bind views:VisibilityBindHelpers.ReadyOrNeutralTone(ViewModel.ScoopPillReady), Mode=OneWay}"
             ToolTipService.ToolTip="{x:Bind ViewModel.ScoopRootDisplay, Mode=OneWay}" />
 
           <!-- Right Action Buttons -->
@@ -136,7 +136,7 @@
               AutomationProperties.AutomationId="OverviewWtSnippetButton"
               Command="{x:Bind ViewModel.OpenWtSnippetDialogCommand}"
               Content="WT Snippet"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.CanOpenWtSnippet), Mode=OneWay}" />
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.CanOpenWtSnippet), Mode=OneWay}" />
           </StackPanel>
         </Grid>
       </Border>
@@ -148,7 +148,7 @@
         BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
         BorderThickness="1"
         CornerRadius="{ThemeResource OverlayCornerRadius}"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasAnyWinRackUpdateAvailable), Mode=OneWay}">
+        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasAnyWinRackUpdateAvailable), Mode=OneWay}">
         <Grid ColumnSpacing="12">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
@@ -181,13 +181,13 @@
               AutomationProperties.AutomationId="OverviewSelfUpdateButton"
               Command="{x:Bind ViewModel.OpenSelfUpdateDialogCommand}"
               Style="{StaticResource AccentButtonStyle}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasSelfUpdateAvailable), Mode=OneWay}" />
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasSelfUpdateAvailable), Mode=OneWay}" />
             <Button
               x:Uid="OverviewManualWinRackUpdateButton"
               AutomationProperties.AutomationId="OverviewManualWinRackUpdateButton"
               Command="{x:Bind ViewModel.OpenAppsUpdatesCommand}"
               Content="View in Apps"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasManualWinRackUpdateAvailable), Mode=OneWay}" />
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasManualWinRackUpdateAvailable), Mode=OneWay}" />
           </StackPanel>
         </Grid>
       </Border>
@@ -247,7 +247,7 @@
                 BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.UpdatableAppsCount), Mode=OneWay}">
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenPositive(ViewModel.UpdatableAppsCount), Mode=OneWay}">
                 <TextBlock
                   Foreground="{ThemeResource WinRackAccentTextBrush}"
                   Style="{StaticResource CaptionTextBlockStyle}"
@@ -259,7 +259,7 @@
                 BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenZero(ViewModel.UpdatableAppsCount), Mode=OneWay}">
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenZero(ViewModel.UpdatableAppsCount), Mode=OneWay}">
                 <TextBlock
                   x:Uid="OverviewKpiAppsUpToDateBadge"
                   Foreground="{ThemeResource WinRackSuccessTextBrush}"
@@ -334,7 +334,7 @@
                 Padding="8,2"
                 Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.VfoxPathModeDisplay), Mode=OneWay}">
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.VfoxPathModeDisplay), Mode=OneWay}">
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   Style="{StaticResource MonospaceCaptionTextBlockStyle}"
@@ -401,7 +401,7 @@
                 BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsRunPathRegistered), Mode=OneWay}">
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsRunPathRegistered), Mode=OneWay}">
                 <TextBlock
                   x:Uid="OverviewKpiRunPathReadyBadge"
                   Foreground="{ThemeResource WinRackSuccessTextBrush}"
@@ -414,7 +414,7 @@
                 BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.IsRunPathRegistered), Mode=OneWay}">
+                Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.IsRunPathRegistered), Mode=OneWay}">
                 <TextBlock
                   x:Uid="OverviewKpiRunPathUnregisteredBadge"
                   Foreground="{ThemeResource WinRackWarningTextBrush}"
@@ -427,7 +427,7 @@
                 BorderBrush="{ThemeResource WinRackDangerTintBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.BrokenShortcutsCount), Mode=OneWay}">
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenPositive(ViewModel.BrokenShortcutsCount), Mode=OneWay}">
                 <TextBlock
                   Foreground="{ThemeResource WinRackDangerTextBrush}"
                   Style="{StaticResource CaptionTextBlockStyle}"
@@ -494,7 +494,7 @@
                 BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.PathConflictsCount), Mode=OneWay}">
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenPositive(ViewModel.PathConflictsCount), Mode=OneWay}">
                 <TextBlock
                   Foreground="{ThemeResource WinRackWarningTextBrush}"
                   Style="{StaticResource CaptionTextBlockStyle}"
@@ -506,7 +506,7 @@
                 BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenZero(ViewModel.PathConflictsCount), Mode=OneWay}">
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenZero(ViewModel.PathConflictsCount), Mode=OneWay}">
                 <TextBlock
                   x:Uid="OverviewKpiPathClearBadge"
                   Foreground="{ThemeResource WinRackSuccessTextBrush}"
@@ -517,7 +517,7 @@
                 Padding="8,2"
                 Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.PendingCheckupIssuesCount), Mode=OneWay}">
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenPositive(ViewModel.PendingCheckupIssuesCount), Mode=OneWay}">
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   Style="{StaticResource CaptionTextBlockStyle}"
@@ -558,7 +558,7 @@
               <Button
                 AutomationProperties.AutomationId="OverviewExportTomlButton"
                 Click="OnExportTomlClick"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.CanExportVfoxToml), Mode=OneWay}">
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.CanExportVfoxToml), Mode=OneWay}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="13" Glyph="&#xE896;" />
                   <TextBlock x:Uid="OverviewExportTomlButtonText" Text="Export .vfox.toml" />
@@ -579,7 +579,7 @@
             BorderBrush="{ThemeResource WinRackCardBorderBrush}"
             BorderThickness="1"
             CornerRadius="{ThemeResource ControlCornerRadius}"
-            Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.HasActiveRuntimes), Mode=OneWay}">
+            Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.HasActiveRuntimes), Mode=OneWay}">
             <StackPanel HorizontalAlignment="Center" Spacing="8">
               <Image
                 Width="88"
@@ -600,7 +600,7 @@
           <!-- 4-Column Responsive SDK Switcher Grid -->
           <ItemsRepeater
             ItemsSource="{x:Bind ViewModel.SdkQuickSwitchers, Mode=OneWay}"
-            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasActiveRuntimes), Mode=OneWay}">
+            Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasActiveRuntimes), Mode=OneWay}">
             <ItemsRepeater.Layout>
               <UniformGridLayout
                 ItemsStretch="Fill"
@@ -629,7 +629,7 @@
                         Grid.Column="0"
                         ChipSize="26"
                         IconSize="16"
-                        SvgUri="{x:Bind views:ViewBindHelpers.SdkIconUri(SdkName)}" />
+                        SvgUri="{x:Bind views:GlyphBindHelpers.SdkIconUri(SdkName)}" />
 
                       <HyperlinkButton
                         Grid.Column="1"
@@ -648,7 +648,7 @@
                         BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                         BorderThickness="1"
                         CornerRadius="{ThemeResource ControlCornerRadius}"
-                        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(HasActiveGlobal)}">
+                        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(HasActiveGlobal)}">
                         <TextBlock
                           Foreground="{ThemeResource WinRackSuccessTextBrush}"
                           Style="{StaticResource MonospaceCaptionTextBlockStyle}"
@@ -661,7 +661,7 @@
                         VerticalAlignment="Center"
                         Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                         CornerRadius="{ThemeResource ControlCornerRadius}"
-                        Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(HasActiveGlobal)}">
+                        Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(HasActiveGlobal)}">
                         <TextBlock
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                           Style="{StaticResource CaptionTextBlockStyle}"
@@ -729,7 +729,7 @@
                 Command="{x:Bind ViewModel.UpdateAllAppsCommand}"
                 Content="Update All"
                 Style="{StaticResource AccentButtonStyle}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasNormalUpdatableApps), Mode=OneWay}" />
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasNormalUpdatableApps), Mode=OneWay}" />
             </Grid>
 
             <!-- Empty State -->
@@ -739,7 +739,7 @@
               BorderBrush="{ThemeResource WinRackCardBorderBrush}"
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}"
-              Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.HasNormalUpdatableApps), Mode=OneWay}">
+              Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.HasNormalUpdatableApps), Mode=OneWay}">
               <TextBlock
                 x:Uid="OverviewUpdatableAppsEmptyText"
                 HorizontalAlignment="Center"
@@ -751,7 +751,7 @@
             <!-- Concrete Updatable Apps List -->
             <ItemsRepeater
               ItemsSource="{x:Bind ViewModel.NormalUpdatableApps, Mode=OneWay}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasNormalUpdatableApps), Mode=OneWay}">
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasNormalUpdatableApps), Mode=OneWay}">
               <ItemsRepeater.Layout>
                 <StackLayout Spacing="8" />
               </ItemsRepeater.Layout>
@@ -773,9 +773,9 @@
                       <controls:NativeAppIcon
                         Grid.Column="0"
                         ChipSize="32"
-                        FallbackGlyph="{x:Bind views:ViewBindHelpers.ResolveScoopAppFallbackGlyph(PrimaryExecutable, IsBroken)}"
+                        FallbackGlyph="{x:Bind views:GlyphBindHelpers.ResolveScoopAppFallbackGlyph(PrimaryExecutable, IsBroken)}"
                         IconSize="20"
-                        IconSourcePath="{x:Bind views:ViewBindHelpers.ResolveScoopAppIconPath(PrimaryExecutable, CurrentDirectory, IsBroken)}"
+                        IconSourcePath="{x:Bind views:GlyphBindHelpers.ResolveScoopAppIconPath(PrimaryExecutable, CurrentDirectory, IsBroken)}"
                         KnownAppKey="{x:Bind Name}" />
 
                       <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
@@ -788,7 +788,7 @@
                             VerticalAlignment="Center"
                             Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                             CornerRadius="{ThemeResource ControlCornerRadius}"
-                            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Bucket)}">
+                            Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(Bucket)}">
                             <TextBlock
                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                               Style="{StaticResource CaptionTextBlockStyle}"
@@ -838,7 +838,7 @@
               BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}"
-              Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.HasAttentionItems), Mode=OneWay}">
+              Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.HasAttentionItems), Mode=OneWay}">
               <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto" />
@@ -865,7 +865,7 @@
             <!-- Actionable Cross-Domain Todo List -->
             <ItemsRepeater
               ItemsSource="{x:Bind ViewModel.AttentionItems, Mode=OneWay}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasAttentionItems), Mode=OneWay}">
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasAttentionItems), Mode=OneWay}">
               <ItemsRepeater.Layout>
                 <StackLayout Spacing="8" />
               </ItemsRepeater.Layout>
@@ -890,19 +890,19 @@
                           FontSize="16"
                           Foreground="{ThemeResource WinRackDangerTextBrush}"
                           Glyph="&#xEA39;"
-                          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenAttentionError(Severity)}" />
+                          Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenAttentionError(Severity)}" />
                         <FontIcon
                           FontFamily="{ThemeResource SymbolThemeFontFamily}"
                           FontSize="16"
                           Foreground="{ThemeResource WinRackWarningTextBrush}"
                           Glyph="&#xE7BA;"
-                          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenAttentionWarning(Severity)}" />
+                          Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenAttentionWarning(Severity)}" />
                         <FontIcon
                           FontFamily="{ThemeResource SymbolThemeFontFamily}"
                           FontSize="16"
                           Foreground="{ThemeResource WinRackAccentTextBrush}"
                           Glyph="&#xE946;"
-                          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenAttentionInfo(Severity)}" />
+                          Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenAttentionInfo(Severity)}" />
                       </Grid>
 
                       <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
@@ -921,7 +921,7 @@
                             Grid.Column="1"
                             Text="UAC"
                             Tone="Warning"
-                            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(RequiresElevation)}" />
+                            Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(RequiresElevation)}" />
                         </Grid>
                         <TextBlock
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"

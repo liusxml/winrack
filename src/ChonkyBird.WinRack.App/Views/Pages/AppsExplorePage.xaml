@@ -47,7 +47,7 @@
         Grid.Column="2"
         AutomationProperties.AutomationId="AppsExploreClearBucketButton"
         Click="OnClearBucketFilterClick"
-        IsEnabled="{x:Bind views:ViewBindHelpers.HasText(ViewModel.SelectedBucketFilter), Mode=OneWay}" />
+        IsEnabled="{x:Bind views:VisibilityBindHelpers.HasText(ViewModel.SelectedBucketFilter), Mode=OneWay}" />
 
       <Border
         Grid.Column="3"
@@ -76,7 +76,7 @@
       Grid.Row="1"
       Height="4"
       IsIndeterminate="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
-      Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(ViewModel.IsLoading), Mode=OneWay}" />
+      Opacity="{x:Bind views:VisibilityBindHelpers.OpacityWhenTrue(ViewModel.IsLoading), Mode=OneWay}" />
 
     <!-- Post-Install Win+R Binding Prompt -->
     <InfoBar
@@ -98,7 +98,7 @@
     <InfoBar
       Grid.Row="3"
       IsClosable="False"
-      IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
+      IsOpen="{x:Bind views:VisibilityBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
       Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
       Severity="Error" />
 
@@ -135,23 +135,25 @@
                     Padding="8,2"
                     Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                     CornerRadius="{ThemeResource ControlCornerRadius}">
-                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind BucketName}" />
+                    <TextBlock x:Phase="1" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind BucketName}" />
                   </Border>
                   <TextBlock
+                    x:Phase="1"
                     VerticalAlignment="Center"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{StaticResource CaptionTextBlockStyle}"
                     Text="{x:Bind License}"
-                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(License)}" />
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(License)}" />
                 </StackPanel>
 
                 <TextBlock
+                  x:Phase="2"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   MaxLines="2"
                   Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind Description}"
                   TextTrimming="CharacterEllipsis"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Description)}" />
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(Description)}" />
               </StackPanel>
 
               <Button
@@ -165,16 +167,17 @@
         </ListView.ItemTemplate>
       </ListView>
 
-      <!-- Package Inspector & Advanced Install Options -->
+      <!-- Package Inspector & Advanced Install Options (Deferred via x:Load) -->
       <Border
+        x:Name="DetailInspectorBorder"
+        x:Load="{x:Bind views:VisibilityBindHelpers.IsNotNull(ViewModel.SelectedEntry), Mode=OneWay}"
         Grid.Column="1"
         Width="372"
         Padding="18"
         Background="{ThemeResource WinRackCardBackgroundBrush}"
         BorderBrush="{ThemeResource WinRackCardBorderBrush}"
         BorderThickness="1"
-        CornerRadius="{ThemeResource OverlayCornerRadius}"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNotNull(ViewModel.SelectedEntry), Mode=OneWay}">
+        CornerRadius="{ThemeResource OverlayCornerRadius}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Spacing="16">
             <StackPanel Spacing="8">
@@ -189,7 +192,7 @@
                   BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                   BorderThickness="1"
                   CornerRadius="{ThemeResource ControlCornerRadius}"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsSelectedEntryInstalled), Mode=OneWay}">
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsSelectedEntryInstalled), Mode=OneWay}">
                   <TextBlock
                     x:Uid="AppsExploreDetailInstalledBadge"
                     Foreground="{ThemeResource WinRackSuccessTextBrush}"
@@ -227,9 +230,9 @@
               Style="{StaticResource BodyTextBlockStyle}"
               Text="{x:Bind ViewModel.SelectedEntry.Description, Mode=OneWay, FallbackValue=''}"
               TextWrapping="WrapWholeWords"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedEntry.Description), Mode=OneWay, FallbackValue=Collapsed}" />
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedEntry.Description), Mode=OneWay, FallbackValue=Collapsed}" />
 
-            <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedEntry.License), Mode=OneWay, FallbackValue=Collapsed}">
+            <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedEntry.License), Mode=OneWay, FallbackValue=Collapsed}">
               <TextBlock x:Uid="AppsInstalledLicenseLabel" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
               <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.SelectedEntry.License, Mode=OneWay, FallbackValue=''}" />
             </StackPanel>
@@ -273,7 +276,7 @@
                 AutomationProperties.AutomationId="AppsExploreDetailHomepageButton"
                 Command="{x:Bind ViewModel.OpenHomepageCommand}"
                 CommandParameter="{x:Bind ViewModel.SelectedEntry, Mode=OneWay}"
-                IsEnabled="{x:Bind views:ViewBindHelpers.HasText(ViewModel.SelectedEntry.Homepage), Mode=OneWay, FallbackValue=False}" />
+                IsEnabled="{x:Bind views:VisibilityBindHelpers.HasText(ViewModel.SelectedEntry.Homepage), Mode=OneWay, FallbackValue=False}" />
             </Grid>
 
             <!-- Collapsible Advanced Install Flags -->
@@ -301,6 +304,7 @@
                     HorizontalAlignment="Stretch"
                     AutomationProperties.AutomationId="AppsExploreArchCombo"
                     ItemsSource="{x:Bind ArchitectureOptions}"
+                    Loaded="OnArchitectureComboLoaded"
                     SelectionChanged="OnArchitectureSelectionChanged">
                     <ComboBox.ItemTemplate>
                       <DataTemplate x:DataType="local:ArchitectureOption">

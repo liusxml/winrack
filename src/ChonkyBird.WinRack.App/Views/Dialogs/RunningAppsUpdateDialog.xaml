@@ -37,7 +37,7 @@
 
       <InfoBar
         IsClosable="False"
-        IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
+        IsOpen="{x:Bind views:VisibilityBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
         Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
         Severity="Error" />
 
@@ -69,7 +69,7 @@
                       Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                       VerticalAlignment="Center"
                       Text="{x:Bind VersionTransition}"
-                      Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(VersionTransition)}" />
+                      Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(VersionTransition)}" />
                   </StackPanel>
 
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -77,7 +77,7 @@
                       Width="14"
                       Height="14"
                       IsActive="{x:Bind IsWorking, Mode=OneWay}"
-                      Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsWorking), Mode=OneWay}" />
+                      Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(IsWorking), Mode=OneWay}" />
                     <Border
                       Padding="8,2"
                       Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
@@ -93,7 +93,7 @@
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   Style="{StaticResource MonospaceCodeBlockStyle}"
                   Text="{x:Bind ProcessesSummary}"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ProcessesSummary)}" />
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ProcessesSummary)}" />
 
                 <Border
                   Padding="12,8"
@@ -101,7 +101,7 @@
                   BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
                   BorderThickness="1"
                   CornerRadius="{ThemeResource ControlCornerRadius}"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(RequiresManualClose)}">
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(RequiresManualClose)}">
                   <TextBlock
                     Foreground="{ThemeResource WinRackWarningTextBrush}"
                     Style="{StaticResource CaptionTextBlockStyle}"
@@ -114,13 +114,13 @@
                   Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind StatusDetail, Mode=OneWay}"
                   TextWrapping="WrapWholeWords"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(StatusDetail), Mode=OneWay}" />
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(StatusDetail), Mode=OneWay}" />
 
                 <CheckBox
                   x:Uid="RunningAppsUpdateRelaunchCheckBox"
                   IsChecked="{x:Bind RelaunchAfterUpdate, Mode=TwoWay}"
                   IsEnabled="{x:Bind IsRelaunchOptionEnabled, Mode=OneWay}"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenOccupiedCanConfigureRelaunch(CanAutoClose, Stage), Mode=OneWay}" />
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenOccupiedCanConfigureRelaunch(CanAutoClose, Stage), Mode=OneWay}" />
 
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Button
@@ -128,21 +128,21 @@
                     Click="OnGracefulCloseAndUpdateClick"
                     IsEnabled="{x:Bind IsGracefulUpdateActionEnabled, Mode=OneWay}"
                     Tag="{x:Bind}"
-                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(CanStartGracefulUpdate), Mode=OneWay}" />
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(CanStartGracefulUpdate), Mode=OneWay}" />
 
                   <Button
                     x:Uid="RunningAppsUpdateForceTerminateButton"
                     Click="OnForceTerminateAndUpdateClick"
                     IsEnabled="{x:Bind IsForceKillActionEnabled, Mode=OneWay}"
                     Tag="{x:Bind}"
-                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(CanConfirmForceKill), Mode=OneWay}" />
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(CanConfirmForceKill), Mode=OneWay}" />
 
                   <Button
                     x:Uid="RunningAppsUpdateSkipButton"
                     Click="OnSkipItemClick"
                     IsEnabled="{x:Bind IsSkipActionEnabled, Mode=OneWay}"
                     Tag="{x:Bind}"
-                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(CanSkip), Mode=OneWay}" />
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(CanSkip), Mode=OneWay}" />
                 </StackPanel>
               </StackPanel>
             </Border>

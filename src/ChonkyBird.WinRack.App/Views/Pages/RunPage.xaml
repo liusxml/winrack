@@ -164,9 +164,9 @@
                   <controls:NativeAppIcon
                     Grid.Column="0"
                     ChipSize="34"
-                    FallbackGlyph="{x:Bind views:ViewBindHelpers.ShortcutKindFallbackGlyph(Kind)}"
+                    FallbackGlyph="{x:Bind views:GlyphBindHelpers.ShortcutKindFallbackGlyph(Kind)}"
                     IconSize="22"
-                    IconSourcePath="{x:Bind views:ViewBindHelpers.ResolveShortcutIconPath(Kind, IconPath, TargetPath, ShortcutFilePath)}"
+                    IconSourcePath="{x:Bind views:GlyphBindHelpers.ResolveShortcutIconPath(Kind, IconPath, TargetPath, ShortcutFilePath)}"
                     KnownAppKey="{x:Bind Entry.ScoopAppName}" />
 
                   <StackPanel Grid.Column="1" Spacing="4">
@@ -183,15 +183,17 @@
                       </Border>
 
                       <controls:StatusPill
+                        x:Phase="1"
                         Text="{x:Bind HealthDisplay}"
-                        Tone="{x:Bind views:ViewBindHelpers.SuccessOrDangerTone(IsHealthy)}" />
+                        Tone="{x:Bind views:VisibilityBindHelpers.SuccessOrDangerTone(IsHealthy)}" />
 
-                      <controls:StatusPill Text="{x:Bind OwnerDisplay}" Tone="Neutral" />
+                      <controls:StatusPill x:Phase="1" Text="{x:Bind OwnerDisplay}" Tone="Neutral" />
 
-                      <controls:StatusPill Text="{x:Bind KindDisplay}" Tone="Neutral" />
+                      <controls:StatusPill x:Phase="1" Text="{x:Bind KindDisplay}" Tone="Neutral" />
                     </StackPanel>
 
                     <TextBlock
+                      x:Phase="2"
                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                       Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind TargetPath}"
@@ -217,7 +219,7 @@
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
             Spacing="12"
-            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsFilteredEmpty), Mode=OneWay}">
+            Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsFilteredEmpty), Mode=OneWay}">
             <Image
               Width="120"
               Height="88"
@@ -242,7 +244,7 @@
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
             IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
-            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsLoading), Mode=OneWay}" />
+            Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsLoading), Mode=OneWay}" />
         </Grid>
 
         <!-- Detail Inspector Card -->
@@ -259,17 +261,18 @@
                 x:Uid="RunDetailEmptyPrompt"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 TextWrapping="WrapWholeWords"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNull(ViewModel.SelectedShortcut), Mode=OneWay}" />
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNull(ViewModel.SelectedShortcut), Mode=OneWay}" />
 
               <StackPanel
-                Spacing="12"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNotNull(ViewModel.SelectedShortcut), Mode=OneWay}">
+                x:Name="RunDetailContentPanel"
+                x:Load="{x:Bind views:VisibilityBindHelpers.IsNotNull(ViewModel.SelectedShortcut), Mode=OneWay}"
+                Spacing="12">
                 <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                   <controls:NativeAppIcon
                     ChipSize="40"
-                    FallbackGlyph="{x:Bind views:ViewBindHelpers.ShortcutKindFallbackGlyph(ViewModel.SelectedShortcut.Kind), Mode=OneWay, FallbackValue='&#xE768;'}"
+                    FallbackGlyph="{x:Bind views:GlyphBindHelpers.ShortcutKindFallbackGlyph(ViewModel.SelectedShortcut.Kind), Mode=OneWay, FallbackValue='&#xE768;'}"
                     IconSize="24"
-                    IconSourcePath="{x:Bind views:ViewBindHelpers.ResolveShortcutIconPath(ViewModel.SelectedShortcut.Kind, ViewModel.SelectedShortcut.IconPath, ViewModel.SelectedShortcut.TargetPath, ViewModel.SelectedShortcut.ShortcutFilePath), Mode=OneWay, FallbackValue=''}"
+                    IconSourcePath="{x:Bind views:GlyphBindHelpers.ResolveShortcutIconPath(ViewModel.SelectedShortcut.Kind, ViewModel.SelectedShortcut.IconPath, ViewModel.SelectedShortcut.TargetPath, ViewModel.SelectedShortcut.ShortcutFilePath), Mode=OneWay, FallbackValue=''}"
                     KnownAppKey="{x:Bind ViewModel.SelectedShortcut.Entry.ScoopAppName, Mode=OneWay, FallbackValue=''}" />
                   <Border
                     Padding="8,4"
@@ -285,7 +288,7 @@
                   </Border>
                   <controls:StatusPill
                     Text="{x:Bind ViewModel.SelectedShortcut.HealthDisplay, Mode=OneWay, FallbackValue=''}"
-                    Tone="{x:Bind views:ViewBindHelpers.ShortcutHealthTone(ViewModel.SelectedShortcut), Mode=OneWay}" />
+                    Tone="{x:Bind views:VisibilityBindHelpers.ShortcutHealthTone(ViewModel.SelectedShortcut), Mode=OneWay}" />
                 </StackPanel>
 
                 <!-- Primary Actions -->
@@ -362,7 +365,7 @@
                   BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
                   BorderThickness="1"
                   CornerRadius="{ThemeResource ControlCornerRadius}"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.HealthDetail), Mode=OneWay, FallbackValue=Collapsed}">
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.HealthDetail), Mode=OneWay, FallbackValue=Collapsed}">
                   <TextBlock
                     Foreground="{ThemeResource WinRackWarningTextBrush}"
                     Style="{StaticResource CaptionTextBlockStyle}"
@@ -378,14 +381,14 @@
 
                 <StackPanel
                   Spacing="4"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.Arguments), Mode=OneWay, FallbackValue=Collapsed}">
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.Arguments), Mode=OneWay, FallbackValue=Collapsed}">
                   <TextBlock x:Uid="RunDetailArgsLabel" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                   <TextBlock Style="{StaticResource MonospaceBodyTextBlockStyle}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.SelectedShortcut.Arguments, Mode=OneWay, FallbackValue=''}" TextWrapping="WrapWholeWords" />
                 </StackPanel>
 
                 <StackPanel
                   Spacing="4"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.WorkingDirectory), Mode=OneWay, FallbackValue=Collapsed}">
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.WorkingDirectory), Mode=OneWay, FallbackValue=Collapsed}">
                   <TextBlock x:Uid="RunDetailWorkingDirLabel" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                   <TextBlock IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.SelectedShortcut.WorkingDirectory, Mode=OneWay, FallbackValue=''}" TextWrapping="WrapWholeWords" />
                 </StackPanel>
@@ -397,7 +400,7 @@
 
                 <StackPanel
                   Spacing="4"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.ScoopSourceDisplay), Mode=OneWay, FallbackValue=Collapsed}">
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedShortcut.ScoopSourceDisplay), Mode=OneWay, FallbackValue=Collapsed}">
                   <TextBlock x:Uid="RunDetailScoopSourceLabel" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                   <TextBlock Text="{x:Bind ViewModel.SelectedShortcut.ScoopSourceDisplay, Mode=OneWay, FallbackValue=''}" />
                 </StackPanel>

@@ -16,19 +16,19 @@
       <ProgressBar
         Height="4"
         IsIndeterminate="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
-        Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(ViewModel.IsBusy), Mode=OneWay}" />
+        Opacity="{x:Bind views:VisibilityBindHelpers.OpacityWhenTrue(ViewModel.IsBusy), Mode=OneWay}" />
 
       <StackPanel>
         <InfoBar
           Closed="OnStatusInfoBarClosed"
           IsClosable="True"
-          IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.StatusMessage), Mode=OneWay}"
+          IsOpen="{x:Bind views:VisibilityBindHelpers.HasText(ViewModel.StatusMessage), Mode=OneWay}"
           Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
           Severity="Success" />
 
         <InfoBar
           IsClosable="False"
-          IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
+          IsOpen="{x:Bind views:VisibilityBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
           Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
           Severity="Error" />
 
@@ -143,7 +143,7 @@
               Grid.Column="1"
               VerticalAlignment="Top"
               Text="{x:Bind ViewModel.UnifiedProxyAlignmentSummary, Mode=OneWay}"
-              Tone="{x:Bind views:ViewBindHelpers.SuccessOrWarningTone(ViewModel.IsUnifiedProxyAligned), Mode=OneWay}" />
+              Tone="{x:Bind views:VisibilityBindHelpers.SuccessOrWarningTone(ViewModel.IsUnifiedProxyAligned), Mode=OneWay}" />
           </Grid>
 
           <!-- Live Redacted Per-Engine Status Strip -->
@@ -229,7 +229,7 @@
 
           <StackPanel
             Spacing="8"
-            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsCustomProxyMode), Mode=OneWay}">
+            Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsCustomProxyMode), Mode=OneWay}">
             <TextBox
               x:Name="UnifiedProxyUrlBox"
               x:Uid="SettingsProxyUrlInputBox"
@@ -337,7 +337,7 @@
         Style="{StaticResource CaptionTextBlockStyle}"
         Text="{x:Bind ViewModel.LastExportedBundlePath, Mode=OneWay}"
         TextWrapping="WrapWholeWords"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.LastExportedBundlePath), Mode=OneWay}" />
+        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.LastExportedBundlePath), Mode=OneWay}" />
 
       <toolkit:SettingsCard x:Uid="SettingsOnboardingWizardCard">
         <toolkit:SettingsCard.HeaderIcon>
@@ -381,11 +381,11 @@
             AutomationProperties.AutomationId="SettingsDetachedSelfUpdateButton"
             Command="{x:Bind ViewModel.LaunchDetachedSelfUpdateCommand}"
             Style="{StaticResource AccentButtonStyle}"
-            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowDetachedSelfUpdateButton), Mode=OneWay}" />
+            Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.ShowDetachedSelfUpdateButton), Mode=OneWay}" />
           <Button
             x:Uid="SettingsOpenReleaseButton"
             Command="{x:Bind ViewModel.OpenReleaseUrlCommand}"
-            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenUpdateAvailable(ViewModel.LatestUpdate), Mode=OneWay}" />
+            Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenUpdateAvailable(ViewModel.LatestUpdate), Mode=OneWay}" />
         </StackPanel>
       </toolkit:SettingsCard>
 
@@ -393,7 +393,7 @@
         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
         Text="{x:Bind ViewModel.UpdateStatusMessage, Mode=OneWay}"
         TextWrapping="WrapWholeWords"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.UpdateStatusMessage), Mode=OneWay}" />
+        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.UpdateStatusMessage), Mode=OneWay}" />
 
       <!-- Expandable ChangeJournal Rollback Snapshots -->
       <Grid x:Name="SnapshotsSectionHeading" Margin="0,12,0,0" ColumnSpacing="12">

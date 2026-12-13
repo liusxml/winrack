@@ -38,6 +38,7 @@ public sealed partial class App : Application
         var serviceCollection = new ServiceCollection();
         ConfigureServices(serviceCollection);
         _services = serviceCollection.BuildServiceProvider();
+        Views.ViewBindHelpers.Configure(_services.GetRequiredService<ILocalizationService>());
         _exceptionRecorder = _services.GetRequiredService<GlobalExceptionRecorder>();
         _logger = _services.GetRequiredService<ILogger<App>>();
 

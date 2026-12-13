@@ -13,6 +13,7 @@ using ChonkyBird.WinRack.Core.Vfox.Paths;
 using ChonkyBird.WinRack.Core.Vfox.ShellHooks;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.Services;
+using ChonkyBird.WinRack.Presentation.ViewModels.Settings;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using ChonkyBird.WinRack.Presentation.ViewModels.Terminal;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -1369,26 +1370,10 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
 
     [RelayCommand]
     private void RevealProfileFile()
-    {
-        if (_shellLauncher is null ||
-            !ProfilePathResolved ||
-            !LocalPathGuard.TryNormalizeLocalPath(ProfilePathDisplay, out var safeProfilePath))
-        {
-            return;
-        }
-
-        if (File.Exists(safeProfilePath))
-        {
-            _shellLauncher.RevealInExplorer(safeProfilePath);
-            return;
-        }
-
-        var parentDir = Path.GetDirectoryName(safeProfilePath);
-        if (!string.IsNullOrWhiteSpace(parentDir) && Directory.Exists(parentDir))
-        {
-            _shellLauncher.RevealInExplorer(parentDir);
-        }
-    }
+        => ManagedProfileEditorHelper.RevealProfileOrParentDirectory(
+            _shellLauncher,
+            ProfilePathResolved,
+            ProfilePathDisplay);
 
     [RelayCommand(CanExecute = nameof(CanWriteVfoxProfile))]
     private async Task WriteVfoxProfileAsync(CancellationToken cancellationToken = default)
@@ -1412,7 +1397,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                 ProfilePathDisplay,
                 mergedSelection,
                 previewBlock,
-                DescribeManagedComponents(mergedSelection),
+                ManagedProfileEditorHelper.DescribeComponents(mergedSelection),
                 _detectedExternalComponents,
                 ExecutionPolicyStatus,
                 HasVfoxManagedHook || _existingManagedSelection is { IncludePsReadLine: true } or { IncludeStarship: true } or { IncludeZoxide: true });
@@ -1427,66 +1412,11 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
 
         VfoxTaskExecutionHelper.CancelOperation(_syncLock, ref _loadCts, ref _loadVersion);
 
-        await _uiDispatcher.EnqueueAsync(() =>
-        {
-            IsSaving = true;
-            ErrorBanner = null;
-            StatusMessage = null;
-        }).ConfigureAwait(false);
-
-        try
-        {
-            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            using var writeScope = _taskDrawer.TrackWriteOperation(writeCts);
-
-            var writeResult = await _profileWriter
-                .UpdateManagedComponentsAsync(patch, ensureExecutionPolicy: true, writeCts.Token)
-                .ConfigureAwait(false);
-
-            if (!writeResult.TryGetSuccess(out var outcome))
-            {
-                writeResult.TryGetFailure(out var failure);
-                await _uiDispatcher.EnqueueAsync(() =>
-                {
-                    if (!_disposed)
-                    {
-                        ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
-                    }
-                }).ConfigureAwait(false);
-                return;
-            }
-
-            var refreshedStatus = await _profileWriter.InspectAsync(cancellationToken).ConfigureAwait(false);
-            await _uiDispatcher.EnqueueAsync(() =>
-            {
-                if (_disposed)
-                {
-                    return;
-                }
-
-                if (refreshedStatus.TryGetSuccess(out var status))
-                {
-                    ApplyProfileStatus(status);
-                }
-
-                RefreshShellSnippetPreview();
-                StatusMessage = BuildVfoxProfileWriteMessage(outcome);
-            }).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // Ignore cancellation triggered cleanly on close or navigation unload.
-        }
-        finally
-        {
-            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
-            {
-                if (!_disposed)
-                {
-                    IsSaving = false;
-                }
-            }).ConfigureAwait(false);
-        }
+        await ExecuteTrackedProfileMutationAsync(
+            patch,
+            ensureExecutionPolicy: true,
+            BuildVfoxProfileWriteMessage,
+            cancellationToken).ConfigureAwait(false);
     }
 
     [RelayCommand(CanExecute = nameof(CanRemoveVfoxProfile))]
@@ -1519,75 +1449,73 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
 
         VfoxTaskExecutionHelper.CancelOperation(_syncLock, ref _loadCts, ref _loadVersion);
 
-        await _uiDispatcher.EnqueueAsync(() =>
-        {
-            IsSaving = true;
-            ErrorBanner = null;
-            StatusMessage = null;
-        }).ConfigureAwait(false);
+        await ExecuteTrackedProfileMutationAsync(
+            new ProfileSnippetPatch(IncludeVfox: false),
+            ensureExecutionPolicy: false,
+            _ => _errorCodeLocalizer.Localization.GetStringOrFallback(
+                "Sdks_Profile_VfoxRemoved",
+                "Removed vfox activation from PowerShell $PROFILE (rollback snapshot saved)."),
+            cancellationToken).ConfigureAwait(false);
+    }
 
-        try
-        {
-            using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            using var writeScope = _taskDrawer.TrackWriteOperation(writeCts);
-
-            var patchResult = await _profileWriter
-                .UpdateManagedComponentsAsync(new ProfileSnippetPatch(IncludeVfox: false), ensureExecutionPolicy: false, writeCts.Token)
-                .ConfigureAwait(false);
-
-            if (!patchResult.TryGetSuccess(out _))
+    private Task ExecuteTrackedProfileMutationAsync(
+        ProfileSnippetPatch patch,
+        bool ensureExecutionPolicy,
+        Func<ManagedProfileWriteResult, string> formatSuccessMessage,
+        CancellationToken cancellationToken)
+        => ManagedProfileEditorHelper.ExecuteTrackedWriteAsync(
+            _uiDispatcher,
+            _taskDrawer,
+            () => _disposed,
+            saving => IsSaving = saving,
+            () =>
             {
-                patchResult.TryGetFailure(out var failure);
-                await _uiDispatcher.EnqueueAsync(() =>
+                ErrorBanner = null;
+                StatusMessage = null;
+            },
+            async writeToken =>
+            {
+                var writeResult = await _profileWriter!
+                    .UpdateManagedComponentsAsync(patch, ensureExecutionPolicy, writeToken)
+                    .ConfigureAwait(false);
+
+                if (!writeResult.TryGetSuccess(out var outcome))
                 {
-                    if (!_disposed)
+                    writeResult.TryGetFailure(out var failure);
+                    await _uiDispatcher.EnqueueAsync(() =>
                     {
-                        ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
-                    }
-                }).ConfigureAwait(false);
-                return;
-            }
-
-            var refreshedStatus = await _profileWriter.InspectAsync(cancellationToken).ConfigureAwait(false);
-            await _uiDispatcher.EnqueueAsync(() =>
-            {
-                if (_disposed)
-                {
+                        if (!_disposed)
+                        {
+                            ErrorBanner = _errorCodeLocalizer.FormatFailure(failure);
+                        }
+                    }).ConfigureAwait(false);
                     return;
                 }
 
-                if (refreshedStatus.TryGetSuccess(out var status))
+                var refreshedStatus = await _profileWriter.InspectAsync(writeToken).ConfigureAwait(false);
+                await _uiDispatcher.EnqueueAsync(() =>
                 {
-                    ApplyProfileStatus(status);
-                }
+                    if (_disposed)
+                    {
+                        return;
+                    }
 
-                RefreshShellSnippetPreview();
-                StatusMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
-                    "Sdks_Profile_VfoxRemoved",
-                    "Removed vfox activation from PowerShell $PROFILE (rollback snapshot saved).");
-            }).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // Ignore cancellation triggered cleanly on close or navigation unload.
-        }
-        finally
-        {
-            await _uiDispatcher.TryEnqueueIgnoringShutdownAsync(() =>
-            {
-                if (!_disposed)
-                {
-                    IsSaving = false;
-                }
-            }).ConfigureAwait(false);
-        }
-    }
+                    if (refreshedStatus.TryGetSuccess(out var status))
+                    {
+                        ApplyProfileStatus(status);
+                    }
+
+                    RefreshShellSnippetPreview();
+                    StatusMessage = formatSuccessMessage(outcome);
+                }).ConfigureAwait(false);
+            },
+            cancellationToken);
 
     private void ApplyProfileStatus(ManagedProfileStatus status)
     {
         var loc = _errorCodeLocalizer.Localization;
         ProfilePathResolved = status.ProfilePathResolved;
-        ProfilePathDisplay = status.ProfilePath ?? loc.GetStringOrFallback("Terminal_Profile_PathUnavailable", "Unable to resolve local PowerShell $PROFILE path");
+        ProfilePathDisplay = ManagedProfileEditorHelper.ResolveProfilePathDisplay(status.ProfilePath, loc);
         _detectedExternalComponents = status.DetectedExternalComponents;
         ExecutionPolicyStatus = status.ExecutionPolicyStatus;
 
@@ -1614,26 +1542,20 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             VfoxProfileBadgeText = loc.GetStringOrFallback("Sdks_Profile_VfoxAbsent", "vfox hook not written");
         }
 
-        ExecutionPolicyBadgeText = status.ExecutionPolicyStatus switch
-        {
-            PowerShellExecutionPolicyStatus.AlreadyReady => loc.GetStringOrFallback("Terminal_ExecPolicy_Ready", "Execution policy: Ready"),
-            PowerShellExecutionPolicyStatus.UpdatedCurrentUser => loc.GetStringOrFallback("Terminal_ExecPolicy_Updated", "Execution policy: RemoteSigned (CurrentUser)"),
-            PowerShellExecutionPolicyStatus.LockedByGroupPolicy => loc.GetStringOrFallback("Terminal_ExecPolicy_GpoLocked", "Execution policy: Restricted by Group Policy"),
-            _ => loc.GetStringOrFallback("Terminal_ExecPolicy_Pending", "Execution policy: RemoteSigned (CurrentUser, no admin required)"),
-        };
+        ExecutionPolicyBadgeText = ManagedProfileEditorHelper.FormatExecutionPolicyBadge(status.ExecutionPolicyStatus, loc);
     }
 
     private void ResetProfileStatusOnFailure(WinRackFailure failure)
     {
         var loc = _errorCodeLocalizer.Localization;
         ProfilePathResolved = false;
-        ProfilePathDisplay = loc.GetStringOrFallback("Terminal_Profile_PathUnavailable", "Unable to resolve local PowerShell $PROFILE path");
+        ProfilePathDisplay = ManagedProfileEditorHelper.ResolveProfilePathDisplay(null, loc);
         _detectedExternalComponents = [];
         _existingManagedSelection = new ProfileSnippetSelection(IncludePsReadLine: false);
         HasVfoxManagedHook = false;
         ExecutionPolicyStatus = PowerShellExecutionPolicyStatus.Unknown;
         VfoxProfileBadgeText = loc.GetStringOrFallback("Sdks_Profile_VfoxAbsent", "vfox hook not written");
-        ExecutionPolicyBadgeText = loc.GetStringOrFallback("Terminal_ExecPolicy_Pending", "Execution policy: RemoteSigned (CurrentUser, no admin required)");
+        ExecutionPolicyBadgeText = ManagedProfileEditorHelper.FormatExecutionPolicyBadge(PowerShellExecutionPolicyStatus.Unknown, loc);
         ErrorBanner ??= _errorCodeLocalizer.FormatFailure(failure);
     }
 
@@ -1652,9 +1574,7 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
 
         var match = ShellHooks.FirstOrDefault(s => s.Kind == SelectedShellTab);
         ActiveShellSnippetPreview = match?.SnippetCommand ?? string.Empty;
-        ActiveShellNotes = match?.Notes ?? loc.GetStringOrFallback(
-            "Terminal_Profile_OtherShellNotes",
-            "Read-only snippet for manual copy. WinRack never modifies Git Bash, Nushell, or CMD profile files automatically.");
+        ActiveShellNotes = match?.Notes ?? ManagedProfileEditorHelper.ResolveOtherShellNotes(loc);
     }
 
     private string BuildVfoxProfileWriteMessage(ManagedProfileWriteResult outcome)
@@ -1672,32 +1592,6 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
         return string.IsNullOrWhiteSpace(outcome.WarningMessage)
             ? baseMessage
             : $"{baseMessage} {outcome.WarningMessage}";
-    }
-
-    private static string DescribeManagedComponents(ProfileSnippetSelection selection)
-    {
-        var labels = new List<string>(4);
-        if (selection.IncludePsReadLine)
-        {
-            labels.Add("PSReadLine");
-        }
-
-        if (selection.IncludeStarship)
-        {
-            labels.Add("Starship");
-        }
-
-        if (selection.IncludeVfox)
-        {
-            labels.Add("vfox");
-        }
-
-        if (selection.IncludeZoxide)
-        {
-            labels.Add("zoxide");
-        }
-
-        return string.Join(" → ", labels);
     }
 
     private async Task SaveCustomVfoxHomeAsync(
@@ -2035,15 +1929,18 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
             ProxyEnable = doc.ProxyEnable;
             _hasSavedProxyUrl = !string.IsNullOrWhiteSpace(doc.ProxyUrl);
             ProxyUrlInput = string.Empty;
-            CurrentProxyDisplay = FormatSafeProxyDisplay(doc.ProxyUrl ?? doc.RedactedProxyUrl);
+            CurrentProxyDisplay = UnifiedProxyStatusHelper.FormatSafeProxyDisplay(
+                doc.ProxyUrl ?? doc.RedactedProxyUrl,
+                _errorCodeLocalizer.Localization);
             if (_unifiedProxyService is null)
             {
                 IsUnifiedProxyEnabled = doc.ProxyEnable && _hasSavedProxyUrl;
                 IsUnifiedProxyAligned = true;
                 UnifiedProxyEndpointDisplay = IsUnifiedProxyEnabled ? CurrentProxyDisplay : null;
-                UnifiedProxyStatusSummary = IsUnifiedProxyEnabled
-                    ? _errorCodeLocalizer.Localization.GetStringOrFallback("Overview_Proxy_Aligned", "Unified proxy active & aligned")
-                    : _errorCodeLocalizer.Localization.GetStringOrFallback("Overview_Proxy_Disabled", "Direct connection (proxy off)");
+                UnifiedProxyStatusSummary = UnifiedProxyStatusHelper.FormatSimpleProxySummary(
+                    IsUnifiedProxyEnabled,
+                    aligned: true,
+                    _errorCodeLocalizer.Localization);
             }
         }
     }
@@ -2070,53 +1967,15 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
 
     private void ApplyUnifiedProxySummary(UnifiedProxySnapshot proxy)
     {
-        var loc = _errorCodeLocalizer.Localization;
         var enabled = proxy.ScoopProxyEnabled || proxy.VfoxProxyEnabled;
         IsUnifiedProxyEnabled = enabled;
         IsUnifiedProxyAligned = proxy.IsAligned;
         IsVfoxProxySyncedWithWinRack = proxy.VfoxSyncedWithWinRack;
         UnifiedProxyEndpointDisplay = proxy.EffectiveEndpointDisplay;
-
-        if (!enabled)
-        {
-            UnifiedProxyStatusSummary = loc.GetStringOrFallback("Overview_Proxy_Disabled", "Direct connection (proxy off)");
-        }
-        else if (!proxy.IsAligned)
-        {
-            UnifiedProxyStatusSummary = loc.GetStringOrFallback("Overview_Proxy_OutOfSync", "Scoop & vfox proxy out of sync");
-        }
-        else
-        {
-            UnifiedProxyStatusSummary = loc.GetStringOrFallback("Overview_Proxy_Aligned", "Unified proxy active & aligned");
-        }
-    }
-
-    private string FormatSafeProxyDisplay(string? rawProxyUrl)
-    {
-        if (string.IsNullOrWhiteSpace(rawProxyUrl))
-        {
-            return _errorCodeLocalizer.Localization.GetStringOrFallback("Sdks_Settings_ProxyNone", "Not configured");
-        }
-
-        var trimmed = rawProxyUrl.Trim();
-        var hasExplicitScheme = trimmed.Contains("://", StringComparison.Ordinal);
-        var candidate = hasExplicitScheme ? trimmed : $"{Uri.UriSchemeHttp}://{trimmed}";
-
-        if (!Uri.TryCreate(candidate, UriKind.Absolute, out var uri) || string.IsNullOrWhiteSpace(uri.Host))
-        {
-            return _errorCodeLocalizer.Localization.GetStringOrFallback(
-                "Sdks_Settings_ProxyConfiguredHidden",
-                "Configured (credentials hidden)");
-        }
-
-        var host = uri.HostNameType == UriHostNameType.IPv6
-            ? $"[{uri.IdnHost}]"
-            : uri.IdnHost;
-        var authorityPrefix = string.IsNullOrEmpty(uri.UserInfo) ? string.Empty : "***@";
-        var portSuffix = !uri.IsDefaultPort && uri.Port > 0 ? $":{uri.Port}" : string.Empty;
-        return hasExplicitScheme
-            ? $"{uri.Scheme}://{authorityPrefix}{host}{portSuffix}"
-            : $"{authorityPrefix}{host}{portSuffix}";
+        UnifiedProxyStatusSummary = UnifiedProxyStatusHelper.FormatSimpleProxySummary(
+            enabled,
+            proxy.IsAligned,
+            _errorCodeLocalizer.Localization);
     }
 
     private static string[] ParseTokenList(string rawText)

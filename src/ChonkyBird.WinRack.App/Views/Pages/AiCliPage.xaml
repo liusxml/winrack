@@ -61,18 +61,18 @@
       Grid.Row="1"
       Height="4"
       IsIndeterminate="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
-      Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(ViewModel.IsBusy), Mode=OneWay}" />
+      Opacity="{x:Bind views:VisibilityBindHelpers.OpacityWhenTrue(ViewModel.IsBusy), Mode=OneWay}" />
 
     <StackPanel Grid.Row="2" Spacing="8">
       <InfoBar
         Closed="OnStatusInfoBarClosed"
         IsClosable="True"
-        IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.StatusMessage), Mode=OneWay}"
+        IsOpen="{x:Bind views:VisibilityBindHelpers.HasText(ViewModel.StatusMessage), Mode=OneWay}"
         Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
         Severity="Success" />
       <InfoBar
         IsClosable="False"
-        IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
+        IsOpen="{x:Bind views:VisibilityBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
         Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
         Severity="Error" />
     </StackPanel>
@@ -110,7 +110,7 @@
                 VerticalAlignment="Center"
                 FontFamily="{ThemeResource SymbolThemeFontFamily}"
                 FontSize="16"
-                Glyph="{x:Bind views:ViewBindHelpers.CliStatusGlyph(ViewModel.IsCliReady), Mode=OneWay}" />
+                Glyph="{x:Bind views:GlyphBindHelpers.CliStatusGlyph(ViewModel.IsCliReady), Mode=OneWay}" />
             </Border>
             <StackPanel Grid.Column="1" Spacing="4">
               <TextBlock x:Uid="AiCliReadinessHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
@@ -119,14 +119,14 @@
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Style="{StaticResource MonospaceCodeBlockStyle}"
                 Text="{x:Bind ViewModel.CliExecutablePath, Mode=OneWay}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.CliExecutablePath), Mode=OneWay}" />
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.CliExecutablePath), Mode=OneWay}" />
             </StackPanel>
             <controls:StatusPill
               x:Uid="AiCliOnPathBadge"
               Grid.Column="2"
               VerticalAlignment="Top"
               Tone="Success"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsCliOnPath), Mode=OneWay}" />
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsCliOnPath), Mode=OneWay}" />
           </Grid>
         </Border>
 
@@ -154,7 +154,7 @@
                     <controls:StatusPill
                       IsMonospace="True"
                       Text="{x:Bind TierCode}"
-                      Tone="{x:Bind views:ViewBindHelpers.TierTone(Level)}" />
+                      Tone="{x:Bind views:VisibilityBindHelpers.TierTone(Level)}" />
                     <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Title}" VerticalAlignment="Center" />
                   </StackPanel>
 
@@ -222,8 +222,8 @@
       </StackPanel>
     </ScrollViewer>
 
-    <!-- Tab 2: Cross-Role Audit Log -->
-    <Grid x:Name="AuditLogPanel" Grid.Row="3" RowSpacing="12" Visibility="Collapsed">
+    <!-- Tab 2: Cross-Role Audit Log (Deferred via x:Load) -->
+    <Grid x:Name="AuditLogPanel" x:Load="False" Grid.Row="3" RowSpacing="12" Visibility="Collapsed">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
         <RowDefinition Height="*" />
@@ -291,7 +291,7 @@
                     Grid.Column="0"
                     FontFamily="{ThemeResource SymbolThemeFontFamily}"
                     FontSize="16"
-                    Glyph="{x:Bind views:ViewBindHelpers.AuditOutcomeGlyph(Outcome)}"
+                    Glyph="{x:Bind views:GlyphBindHelpers.AuditOutcomeGlyph(Outcome)}"
                     VerticalAlignment="Top" />
                   <StackPanel Grid.Column="1" Spacing="4">
                     <Grid ColumnSpacing="8">
@@ -317,7 +317,7 @@
                       Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind Detail}"
                       TextWrapping="WrapWholeWords"
-                      Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Detail)}" />
+                      Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(Detail)}" />
                   </StackPanel>
                 </Grid>
               </Border>
@@ -331,7 +331,7 @@
           VerticalAlignment="Center"
           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
           TextWrapping="WrapWholeWords"
-          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenZero(ViewModel.FilteredAuditCount), Mode=OneWay}" />
+          Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenZero(ViewModel.FilteredAuditCount), Mode=OneWay}" />
       </Grid>
     </Grid>
   </Grid>

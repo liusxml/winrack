@@ -33,11 +33,11 @@
           <TextBlock
             x:Uid="OnboardingHeading"
             Style="{StaticResource TitleTextBlockStyle}"
-            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsFullScreenColdStart), Mode=OneWay}" />
+            Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsFullScreenColdStart), Mode=OneWay}" />
           <TextBlock
             x:Uid="OnboardingRerunHeading"
             Style="{StaticResource TitleTextBlockStyle}"
-            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsRerunMode), Mode=OneWay}" />
+            Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsRerunMode), Mode=OneWay}" />
           <TextBlock
             x:Uid="OnboardingSubtitle"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -49,7 +49,7 @@
           VerticalAlignment="Center"
           AutomationProperties.AutomationId="OnboardingReturnToWorkbenchButton"
           Command="{x:Bind ViewModel.SkipOnboardingCommand}"
-          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsRerunMode), Mode=OneWay}" />
+          Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsRerunMode), Mode=OneWay}" />
       </Grid>
 
       <!-- 4-Step Per-Software Stepper -->
@@ -104,7 +104,7 @@
 
       <InfoBar
         IsClosable="False"
-        IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
+        IsOpen="{x:Bind views:VisibilityBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
         Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
         Severity="Error" />
 
@@ -122,8 +122,9 @@
 
       <!-- STEP 1: Scoop Directories, Baselines & Download Proxy -->
       <StackPanel
-        Spacing="16"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsStep1), Mode=OneWay}">
+        x:Name="Step1Panel"
+        x:Load="{x:Bind ViewModel.IsStep1, Mode=OneWay}"
+        Spacing="16">
 
         <Border
           Padding="16"
@@ -175,13 +176,13 @@
                   Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind ViewModel.ScoopDirError, Mode=OneWay}"
                   TextWrapping="WrapWholeWords"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.ScoopDirError), Mode=OneWay}" />
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.ScoopDirError), Mode=OneWay}" />
                 <TextBlock
                   x:Uid="OnboardingStep2ScoopDirDefaultHint"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   Style="{StaticResource CaptionTextBlockStyle}"
                   TextWrapping="WrapWholeWords"
-                  Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenNonEmpty(ViewModel.ScoopDirError), Mode=OneWay}" />
+                  Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenNonEmpty(ViewModel.ScoopDirError), Mode=OneWay}" />
               </StackPanel>
 
               <StackPanel Grid.Column="1" Spacing="8">
@@ -209,13 +210,13 @@
                   Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind ViewModel.ScoopGlobalDirError, Mode=OneWay}"
                   TextWrapping="WrapWholeWords"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.ScoopGlobalDirError), Mode=OneWay}" />
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.ScoopGlobalDirError), Mode=OneWay}" />
                 <TextBlock
                   x:Uid="OnboardingStep2ScoopGlobalDirDefaultHint"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   Style="{StaticResource CaptionTextBlockStyle}"
                   TextWrapping="WrapWholeWords"
-                  Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenNonEmpty(ViewModel.ScoopGlobalDirError), Mode=OneWay}" />
+                  Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenNonEmpty(ViewModel.ScoopGlobalDirError), Mode=OneWay}" />
               </StackPanel>
             </Grid>
           </StackPanel>
@@ -334,7 +335,7 @@
               BorderBrush="{ThemeResource WinRackCardBorderBrush}"
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasTransientProxy), Mode=OneWay}">
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasTransientProxy), Mode=OneWay}">
               <CheckBox
                 x:Uid="OnboardingSaveUnifiedProxyCheckBox"
                 AutomationProperties.AutomationId="OnboardingSaveUnifiedProxyCheckBox"
@@ -366,8 +367,9 @@
 
       <!-- STEP 2: vfox SDK Runtime & PowerShell Activation -->
       <StackPanel
-        Spacing="16"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsStep2), Mode=OneWay}">
+        x:Name="Step2Panel"
+        x:Load="{x:Bind ViewModel.IsStep2, Mode=OneWay}"
+        Spacing="16">
 
         <Border
           Padding="16"
@@ -409,7 +411,7 @@
 
             <StackPanel
               Spacing="12"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.EnableVfox), Mode=OneWay}">
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.EnableVfox), Mode=OneWay}">
               <StackPanel Spacing="8">
                 <TextBlock x:Uid="OnboardingStep3VfoxSdkPathLabel" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <Grid ColumnSpacing="8">
@@ -435,13 +437,13 @@
                   Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind ViewModel.VfoxSdkPathError, Mode=OneWay}"
                   TextWrapping="WrapWholeWords"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.VfoxSdkPathError), Mode=OneWay}" />
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.VfoxSdkPathError), Mode=OneWay}" />
                 <TextBlock
                   x:Uid="OnboardingStep3VfoxSdkPathDefaultHint"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   Style="{StaticResource CaptionTextBlockStyle}"
                   TextWrapping="WrapWholeWords"
-                  Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenNonEmpty(ViewModel.VfoxSdkPathError), Mode=OneWay}" />
+                  Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenNonEmpty(ViewModel.VfoxSdkPathError), Mode=OneWay}" />
               </StackPanel>
 
               <Border
@@ -502,7 +504,7 @@
               BorderBrush="{ThemeResource WinRackCardBorderBrush}"
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}"
-              Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.EnableVfox), Mode=OneWay}">
+              Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.EnableVfox), Mode=OneWay}">
               <TextBlock
                 x:Uid="OnboardingStep3VfoxSkippedHint"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -534,8 +536,9 @@
 
       <!-- STEP 3: Terminal Tools, Optional 5-Item Enhancements & Terminal $PROFILE -->
       <StackPanel
-        Spacing="16"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsStep3), Mode=OneWay}">
+        x:Name="Step3Panel"
+        x:Load="{x:Bind ViewModel.IsStep3, Mode=OneWay}"
+        Spacing="16">
 
         <Border
           Padding="16"
@@ -618,7 +621,7 @@
                   <StackPanel
                     Orientation="Horizontal"
                     Spacing="8"
-                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.WindowsTerminalInstalled), Mode=OneWay}">
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.WindowsTerminalInstalled), Mode=OneWay}">
                     <Button
                       x:Uid="OnboardingStep1WtSnippetButton"
                       AutomationProperties.AutomationId="OnboardingStep3WtSnippetButton"
@@ -627,7 +630,7 @@
                   <StackPanel
                     Orientation="Horizontal"
                     Spacing="8"
-                    Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.WindowsTerminalInstalled), Mode=OneWay}">
+                    Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.WindowsTerminalInstalled), Mode=OneWay}">
                     <Button
                       x:Uid="OnboardingStep1WinGetInstallButton"
                       AutomationProperties.AutomationId="OnboardingStep3WtWinGetButton"
@@ -688,7 +691,7 @@
                   <StackPanel
                     Orientation="Horizontal"
                     Spacing="8"
-                    Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.PowerShell7Installed), Mode=OneWay}">
+                    Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.PowerShell7Installed), Mode=OneWay}">
                     <Button
                       x:Uid="OnboardingStep1WinGetInstallButton"
                       AutomationProperties.AutomationId="OnboardingStep3PwshWinGetButton"
@@ -878,8 +881,9 @@
 
       <!-- STEP 4A: Win+R Quick Launch & Merged $PROFILE Preview -->
       <StackPanel
-        Spacing="16"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsStep4SetupView), Mode=OneWay}">
+        x:Name="Step4SetupPanel"
+        x:Load="{x:Bind ViewModel.IsStep4SetupView, Mode=OneWay}"
+        Spacing="16">
 
         <Border
           Padding="16"
@@ -930,7 +934,7 @@
           HorizontalContentAlignment="Stretch"
           AutomationProperties.AutomationId="OnboardingStep4ProfilePreviewExpander"
           IsExpanded="False"
-          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowManagedProfileCard), Mode=OneWay}">
+          Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.ShowManagedProfileCard), Mode=OneWay}">
           <Expander.Header>
             <Grid ColumnSpacing="12">
               <Grid.ColumnDefinitions>
@@ -967,7 +971,7 @@
               IsTextSelectionEnabled="True"
               Style="{StaticResource MonospaceCaptionTextBlockStyle}"
               Text="{x:Bind ViewModel.ProfilePath, Mode=OneWay}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.ProfilePath), Mode=OneWay}" />
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.ProfilePath), Mode=OneWay}" />
             <Border
               Padding="12"
               Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
@@ -1008,8 +1012,9 @@
 
       <!-- STEP 4B: Execution Progress & Completion Summary -->
       <StackPanel
-        Spacing="16"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsStep4ExecutionView), Mode=OneWay}">
+        x:Name="Step4ExecutionPanel"
+        x:Load="{x:Bind ViewModel.IsStep4ExecutionView, Mode=OneWay}"
+        Spacing="16">
 
         <Border
           Padding="16"
@@ -1021,18 +1026,18 @@
             <ProgressBar
               Height="4"
               IsIndeterminate="{x:Bind ViewModel.IsRunning, Mode=OneWay}"
-              Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
+              Opacity="{x:Bind views:VisibilityBindHelpers.OpacityWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
 
             <TextBlock
               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
               Style="{StaticResource CaptionTextBlockStyle}"
               Text="{x:Bind ViewModel.CurrentStepMessage, Mode=OneWay}"
               TextWrapping="WrapWholeWords"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.CurrentStepMessage), Mode=OneWay}" />
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.CurrentStepMessage), Mode=OneWay}" />
 
             <StackPanel
               Spacing="8"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.StepResults.Count), Mode=OneWay}">
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenPositive(ViewModel.StepResults.Count), Mode=OneWay}">
               <TextBlock x:Uid="OnboardingStepResultsHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
               <ItemsRepeater ItemsSource="{x:Bind ViewModel.StepResults, Mode=OneWay}">
                 <ItemsRepeater.Layout>
@@ -1056,7 +1061,7 @@
                           VerticalAlignment="Center"
                           FontFamily="{ThemeResource SymbolThemeFontFamily}"
                           FontSize="16"
-                          Glyph="{x:Bind views:ViewBindHelpers.BootstrapStepStatusGlyph(Status)}" />
+                          Glyph="{x:Bind views:GlyphBindHelpers.BootstrapStepStatusGlyph(Status)}" />
                         <StackPanel Grid.Column="1" Spacing="4">
                           <TextBlock
                             Style="{StaticResource BodyStrongTextBlockStyle}"
@@ -1077,7 +1082,7 @@
             <!-- Warnings -->
             <StackPanel
               Spacing="8"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasWarnings), Mode=OneWay}">
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasWarnings), Mode=OneWay}">
               <TextBlock x:Uid="OnboardingWarningsHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
               <ItemsRepeater ItemsSource="{x:Bind ViewModel.Warnings, Mode=OneWay}">
                 <ItemsRepeater.Layout>
@@ -1110,7 +1115,7 @@
                             Style="{StaticResource CaptionTextBlockStyle}"
                             Text="{x:Bind RemediationHint}"
                             TextWrapping="WrapWholeWords"
-                            Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(RemediationHint)}" />
+                            Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(RemediationHint)}" />
                         </StackPanel>
                       </Grid>
                     </Border>
@@ -1126,7 +1131,7 @@
               BorderBrush="{ThemeResource WinRackCardBorderBrush}"
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowPostCompletionProfileAutoCard), Mode=OneWay}">
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.ShowPostCompletionProfileAutoCard), Mode=OneWay}">
               <StackPanel Spacing="8">
                 <TextBlock x:Uid="OnboardingDoneProfileAutoHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <TextBlock
@@ -1146,7 +1151,7 @@
                       IsTextSelectionEnabled="True"
                       Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                       Text="{x:Bind ViewModel.ProfilePath, Mode=OneWay}"
-                      Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.ProfilePath), Mode=OneWay}" />
+                      Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.ProfilePath), Mode=OneWay}" />
                     <Border
                       Padding="12"
                       Background="{ThemeResource WinRackCardBackgroundBrush}"
@@ -1179,7 +1184,7 @@
               BorderBrush="{ThemeResource WinRackCardBorderBrush}"
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowPostCompletionProfileManualCard), Mode=OneWay}">
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.ShowPostCompletionProfileManualCard), Mode=OneWay}">
               <StackPanel Spacing="8">
                 <TextBlock x:Uid="OnboardingDoneProfileManualHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <TextBlock
@@ -1199,7 +1204,7 @@
                       IsTextSelectionEnabled="True"
                       Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                       Text="{x:Bind ViewModel.ProfilePath, Mode=OneWay}"
-                      Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.ProfilePath), Mode=OneWay}" />
+                      Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.ProfilePath), Mode=OneWay}" />
                     <Border
                       Padding="12"
                       Background="{ThemeResource WinRackCardBackgroundBrush}"
@@ -1235,7 +1240,7 @@
               HorizontalAlignment="Stretch"
               HorizontalContentAlignment="Stretch"
               AutomationProperties.AutomationId="OnboardingOutputExpander"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasOutputLines), Mode=OneWay}">
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasOutputLines), Mode=OneWay}">
               <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto">
                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.OutputLines, Mode=OneWay}">
                   <ItemsRepeater.Layout>
@@ -1265,25 +1270,25 @@
             Grid.Column="0"
             AutomationProperties.AutomationId="OnboardingBackToAdjustButton"
             Command="{x:Bind ViewModel.BackToAdjustOptionsCommand}"
-            Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
+            Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
             <Button
               x:Uid="OnboardingCancelButton"
               AutomationProperties.AutomationId="OnboardingCancelButton"
               Command="{x:Bind ViewModel.CancelBootstrapCommand}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsRunning), Mode=OneWay}" />
             <Button
               x:Uid="OnboardingRunSetupButton"
               AutomationProperties.AutomationId="OnboardingRetrySetupButton"
               Command="{x:Bind ViewModel.StartBootstrapCommand}"
               Style="{StaticResource AccentButtonStyle}"
-              Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.Succeeded), Mode=OneWay}" />
+              Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.Succeeded), Mode=OneWay}" />
             <Button
               x:Uid="OnboardingEnterAppButton"
               AutomationProperties.AutomationId="OnboardingEnterAppButton"
               Command="{x:Bind ViewModel.FinishAndEnterAppCommand}"
               Style="{StaticResource AccentButtonStyle}"
-              Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.Succeeded), Mode=OneWay}" />
+              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.Succeeded), Mode=OneWay}" />
           </StackPanel>
         </Grid>
       </StackPanel>

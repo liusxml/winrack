@@ -60,7 +60,7 @@
         Style="{StaticResource CaptionTextBlockStyle}"
         Text="{x:Bind ViewModel.TargetValidationMessage, Mode=OneWay}"
         TextWrapping="WrapWholeWords"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasTargetValidationMessage), Mode=OneWay}" />
+        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasTargetValidationMessage), Mode=OneWay}" />
 
       <InfoBar
         IsClosable="False"
@@ -79,7 +79,7 @@
         Style="{StaticResource CaptionTextBlockStyle}"
         Text="{x:Bind ViewModel.AliasValidationMessage, Mode=OneWay}"
         TextWrapping="WrapWholeWords"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasHardAliasError), Mode=OneWay}" />
+        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasHardAliasError), Mode=OneWay}" />
 
       <Border
         Padding="12"
@@ -87,7 +87,7 @@
         BorderBrush="{ThemeResource SystemFillColorCautionBrush}"
         BorderThickness="1"
         CornerRadius="{ThemeResource ControlCornerRadius}"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsShadowedByPathWarning), Mode=OneWay}">
+        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsShadowedByPathWarning), Mode=OneWay}">
         <StackPanel Spacing="8">
           <TextBlock
             Style="{StaticResource CaptionTextBlockStyle}"
@@ -102,7 +102,7 @@
 
       <StackPanel
         Spacing="12"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowExecutableOptions), Mode=OneWay}">
+        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.ShowExecutableOptions), Mode=OneWay}">
         <TextBox
           x:Uid="RunAddArgumentsTextBox"
           Text="{x:Bind ViewModel.Arguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />

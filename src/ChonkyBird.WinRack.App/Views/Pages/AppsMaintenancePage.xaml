@@ -19,20 +19,20 @@
       Grid.Row="0"
       Height="4"
       IsIndeterminate="{x:Bind ViewModel.IsRunningCheckup, Mode=OneWay}"
-      Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(ViewModel.IsRunningCheckup), Mode=OneWay}" />
+      Opacity="{x:Bind views:VisibilityBindHelpers.OpacityWhenTrue(ViewModel.IsRunningCheckup), Mode=OneWay}" />
 
     <InfoBar
       Grid.Row="1"
       Closed="OnStatusInfoBarClosed"
       IsClosable="True"
-      IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.StatusMessage), Mode=OneWay}"
+      IsOpen="{x:Bind views:VisibilityBindHelpers.HasText(ViewModel.StatusMessage), Mode=OneWay}"
       Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
       Severity="Informational" />
 
     <InfoBar
       Grid.Row="2"
       IsClosable="False"
-      IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
+      IsOpen="{x:Bind views:VisibilityBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
       Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
       Severity="Error" />
 
@@ -130,7 +130,7 @@
                 Padding="12,8"
                 Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.ProxyEndpointDisplay), Mode=OneWay}">
+                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.ProxyEndpointDisplay), Mode=OneWay}">
                 <TextBlock
                   IsTextSelectionEnabled="True"
                   Style="{StaticResource MonospaceCaptionTextBlockStyle}"
@@ -166,7 +166,7 @@
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
           CornerRadius="{ThemeResource OverlayCornerRadius}"
-          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasScoopDirectories), Mode=OneWay}">
+          Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasScoopDirectories), Mode=OneWay}">
           <StackPanel Spacing="12">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <controls:BrandIconChip
@@ -255,7 +255,7 @@
                         VerticalAlignment="Center"
                         Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                         CornerRadius="{ThemeResource ControlCornerRadius}"
-                        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowScoopGlobalNotCreatedBadge), Mode=OneWay}">
+                        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.ShowScoopGlobalNotCreatedBadge), Mode=OneWay}">
                         <TextBlock
                           x:Uid="AppsMaintenanceDirNotCreatedBadge"
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -284,7 +284,7 @@
                     ToolTipService.ToolTip="{x:Bind ViewModel.ScoopGlobalRootDisplay, Mode=OneWay}" />
                   <Grid
                     ColumnSpacing="8"
-                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasDistinctConfiguredGlobalPath), Mode=OneWay}">
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.HasDistinctConfiguredGlobalPath), Mode=OneWay}">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="Auto" />
                       <ColumnDefinition Width="*" />
@@ -352,7 +352,7 @@
                 AutomationProperties.AutomationId="AppsMaintenanceSaveConfigButton"
                 Command="{x:Bind ViewModel.SaveScoopConfigCommand}"
                 Content="Save Scoop settings"
-                IsEnabled="{x:Bind views:ViewBindHelpers.Negate(ViewModel.IsSavingScoopConfig), Mode=OneWay}" />
+                IsEnabled="{x:Bind views:VisibilityBindHelpers.Negate(ViewModel.IsSavingScoopConfig), Mode=OneWay}" />
             </Grid>
 
             <Grid ColumnSpacing="20" RowSpacing="8">
@@ -492,7 +492,7 @@
                       Grid.Column="0"
                       FontFamily="{ThemeResource SymbolThemeFontFamily}"
                       FontSize="16"
-                      Glyph="{x:Bind views:ViewBindHelpers.SeverityGlyph(Severity)}"
+                      Glyph="{x:Bind views:GlyphBindHelpers.SeverityGlyph(Severity)}"
                       VerticalAlignment="Top" />
 
                     <StackPanel Grid.Column="1" Spacing="4">
@@ -503,7 +503,7 @@
                         Style="{StaticResource CaptionTextBlockStyle}"
                         Text="{x:Bind RemediationHint}"
                         TextWrapping="WrapWholeWords"
-                        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(RemediationHint)}" />
+                        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(RemediationHint)}" />
                     </StackPanel>
 
                     <StackPanel
@@ -517,7 +517,7 @@
                         BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                         BorderThickness="1"
                         CornerRadius="{ThemeResource ControlCornerRadius}"
-                        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenCheckupPass(Severity)}">
+                        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenCheckupPass(Severity)}">
                         <TextBlock
                           x:Uid="AppsMaintenanceRulePassBadge"
                           Foreground="{ThemeResource WinRackSuccessTextBrush}"
@@ -528,7 +528,7 @@
                         Padding="8,4"
                         Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                         CornerRadius="{ThemeResource ControlCornerRadius}"
-                        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsDismissed)}">
+                        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(IsDismissed)}">
                         <TextBlock
                           x:Uid="AppsMaintenanceRuleDismissedBadge"
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -539,12 +539,12 @@
                         x:Uid="AppsMaintenanceRowFixButton"
                         Click="OnApplyFixClick"
                         Tag="{x:Bind}"
-                        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenCanAutoFixRule(CanAutoFix, IsDismissed, Severity)}" />
+                        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenCanAutoFixRule(CanAutoFix, IsDismissed, Severity)}" />
                       <Button
                         Click="OnToggleDismissClick"
                         Content="{x:Bind views:ViewBindHelpers.FormatCheckupDismissLabel(IsDismissed)}"
                         Tag="{x:Bind}"
-                        Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenCheckupPass(Severity)}" />
+                        Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenCheckupPass(Severity)}" />
                     </StackPanel>
                   </Grid>
                 </Border>
@@ -579,7 +579,7 @@
                       Grid.Column="0"
                       FontFamily="{ThemeResource SymbolThemeFontFamily}"
                       FontSize="16"
-                      Glyph="{x:Bind views:ViewBindHelpers.SeverityGlyph(Severity)}"
+                      Glyph="{x:Bind views:GlyphBindHelpers.SeverityGlyph(Severity)}"
                       VerticalAlignment="Top" />
 
                     <StackPanel Grid.Column="1" Spacing="4">
@@ -590,7 +590,7 @@
                         Style="{StaticResource CaptionTextBlockStyle}"
                         Text="{x:Bind RemediationHint}"
                         TextWrapping="WrapWholeWords"
-                        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(RemediationHint)}" />
+                        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(RemediationHint)}" />
                     </StackPanel>
 
                     <StackPanel
@@ -604,7 +604,7 @@
                         BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                         BorderThickness="1"
                         CornerRadius="{ThemeResource ControlCornerRadius}"
-                        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenCheckupPass(Severity)}">
+                        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenCheckupPass(Severity)}">
                         <TextBlock
                           x:Uid="AppsMaintenanceRulePassBadge"
                           Foreground="{ThemeResource WinRackSuccessTextBrush}"
@@ -615,7 +615,7 @@
                         x:Uid="AppsMaintenanceRowFixButton"
                         Click="OnApplyFixClick"
                         Tag="{x:Bind}"
-                        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenCanAutoFixRule(CanAutoFix, IsDismissed, Severity)}" />
+                        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenCanAutoFixRule(CanAutoFix, IsDismissed, Severity)}" />
                     </StackPanel>
                   </Grid>
                 </Border>
@@ -627,7 +627,7 @@
         <!-- External Scoop Checkup Notices -->
         <StackPanel
           Spacing="8"
-          Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.ExternalNotices.Count), Mode=OneWay}">
+          Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenPositive(ViewModel.ExternalNotices.Count), Mode=OneWay}">
           <TextBlock x:Uid="AppsMaintenanceExternalHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
           <ItemsRepeater ItemsSource="{x:Bind ViewModel.ExternalNotices, Mode=OneWay}">
             <ItemsRepeater.Layout>
@@ -652,7 +652,7 @@
                       Margin="0,2,0,0"
                       FontFamily="{ThemeResource SymbolThemeFontFamily}"
                       FontSize="14"
-                      Glyph="{x:Bind views:ViewBindHelpers.SeverityGlyph(Severity)}" />
+                      Glyph="{x:Bind views:GlyphBindHelpers.SeverityGlyph(Severity)}" />
                     <TextBlock Grid.Column="1" Text="{x:Bind Message}" TextWrapping="WrapWholeWords" />
                   </Grid>
                 </Border>

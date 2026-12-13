@@ -44,7 +44,7 @@
       Grid.Row="2"
       Height="4"
       IsIndeterminate="{x:Bind ViewModel.IsFetchingCatalog, Mode=OneWay}"
-      Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(ViewModel.IsFetchingCatalog), Mode=OneWay}" />
+      Opacity="{x:Bind views:VisibilityBindHelpers.OpacityWhenTrue(ViewModel.IsFetchingCatalog), Mode=OneWay}" />
 
     <!-- Mode 1: Official Registry Catalog -->
     <Grid x:Name="RegistryPanel" Grid.Row="3" RowSpacing="12">
@@ -77,7 +77,7 @@
         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
         Style="{StaticResource CaptionTextBlockStyle}"
         TextWrapping="WrapWholeWords"
-        Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenZero(ViewModel.FilteredPlugins.Count), Mode=OneWay}" />
+        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenZero(ViewModel.FilteredPlugins.Count), Mode=OneWay}" />
 
       <ListView
         Grid.Row="2"
@@ -96,7 +96,7 @@
                 Grid.Column="0"
                 ChipSize="28"
                 IconSize="18"
-                SvgUri="{x:Bind views:ViewBindHelpers.SdkIconUri(Name)}" />
+                SvgUri="{x:Bind views:GlyphBindHelpers.SdkIconUri(Name)}" />
               <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" />
@@ -104,7 +104,7 @@
                     Padding="8,2"
                     Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                     CornerRadius="{ThemeResource ControlCornerRadius}"
-                    Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(Category)}">
+                    Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(Category)}">
                     <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind Category}" />
                   </Border>
                 </StackPanel>
@@ -113,19 +113,19 @@
                   Style="{StaticResource CaptionTextBlockStyle}"
                   Text="{x:Bind SourceUrl}"
                   TextTrimming="CharacterEllipsis"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(SourceUrl)}" />
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(SourceUrl)}" />
               </StackPanel>
 
               <StackPanel Grid.Column="2" VerticalAlignment="Center">
                 <controls:StatusPill
                   x:Uid="SdksPluginAddedBadge"
                   Tone="Success"
-                  Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsInstalled)}" />
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(IsInstalled)}" />
                 <Button
                   x:Uid="SdksPluginAddButton"
                   Click="OnRegistryPluginAddClick"
                   Tag="{x:Bind}"
-                  Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(IsInstalled)}" />
+                  Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(IsInstalled)}" />
               </StackPanel>
             </Grid>
           </DataTemplate>
