@@ -24,10 +24,12 @@
         <Button
           Grid.Column="1"
           VerticalAlignment="Center"
+          AutomationProperties.AutomationId="SdksSettingsRefreshButton"
+          AutomationProperties.Name="{x:Bind SdksRefreshButtonText.Text, Mode=OneWay}"
           Command="{x:Bind SettingsViewModel.LoadCommand, Mode=OneWay}">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE72C;" />
-            <TextBlock x:Uid="SdksRefreshButtonText" Text="Refresh" />
+            <TextBlock x:Name="SdksRefreshButtonText" x:Uid="SdksRefreshButtonText" Text="Refresh" />
           </StackPanel>
         </Button>
       </Grid>
@@ -80,12 +82,14 @@
             <TextBox
               x:Uid="SdksSettingsStoragePathBox"
               Grid.Column="0"
+              AutomationProperties.AutomationId="SdksSettingsStoragePathBox"
               FontFamily="{StaticResource MonospaceFontFamily}"
               Text="{x:Bind SettingsViewModel.StorageSdkPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-            <Button x:Uid="SdksExportBrowseButton" Grid.Column="1" Command="{x:Bind SettingsViewModel.BrowseStorageSdkPathCommand, Mode=OneWay}" />
+            <Button x:Uid="SdksExportBrowseButton" Grid.Column="1" AutomationProperties.AutomationId="SdksSettingsBrowseStorageButton" Command="{x:Bind SettingsViewModel.BrowseStorageSdkPathCommand, Mode=OneWay}" />
             <Button
               x:Uid="SdksSettingsMigrateSaveButton"
               Grid.Column="2"
+              AutomationProperties.AutomationId="SdksSettingsMigrateSaveButton"
               Command="{x:Bind SettingsViewModel.SaveStorageSdkPathCommand, Mode=OneWay}" />
           </Grid>
           <Border
@@ -185,6 +189,7 @@
               Content="Sync from WinRack" />
             <Button
               x:Uid="SdksSettingsConfigureProxyButton"
+              AutomationProperties.AutomationId="SdksSettingsConfigureProxyButton"
               Command="{x:Bind SettingsViewModel.OpenUnifiedProxySettingsCommand, Mode=OneWay}" />
           </StackPanel>
         </Grid>
@@ -209,6 +214,7 @@
               x:Uid="SdksSettingsPathModeCombo"
               Grid.Column="0"
               HorizontalAlignment="Stretch"
+              AutomationProperties.AutomationId="SdksSettingsPathModeCombo"
               AutomationProperties.Name="{x:Bind PathModeLabel}"
               ItemsSource="{x:Bind PathModeOptions}"
               SelectionChanged="OnPathModeSelectionChanged">
@@ -221,6 +227,7 @@
             <TextBox
               x:Uid="SdksSettingsPathPreserveBox"
               Grid.Column="1"
+              AutomationProperties.AutomationId="SdksSettingsPathPreserveBox"
               FontFamily="{StaticResource MonospaceFontFamily}"
               Text="{x:Bind SettingsViewModel.PathPreserveText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
           </Grid>
@@ -251,6 +258,7 @@
             <TextBox
               x:Uid="SdksSettingsRegistryBox"
               Grid.Column="1"
+              AutomationProperties.AutomationId="SdksSettingsRegistryBox"
               FontFamily="{StaticResource MonospaceFontFamily}"
               Text="{x:Bind SettingsViewModel.RegistryAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
           </Grid>
@@ -266,6 +274,7 @@
               x:Uid="SdksSettingsLegacyStrategyCombo"
               Grid.Column="0"
               HorizontalAlignment="Stretch"
+              AutomationProperties.AutomationId="SdksSettingsLegacyStrategyCombo"
               AutomationProperties.Name="{x:Bind LegacyStrategyLabel}"
               IsEnabled="{x:Bind SettingsViewModel.LegacyVersionFileEnable, Mode=OneWay, FallbackValue=False}"
               ItemsSource="{x:Bind LegacyStrategyOptions}"
@@ -279,6 +288,7 @@
             <TextBox
               x:Uid="SdksSettingsDiagnosticsIgnoreBox"
               Grid.Column="1"
+              AutomationProperties.AutomationId="SdksSettingsDiagnosticsIgnoreBox"
               FontFamily="{StaticResource MonospaceFontFamily}"
               Text="{x:Bind SettingsViewModel.DiagnosticsIgnoreText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
           </Grid>
@@ -297,6 +307,7 @@
               <ToggleSwitch
                 x:Uid="SdksSettingsLegacyEnableToggle"
                 Grid.Column="0"
+                AutomationProperties.AutomationId="SdksSettingsLegacyEnableToggle"
                 IsOn="{x:Bind SettingsViewModel.LegacyVersionFileEnable, Mode=TwoWay}" />
               <ToggleSwitch
                 x:Uid="SdksSettingsGitignoreToggle"
@@ -313,7 +324,7 @@
 
           <!-- Unified Footer Actions -->
           <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
-            <Button x:Uid="SdksResetRegistryButton" Command="{x:Bind SettingsViewModel.ResetRegistryAddressCommand, Mode=OneWay}" />
+            <Button x:Uid="SdksResetRegistryButton" AutomationProperties.AutomationId="SdksResetRegistryButton" Command="{x:Bind SettingsViewModel.ResetRegistryAddressCommand, Mode=OneWay}" />
             <Button
               x:Uid="SdksSettingsSaveCoreButton"
               AutomationProperties.AutomationId="SdksSettingsSaveCoreButton"
@@ -327,6 +338,7 @@
       <Expander
         HorizontalAlignment="Stretch"
         HorizontalContentAlignment="Stretch"
+        AutomationProperties.AutomationId="SdksSettingsGithubExpander"
         IsExpanded="False">
         <Expander.Header>
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -369,6 +381,7 @@
       <Expander
         HorizontalAlignment="Stretch"
         HorizontalContentAlignment="Stretch"
+        AutomationProperties.AutomationId="SdksSettingsCustomHomeExpander"
         IsExpanded="False">
         <Expander.Header>
           <TextBlock x:Uid="SdksSettingsCustomHomeHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
@@ -385,8 +398,8 @@
             Style="{StaticResource MonospaceCaptionTextBlockStyle}"
             Text="{x:Bind SettingsViewModel.ConfigFilePathDisplay, Mode=OneWay, FallbackValue=''}" />
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button x:Uid="SdksExportBrowseButton" Command="{x:Bind SettingsViewModel.BrowseCustomVfoxHomeCommand, Mode=OneWay}" />
-            <Button x:Uid="SettingsClearButton" Command="{x:Bind SettingsViewModel.ClearCustomVfoxHomeCommand, Mode=OneWay}" />
+            <Button x:Uid="SdksExportBrowseButton" AutomationProperties.AutomationId="SdksSettingsBrowseHomeButton" Command="{x:Bind SettingsViewModel.BrowseCustomVfoxHomeCommand, Mode=OneWay}" />
+            <Button x:Uid="SettingsClearButton" AutomationProperties.AutomationId="SdksSettingsClearHomeButton" Command="{x:Bind SettingsViewModel.ClearCustomVfoxHomeCommand, Mode=OneWay}" />
           </StackPanel>
         </StackPanel>
       </Expander>
@@ -417,6 +430,7 @@
               x:Name="VfoxShellSelectorBar"
               Grid.Column="1"
               VerticalAlignment="Center"
+              AutomationProperties.AutomationId="SdksVfoxShellSelectorBar"
               SelectionChanged="OnVfoxShellSelectionChanged">
               <SelectorBarItem x:Uid="TerminalShellTabPwsh" IsSelected="True" Tag="PowerShell" Text="PowerShell 7">
                 <SelectorBarItem.Icon>

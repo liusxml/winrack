@@ -14,7 +14,37 @@
     DragLeave="OnPageDragLeave"
     DragOver="OnPageDragOver"
     Drop="OnPageDrop">
-    <Grid Padding="24,16,24,20" RowSpacing="12">
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup x:Name="RunWidthStates">
+        <VisualState x:Name="WideState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="1008" />
+          </VisualState.StateTriggers>
+        </VisualState>
+        <VisualState x:Name="MediumState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="720" />
+          </VisualState.StateTriggers>
+          <VisualState.Setters>
+            <Setter Target="RunDetailHost.MaxWidth" Value="310" />
+          </VisualState.Setters>
+        </VisualState>
+        <VisualState x:Name="NarrowState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="0" />
+          </VisualState.StateTriggers>
+          <VisualState.Setters>
+            <Setter Target="RunRootGrid.Padding" Value="16,12,16,16" />
+            <Setter Target="RunSearchFilterCol1.Width" Value="0" />
+            <Setter Target="OwnerFilterBar.(Grid.Row)" Value="1" />
+            <Setter Target="OwnerFilterBar.(Grid.Column)" Value="0" />
+            <Setter Target="OwnerFilterBar.HorizontalAlignment" Value="Left" />
+            <Setter Target="RunDetailHost.MaxWidth" Value="280" />
+          </VisualState.Setters>
+        </VisualState>
+      </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
+    <Grid x:Name="RunRootGrid" Padding="24,16,24,20" RowSpacing="12">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
@@ -44,6 +74,7 @@
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
           <Button
             x:Uid="RunAddShortcutButton"
+            AutomationProperties.AutomationId="RunAddShortcutButton"
             Click="OnAddShortcutClick"
             Style="{StaticResource AccentButtonStyle}" />
 
@@ -53,6 +84,7 @@
             TitleKey="Help_Run_Uipi_Title" />
 
           <Button
+            AutomationProperties.AutomationId="RunMoreActionsButton"
             AutomationProperties.Name="{x:Bind MoreActionsTooltip}"
             ToolTipService.ToolTip="{x:Bind MoreActionsTooltip}">
             <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE712;" />
@@ -70,24 +102,32 @@
       </Grid>
 
       <!-- Search + Filter Pills -->
-      <Grid Grid.Row="1" ColumnSpacing="12">
+      <Grid Grid.Row="1" ColumnSpacing="12" RowSpacing="8">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition x:Name="RunSearchFilterCol1" Width="Auto" />
         </Grid.ColumnDefinitions>
 
         <AutoSuggestBox
           x:Name="SearchBox"
           x:Uid="RunSearchBox"
+          Grid.Row="0"
           Grid.Column="0"
           VerticalAlignment="Center"
+          AutomationProperties.AutomationId="RunSearchBox"
           QueryIcon="Find"
           Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
         <SelectorBar
           x:Name="OwnerFilterBar"
+          Grid.Row="0"
           Grid.Column="1"
           VerticalAlignment="Center"
+          AutomationProperties.AutomationId="RunOwnerFilterBar"
           SelectionChanged="OnOwnerFilterBarSelectionChanged">
           <SelectorBarItem
             IsSelected="True"
@@ -113,7 +153,7 @@
           IsOpen="{x:Bind ViewModel.IsReadOnlyDegraded, Mode=OneWay}"
           Severity="Warning">
           <InfoBar.ActionButton>
-            <Button x:Uid="RunResetCatalogButton" Command="{x:Bind ViewModel.ResetCorruptCatalogCommand}" />
+            <Button x:Uid="RunResetCatalogButton" AutomationProperties.AutomationId="RunResetCatalogButton" Command="{x:Bind ViewModel.ResetCorruptCatalogCommand}" />
           </InfoBar.ActionButton>
         </InfoBar>
 
@@ -123,7 +163,7 @@
           IsOpen="{x:Bind ViewModel.NeedsRunPathRegistration, Mode=OneWay}"
           Severity="Warning">
           <InfoBar.ActionButton>
-            <Button x:Uid="RunRegisterPathButton" Command="{x:Bind ViewModel.RegisterRunPathCommand}" />
+            <Button x:Uid="RunRegisterPathButton" AutomationProperties.AutomationId="RunRegisterPathButton" Command="{x:Bind ViewModel.RegisterRunPathCommand}" />
           </InfoBar.ActionButton>
         </InfoBar>
 
@@ -141,15 +181,16 @@
           Severity="Success" />
       </StackPanel>
 
-      <!-- Master-Detail Split -->
+      <!-- Master-Detail Split (Detail collapses to 0px when no shortcut is selected) -->
       <Grid Grid.Row="3" ColumnSpacing="16">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="400" />
+          <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
         <Grid Grid.Column="0">
           <ListView
+            AutomationProperties.AutomationId="RunShortcutsListView"
             ItemsSource="{x:Bind ViewModel.FilteredShortcuts, Mode=OneWay}"
             SelectedItem="{x:Bind ViewModel.SelectedShortcut, Mode=TwoWay}"
             SelectionMode="Single">
@@ -249,10 +290,12 @@
                   <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
                     <Button
                       x:Uid="RunRowLaunchButton"
+                      AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('RunRowLaunch', AliasId)}"
                       Click="OnRowLaunchClick"
                       Tag="{x:Bind}" />
                     <Button
                       x:Uid="RunRowEditButton"
+                      AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('RunRowEdit', AliasId)}"
                       Click="OnRowEditClick"
                       Tag="{x:Bind}" />
                   </StackPanel>
@@ -293,26 +336,19 @@
             Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsLoading), Mode=OneWay}" />
         </Grid>
 
-        <!-- Detail Inspector Card -->
-        <Border
-          Grid.Column="1"
-          Padding="16"
-          Background="{ThemeResource WinRackCardBackgroundBrush}"
-          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-          BorderThickness="1"
-          CornerRadius="{ThemeResource OverlayCornerRadius}">
-          <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="12">
-              <TextBlock
-                x:Uid="RunDetailEmptyPrompt"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                TextWrapping="WrapWholeWords"
-                Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNull(ViewModel.SelectedShortcut), Mode=OneWay}" />
-
-              <StackPanel
-                x:Name="RunDetailContentPanel"
-                x:Load="{x:Bind views:VisibilityBindHelpers.IsNotNull(ViewModel.SelectedShortcut), Mode=OneWay}"
-                Spacing="12">
+        <!-- Detail Inspector Card (Deferred via x:Load; releases 380px when empty) -->
+        <Grid x:Name="RunDetailHost" Grid.Column="1" MaxWidth="380">
+          <Border
+            x:Name="RunDetailContentPanel"
+            x:Load="{x:Bind views:VisibilityBindHelpers.IsNotNull(ViewModel.SelectedShortcut), Mode=OneWay}"
+            Width="{x:Bind RunDetailHost.MaxWidth, Mode=OneWay}"
+            Padding="16"
+            Background="{ThemeResource WinRackCardBackgroundBrush}"
+            BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="12">
                 <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                   <controls:NativeAppIcon
                     ChipSize="40"
@@ -347,12 +383,14 @@
                     x:Uid="RunDetailLaunchButton"
                     Grid.Column="0"
                     HorizontalAlignment="Stretch"
+                    AutomationProperties.AutomationId="RunDetailLaunchButton"
                     Command="{x:Bind ViewModel.LaunchShortcutCommand}"
                     CommandParameter="{x:Bind ViewModel.SelectedShortcut, Mode=OneWay}" />
                   <Button
                     x:Uid="RunDetailEditButton"
                     Grid.Column="1"
                     HorizontalAlignment="Stretch"
+                    AutomationProperties.AutomationId="RunDetailEditButton"
                     Click="OnSelectedEditClick" />
                 </Grid>
 
@@ -365,12 +403,14 @@
                     x:Uid="RunDetailOpenTargetButton"
                     Grid.Column="0"
                     HorizontalAlignment="Stretch"
+                    AutomationProperties.AutomationId="RunDetailOpenTargetButton"
                     Command="{x:Bind ViewModel.OpenTargetLocationCommand}"
                     CommandParameter="{x:Bind ViewModel.SelectedShortcut, Mode=OneWay}" />
                   <Button
                     x:Uid="RunDetailDeleteButton"
                     Grid.Column="1"
                     HorizontalAlignment="Stretch"
+                    AutomationProperties.AutomationId="RunDetailDeleteButton"
                     Command="{x:Bind ViewModel.DeleteShortcutCommand}"
                     CommandParameter="{x:Bind ViewModel.SelectedShortcut, Mode=OneWay}" />
                 </Grid>
@@ -399,6 +439,7 @@
                       x:Uid="RunDetailCopyCliButton"
                       Grid.Column="1"
                       VerticalAlignment="Center"
+                      AutomationProperties.AutomationId="RunDetailCopyCliButton"
                       Command="{x:Bind ViewModel.CopyCliLaunchCommand}"
                       CommandParameter="{x:Bind ViewModel.SelectedShortcut, Mode=OneWay}" />
                   </Grid>
@@ -450,24 +491,23 @@
                   <TextBlock x:Uid="RunDetailScoopSourceLabel" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                   <TextBlock Text="{x:Bind ViewModel.SelectedShortcut.ScoopSourceDisplay, Mode=OneWay, FallbackValue=''}" />
                 </StackPanel>
+                <Border
+                  Margin="0,6,0,0"
+                  Padding="12"
+                  Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
+                  BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{ThemeResource ControlCornerRadius}">
+                  <TextBlock
+                    x:Uid="RunDropHintText"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    TextWrapping="WrapWholeWords" />
+                </Border>
               </StackPanel>
-
-              <Border
-                Margin="0,6,0,0"
-                Padding="12"
-                Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
-                BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="{ThemeResource ControlCornerRadius}">
-                <TextBlock
-                  x:Uid="RunDropHintText"
-                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  Style="{StaticResource CaptionTextBlockStyle}"
-                  TextWrapping="WrapWholeWords" />
-              </Border>
-            </StackPanel>
-          </ScrollViewer>
-        </Border>
+            </ScrollViewer>
+          </Border>
+        </Grid>
       </Grid>
     </Grid>
 

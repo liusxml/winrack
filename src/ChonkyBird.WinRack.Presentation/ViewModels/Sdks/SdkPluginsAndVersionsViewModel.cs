@@ -65,6 +65,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     private readonly ErrorCodeLocalizer _errorCodeLocalizer;
     private readonly IUiDispatcher _uiDispatcher;
     private readonly IClipboardService? _clipboardService;
+    private readonly PageFilterStateStore? _filterStateStore;
     private readonly Lock _syncLock = new();
     private readonly bool _isInitializing;
 
@@ -98,6 +99,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
     /// <param name="errorCodeLocalizer">Error and UI string localizer.</param>
     /// <param name="uiDispatcher">UI thread dispatcher.</param>
     /// <param name="clipboardService">Optional clipboard service for copying single-version installation paths.</param>
+    /// <param name="filterStateStore">Optional session-scoped filter and selection state store.</param>
     public SdkPluginsAndVersionsViewModel(
         IVfoxService vfoxService,
         TaskDrawerViewModel taskDrawer,
@@ -105,7 +107,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         IFilePickerService filePickerService,
         ErrorCodeLocalizer errorCodeLocalizer,
         IUiDispatcher uiDispatcher,
-        IClipboardService? clipboardService = null)
+        IClipboardService? clipboardService = null,
+        PageFilterStateStore? filterStateStore = null)
     {
         ArgumentNullException.ThrowIfNull(vfoxService);
         ArgumentNullException.ThrowIfNull(taskDrawer);
@@ -121,7 +124,9 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         _errorCodeLocalizer = errorCodeLocalizer;
         _uiDispatcher = uiDispatcher;
         _clipboardService = clipboardService;
+        _filterStateStore = filterStateStore;
 
+        var savedState = _filterStateStore?.GetSdksWorkbench();
         _isInitializing = true;
         IsLoading = false;
         IsFetchingCatalog = false;
@@ -130,7 +135,8 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         ErrorBanner = null;
         StatusMessage = null;
         SearchQuery = string.Empty;
-        InstalledSdkSearchQuery = string.Empty;
+        InstalledSdkSearchQuery = savedState?.InstalledSdkSearchQuery ?? string.Empty;
+        _pendingSdkSelection = savedState?.SelectedSdkName;
         VersionSearchQuery = string.Empty;
         CustomPluginName = string.Empty;
         CustomPluginSourceUrl = string.Empty;
@@ -382,6 +388,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
         }
 
         _pendingSdkSelection = sdkName.Trim();
+        InstalledSdkSearchQuery = string.Empty;
         ApplyInstalledSdkFilter();
     }
 
@@ -412,6 +419,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
             return;
         }
 
+        PersistFilterState();
         ApplyInstalledSdkFilter();
     }
 
@@ -446,6 +454,7 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                       value is not null &&
                       string.Equals(_selectedSdkName, value.SdkName, StringComparison.OrdinalIgnoreCase);
         _selectedSdkName = value?.SdkName;
+        PersistFilterState();
 
         VfoxTaskExecutionHelper.ReplaceCollection(SelectedInstalledVersions, value?.Versions ?? []);
         if (sameSdk)
@@ -1790,6 +1799,11 @@ public sealed partial class SdkPluginsAndVersionsViewModel : ObservableObject, I
                 ErrorBanner = _errorCodeLocalizer.Localization.GetStringOrFallback(key, fallback);
             }
         });
+
+    private void PersistFilterState()
+        => _filterStateStore?.SaveSdksWorkbench(new SdksWorkbenchFilterState(
+            InstalledSdkSearchQuery,
+            SelectedInstalledSdk?.SdkName ?? _pendingSdkSelection));
 
     /// <inheritdoc />
     public void Dispose()

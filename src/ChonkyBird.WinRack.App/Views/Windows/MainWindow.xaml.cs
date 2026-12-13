@@ -13,6 +13,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 using Windows.System;
 using WinUIEx;
@@ -24,8 +25,8 @@ namespace ChonkyBird.WinRack.App.Views.Windows;
 /// </summary>
 public sealed partial class MainWindow : Window
 {
-    private const double MinWindowWidthDip = 960.0;
-    private const double MinWindowHeightDip = 640.0;
+    private const double MinWindowWidthDip = 640.0;
+    private const double MinWindowHeightDip = 600.0;
     private const double DefaultWindowWidthDip = 1200.0;
     private const double DefaultWindowHeightDip = 760.0;
 
@@ -39,7 +40,9 @@ public sealed partial class MainWindow : Window
 
     private readonly Queue<string> _pendingAddLaunchTargets = new();
     private OverlappedPresenter? _presenter;
+    private XamlRoot? _trackedXamlRoot;
     private RectInt32? _lastNormalBounds;
+    private double _lastAppliedScale;
     private bool _isSyncingNavigation;
     private bool _isCloseConfirmationOpen;
     private bool _isGlobalSearchOpen;
@@ -125,6 +128,7 @@ public sealed partial class MainWindow : Window
         _scoopFileWatcher.ExternalChangeDetected += OnScoopExternalChangeDetected;
 
         ConfigureWindowPlacement();
+        RootLayout.Loaded += OnRootLayoutLoaded;
         AppWindow.Changed += OnAppWindowChanged;
         AppWindow.Closing += OnAppWindowClosing;
         Closed += OnWindowClosed;
@@ -296,15 +300,10 @@ public sealed partial class MainWindow : Window
     private void ConfigureWindowPlacement()
     {
         _presenter = AppWindow.Presenter as OverlappedPresenter;
-        var scale = Math.Max(this.GetDpiForWindow() / 96.0, 1.0);
+        var scale = ResolveCurrentScale();
+        ApplyMinimumWindowSize(scale);
         var minWidth = (int)Math.Ceiling(MinWindowWidthDip * scale);
         var minHeight = (int)Math.Ceiling(MinWindowHeightDip * scale);
-
-        if (_presenter is not null)
-        {
-            _presenter.PreferredMinimumWidth = minWidth;
-            _presenter.PreferredMinimumHeight = minHeight;
-        }
 
         var loaded = Program.InitialSettingsLoadResult ?? _settingsStore.LoadSync();
         if (loaded.TryGetSuccess(out var result) && result.Settings.WindowPlacement is { } saved)
@@ -349,12 +348,53 @@ public sealed partial class MainWindow : Window
         return new RectInt32(x, y, width, height);
     }
 
+    private double ResolveCurrentScale()
+    {
+        var xamlScale = RootLayout.XamlRoot?.RasterizationScale ?? 0.0;
+        if (xamlScale > 0.0)
+        {
+            return Math.Max(xamlScale, 1.0);
+        }
+
+        return Math.Max(this.GetDpiForWindow() / 96.0, 1.0);
+    }
+
+    private void ApplyMinimumWindowSize(double scale)
+    {
+        if (_presenter is null || Math.Abs(scale - _lastAppliedScale) < 0.001)
+        {
+            return;
+        }
+
+        _lastAppliedScale = scale;
+        _presenter.PreferredMinimumWidth = (int)Math.Ceiling(MinWindowWidthDip * scale);
+        _presenter.PreferredMinimumHeight = (int)Math.Ceiling(MinWindowHeightDip * scale);
+    }
+
+    private void OnRootLayoutLoaded(object sender, RoutedEventArgs e)
+    {
+        RootLayout.Loaded -= OnRootLayoutLoaded;
+        if (_unhooked || RootLayout.XamlRoot is not { } xamlRoot)
+        {
+            return;
+        }
+
+        _trackedXamlRoot = xamlRoot;
+        xamlRoot.Changed += OnXamlRootChanged;
+        ApplyMinimumWindowSize(ResolveCurrentScale());
+    }
+
+    private void OnXamlRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
+        => ApplyMinimumWindowSize(ResolveCurrentScale());
+
     private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
     {
         if (!args.DidPositionChange && !args.DidSizeChange)
         {
             return;
         }
+
+        ApplyMinimumWindowSize(ResolveCurrentScale());
 
         if (_presenter is null || _presenter.State == OverlappedPresenterState.Restored)
         {
@@ -519,6 +559,13 @@ public sealed partial class MainWindow : Window
         }
 
         _unhooked = true;
+        RootLayout.Loaded -= OnRootLayoutLoaded;
+        if (_trackedXamlRoot is not null)
+        {
+            _trackedXamlRoot.Changed -= OnXamlRootChanged;
+            _trackedXamlRoot = null;
+        }
+
         _navigationService.Navigated -= OnNavigationServiceNavigated;
         _scoopFileWatcher.ExternalChangeDetected -= OnScoopExternalChangeDetected;
         AppWindow.Changed -= OnAppWindowChanged;
@@ -691,23 +738,45 @@ public sealed partial class MainWindow : Window
         });
     }
 
+    private bool HasOpenPopup()
+        => RootLayout.XamlRoot is { } xamlRoot &&
+           VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot).Count > 0;
+
     private void OnSearchShortcutInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        args.Handled = true;
-        (ContentFrame.Content as ISearchablePage)?.FocusSearchBox();
+        if (ViewModel.IsOnboardingFullScreen || _isGlobalSearchOpen || HasOpenPopup())
+        {
+            return;
+        }
+
+        if (ContentFrame.Content is ISearchablePage searchable)
+        {
+            args.Handled = true;
+            searchable.FocusSearchBox();
+        }
     }
 
     private void OnRefreshShortcutInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        args.Handled = true;
+        if (ViewModel.IsOnboardingFullScreen || _isGlobalSearchOpen || HasOpenPopup())
+        {
+            return;
+        }
+
         if (ContentFrame.Content is IRefreshablePage refreshable)
         {
+            args.Handled = true;
             _ = refreshable.RefreshAsync();
         }
     }
 
     private void OnEscapeShortcutInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (HasOpenPopup())
+        {
+            return;
+        }
+
         if (ViewModel.TaskDrawer.IsExpanded || ViewModel.HasCorruptSettingsWarning)
         {
             args.Handled = true;

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using ChonkyBird.WinRack.App.Services;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Presentation.Localization;
@@ -49,6 +50,7 @@ public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefresha
         InitializeComponent();
         SyncScopeSelection();
         SyncStatusSelection();
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
     }
@@ -111,11 +113,24 @@ public sealed partial class AppsInstalledPage : Page, ISearchablePage, IRefresha
     {
         Loaded -= OnPageLoaded;
         Unloaded -= OnPageUnloaded;
+        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         if (!_disposed)
         {
             _disposed = true;
             ViewModel.RefreshCommand.Cancel();
             _serviceScope.Dispose();
+        }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(AppsInstalledViewModel.ScopeFilter), StringComparison.Ordinal))
+        {
+            SyncScopeSelection();
+        }
+        else if (string.Equals(e.PropertyName, nameof(AppsInstalledViewModel.StatusFilter), StringComparison.Ordinal))
+        {
+            SyncStatusSelection();
         }
     }
 

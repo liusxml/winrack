@@ -8,6 +8,23 @@
   xmlns:vfoxModels="using:ChonkyBird.WinRack.Core.Vfox.Models"
   xmlns:views="using:ChonkyBird.WinRack.App.Views">
   <Grid>
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup x:Name="SdksWorkbenchWidthStates">
+        <VisualState x:Name="WideState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="1008" />
+          </VisualState.StateTriggers>
+        </VisualState>
+        <VisualState x:Name="CompactState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="0" />
+          </VisualState.StateTriggers>
+          <VisualState.Setters>
+            <Setter Target="SdkLeftRailCol.Width" Value="228" />
+          </VisualState.Setters>
+        </VisualState>
+      </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
@@ -54,7 +71,7 @@
 
       <Grid ColumnSpacing="16">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="300" />
+          <ColumnDefinition x:Name="SdkLeftRailCol" Width="300" />
           <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
@@ -87,14 +104,17 @@
 
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
                 <Button
+                  AutomationProperties.AutomationId="SdksWorkbenchAddPluginButton"
+                  AutomationProperties.Name="{x:Bind SdksWorkbenchAddPluginButtonText.Text, Mode=OneWay}"
                   Click="OnOpenAddPluginDialogClick"
                   IsEnabled="{x:Bind OverviewViewModel.IsVfoxAvailable, Mode=OneWay, FallbackValue=False}">
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE710;" />
-                    <TextBlock x:Uid="SdksWorkbenchAddPluginButtonText" Text="Add plugin..." />
+                    <TextBlock x:Name="SdksWorkbenchAddPluginButtonText" x:Uid="SdksWorkbenchAddPluginButtonText" Text="Add plugin..." />
                   </StackPanel>
                 </Button>
                 <Button
+                  AutomationProperties.AutomationId="SdksWorkbenchMoreActionsButton"
                   AutomationProperties.Name="{x:Bind MoreActionsTooltip}"
                   ToolTipService.ToolTip="{x:Bind MoreActionsTooltip}"
                   VerticalAlignment="Center">
@@ -122,11 +142,13 @@
               x:Name="WorkbenchSearchBox"
               x:Uid="SdksOverviewSearchBox"
               Grid.Row="1"
+              AutomationProperties.AutomationId="WorkbenchSearchBox"
               QueryIcon="Find"
               Text="{x:Bind PluginsViewModel.InstalledSdkSearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
             <Grid Grid.Row="2">
               <ListView
+                AutomationProperties.AutomationId="SdksInstalledListView"
                 ItemsSource="{x:Bind PluginsViewModel.FilteredInstalledSdks, Mode=OneWay}"
                 SelectedItem="{x:Bind PluginsViewModel.SelectedInstalledSdk, Mode=TwoWay}"
                 SelectionMode="Single">
@@ -192,12 +214,14 @@
                   TextWrapping="WrapWholeWords" />
                 <Button
                   HorizontalAlignment="Center"
+                  AutomationProperties.AutomationId="SdksEmptyAddPluginButton"
+                  AutomationProperties.Name="{x:Bind SdksEmptyAddPluginButtonText.Text, Mode=OneWay}"
                   Click="OnOpenAddPluginDialogClick"
                   IsEnabled="{x:Bind OverviewViewModel.IsVfoxAvailable, Mode=OneWay, FallbackValue=False}"
                   Style="{StaticResource AccentButtonStyle}">
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE710;" />
-                    <TextBlock x:Uid="SdksWorkbenchAddPluginButtonText" Text="Add plugin..." />
+                    <TextBlock x:Name="SdksEmptyAddPluginButtonText" x:Uid="SdksWorkbenchAddPluginButtonText" Text="Add plugin..." />
                   </StackPanel>
                 </Button>
               </StackPanel>
@@ -298,13 +322,16 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                   <Button
                     x:Uid="SdksClearGlobalButton"
+                    AutomationProperties.AutomationId="SdksClearGlobalButton"
                     Click="OnSelectedClearGlobalClick"
                     Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(PluginsViewModel.SelectedInstalledSdk.ActiveGlobalVersion), Mode=OneWay, FallbackValue=Collapsed}" />
                   <Button
                     x:Uid="SdksExportTomlButton"
+                    AutomationProperties.AutomationId="SdksExportTomlButton"
                     Click="OnExportTomlClick"
                     IsEnabled="{x:Bind OverviewViewModel.IsVfoxAvailable, Mode=OneWay, FallbackValue=False}" />
                   <Button
+                    AutomationProperties.AutomationId="SdksSelectedMoreActionsButton"
                     AutomationProperties.Name="{x:Bind MoreActionsTooltip}"
                     ToolTipService.ToolTip="{x:Bind MoreActionsTooltip}">
                     <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE712;" />
@@ -331,11 +358,12 @@
                 BorderThickness="0,0,0,1">
                 <SelectorBar
                   x:Name="CockpitSelectorBar"
+                  AutomationProperties.AutomationId="SdksCockpitSelectorBar"
                   SelectionChanged="OnCockpitSelectionChanged">
-                  <SelectorBarItem x:Uid="SdksCockpitTabInstalled" IsSelected="True" Tag="Installed" />
-                  <SelectorBarItem x:Uid="SdksCockpitTabInstall" Tag="Install" />
-                  <SelectorBarItem x:Uid="SdksCockpitTabAliases" Tag="Aliases" />
-                  <SelectorBarItem x:Uid="SdksCockpitTabExternal" Tag="External" />
+                  <SelectorBarItem x:Uid="SdksCockpitTabInstalled" AutomationProperties.AutomationId="SdksCockpitTabInstalled" IsSelected="True" Tag="Installed" />
+                  <SelectorBarItem x:Uid="SdksCockpitTabInstall" AutomationProperties.AutomationId="SdksCockpitTabInstall" Tag="Install" />
+                  <SelectorBarItem x:Uid="SdksCockpitTabAliases" AutomationProperties.AutomationId="SdksCockpitTabAliases" Tag="Aliases" />
+                  <SelectorBarItem x:Uid="SdksCockpitTabExternal" AutomationProperties.AutomationId="SdksCockpitTabExternal" Tag="External" />
                 </SelectorBar>
               </Border>
 
@@ -463,11 +491,13 @@
                           <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
                             <Button
                               x:Uid="SdksUseGlobalButton"
+                              AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('SdksVersionUseGlobal', SdkName, Version)}"
                               Click="OnVersionRowUseGlobalClick"
                               Tag="{x:Bind}"
                               Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(IsCurrentGlobal)}" />
                             <Button
                               x:Uid="SdksCopyVersionPathButton"
+                              AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('SdksVersionCopyPath', SdkName, Version)}"
                               Click="OnVersionRowCopyPathClick"
                               Content="Copy path"
                               Tag="{x:Bind}"
@@ -476,6 +506,7 @@
                               MinWidth="32"
                               MinHeight="32"
                               Padding="8,4"
+                              AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('SdksVersionMore', SdkName, Version)}"
                               AutomationProperties.Name="{x:Bind views:ViewBindHelpers.FormatSdkMoreActionsTooltip()}"
                               ToolTipService.ToolTip="{x:Bind views:ViewBindHelpers.FormatSdkMoreActionsTooltip()}">
                               <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE712;" />
@@ -540,6 +571,7 @@
                   <Button
                     x:Uid="SdksGoToInstallButton"
                     HorizontalAlignment="Center"
+                    AutomationProperties.AutomationId="SdksGoToInstallButton"
                     Click="OnJumpToInstallTabClick"
                     Style="{StaticResource AccentButtonStyle}" />
                 </StackPanel>
@@ -568,11 +600,13 @@
                   <AutoSuggestBox
                     x:Uid="SdksVersionFilterBox"
                     Grid.Column="0"
+                    AutomationProperties.AutomationId="SdksVersionFilterBox"
                     QueryIcon="Find"
                     Text="{x:Bind PluginsViewModel.VersionSearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                   <Button
                     x:Uid="SdksSearchVersionsButton"
                     Grid.Column="1"
+                    AutomationProperties.AutomationId="SdksSearchVersionsButton"
                     Command="{x:Bind PluginsViewModel.SearchVersionsCommand, Mode=OneWay}"
                     Style="{StaticResource AccentButtonStyle}" />
                   <DropDownButton
@@ -594,10 +628,12 @@
                             Text="{x:Bind PluginsViewModel.InstallAliasName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                           <CheckBox
                             x:Uid="SdksInstallUseGlobalCheck"
+                            AutomationProperties.AutomationId="SdksManualInstallUseGlobalCheck"
                             IsChecked="{x:Bind PluginsViewModel.InstallAndUseGlobal, Mode=TwoWay}" />
                           <Button
                             x:Uid="SdksInstallVersionButton"
                             HorizontalAlignment="Right"
+                            AutomationProperties.AutomationId="SdksManualInstallConfirmButton"
                             Click="OnManualVersionInstallClick"
                             IsEnabled="{x:Bind views:VisibilityBindHelpers.HasText(PluginsViewModel.ManualVersionInput), Mode=OneWay, FallbackValue=False}"
                             Style="{StaticResource AccentButtonStyle}" />
@@ -721,6 +757,7 @@
                               <Button
                                 x:Uid="SdksInstallVersionButton"
                                 Padding="12,4"
+                                AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('SdksRemoteInstall', Version)}"
                                 Click="OnAvailableVersionInstallClick"
                                 Tag="{x:Bind}"
                                 Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(IsInstalled)}" />
@@ -788,14 +825,17 @@
                     x:Name="AliasNameInputBox"
                     x:Uid="SdksAliasNameBox"
                     Grid.Column="0"
+                    AutomationProperties.AutomationId="SdksAliasNameBox"
                     Text="{x:Bind PluginsViewModel.NewAliasName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                   <TextBox
                     x:Uid="SdksAliasVersionBox"
                     Grid.Column="1"
+                    AutomationProperties.AutomationId="SdksAliasVersionBox"
                     Text="{x:Bind PluginsViewModel.NewAliasTargetVersion, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                   <Button
                     x:Uid="SdksSetAliasButton"
                     Grid.Column="2"
+                    AutomationProperties.AutomationId="SdksSetAliasButton"
                     Command="{x:Bind PluginsViewModel.SetAliasCommand, Mode=OneWay}"
                     Style="{StaticResource AccentButtonStyle}" />
                 </Grid>
@@ -840,6 +880,7 @@
                             <Button
                               x:Uid="SdksUnsetAliasButton"
                               Grid.Column="2"
+                              AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('SdksUnsetAlias', AliasName)}"
                               Click="OnAliasRowUnsetClick"
                               Tag="{x:Bind}" />
                           </Grid>
@@ -879,6 +920,7 @@
                     <Button
                       x:Uid="SdksDetectExternalButton"
                       Grid.Column="1"
+                      AutomationProperties.AutomationId="SdksDetectExternalButton"
                       Command="{x:Bind PluginsViewModel.DetectExternalSdksCommand, Mode=OneWay}" />
                   </Grid>
 
@@ -912,6 +954,7 @@
                               x:Uid="SdksUseCandidateButton"
                               Grid.Column="1"
                               VerticalAlignment="Center"
+                              AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('SdksUseCandidate', DetectedVersion)}"
                               Click="OnDetectedCandidateUseClick"
                               Tag="{x:Bind}" />
                           </Grid>
@@ -938,18 +981,22 @@
                         <TextBox
                           x:Uid="SdksLinkVersionLabelBox"
                           Grid.Column="0"
+                          AutomationProperties.AutomationId="SdksLinkVersionLabelBox"
                           Text="{x:Bind PluginsViewModel.ManualLinkVersionLabel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         <TextBox
                           x:Uid="SdksLinkDirectoryBox"
                           Grid.Column="1"
+                          AutomationProperties.AutomationId="SdksLinkDirectoryBox"
                           Text="{x:Bind PluginsViewModel.ManualLinkDirectoryPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         <Button
                           x:Uid="SdksExportBrowseButton"
                           Grid.Column="2"
+                          AutomationProperties.AutomationId="SdksLinkBrowseButton"
                           Command="{x:Bind PluginsViewModel.BrowseLinkDirectoryCommand, Mode=OneWay}" />
                         <Button
                           x:Uid="SdksLinkExternalButton"
                           Grid.Column="3"
+                          AutomationProperties.AutomationId="SdksLinkExternalButton"
                           Command="{x:Bind PluginsViewModel.LinkExternalSdkCommand, Mode=OneWay}"
                           Style="{StaticResource AccentButtonStyle}" />
                       </Grid>

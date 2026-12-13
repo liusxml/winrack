@@ -3954,4 +3954,34 @@
   <data name="AiCliAuditCtxOpenFolder.Text" xml:space="preserve">
     <value>打开审计目录</value>
   </data>
+  <data name="AppsInstalledEmptyPanel.Title" xml:space="preserve">
+    <value>没有匹配的已安装应用</value>
+  </data>
+  <data name="AppsInstalledEmptyPanel.Subtitle" xml:space="preserve">
+    <value>请清除搜索词或筛选条件，或前往“发现”页签安装 Scoop 软件。</value>
+  </data>
+  <data name="AppsInstalledEmptyPanel.PrimaryActionText" xml:space="preserve">
+    <value>清除筛选</value>
+  </data>
+  <data name="AppsExploreEmptyPanel.Title" xml:space="preserve">
+    <value>未找到匹配的软件目录项</value>
+  </data>
+  <data name="AppsExploreEmptyPanel.Subtitle" xml:space="preserve">
+    <value>请调整搜索关键词或软件源筛选，或点击刷新本地软件源索引。</value>
+  </data>
+  <data name="AppsExploreEmptyPanel.PrimaryActionText" xml:space="preserve">
+    <value>清除筛选</value>
+  </data>
+  <data name="AppsBucketsEmptyPanel.Title" xml:space="preserve">
+    <value>暂未添加本地 Scoop 软件源</value>
+  </data>
+  <data name="AppsBucketsEmptyPanel.Subtitle" xml:space="preserve">
+    <value>可在上方一键添加官方常用软件源，或展开添加自定义 Git 软件源仓库。</value>
+  </data>
+  <data name="SettingsSnapshotsEmptyPanel.Title" xml:space="preserve">
+    <value>暂无回滚快照</value>
+  </data>
+  <data name="SettingsSnapshotsEmptyPanel.Subtitle" xml:space="preserve">
+    <value>当 WinRack 修改设置、终端配置、代理或注册表项时，自动生成的备份快照会显示在此处。</value>
+  </data>
 </root>

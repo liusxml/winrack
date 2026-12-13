@@ -41,18 +41,21 @@
         x:Name="AiCliSelectorBar"
         Grid.Column="1"
         VerticalAlignment="Center"
+        AutomationProperties.AutomationId="AiCliSelectorBar"
         SelectionChanged="OnSectionSelectionChanged">
-        <SelectorBarItem x:Uid="AiCliTabReference" IsSelected="True" Tag="Reference" />
-        <SelectorBarItem x:Uid="AiCliTabAuditLog" Tag="AuditLog" />
+        <SelectorBarItem x:Uid="AiCliTabReference" AutomationProperties.AutomationId="AiCliTabReference" IsSelected="True" Tag="Reference" />
+        <SelectorBarItem x:Uid="AiCliTabAuditLog" AutomationProperties.AutomationId="AiCliTabAuditLog" Tag="AuditLog" />
       </SelectorBar>
 
       <Button
         Grid.Column="2"
+        AutomationProperties.AutomationId="AiCliRefreshButton"
+        AutomationProperties.Name="{x:Bind AiCliRefreshButtonText.Text, Mode=OneWay}"
         Command="{x:Bind ViewModel.LoadCommand}"
         VerticalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE72C;" />
-          <TextBlock x:Uid="AiCliRefreshButtonText" Text="Refresh" />
+          <TextBlock x:Name="AiCliRefreshButtonText" x:Uid="AiCliRefreshButtonText" Text="Refresh" />
         </StackPanel>
       </Button>
     </Grid>
@@ -137,8 +140,8 @@
             <UniformGridLayout
               ItemsStretch="Fill"
               MinColumnSpacing="12"
-              MinItemHeight="140"
-              MinItemWidth="400"
+              MinItemHeight="156"
+              MinItemWidth="360"
               MinRowSpacing="12" />
           </ItemsRepeater.Layout>
           <ItemsRepeater.ItemTemplate>
@@ -199,10 +202,12 @@
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Button
                   x:Uid="AiCliCopySkillButton"
+                  AutomationProperties.AutomationId="AiCliCopySkillButton"
                   Command="{x:Bind ViewModel.CopySkillCommand}"
                   Style="{StaticResource AccentButtonStyle}" />
                 <Button
                   x:Uid="AiCliExportSkillButton"
+                  AutomationProperties.AutomationId="AiCliExportSkillButton"
                   Command="{x:Bind ViewModel.ExportSkillCommand}" />
               </StackPanel>
             </Grid>
@@ -210,7 +215,8 @@
             <Expander
               x:Uid="AiCliSkillPreviewExpander"
               HorizontalAlignment="Stretch"
-              HorizontalContentAlignment="Stretch">
+              HorizontalContentAlignment="Stretch"
+              AutomationProperties.AutomationId="AiCliSkillPreviewExpander">
               <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto">
                 <TextBlock
                   Style="{StaticResource MonospaceCodeBlockStyle}"
@@ -242,6 +248,7 @@
           x:Uid="AiCliAuditSearchBox"
           Grid.Column="0"
           VerticalAlignment="Center"
+          AutomationProperties.AutomationId="AiCliAuditSearchBox"
           AutomationProperties.Name="{x:Bind AuditSearchLabel}"
           QueryIcon="Find"
           Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
@@ -250,22 +257,25 @@
           x:Name="RoleFilterBar"
           Grid.Column="1"
           VerticalAlignment="Center"
+          AutomationProperties.AutomationId="AiCliRoleFilterBar"
           SelectionChanged="OnRoleFilterBarSelectionChanged">
-          <SelectorBarItem x:Uid="AiCliRolePillAll" IsSelected="True" Tag="All" />
-          <SelectorBarItem x:Uid="AiCliRolePillGui" Tag="Gui" />
-          <SelectorBarItem x:Uid="AiCliRolePillCli" Tag="Cli" />
-          <SelectorBarItem x:Uid="AiCliRolePillUac" Tag="Uac" />
+          <SelectorBarItem x:Uid="AiCliRolePillAll" AutomationProperties.AutomationId="AiCliRolePillAll" IsSelected="True" Tag="All" />
+          <SelectorBarItem x:Uid="AiCliRolePillGui" AutomationProperties.AutomationId="AiCliRolePillGui" Tag="Gui" />
+          <SelectorBarItem x:Uid="AiCliRolePillCli" AutomationProperties.AutomationId="AiCliRolePillCli" Tag="Cli" />
+          <SelectorBarItem x:Uid="AiCliRolePillUac" AutomationProperties.AutomationId="AiCliRolePillUac" Tag="Uac" />
         </SelectorBar>
 
         <Button
           x:Uid="AiCliClearFiltersButton"
           Grid.Column="2"
+          AutomationProperties.AutomationId="AiCliClearFiltersButton"
           Command="{x:Bind ViewModel.ClearFiltersCommand}"
           VerticalAlignment="Center" />
 
         <Button
           x:Uid="AiCliOpenAuditFolderButton"
           Grid.Column="3"
+          AutomationProperties.AutomationId="AiCliOpenAuditFolderButton"
           Command="{x:Bind ViewModel.OpenAuditFolderCommand}"
           VerticalAlignment="Center" />
       </Grid>

@@ -86,6 +86,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     private readonly IAppUpdateCoordinator? _updateCoordinator;
     private readonly IDetachedSelfUpdateLauncher? _selfUpdateLauncher;
     private readonly IAppLifetimeService? _appLifetimeService;
+    private readonly PageFilterStateStore? _filterStateStore;
     private readonly bool _isInitializing;
 
     private IReadOnlyList<ScoopInstalledApp> _allInstalled = [];
@@ -114,6 +115,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     /// <param name="updateCoordinator">Optional GUI-only P1 running-app update coordinator.</param>
     /// <param name="selfUpdateLauncher">Optional GUI-only P2 detached Scoop self-update launcher.</param>
     /// <param name="appLifetimeService">Optional host lifetime bridge for graceful exit after detached self-update launch.</param>
+    /// <param name="filterStateStore">Optional session-scoped filter and selection state store.</param>
     public AppsInstalledViewModel(
         ScoopWorkspaceStore workspaceStore,
         IScoopCommandExecutor commandExecutor,
@@ -129,7 +131,8 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         INavigationService? navigationService = null,
         IAppUpdateCoordinator? updateCoordinator = null,
         IDetachedSelfUpdateLauncher? selfUpdateLauncher = null,
-        IAppLifetimeService? appLifetimeService = null)
+        IAppLifetimeService? appLifetimeService = null,
+        PageFilterStateStore? filterStateStore = null)
     {
         ArgumentNullException.ThrowIfNull(workspaceStore);
         ArgumentNullException.ThrowIfNull(commandExecutor);
@@ -156,11 +159,14 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         _updateCoordinator = updateCoordinator;
         _selfUpdateLauncher = selfUpdateLauncher;
         _appLifetimeService = appLifetimeService;
+        _filterStateStore = filterStateStore;
 
+        var savedState = _filterStateStore?.GetAppsInstalled();
         _isInitializing = true;
-        SearchQuery = string.Empty;
-        ScopeFilter = ScoopScopeFilter.All;
-        StatusFilter = AppsInstalledStatusFilter.All;
+        SearchQuery = savedState?.SearchQuery ?? string.Empty;
+        ScopeFilter = savedState?.ScopeFilter ?? ScoopScopeFilter.All;
+        StatusFilter = savedState?.StatusFilter ?? AppsInstalledStatusFilter.All;
+        _pendingPackageSelection = savedState?.SelectedPackageName;
         SelectedApp = null;
         IsLoading = false;
         ErrorBanner = null;
@@ -294,15 +300,21 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
         if (request.FilterUpdatesOnly)
         {
             StatusFilter = AppsInstalledStatusFilter.Updates;
+            ScopeFilter = ScoopScopeFilter.All;
         }
         else if (!string.IsNullOrWhiteSpace(request.SelectedPackageName))
         {
             StatusFilter = AppsInstalledStatusFilter.All;
+            ScopeFilter = ScoopScopeFilter.All;
         }
 
         if (request.SearchQuery is not null)
         {
             SearchQuery = request.SearchQuery;
+        }
+        else if (request.FilterUpdatesOnly || !string.IsNullOrWhiteSpace(request.SelectedPackageName))
+        {
+            SearchQuery = string.Empty;
         }
 
         if (!string.IsNullOrWhiteSpace(request.SelectedPackageName))
@@ -328,6 +340,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     {
         if (!_isInitializing)
         {
+            PersistFilterState();
             ApplyFilter();
         }
     }
@@ -336,6 +349,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     {
         if (!_isInitializing)
         {
+            PersistFilterState();
             ApplyFilter();
         }
     }
@@ -344,6 +358,7 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     {
         if (!_isInitializing)
         {
+            PersistFilterState();
             ApplyFilter();
         }
     }
@@ -352,11 +367,27 @@ public sealed partial class AppsInstalledViewModel : ObservableObject, IDisposab
     {
         if (!_isInitializing)
         {
+            PersistFilterState();
             UpdateSelectedAppNotes(value);
             UpdateSelectedAppShortcutBinding(value);
             UpdateSelectedAppSelfUpdateState(value);
         }
     }
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        SearchQuery = string.Empty;
+        ScopeFilter = ScoopScopeFilter.All;
+        StatusFilter = AppsInstalledStatusFilter.All;
+    }
+
+    private void PersistFilterState()
+        => _filterStateStore?.SaveAppsInstalled(new AppsInstalledFilterState(
+            SearchQuery,
+            ScopeFilter,
+            StatusFilter,
+            SelectedApp?.Name ?? _pendingPackageSelection));
 
     [RelayCommand]
     private async Task RefreshAsync(CancellationToken cancellationToken = default)

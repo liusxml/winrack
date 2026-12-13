@@ -7,8 +7,29 @@
   xmlns:terminal="using:ChonkyBird.WinRack.Presentation.ViewModels.Terminal"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
+  <Grid Background="Transparent">
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup x:Name="TerminalWidthStates">
+        <VisualState x:Name="WideState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="820" />
+          </VisualState.StateTriggers>
+        </VisualState>
+        <VisualState x:Name="NarrowState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="0" />
+          </VisualState.StateTriggers>
+          <VisualState.Setters>
+            <Setter Target="TerminalContentStack.Padding" Value="16,12,16,20" />
+            <Setter Target="InfraRightCol.Width" Value="0" />
+            <Setter Target="PowerShellInfraCard.(Grid.Row)" Value="1" />
+            <Setter Target="PowerShellInfraCard.(Grid.Column)" Value="0" />
+          </VisualState.Setters>
+        </VisualState>
+      </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
   <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel MaxWidth="1080" HorizontalAlignment="Left" Padding="24,16,24,24" Spacing="16">
+    <StackPanel x:Name="TerminalContentStack" MaxWidth="1080" HorizontalAlignment="Left" Padding="24,16,24,24" Spacing="16">
       <!-- Page Header -->
       <Grid ColumnSpacing="16">
         <Grid.ColumnDefinitions>
@@ -30,10 +51,11 @@
           VerticalAlignment="Center">
           <Button
             AutomationProperties.AutomationId="TerminalRefreshButton"
+            AutomationProperties.Name="{x:Bind TerminalRefreshButtonText.Text, Mode=OneWay}"
             Command="{x:Bind ViewModel.RefreshCommand}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE72C;" />
-              <TextBlock x:Uid="TerminalRefreshButtonText" Text="Re-detect" />
+              <TextBlock x:Name="TerminalRefreshButtonText" x:Uid="TerminalRefreshButtonText" Text="Re-detect" />
             </StackPanel>
           </Button>
         </StackPanel>
@@ -72,14 +94,19 @@
             TitleKey="Help_Terminal_Infra_Title" />
         </StackPanel>
 
-        <Grid ColumnSpacing="12">
+        <Grid ColumnSpacing="12" RowSpacing="12">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="*" />
+            <ColumnDefinition x:Name="InfraRightCol" Width="*" />
           </Grid.ColumnDefinitions>
 
           <!-- Windows Terminal Card -->
           <Border
+            Grid.Row="0"
             Grid.Column="0"
             Padding="16"
             Background="{ThemeResource WinRackCardBackgroundBrush}"
@@ -193,6 +220,8 @@
 
           <!-- PowerShell 7 Card -->
           <Border
+            x:Name="PowerShellInfraCard"
+            Grid.Row="0"
             Grid.Column="1"
             Padding="16"
             Background="{ThemeResource WinRackCardBackgroundBrush}"
@@ -375,7 +404,7 @@
                 <UniformGridLayout
                   ItemsStretch="Fill"
                   MinColumnSpacing="12"
-                  MinItemHeight="144"
+                  MinItemHeight="160"
                   MinItemWidth="280"
                   MinRowSpacing="12" />
               </ItemsRepeater.Layout>
@@ -439,6 +468,7 @@
                         Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(IsInstalled)}">
                         <Button
                           x:Uid="TerminalKitInstallSingleButton"
+                          AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('TerminalKitInstall', PackageName)}"
                           Click="OnInstallKitItemClick"
                           Content="Install"
                           Tag="{x:Bind}" />
@@ -594,4 +624,5 @@
       </Border>
     </StackPanel>
   </ScrollViewer>
+  </Grid>
 </Page>

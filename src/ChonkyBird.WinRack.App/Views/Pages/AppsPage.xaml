@@ -13,11 +13,12 @@
     <SelectorBar
       x:Name="AppsSelectorBar"
       Grid.Row="0"
+      AutomationProperties.AutomationId="AppsSelectorBar"
       SelectionChanged="OnSelectorSelectionChanged">
-      <SelectorBarItem x:Uid="AppsTabInstalled" Tag="Installed" />
-      <SelectorBarItem x:Uid="AppsTabExplore" Tag="Explore" />
-      <SelectorBarItem x:Uid="AppsTabBuckets" Tag="Buckets" />
-      <SelectorBarItem x:Uid="AppsTabMaintenance" Tag="Maintenance" />
+      <SelectorBarItem x:Uid="AppsTabInstalled" AutomationProperties.AutomationId="AppsTabInstalled" Tag="Installed" />
+      <SelectorBarItem x:Uid="AppsTabExplore" AutomationProperties.AutomationId="AppsTabExplore" Tag="Explore" />
+      <SelectorBarItem x:Uid="AppsTabBuckets" AutomationProperties.AutomationId="AppsTabBuckets" Tag="Buckets" />
+      <SelectorBarItem x:Uid="AppsTabMaintenance" AutomationProperties.AutomationId="AppsTabMaintenance" Tag="Maintenance" />
     </SelectorBar>
 
     <Frame

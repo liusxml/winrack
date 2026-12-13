@@ -38,10 +38,12 @@
         <TextBox
           x:Uid="SdksExportProjectDirBox"
           Grid.Column="0"
+          AutomationProperties.AutomationId="SdksExportProjectDirBox"
           Text="{x:Bind ViewModel.ProjectDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         <Button
           x:Uid="SdksExportBrowseButton"
           Grid.Column="1"
+          AutomationProperties.AutomationId="SdksExportBrowseButton"
           Command="{x:Bind ViewModel.BrowseProjectDirectoryCommand}" />
       </Grid>
     </StackPanel>
@@ -58,6 +60,7 @@
       <ComboBox
         x:Name="WriteModeComboBox"
         MinWidth="260"
+        AutomationProperties.AutomationId="SdksExportWriteModeCombo"
         AutomationProperties.Name="{x:Bind WriteModeLabel}"
         ItemsSource="{x:Bind WriteModeOptions}"
         SelectionChanged="OnWriteModeSelectionChanged">
@@ -112,6 +115,7 @@
                   Grid.Column="0"
                   MinWidth="32"
                   VerticalAlignment="Center"
+                  AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('SdksExportSelect', SdkName)}"
                   Click="OnSdkSelectionCheckClick"
                   IsChecked="{x:Bind IsSelected, Mode=OneWay}"
                   Tag="{x:Bind}" />
@@ -129,6 +133,7 @@
                   Grid.Column="2"
                   MinWidth="150"
                   VerticalAlignment="Center"
+                  AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('SdksExportVersionCombo', SdkName)}"
                   ItemsSource="{x:Bind AvailableChoices}"
                   SelectedItem="{x:Bind SelectedVersionOrAlias, Mode=OneWay}"
                   SelectionChanged="OnRowVersionSelectionChanged"

@@ -35,6 +35,16 @@ public static class VisibilityBindHelpers
         => !isLoading && !hasResults ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when loading has finished and the item count is zero;
+    /// otherwise <see cref="Visibility.Collapsed"/>.
+    /// </summary>
+    /// <param name="isLoading">Whether an asynchronous load is in progress.</param>
+    /// <param name="count">Current visible item count.</param>
+    /// <returns><see cref="Visibility.Visible"/> only when idle and empty.</returns>
+    public static Visibility VisibleWhenNotLoadingAndZero(bool isLoading, int count)
+        => !isLoading && count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
     /// Returns <see cref="Visibility.Collapsed"/> when <paramref name="value"/> is <see langword="true"/>;
     /// otherwise <see cref="Visibility.Visible"/>.
     /// </summary>

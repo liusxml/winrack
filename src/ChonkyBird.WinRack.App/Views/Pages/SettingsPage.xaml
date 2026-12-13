@@ -9,7 +9,28 @@
   xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
-  <ScrollViewer Padding="24,16,24,24" Background="Transparent" VerticalScrollBarVisibility="Auto">
+  <Grid Background="Transparent">
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup x:Name="SettingsWidthStates">
+        <VisualState x:Name="WideState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="760" />
+          </VisualState.StateTriggers>
+        </VisualState>
+        <VisualState x:Name="NarrowState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="0" />
+          </VisualState.StateTriggers>
+          <VisualState.Setters>
+            <Setter Target="SettingsScrollViewer.Padding" Value="16,12,16,20" />
+            <Setter Target="ProxyStatusRightCol.Width" Value="0" />
+            <Setter Target="ProxyVfoxStatusCard.(Grid.Row)" Value="1" />
+            <Setter Target="ProxyVfoxStatusCard.(Grid.Column)" Value="0" />
+          </VisualState.Setters>
+        </VisualState>
+      </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
+  <ScrollViewer x:Name="SettingsScrollViewer" Padding="24,16,24,24" Background="Transparent" VerticalScrollBarVisibility="Auto">
     <StackPanel MaxWidth="1080" HorizontalAlignment="Left" Spacing="12">
       <TextBlock x:Uid="SettingsPageTitle" Style="{StaticResource TitleTextBlockStyle}" />
 
@@ -46,11 +67,12 @@
         </toolkit:SettingsCard.HeaderIcon>
         <SelectorBar
           x:Name="ThemeSelectorBar"
+          AutomationProperties.AutomationId="SettingsThemeSelectorBar"
           IsEnabled="{x:Bind ViewModel.CanEditSettings, Mode=OneWay}"
           SelectionChanged="OnThemeSelectorBarSelectionChanged">
-          <SelectorBarItem x:Uid="SettingsThemeOptionSystem" Tag="System" />
-          <SelectorBarItem x:Uid="SettingsThemeOptionLight" Tag="Light" />
-          <SelectorBarItem x:Uid="SettingsThemeOptionDark" Tag="Dark" />
+          <SelectorBarItem x:Uid="SettingsThemeOptionSystem" AutomationProperties.AutomationId="SettingsThemeOptionSystem" Tag="System" />
+          <SelectorBarItem x:Uid="SettingsThemeOptionLight" AutomationProperties.AutomationId="SettingsThemeOptionLight" Tag="Light" />
+          <SelectorBarItem x:Uid="SettingsThemeOptionDark" AutomationProperties.AutomationId="SettingsThemeOptionDark" Tag="Dark" />
         </SelectorBar>
       </toolkit:SettingsCard>
 
@@ -61,6 +83,7 @@
         <ComboBox
           x:Name="LanguageComboBox"
           MinWidth="220"
+          AutomationProperties.AutomationId="LanguageComboBox"
           IsEnabled="{x:Bind ViewModel.CanEditSettings, Mode=OneWay}"
           ItemsSource="{x:Bind LanguageOptions}"
           SelectionChanged="OnLanguageSelectionChanged">
@@ -72,7 +95,12 @@
         </ComboBox>
       </toolkit:SettingsCard>
 
-      <toolkit:SettingsExpander x:Name="ScoopRootCard" x:Uid="SettingsScoopRootCard" IsExpanded="True">
+      <toolkit:SettingsExpander
+        x:Name="ScoopRootCard"
+        x:Uid="SettingsScoopRootCard"
+        AutomationProperties.AutomationId="SettingsScoopRootCard"
+        views:AutomationIdHelper.ExpanderToggleAutomationId="SettingsScoopRootExpanderToggle"
+        IsExpanded="True">
         <toolkit:SettingsExpander.HeaderIcon>
           <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE8B7;" />
         </toolkit:SettingsExpander.HeaderIcon>
@@ -95,10 +123,11 @@
                 x:Uid="SettingsScoopRootInput"
                 Grid.Column="0"
                 MinWidth="260"
+                AutomationProperties.AutomationId="SettingsScoopRootInput"
                 IsEnabled="{x:Bind ViewModel.CanEditSettings, Mode=OneWay}"
                 Text="{x:Bind ViewModel.CustomScoopRoot, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-              <Button x:Uid="SettingsBrowseButton" Grid.Column="1" Command="{x:Bind ViewModel.BrowseCustomScoopRootCommand}" />
-              <Button x:Uid="SettingsClearButton" Grid.Column="2" Command="{x:Bind ViewModel.ClearCustomScoopRootCommand}" />
+              <Button x:Uid="SettingsBrowseButton" Grid.Column="1" AutomationProperties.AutomationId="SettingsScoopRootBrowseButton" Command="{x:Bind ViewModel.BrowseCustomScoopRootCommand}" />
+              <Button x:Uid="SettingsClearButton" Grid.Column="2" AutomationProperties.AutomationId="SettingsScoopRootClearButton" Command="{x:Bind ViewModel.ClearCustomScoopRootCommand}" />
             </Grid>
           </toolkit:SettingsCard>
         </toolkit:SettingsExpander.Items>
@@ -107,6 +136,7 @@
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button
           x:Uid="SettingsSaveButton"
+          AutomationProperties.AutomationId="SettingsSaveButton"
           Command="{x:Bind ViewModel.SaveSettingsCommand}"
           Style="{StaticResource AccentButtonStyle}" />
       </StackPanel>
@@ -116,13 +146,18 @@
       <!-- ================================================================ -->
       <TextBlock x:Uid="SettingsProxySectionHeading" Margin="0,12,0,0" Style="{StaticResource SubtitleTextBlockStyle}" />
 
-      <toolkit:SettingsExpander x:Name="UnifiedProxyCard" IsExpanded="True">
+      <toolkit:SettingsExpander
+        x:Name="UnifiedProxyCard"
+        AutomationProperties.AutomationId="SettingsUnifiedProxyCard"
+        AutomationProperties.Name="{x:Bind SettingsProxyCardTitleText.Text, Mode=OneWay}"
+        views:AutomationIdHelper.ExpanderToggleAutomationId="SettingsUnifiedProxyExpanderToggle"
+        IsExpanded="True">
         <toolkit:SettingsExpander.HeaderIcon>
           <ImageIcon Width="20" Height="20" Source="ms-appx:///Assets/Icons/tools/proxy.svg" />
         </toolkit:SettingsExpander.HeaderIcon>
         <toolkit:SettingsExpander.Header>
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <TextBlock x:Uid="SettingsProxyCardTitle" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <TextBlock x:Name="SettingsProxyCardTitleText" x:Uid="SettingsProxyCardTitle" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" />
             <controls:HelpInfoButton
               BodyKey="Help_Settings_Proxy_Body"
               HelpAutomationId="SettingsHelpProxyButton"
@@ -143,13 +178,18 @@
         <toolkit:SettingsExpander.Items>
           <!-- Item 1: Live Redacted Per-Engine Status Strip -->
           <toolkit:SettingsCard ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
-            <Grid ColumnSpacing="12">
+            <Grid ColumnSpacing="12" RowSpacing="8">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="ProxyStatusRightCol" Width="*" />
               </Grid.ColumnDefinitions>
 
               <Border
+                Grid.Row="0"
                 Grid.Column="0"
                 Padding="12,8"
                 Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
@@ -181,6 +221,8 @@
               </Border>
 
               <Border
+                x:Name="ProxyVfoxStatusCard"
+                Grid.Row="0"
                 Grid.Column="1"
                 Padding="12,8"
                 Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
@@ -232,6 +274,7 @@
                 <TextBox
                   x:Name="UnifiedProxyUrlBox"
                   x:Uid="SettingsProxyUrlInputBox"
+                  AutomationProperties.AutomationId="SettingsProxyUrlInputBox"
                   IsEnabled="{x:Bind ViewModel.CanManageUnifiedProxy, Mode=OneWay}"
                   Text="{x:Bind ViewModel.UnifiedProxyUrlInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                 <InfoBar
@@ -280,10 +323,12 @@
               <StackPanel Orientation="Horizontal" Spacing="16">
                 <CheckBox
                   x:Uid="SettingsProxyTargetScoopCheck"
+                  AutomationProperties.AutomationId="SettingsProxyTargetScoopCheck"
                   IsChecked="{x:Bind ViewModel.ApplyProxyToScoop, Mode=TwoWay}"
                   IsEnabled="{x:Bind ViewModel.CanManageUnifiedProxy, Mode=OneWay}" />
                 <CheckBox
                   x:Uid="SettingsProxyTargetVfoxCheck"
+                  AutomationProperties.AutomationId="SettingsProxyTargetVfoxCheck"
                   IsChecked="{x:Bind ViewModel.ApplyProxyToVfox, Mode=TwoWay}"
                   IsEnabled="{x:Bind ViewModel.CanManageUnifiedProxy, Mode=OneWay}" />
               </StackPanel>
@@ -301,6 +346,7 @@
                   Content="Sync Engines" />
                 <Button
                   x:Uid="SettingsProxyClearButton"
+                  AutomationProperties.AutomationId="SettingsProxyClearButton"
                   Command="{x:Bind ViewModel.ClearUnifiedProxyCommand}" />
               </StackPanel>
             </StackPanel>
@@ -321,7 +367,7 @@
         <toolkit:SettingsCard.HeaderIcon>
           <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE838;" />
         </toolkit:SettingsCard.HeaderIcon>
-        <Button x:Uid="SettingsOpenLogsButton" Command="{x:Bind ViewModel.OpenLogsFolderCommand}" />
+        <Button x:Uid="SettingsOpenLogsButton" AutomationProperties.AutomationId="SettingsOpenLogsButton" Command="{x:Bind ViewModel.OpenLogsFolderCommand}" />
       </toolkit:SettingsCard>
 
       <toolkit:SettingsCard x:Uid="SettingsSupportBundleCard">
@@ -333,7 +379,7 @@
             BodyKey="Help_Settings_SupportBundle_Body"
             HelpAutomationId="SettingsHelpSupportBundleButton"
             TitleKey="Help_Settings_SupportBundle_Title" />
-          <Button x:Uid="SettingsExportSupportBundleButton" Command="{x:Bind ViewModel.ExportSupportBundleCommand}" />
+          <Button x:Uid="SettingsExportSupportBundleButton" AutomationProperties.AutomationId="SettingsExportSupportBundleButton" Command="{x:Bind ViewModel.ExportSupportBundleCommand}" />
         </StackPanel>
       </toolkit:SettingsCard>
 
@@ -348,7 +394,7 @@
         <toolkit:SettingsCard.HeaderIcon>
           <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE9D9;" />
         </toolkit:SettingsCard.HeaderIcon>
-        <Button x:Uid="SettingsRunOnboardingButton" Click="OnRunOnboardingClick" />
+        <Button x:Uid="SettingsRunOnboardingButton" AutomationProperties.AutomationId="SettingsRunOnboardingButton" Click="OnRunOnboardingClick" />
       </toolkit:SettingsCard>
 
       <!-- Host Integration -->
@@ -361,6 +407,7 @@
         <ToggleSwitch
           x:Name="ClassicContextMenuToggle"
           x:Uid="SettingsClassicContextMenuToggle"
+          AutomationProperties.AutomationId="SettingsClassicContextMenuToggle"
           IsEnabled="{x:Bind ViewModel.CanToggleClassicContextMenu, Mode=OneWay}"
           Toggled="OnClassicContextMenuToggled" />
       </toolkit:SettingsCard>
@@ -369,7 +416,7 @@
         <toolkit:SettingsCard.HeaderIcon>
           <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE74D;" />
         </toolkit:SettingsCard.HeaderIcon>
-        <Button x:Uid="SettingsCleanupHostButton" Command="{x:Bind ViewModel.CleanupHostEnvironmentCommand}" />
+        <Button x:Uid="SettingsCleanupHostButton" AutomationProperties.AutomationId="SettingsCleanupHostButton" Command="{x:Bind ViewModel.CleanupHostEnvironmentCommand}" />
       </toolkit:SettingsCard>
 
       <!-- Manual Updates -->
@@ -380,7 +427,7 @@
           <ImageIcon Width="20" Height="20" Source="ms-appx:///Assets/Icons/brand/winrack-logo.svg" />
         </toolkit:SettingsCard.HeaderIcon>
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button x:Uid="SettingsCheckUpdatesButton" Command="{x:Bind ViewModel.CheckForUpdatesCommand}" />
+          <Button x:Uid="SettingsCheckUpdatesButton" AutomationProperties.AutomationId="SettingsCheckUpdatesButton" Command="{x:Bind ViewModel.CheckForUpdatesCommand}" />
           <Button
             x:Uid="SettingsDetachedSelfUpdateButton"
             AutomationProperties.AutomationId="SettingsDetachedSelfUpdateButton"
@@ -389,6 +436,7 @@
             Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.ShowDetachedSelfUpdateButton), Mode=OneWay}" />
           <Button
             x:Uid="SettingsOpenReleaseButton"
+            AutomationProperties.AutomationId="SettingsOpenReleaseButton"
             Command="{x:Bind ViewModel.OpenReleaseUrlCommand}"
             Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenUpdateAvailable(ViewModel.LatestUpdate), Mode=OneWay}" />
         </StackPanel>
@@ -413,13 +461,21 @@
           VerticalAlignment="Center" />
         <Button
           Grid.Column="1"
+          AutomationProperties.AutomationId="SettingsRefreshSnapshotsButton"
+          AutomationProperties.Name="{x:Bind SettingsRefreshSnapshotsButtonText.Text, Mode=OneWay}"
           Command="{x:Bind ViewModel.RefreshSnapshotsCommand}">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE72C;" />
-            <TextBlock x:Uid="SettingsRefreshSnapshotsButtonText" Text="Refresh" />
+            <TextBlock x:Name="SettingsRefreshSnapshotsButtonText" x:Uid="SettingsRefreshSnapshotsButtonText" Text="Refresh" />
           </StackPanel>
         </Button>
       </Grid>
+
+      <controls:EmptyStatePanel
+        x:Uid="SettingsSnapshotsEmptyPanel"
+        Glyph="&#xE81C;"
+        IsCompact="True"
+        Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNotLoadingAndZero(ViewModel.IsBusy, ViewModel.Snapshots.Count), Mode=OneWay}" />
 
       <ItemsRepeater ItemsSource="{x:Bind ViewModel.Snapshots, Mode=OneWay}">
         <ItemsRepeater.Layout>
@@ -428,6 +484,8 @@
         <ItemsRepeater.ItemTemplate>
           <DataTemplate x:DataType="persistence:ChangeSnapshot">
             <toolkit:SettingsExpander
+              AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('SettingsSnapshotExpander', SnapshotId)}"
+              views:AutomationIdHelper.ExpanderToggleAutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('SettingsSnapshotToggle', SnapshotId)}"
               Description="{x:Bind views:ViewBindHelpers.FormatSnapshotSummary(CreatedAtUtc, Trigger, Entries.Count)}"
               Header="{x:Bind SourceSummary}"
               ItemsSource="{x:Bind Entries}">
@@ -436,6 +494,7 @@
               </toolkit:SettingsExpander.HeaderIcon>
               <Button
                 x:Uid="SettingsRollbackButton"
+                AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('SettingsSnapshotRollback', SnapshotId)}"
                 Click="OnRollbackSnapshotClick"
                 Tag="{x:Bind}" />
               <toolkit:SettingsExpander.ItemTemplate>
@@ -467,4 +526,5 @@
       </ItemsRepeater>
     </StackPanel>
   </ScrollViewer>
+  </Grid>
 </Page>

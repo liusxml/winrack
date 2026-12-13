@@ -9,6 +9,23 @@
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
   <Grid RowSpacing="12" Background="Transparent">
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup x:Name="AppsInstalledWidthStates">
+        <VisualState x:Name="WideState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="1008" />
+          </VisualState.StateTriggers>
+        </VisualState>
+        <VisualState x:Name="CompactState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="0" />
+          </VisualState.StateTriggers>
+          <VisualState.Setters>
+            <Setter Target="AppsInstalledDetailHost.MaxWidth" Value="300" />
+          </VisualState.Setters>
+        </VisualState>
+      </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
@@ -52,10 +69,11 @@
       <Button
         Grid.Column="2"
         AutomationProperties.AutomationId="AppsInstalledRefreshButton"
+        AutomationProperties.Name="{x:Bind AppsInstalledRefreshButtonText.Text, Mode=OneWay}"
         Command="{x:Bind ViewModel.RefreshCommand}">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE72C;" />
-          <TextBlock x:Uid="AppsInstalledRefreshButtonText" Text="Refresh" />
+          <TextBlock x:Name="AppsInstalledRefreshButtonText" x:Uid="AppsInstalledRefreshButtonText" Text="Refresh" />
         </StackPanel>
       </Button>
 
@@ -118,12 +136,12 @@
         <ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
 
-      <ListView
-        Grid.Column="0"
-        AutomationProperties.AutomationId="AppsInstalledListView"
-        ItemsSource="{x:Bind ViewModel.FilteredApps, Mode=OneWay}"
-        SelectedItem="{x:Bind ViewModel.SelectedApp, Mode=TwoWay}"
-        SelectionMode="Single">
+      <Grid Grid.Column="0">
+        <ListView
+          AutomationProperties.AutomationId="AppsInstalledListView"
+          ItemsSource="{x:Bind ViewModel.FilteredApps, Mode=OneWay}"
+          SelectedItem="{x:Bind ViewModel.SelectedApp, Mode=TwoWay}"
+          SelectionMode="Single">
         <ListView.ItemTemplate>
           <DataTemplate x:DataType="models:ScoopInstalledApp">
             <Grid Padding="8,10" Background="Transparent" ColumnSpacing="12">
@@ -284,6 +302,7 @@
               <Button
                 x:Uid="AppsInstalledRowUpdateButton"
                 Grid.Column="2"
+                AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('AppsInstalledRowUpdate', Name)}"
                 Click="OnRowUpdateClick"
                 Tag="{x:Bind}"
                 VerticalAlignment="Center"
@@ -293,17 +312,25 @@
         </ListView.ItemTemplate>
       </ListView>
 
+        <controls:EmptyStatePanel
+          x:Uid="AppsInstalledEmptyPanel"
+          Glyph="&#xE71D;"
+          PrimaryActionAutomationId="AppsInstalledEmptyClearFiltersButton"
+          PrimaryActionCommand="{x:Bind ViewModel.ClearFiltersCommand}"
+          Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNotLoadingAndZero(ViewModel.IsLoading, ViewModel.FilteredApps.Count), Mode=OneWay}" />
+      </Grid>
+
       <!-- Detail Inspector (Deferred via x:Load) -->
-      <Border
-        x:Name="DetailInspectorBorder"
-        x:Load="{x:Bind views:VisibilityBindHelpers.IsNotNull(ViewModel.SelectedApp), Mode=OneWay}"
-        Grid.Column="1"
-        Width="372"
-        Padding="18"
-        Background="{ThemeResource WinRackCardBackgroundBrush}"
-        BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-        BorderThickness="1"
-        CornerRadius="{ThemeResource OverlayCornerRadius}">
+      <Grid x:Name="AppsInstalledDetailHost" Grid.Column="1" MaxWidth="372">
+        <Border
+          x:Name="DetailInspectorBorder"
+          x:Load="{x:Bind views:VisibilityBindHelpers.IsNotNull(ViewModel.SelectedApp), Mode=OneWay}"
+          Width="{x:Bind AppsInstalledDetailHost.MaxWidth, Mode=OneWay}"
+          Padding="18"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="{ThemeResource OverlayCornerRadius}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Spacing="16">
             <!-- Header & Badges -->
@@ -587,6 +614,7 @@
           </StackPanel>
         </ScrollViewer>
       </Border>
+      </Grid>
     </Grid>
   </Grid>
 </Page>

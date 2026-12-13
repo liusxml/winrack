@@ -1,4 +1,5 @@
 using ChonkyBird.WinRack.Presentation.Localization;
+using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.AiCli;
 using ChonkyBird.WinRack.Presentation.ViewModels.Apps;
 using ChonkyBird.WinRack.Presentation.ViewModels.Onboarding;
@@ -31,6 +32,7 @@ public static class PresentationServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         services.TryAddSingleton<ErrorCodeLocalizer>();
+        services.TryAddSingleton<PageFilterStateStore>();
         services.TryAddSingleton<TaskDrawerViewModel>();
         services.TryAddSingleton<MainShellViewModel>();
         services.TryAddTransient<GlobalSearchViewModel>();

@@ -59,6 +59,7 @@
                   Grid.Column="0"
                   MinWidth="32"
                   VerticalAlignment="Center"
+                  AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('RunBatchCandidateSelect', SourceFileName)}"
                   Click="OnCandidateSelectedClick"
                   IsChecked="{x:Bind IsSelected, Mode=OneWay}"
                   IsEnabled="{x:Bind CanToggleSelection}"
@@ -83,6 +84,7 @@
                   x:Uid="RunBatchAliasBox"
                   Grid.Column="2"
                   VerticalAlignment="Center"
+                  AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('RunBatchCandidateAlias', SourceFileName)}"
                   FontFamily="{StaticResource MonospaceFontFamily}"
                   IsEnabled="{x:Bind CanToggleSelection}"
                   MaxLength="32"
@@ -98,6 +100,7 @@
 
               <CheckBox
                 x:Uid="RunAddOverrideShadowCheckBox"
+                AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('RunBatchCandidateOverride', SourceFileName)}"
                 Click="OnCandidateShadowOverrideClick"
                 IsChecked="{x:Bind AllowShadowedAlias, Mode=OneWay}"
                 Tag="{x:Bind}"

@@ -9,6 +9,23 @@
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
   <Grid RowSpacing="12" Background="Transparent">
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup x:Name="AppsExploreWidthStates">
+        <VisualState x:Name="WideState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="1008" />
+          </VisualState.StateTriggers>
+        </VisualState>
+        <VisualState x:Name="CompactState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="0" />
+          </VisualState.StateTriggers>
+          <VisualState.Setters>
+            <Setter Target="AppsExploreDetailHost.MaxWidth" Value="300" />
+          </VisualState.Setters>
+        </VisualState>
+      </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
@@ -66,10 +83,11 @@
       <Button
         Grid.Column="4"
         AutomationProperties.AutomationId="AppsExploreRefreshButton"
+        AutomationProperties.Name="{x:Bind AppsExploreRefreshButtonText.Text, Mode=OneWay}"
         Command="{x:Bind ViewModel.RefreshCatalogCommand}">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE72C;" />
-          <TextBlock x:Uid="AppsExploreRefreshButtonText" Text="Refresh index" />
+          <TextBlock x:Name="AppsExploreRefreshButtonText" x:Uid="AppsExploreRefreshButtonText" Text="Refresh index" />
         </StackPanel>
       </Button>
     </Grid>
@@ -111,12 +129,12 @@
         <ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
 
-      <ListView
-        Grid.Column="0"
-        AutomationProperties.AutomationId="AppsExploreListView"
-        ItemsSource="{x:Bind ViewModel.SearchResultRows, Mode=OneWay}"
-        SelectedItem="{x:Bind ViewModel.SelectedRow, Mode=TwoWay}"
-        SelectionMode="Single">
+      <Grid Grid.Column="0">
+        <ListView
+          AutomationProperties.AutomationId="AppsExploreListView"
+          ItemsSource="{x:Bind ViewModel.SearchResultRows, Mode=OneWay}"
+          SelectedItem="{x:Bind ViewModel.SelectedRow, Mode=TwoWay}"
+          SelectionMode="Single">
         <ListView.ItemTemplate>
           <DataTemplate x:DataType="appsVm:ExploreCatalogRowItem">
             <Grid Padding="8,10" Background="Transparent" ColumnSpacing="12">
@@ -194,6 +212,7 @@
 
               <Button
                 Grid.Column="1"
+                AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('AppsExploreRowInstall', Entry.BucketName, Entry.PackageName)}"
                 Click="OnInstallClick"
                 Content="{x:Bind views:ViewBindHelpers.FormatExploreInstallLabel(IsInstalled)}"
                 Tag="{x:Bind Entry}"
@@ -203,17 +222,25 @@
         </ListView.ItemTemplate>
       </ListView>
 
+        <controls:EmptyStatePanel
+          x:Uid="AppsExploreEmptyPanel"
+          Glyph="&#xE721;"
+          PrimaryActionAutomationId="AppsExploreEmptyClearFiltersButton"
+          PrimaryActionCommand="{x:Bind ViewModel.ClearFiltersCommand}"
+          Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNotLoadingAndZero(ViewModel.IsLoading, ViewModel.SearchResultRows.Count), Mode=OneWay}" />
+      </Grid>
+
       <!-- Package Inspector & Advanced Install Options (Deferred via x:Load) -->
-      <Border
-        x:Name="DetailInspectorBorder"
-        x:Load="{x:Bind views:VisibilityBindHelpers.IsNotNull(ViewModel.SelectedEntry), Mode=OneWay}"
-        Grid.Column="1"
-        Width="372"
-        Padding="18"
-        Background="{ThemeResource WinRackCardBackgroundBrush}"
-        BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-        BorderThickness="1"
-        CornerRadius="{ThemeResource OverlayCornerRadius}">
+      <Grid x:Name="AppsExploreDetailHost" Grid.Column="1" MaxWidth="372">
+        <Border
+          x:Name="DetailInspectorBorder"
+          x:Load="{x:Bind views:VisibilityBindHelpers.IsNotNull(ViewModel.SelectedEntry), Mode=OneWay}"
+          Width="{x:Bind AppsExploreDetailHost.MaxWidth, Mode=OneWay}"
+          Padding="18"
+          Background="{ThemeResource WinRackCardBackgroundBrush}"
+          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="{ThemeResource OverlayCornerRadius}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Spacing="16">
             <StackPanel Spacing="8">
@@ -365,6 +392,7 @@
           </StackPanel>
         </ScrollViewer>
       </Border>
+      </Grid>
     </Grid>
   </Grid>
 </Page>

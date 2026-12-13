@@ -57,10 +57,11 @@
         x:Name="SdksSelectorBar"
         Grid.Column="1"
         VerticalAlignment="Center"
+        AutomationProperties.AutomationId="SdksSelectorBar"
         SelectionChanged="OnSectionSelectionChanged">
-        <SelectorBarItem x:Uid="SdksTabWorkbench" Tag="Workbench" />
-        <SelectorBarItem Tag="Diagnostics" Text="{x:Bind OverviewViewModel.DiagnosticsTabLabel, Mode=OneWay}" />
-        <SelectorBarItem x:Uid="SdksTabSettings" Tag="Settings" />
+        <SelectorBarItem x:Uid="SdksTabWorkbench" AutomationProperties.AutomationId="SdksTabWorkbench" Tag="Workbench" />
+        <SelectorBarItem AutomationProperties.AutomationId="SdksTabDiagnostics" Tag="Diagnostics" Text="{x:Bind OverviewViewModel.DiagnosticsTabLabel, Mode=OneWay}" />
+        <SelectorBarItem x:Uid="SdksTabSettings" AutomationProperties.AutomationId="SdksTabSettings" Tag="Settings" />
       </SelectorBar>
     </Grid>
 

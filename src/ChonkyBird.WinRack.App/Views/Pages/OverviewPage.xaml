@@ -8,8 +8,62 @@
   xmlns:scoop="using:ChonkyBird.WinRack.Core.Scoop.Models"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
+  <Grid Background="Transparent">
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup x:Name="OverviewWidthStates">
+        <VisualState x:Name="WideState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="1008" />
+          </VisualState.StateTriggers>
+        </VisualState>
+        <VisualState x:Name="MediumState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="640" />
+          </VisualState.StateTriggers>
+          <VisualState.Setters>
+            <Setter Target="KpiCol2.Width" Value="0" />
+            <Setter Target="KpiCol3.Width" Value="0" />
+            <Setter Target="KpiRunCard.(Grid.Row)" Value="1" />
+            <Setter Target="KpiRunCard.(Grid.Column)" Value="0" />
+            <Setter Target="KpiHealthCard.(Grid.Row)" Value="1" />
+            <Setter Target="KpiHealthCard.(Grid.Column)" Value="1" />
+            <Setter Target="BottomSplitRightCol.Width" Value="0" />
+            <Setter Target="BottomAttentionCard.(Grid.Row)" Value="1" />
+            <Setter Target="BottomAttentionCard.(Grid.Column)" Value="0" />
+            <Setter Target="EnvStripActions.(Grid.Row)" Value="1" />
+            <Setter Target="EnvStripActions.(Grid.Column)" Value="0" />
+            <Setter Target="EnvStripActions.(Grid.ColumnSpan)" Value="6" />
+            <Setter Target="EnvStripActions.HorizontalAlignment" Value="Left" />
+          </VisualState.Setters>
+        </VisualState>
+        <VisualState x:Name="NarrowState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="0" />
+          </VisualState.StateTriggers>
+          <VisualState.Setters>
+            <Setter Target="OverviewContentStack.Padding" Value="16,12,16,16" />
+            <Setter Target="KpiCol1.Width" Value="0" />
+            <Setter Target="KpiCol2.Width" Value="0" />
+            <Setter Target="KpiCol3.Width" Value="0" />
+            <Setter Target="KpiSdksCard.(Grid.Row)" Value="1" />
+            <Setter Target="KpiSdksCard.(Grid.Column)" Value="0" />
+            <Setter Target="KpiRunCard.(Grid.Row)" Value="2" />
+            <Setter Target="KpiRunCard.(Grid.Column)" Value="0" />
+            <Setter Target="KpiHealthCard.(Grid.Row)" Value="3" />
+            <Setter Target="KpiHealthCard.(Grid.Column)" Value="0" />
+            <Setter Target="BottomSplitRightCol.Width" Value="0" />
+            <Setter Target="BottomAttentionCard.(Grid.Row)" Value="1" />
+            <Setter Target="BottomAttentionCard.(Grid.Column)" Value="0" />
+            <Setter Target="EnvStripActions.(Grid.Row)" Value="1" />
+            <Setter Target="EnvStripActions.(Grid.Column)" Value="0" />
+            <Setter Target="EnvStripActions.(Grid.ColumnSpan)" Value="6" />
+            <Setter Target="EnvStripActions.HorizontalAlignment" Value="Left" />
+          </VisualState.Setters>
+        </VisualState>
+      </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
   <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel Padding="24,16,24,20" Spacing="16">
+    <StackPanel x:Name="OverviewContentStack" Padding="24,16,24,20" Spacing="16">
       <!-- Page Header -->
       <Grid ColumnSpacing="16">
         <Grid.ColumnDefinitions>
@@ -31,18 +85,20 @@
           VerticalAlignment="Center">
           <Button
             AutomationProperties.AutomationId="OverviewSyncBucketsButton"
+            AutomationProperties.Name="{x:Bind OverviewSyncBucketsButtonText.Text, Mode=OneWay}"
             Command="{x:Bind ViewModel.SyncBucketsCommand}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE895;" />
-              <TextBlock x:Uid="OverviewSyncBucketsButtonText" Text="Sync buckets" />
+              <TextBlock x:Name="OverviewSyncBucketsButtonText" x:Uid="OverviewSyncBucketsButtonText" Text="Sync buckets" />
             </StackPanel>
           </Button>
           <Button
             AutomationProperties.AutomationId="OverviewRefreshButton"
+            AutomationProperties.Name="{x:Bind OverviewFullDiagnosticsButtonText.Text, Mode=OneWay}"
             Command="{x:Bind ViewModel.RefreshCommand}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE72C;" />
-              <TextBlock x:Uid="OverviewFullDiagnosticsButtonText" Text="Full diagnostics" />
+              <TextBlock x:Name="OverviewFullDiagnosticsButtonText" x:Uid="OverviewFullDiagnosticsButtonText" Text="Full diagnostics" />
             </StackPanel>
           </Button>
         </StackPanel>
@@ -76,7 +132,11 @@
         BorderBrush="{ThemeResource WinRackCardBorderBrush}"
         BorderThickness="1"
         CornerRadius="{ThemeResource OverlayCornerRadius}">
-        <Grid ColumnSpacing="8">
+        <Grid ColumnSpacing="8" RowSpacing="8">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="Auto" />
@@ -121,7 +181,7 @@
             ToolTipService.ToolTip="{x:Bind ViewModel.ScoopRootDisplay, Mode=OneWay}" />
 
           <!-- Right Action Buttons -->
-          <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <StackPanel x:Name="EnvStripActions" Grid.Column="5" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <Button
               x:Uid="OverviewTerminalManageButton"
               MinHeight="32"
@@ -193,16 +253,24 @@
       </Border>
 
       <!-- 4-Column KPI Strip -->
-      <Grid ColumnSpacing="12">
+      <Grid x:Name="KpiGrid" ColumnSpacing="12" RowSpacing="12">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="*" />
+          <ColumnDefinition x:Name="KpiCol0" Width="*" />
+          <ColumnDefinition x:Name="KpiCol1" Width="*" />
+          <ColumnDefinition x:Name="KpiCol2" Width="*" />
+          <ColumnDefinition x:Name="KpiCol3" Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- KPI 1: Scoop Apps -->
         <Button
+          x:Name="KpiAppsCard"
+          Grid.Row="0"
           Grid.Column="0"
           Padding="16"
           HorizontalAlignment="Stretch"
@@ -240,8 +308,13 @@
                 Style="{StaticResource CaptionTextBlockStyle}"
                 Text="installed" />
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <Grid ColumnSpacing="6">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
               <Border
+                Grid.Column="0"
                 Padding="8,2"
                 Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
@@ -254,6 +327,7 @@
                   Text="{x:Bind views:ViewBindHelpers.FormatUpdatesBadge(ViewModel.UpdatableAppsCount), Mode=OneWay}" />
               </Border>
               <Border
+                Grid.Column="0"
                 Padding="8,2"
                 Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
@@ -267,20 +341,27 @@
                   Text="All up to date" />
               </Border>
               <Border
+                Grid.Column="1"
+                HorizontalAlignment="Left"
                 Padding="8,2"
                 Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                CornerRadius="{ThemeResource ControlCornerRadius}">
+                CornerRadius="{ThemeResource ControlCornerRadius}"
+                ToolTipService.ToolTip="{x:Bind views:ViewBindHelpers.FormatBucketsBadge(ViewModel.BucketsCount), Mode=OneWay}">
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   Style="{StaticResource CaptionTextBlockStyle}"
-                  Text="{x:Bind views:ViewBindHelpers.FormatBucketsBadge(ViewModel.BucketsCount), Mode=OneWay}" />
+                  Text="{x:Bind views:ViewBindHelpers.FormatBucketsBadge(ViewModel.BucketsCount), Mode=OneWay}"
+                  TextTrimming="CharacterEllipsis"
+                  TextWrapping="NoWrap" />
               </Border>
-            </StackPanel>
+            </Grid>
           </StackPanel>
         </Button>
 
         <!-- KPI 2: vfox SDKs -->
         <Button
+          x:Name="KpiSdksCard"
+          Grid.Row="0"
           Grid.Column="1"
           Padding="16"
           HorizontalAlignment="Stretch"
@@ -318,8 +399,13 @@
                 Style="{StaticResource CaptionTextBlockStyle}"
                 Text="SDKs" />
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <Grid ColumnSpacing="6">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
               <Border
+                Grid.Column="0"
                 Padding="8,2"
                 Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
@@ -331,21 +417,28 @@
                   Text="{x:Bind views:ViewBindHelpers.FormatActiveGlobalSdksBadge(ViewModel.ActiveGlobalSdksCount), Mode=OneWay}" />
               </Border>
               <Border
+                Grid.Column="1"
+                HorizontalAlignment="Left"
                 Padding="8,2"
                 Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
+                ToolTipService.ToolTip="{x:Bind ViewModel.VfoxPathModeDisplay, Mode=OneWay}"
                 Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenNonEmpty(ViewModel.VfoxPathModeDisplay), Mode=OneWay}">
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   Style="{StaticResource MonospaceCaptionTextBlockStyle}"
-                  Text="{x:Bind ViewModel.VfoxPathModeDisplay, Mode=OneWay}" />
+                  Text="{x:Bind ViewModel.VfoxPathModeDisplay, Mode=OneWay}"
+                  TextTrimming="CharacterEllipsis"
+                  TextWrapping="NoWrap" />
               </Border>
-            </StackPanel>
+            </Grid>
           </StackPanel>
         </Button>
 
         <!-- KPI 3: Quick Launch -->
         <Button
+          x:Name="KpiRunCard"
+          Grid.Row="0"
           Grid.Column="2"
           Padding="16"
           HorizontalAlignment="Stretch"
@@ -394,8 +487,13 @@
                 Style="{StaticResource CaptionTextBlockStyle}"
                 Text="aliases" />
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <Grid ColumnSpacing="6">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
               <Border
+                Grid.Column="0"
                 Padding="8,2"
                 Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
@@ -409,6 +507,7 @@
                   Text="PATH ready" />
               </Border>
               <Border
+                Grid.Column="0"
                 Padding="8,2"
                 Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
@@ -422,23 +521,30 @@
                   Text="PATH not set" />
               </Border>
               <Border
+                Grid.Column="1"
+                HorizontalAlignment="Left"
                 Padding="8,2"
                 Background="{ThemeResource WinRackDangerTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackDangerTintBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
+                ToolTipService.ToolTip="{x:Bind views:ViewBindHelpers.FormatBrokenBadge(ViewModel.BrokenShortcutsCount), Mode=OneWay}"
                 Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenPositive(ViewModel.BrokenShortcutsCount), Mode=OneWay}">
                 <TextBlock
                   Foreground="{ThemeResource WinRackDangerTextBrush}"
                   Style="{StaticResource CaptionTextBlockStyle}"
-                  Text="{x:Bind views:ViewBindHelpers.FormatBrokenBadge(ViewModel.BrokenShortcutsCount), Mode=OneWay}" />
+                  Text="{x:Bind views:ViewBindHelpers.FormatBrokenBadge(ViewModel.BrokenShortcutsCount), Mode=OneWay}"
+                  TextTrimming="CharacterEllipsis"
+                  TextWrapping="NoWrap" />
               </Border>
-            </StackPanel>
+            </Grid>
           </StackPanel>
         </Button>
 
         <!-- KPI 4: Environment & PATH Health -->
         <Button
+          x:Name="KpiHealthCard"
+          Grid.Row="0"
           Grid.Column="3"
           Padding="16"
           HorizontalAlignment="Stretch"
@@ -487,8 +593,13 @@
                 Style="{StaticResource CaptionTextBlockStyle}"
                 Text="attention" />
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <Grid ColumnSpacing="6">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
               <Border
+                Grid.Column="0"
                 Padding="8,2"
                 Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
@@ -501,6 +612,7 @@
                   Text="{x:Bind views:ViewBindHelpers.FormatPathConflictsBadge(ViewModel.PathConflictsCount), Mode=OneWay}" />
               </Border>
               <Border
+                Grid.Column="0"
                 Padding="8,2"
                 Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
@@ -514,16 +626,21 @@
                   Text="PATH clear" />
               </Border>
               <Border
+                Grid.Column="1"
+                HorizontalAlignment="Left"
                 Padding="8,2"
                 Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
+                ToolTipService.ToolTip="{x:Bind views:ViewBindHelpers.FormatBaselinesBadge(ViewModel.PendingCheckupIssuesCount), Mode=OneWay}"
                 Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenPositive(ViewModel.PendingCheckupIssuesCount), Mode=OneWay}">
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   Style="{StaticResource CaptionTextBlockStyle}"
-                  Text="{x:Bind views:ViewBindHelpers.FormatBaselinesBadge(ViewModel.PendingCheckupIssuesCount), Mode=OneWay}" />
+                  Text="{x:Bind views:ViewBindHelpers.FormatBaselinesBadge(ViewModel.PendingCheckupIssuesCount), Mode=OneWay}"
+                  TextTrimming="CharacterEllipsis"
+                  TextWrapping="NoWrap" />
               </Border>
-            </StackPanel>
+            </Grid>
           </StackPanel>
         </Button>
       </Grid>
@@ -557,11 +674,12 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <Button
                 AutomationProperties.AutomationId="OverviewExportTomlButton"
+                AutomationProperties.Name="{x:Bind OverviewExportTomlButtonText.Text, Mode=OneWay}"
                 Click="OnExportTomlClick"
                 Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.CanExportVfoxToml), Mode=OneWay}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="13" Glyph="&#xE896;" />
-                  <TextBlock x:Uid="OverviewExportTomlButtonText" Text="Export .vfox.toml" />
+                  <TextBlock x:Name="OverviewExportTomlButtonText" x:Uid="OverviewExportTomlButtonText" Text="Export .vfox.toml" />
                 </StackPanel>
               </Button>
               <Button
@@ -605,7 +723,7 @@
               <UniformGridLayout
                 ItemsStretch="Fill"
                 MinColumnSpacing="12"
-                MinItemHeight="84"
+                MinItemHeight="96"
                 MinItemWidth="210"
                 MinRowSpacing="12" />
             </ItemsRepeater.Layout>
@@ -635,6 +753,7 @@
                         Grid.Column="1"
                         Padding="0"
                         VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('OverviewSdkLink', SdkName)}"
                         Click="OnSdkNameClick"
                         Content="{x:Bind SdkName}"
                         FontWeight="SemiBold"
@@ -671,6 +790,7 @@
 
                     <ComboBox
                       HorizontalAlignment="Stretch"
+                      AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('OverviewSdkCombo', SdkName)}"
                       AutomationProperties.Name="{x:Bind ComboAccessibleName}"
                       FontFamily="{StaticResource MonospaceFontFamily}"
                       FontSize="12"
@@ -694,14 +814,20 @@
       </Border>
 
       <!-- Bottom 50/50 Actionable Two-Column Split -->
-      <Grid ColumnSpacing="16">
+      <Grid x:Name="BottomSplitGrid" ColumnSpacing="16" RowSpacing="16">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="*" />
+          <ColumnDefinition x:Name="BottomSplitLeftCol" Width="*" />
+          <ColumnDefinition x:Name="BottomSplitRightCol" Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- Left Column: Updatable Scoop Apps -->
         <Border
+          x:Name="BottomUpdatableCard"
+          Grid.Row="0"
           Grid.Column="0"
           Padding="18,16"
           VerticalAlignment="Top"
@@ -805,6 +931,7 @@
                         x:Uid="OverviewUpdateOneAppButton"
                         Grid.Column="2"
                         VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('OverviewUpdateApp', Name)}"
                         Click="OnUpdateSingleAppClick"
                         Content="Update"
                         Tag="{x:Bind}" />
@@ -818,6 +945,8 @@
 
         <!-- Right Column: Cross-Domain Health & Configuration Todos -->
         <Border
+          x:Name="BottomAttentionCard"
+          Grid.Row="0"
           Grid.Column="1"
           Padding="18,16"
           VerticalAlignment="Top"
@@ -933,6 +1062,7 @@
                       <Button
                         Grid.Column="2"
                         VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAttentionAutomationId(TargetPage, Severity)}"
                         Click="OnAttentionActionClick"
                         Content="{x:Bind ActionLabel}"
                         Tag="{x:Bind}" />
@@ -946,4 +1076,5 @@
       </Grid>
     </StackPanel>
   </ScrollViewer>
+  </Grid>
 </Page>
