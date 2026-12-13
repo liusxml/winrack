@@ -8,7 +8,7 @@
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
   <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel MaxWidth="1040" HorizontalAlignment="Left" Padding="28,24,28,32" Spacing="20">
+    <StackPanel MaxWidth="1080" HorizontalAlignment="Left" Padding="24,16,24,24" Spacing="16">
       <!-- Page Header -->
       <Grid ColumnSpacing="16">
         <Grid.ColumnDefinitions>
@@ -31,7 +31,7 @@
           <Button
             AutomationProperties.AutomationId="TerminalRefreshButton"
             Command="{x:Bind ViewModel.RefreshCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="8">
               <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE72C;" />
               <TextBlock x:Uid="TerminalRefreshButtonText" Text="Re-detect" />
             </StackPanel>
@@ -44,22 +44,24 @@
         IsIndeterminate="{x:Bind views:ViewBindHelpers.AnyTrue(ViewModel.IsLoading, ViewModel.IsBusy), Mode=OneWay}"
         Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenAnyTrue(ViewModel.IsLoading, ViewModel.IsBusy), Mode=OneWay}" />
 
-      <InfoBar
-        IsClosable="False"
-        IsOpen="{x:Bind ViewModel.HasErrorBanner, Mode=OneWay}"
-        Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
-        Severity="Error" />
+      <StackPanel>
+        <InfoBar
+          IsClosable="False"
+          IsOpen="{x:Bind ViewModel.HasErrorBanner, Mode=OneWay}"
+          Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
+          Severity="Error" />
 
-      <InfoBar
-        Closed="OnStatusInfoBarClosed"
-        IsClosable="True"
-        IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=OneWay}"
-        Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
-        Severity="Success" />
+        <InfoBar
+          Closed="OnStatusInfoBarClosed"
+          IsClosable="True"
+          IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=OneWay}"
+          Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+          Severity="Success" />
+      </StackPanel>
 
       <!-- Section 1: Windows Terminal & PowerShell 7 -->
-      <StackPanel x:Name="InfraSection" Spacing="10">
-        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+      <StackPanel x:Name="InfraSection" Spacing="12">
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <TextBlock
             x:Uid="TerminalSectionInfraHeading"
             Style="{StaticResource SubtitleTextBlockStyle}"
@@ -84,8 +86,8 @@
             BorderBrush="{ThemeResource WinRackCardBorderBrush}"
             BorderThickness="1"
             CornerRadius="{ThemeResource OverlayCornerRadius}">
-            <StackPanel Spacing="10">
-              <Grid ColumnSpacing="10">
+            <StackPanel Spacing="12">
+              <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto" />
                   <ColumnDefinition Width="*" />
@@ -156,7 +158,7 @@
                 <Button
                   x:Uid="TerminalCopyPathButton"
                   Grid.Column="1"
-                  Padding="8,3"
+                  Padding="8,4"
                   AutomationProperties.AutomationId="TerminalWtCopyPathButton"
                   Command="{x:Bind ViewModel.CopyWindowsTerminalPathCommand}"
                   Content="Copy Path" />
@@ -198,8 +200,8 @@
             BorderBrush="{ThemeResource WinRackCardBorderBrush}"
             BorderThickness="1"
             CornerRadius="{ThemeResource OverlayCornerRadius}">
-            <StackPanel Spacing="10">
-              <Grid ColumnSpacing="10">
+            <StackPanel Spacing="12">
+              <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto" />
                   <ColumnDefinition Width="*" />
@@ -210,7 +212,7 @@
                   ChipSize="32"
                   IconSize="20"
                   SvgUri="ms-appx:///Assets/Icons/tools/powershell.svg" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                   <TextBlock
                     Style="{StaticResource BodyStrongTextBlockStyle}"
                     Text="PowerShell 7 (pwsh)" />
@@ -274,7 +276,7 @@
                 <Button
                   x:Uid="TerminalCopyPathButton"
                   Grid.Column="1"
-                  Padding="8,3"
+                  Padding="8,4"
                   AutomationProperties.AutomationId="TerminalPwshCopyPathButton"
                   Command="{x:Bind ViewModel.CopyPowerShell7PathCommand}"
                   Content="Copy Path" />
@@ -305,7 +307,7 @@
 
               <!-- When installed: Per-user PowerShell environment toggles -->
               <StackPanel
-                Spacing="6"
+                Spacing="8"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.PowerShell7Installed), Mode=OneWay}">
                 <ToggleSwitch
                   x:Uid="TerminalPwshTelemetryToggle"
@@ -329,7 +331,7 @@
       </StackPanel>
 
       <!-- Section 2: Modern Terminal Kit & Starship Presets -->
-      <StackPanel x:Name="KitSection" Spacing="10">
+      <StackPanel x:Name="KitSection" Spacing="12">
         <Grid ColumnSpacing="12">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
@@ -349,7 +351,7 @@
               Style="{StaticResource AccentButtonStyle}"
               Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasMissingKit), Mode=OneWay}" />
             <Border
-              Padding="8,3"
+              Padding="8,4"
               Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
               BorderThickness="1"
@@ -370,15 +372,15 @@
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
           CornerRadius="{ThemeResource OverlayCornerRadius}">
-          <StackPanel Spacing="14">
+          <StackPanel Spacing="16">
             <ItemsRepeater ItemsSource="{x:Bind ViewModel.KitItems, Mode=OneWay}">
               <ItemsRepeater.Layout>
                 <UniformGridLayout
                   ItemsStretch="Fill"
-                  MinColumnSpacing="10"
+                  MinColumnSpacing="12"
                   MinItemHeight="144"
                   MinItemWidth="280"
-                  MinRowSpacing="10" />
+                  MinRowSpacing="12" />
               </ItemsRepeater.Layout>
               <ItemsRepeater.ItemTemplate>
                 <DataTemplate x:DataType="terminal:TerminalKitItemViewModel">
@@ -394,7 +396,7 @@
                         <RowDefinition Height="Auto" />
                       </Grid.RowDefinitions>
 
-                      <StackPanel Grid.Row="0" Spacing="6">
+                      <StackPanel Grid.Row="0" Spacing="8">
                         <Grid ColumnSpacing="8">
                           <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -414,10 +416,10 @@
                             Text="{x:Bind DisplayName}" />
                           <Border
                             Grid.Column="2"
-                            Padding="6,1"
+                            Padding="8,2"
                             VerticalAlignment="Center"
                             Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                            CornerRadius="4">
+                            CornerRadius="{ThemeResource ControlCornerRadius}">
                             <TextBlock
                               Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                               Text="{x:Bind StatusBadgeText}" />
@@ -470,7 +472,7 @@
                   IconSize="18"
                   SvgUri="ms-appx:///Assets/Icons/tools/starship.svg" />
 
-                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                   <TextBlock
                     x:Uid="TerminalStarshipPresetHeading"
                     Style="{StaticResource BodyStrongTextBlockStyle}"
@@ -529,14 +531,14 @@
           </StackPanel>
 
           <!-- Target path, badges, and terminal component checkboxes -->
-          <StackPanel Spacing="10">
+          <StackPanel Spacing="12">
             <Border
-              Padding="10,8"
+              Padding="12,8"
               Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackCardBorderBrush}"
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}">
-              <Grid ColumnSpacing="10">
+              <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="*" />
                   <ColumnDefinition Width="Auto" />
@@ -551,19 +553,19 @@
                   Text="{x:Bind ViewModel.ProfilePathDisplay, Mode=OneWay}"
                   TextTrimming="CharacterEllipsis" />
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                   <Border
-                    Padding="7,2"
+                    Padding="8,2"
                     Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                    CornerRadius="4">
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
                     <TextBlock
                       Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind ViewModel.ManagedBlockBadgeText, Mode=OneWay}" />
                   </Border>
                   <Border
-                    Padding="7,2"
+                    Padding="8,2"
                     Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                    CornerRadius="4">
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
                     <TextBlock
                       Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind ViewModel.ExecutionPolicyBadgeText, Mode=OneWay}" />

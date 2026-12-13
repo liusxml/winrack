@@ -10,7 +10,7 @@
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
   <ScrollViewer Padding="24,16,24,24" Background="Transparent" VerticalScrollBarVisibility="Auto">
-    <StackPanel MaxWidth="940" HorizontalAlignment="Left" Spacing="12">
+    <StackPanel MaxWidth="1080" HorizontalAlignment="Left" Spacing="12">
       <TextBlock x:Uid="SettingsPageTitle" Style="{StaticResource TitleTextBlockStyle}" />
 
       <ProgressBar
@@ -18,24 +18,26 @@
         IsIndeterminate="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
         Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(ViewModel.IsBusy), Mode=OneWay}" />
 
-      <InfoBar
-        Closed="OnStatusInfoBarClosed"
-        IsClosable="True"
-        IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.StatusMessage), Mode=OneWay}"
-        Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
-        Severity="Success" />
+      <StackPanel>
+        <InfoBar
+          Closed="OnStatusInfoBarClosed"
+          IsClosable="True"
+          IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.StatusMessage), Mode=OneWay}"
+          Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+          Severity="Success" />
 
-      <InfoBar
-        IsClosable="False"
-        IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
-        Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
-        Severity="Error" />
+        <InfoBar
+          IsClosable="False"
+          IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.ErrorBanner), Mode=OneWay}"
+          Message="{x:Bind ViewModel.ErrorBanner, Mode=OneWay}"
+          Severity="Error" />
 
-      <InfoBar
-        x:Uid="SettingsLanguageRestartNotice"
-        IsClosable="False"
-        IsOpen="{x:Bind ViewModel.LanguageRestartNoticeVisible, Mode=OneWay}"
-        Severity="Informational" />
+        <InfoBar
+          x:Uid="SettingsLanguageRestartNotice"
+          IsClosable="False"
+          IsOpen="{x:Bind ViewModel.LanguageRestartNoticeVisible, Mode=OneWay}"
+          Severity="Informational" />
+      </StackPanel>
 
       <!-- Appearance & Language -->
       <toolkit:SettingsCard x:Uid="SettingsThemeCard">
@@ -109,7 +111,7 @@
         Background="{ThemeResource WinRackCardBackgroundBrush}"
         BorderBrush="{ThemeResource WinRackCardBorderBrush}"
         BorderThickness="1"
-        CornerRadius="8">
+        CornerRadius="{ThemeResource OverlayCornerRadius}">
         <StackPanel Spacing="12">
           <!-- Title & Alignment Status Pill -->
           <Grid ColumnSpacing="12">
@@ -118,7 +120,7 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0" Spacing="3">
+            <StackPanel Grid.Column="0" Spacing="4">
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <controls:BrandIconChip
                   ChipSize="26"
@@ -137,30 +139,15 @@
                 TextWrapping="WrapWholeWords" />
             </StackPanel>
 
-            <StackPanel Grid.Column="1" VerticalAlignment="Top">
-              <Border
-                Padding="8,3"
-                Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
-                BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="4"
-                Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsUnifiedProxyAligned), Mode=OneWay}">
-                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.UnifiedProxyAlignmentSummary, Mode=OneWay}" />
-              </Border>
-              <Border
-                Padding="8,3"
-                Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
-                BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="4"
-                Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(ViewModel.IsUnifiedProxyAligned), Mode=OneWay}">
-                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.UnifiedProxyAlignmentSummary, Mode=OneWay}" />
-              </Border>
-            </StackPanel>
+            <controls:StatusPill
+              Grid.Column="1"
+              VerticalAlignment="Top"
+              Text="{x:Bind ViewModel.UnifiedProxyAlignmentSummary, Mode=OneWay}"
+              Tone="{x:Bind views:ViewBindHelpers.SuccessOrWarningTone(ViewModel.IsUnifiedProxyAligned), Mode=OneWay}" />
           </Grid>
 
           <!-- Live Redacted Per-Engine Status Strip -->
-          <Grid ColumnSpacing="10">
+          <Grid ColumnSpacing="12">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="*" />
@@ -168,13 +155,13 @@
 
             <Border
               Grid.Column="0"
-              Padding="10,8"
+              Padding="12,8"
               Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackCardBorderBrush}"
               BorderThickness="1"
-              CornerRadius="6">
+              CornerRadius="{ThemeResource ControlCornerRadius}">
               <StackPanel Spacing="4">
-                <Grid ColumnSpacing="6">
+                <Grid ColumnSpacing="8">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -186,7 +173,7 @@
                     IconSize="14"
                     SvgUri="ms-appx:///Assets/Icons/tools/scoop.svg" />
                   <TextBlock x:Uid="SettingsProxyScoopStatusLabel" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
-                  <Border Grid.Column="2" Padding="6,1" VerticalAlignment="Center" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
+                  <Border Grid.Column="2" Padding="8,2" VerticalAlignment="Center" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="{ThemeResource ControlCornerRadius}">
                     <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind views:ViewBindHelpers.FormatProxySyncBadge(ViewModel.ScoopProxySyncedWithWinRack), Mode=OneWay}" />
                   </Border>
                 </Grid>
@@ -199,13 +186,13 @@
 
             <Border
               Grid.Column="1"
-              Padding="10,8"
+              Padding="12,8"
               Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackCardBorderBrush}"
               BorderThickness="1"
-              CornerRadius="6">
+              CornerRadius="{ThemeResource ControlCornerRadius}">
               <StackPanel Spacing="4">
-                <Grid ColumnSpacing="6">
+                <Grid ColumnSpacing="8">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -217,7 +204,7 @@
                     IconSize="14"
                     SvgUri="ms-appx:///Assets/Icons/tools/vfox.svg" />
                   <TextBlock x:Uid="SettingsProxyVfoxStatusLabel" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
-                  <Border Grid.Column="2" Padding="6,1" VerticalAlignment="Center" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
+                  <Border Grid.Column="2" Padding="8,2" VerticalAlignment="Center" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="{ThemeResource ControlCornerRadius}">
                     <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind views:ViewBindHelpers.FormatProxySyncBadge(ViewModel.VfoxProxySyncedWithWinRack), Mode=OneWay}" />
                   </Border>
                 </Grid>
@@ -241,7 +228,7 @@
           </SelectorBar>
 
           <StackPanel
-            Spacing="6"
+            Spacing="8"
             Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsCustomProxyMode), Mode=OneWay}">
             <TextBox
               x:Name="UnifiedProxyUrlBox"
@@ -257,12 +244,12 @@
 
           <!-- Live Target Format Preview -->
           <Border
-            Padding="10,8"
+            Padding="12,8"
             Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
             BorderBrush="{ThemeResource WinRackCardBorderBrush}"
             BorderThickness="1"
-            CornerRadius="6">
-            <StackPanel Spacing="3">
+            CornerRadius="{ThemeResource ControlCornerRadius}">
+            <StackPanel Spacing="4">
               <TextBlock
                 x:Uid="SettingsProxyPreviewHeading"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -329,7 +316,7 @@
         <toolkit:SettingsCard.HeaderIcon>
           <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE7B8;" />
         </toolkit:SettingsCard.HeaderIcon>
-        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <controls:HelpInfoButton
             BodyKey="Help_Settings_SupportBundle_Body"
             HelpAutomationId="SettingsHelpSupportBundleButton"
@@ -434,7 +421,7 @@
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
 
-                  <StackPanel Grid.Column="0" Spacing="3">
+                  <StackPanel Grid.Column="0" Spacing="4">
                     <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind SourceSummary}" />
                     <TextBlock
                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -453,20 +440,20 @@
 
               <ItemsRepeater ItemsSource="{x:Bind Entries}">
                 <ItemsRepeater.Layout>
-                  <StackLayout Spacing="6" />
+                  <StackLayout Spacing="8" />
                 </ItemsRepeater.Layout>
                 <ItemsRepeater.ItemTemplate>
                   <DataTemplate x:DataType="persistence:ChangeSnapshotEntry">
                     <Border
                       Padding="8,6"
                       Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
-                      CornerRadius="4">
+                      CornerRadius="{ThemeResource ControlCornerRadius}">
                       <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="Auto" />
                           <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Padding="6,1" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
+                        <Border Grid.Column="0" Padding="8,2" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="{ThemeResource ControlCornerRadius}">
                           <TextBlock
                             Style="{StaticResource MonospaceCaptionTextBlockStyle}"
                             Text="{x:Bind views:ViewBindHelpers.FormatSnapshotEntryKind(TargetKind)}" />

@@ -7,7 +7,7 @@
   xmlns:models="using:ChonkyBird.WinRack.Core.Scoop.Models"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
-  <Grid RowSpacing="10" Background="Transparent">
+  <Grid RowSpacing="12" Background="Transparent">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
@@ -51,7 +51,7 @@
 
       <Border
         Grid.Column="3"
-        Padding="10,6"
+        Padding="12,8"
         VerticalAlignment="Center"
         Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
         CornerRadius="{ThemeResource ControlCornerRadius}">
@@ -129,7 +129,7 @@
                     VerticalAlignment="Center"
                     Text="{x:Bind Version}" />
                   <Border
-                    Padding="6,1"
+                    Padding="8,2"
                     Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                     CornerRadius="{ThemeResource ControlCornerRadius}">
                     <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind BucketName}" />
@@ -174,8 +174,8 @@
         CornerRadius="{ThemeResource OverlayCornerRadius}"
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNotNull(ViewModel.SelectedEntry), Mode=OneWay}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-          <StackPanel Spacing="14">
-            <StackPanel Spacing="6">
+          <StackPanel Spacing="16">
+            <StackPanel Spacing="8">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock
                   Style="{StaticResource SubtitleTextBlockStyle}"
@@ -227,7 +227,7 @@
               TextWrapping="WrapWholeWords"
               Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedEntry.Description), Mode=OneWay, FallbackValue=Collapsed}" />
 
-            <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedEntry.License), Mode=OneWay, FallbackValue=Collapsed}">
+            <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.SelectedEntry.License), Mode=OneWay, FallbackValue=Collapsed}">
               <TextBlock x:Uid="AppsInstalledLicenseLabel" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
               <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.SelectedEntry.License, Mode=OneWay, FallbackValue=''}" />
             </StackPanel>
@@ -282,7 +282,7 @@
               AutomationProperties.AutomationId="AppsExploreAdvancedExpander"
               Header="Advanced Install Options"
               IsExpanded="False">
-              <StackPanel Spacing="10">
+              <StackPanel Spacing="12">
                 <ToggleSwitch
                   x:Uid="AppsExploreGlobalFlagToggle"
                   AutomationProperties.AutomationId="AppsExploreGlobalFlagToggle"

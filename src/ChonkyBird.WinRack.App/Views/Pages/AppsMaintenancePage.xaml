@@ -7,7 +7,7 @@
   xmlns:controls="using:ChonkyBird.WinRack.App.Views.Controls"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
-  <Grid RowSpacing="10" Background="Transparent">
+  <Grid RowSpacing="12" Background="Transparent">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
@@ -37,7 +37,7 @@
       Severity="Error" />
 
     <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
-      <StackPanel Padding="0,0,4,24" Spacing="18">
+      <StackPanel Padding="0,0,4,24" Spacing="16">
         <!-- Top Balanced 2-Column Operations Grid: Disk Cleanup + Unified Proxy Link -->
         <Grid ColumnSpacing="12">
           <Grid.ColumnDefinitions>
@@ -53,7 +53,7 @@
             BorderBrush="{ThemeResource WinRackCardBorderBrush}"
             BorderThickness="1"
             CornerRadius="{ThemeResource OverlayCornerRadius}">
-            <StackPanel Spacing="10">
+            <StackPanel Spacing="12">
               <TextBlock
                 x:Uid="AppsMaintenanceStorageHeading"
                 Style="{StaticResource BodyStrongTextBlockStyle}"
@@ -61,7 +61,7 @@
               <TextBlock
                 Style="{StaticResource TitleTextBlockStyle}"
                 Text="{x:Bind ViewModel.CacheSizeDisplay, Mode=OneWay}" />
-              <StackPanel Spacing="2">
+              <StackPanel Spacing="4">
                 <TextBlock
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                   Style="{StaticResource CaptionTextBlockStyle}"
@@ -92,7 +92,7 @@
             BorderBrush="{ThemeResource WinRackCardBorderBrush}"
             BorderThickness="1"
             CornerRadius="{ThemeResource OverlayCornerRadius}">
-            <StackPanel Spacing="10">
+            <StackPanel Spacing="12">
               <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto" />
@@ -112,7 +112,7 @@
                   Text="Unified Network Proxy" />
                 <Border
                   Grid.Column="2"
-                  Padding="7,2"
+                  Padding="8,2"
                   VerticalAlignment="Center"
                   Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                   CornerRadius="{ThemeResource ControlCornerRadius}">
@@ -127,7 +127,7 @@
                 Text="{x:Bind ViewModel.ProxyStatusSummary, Mode=OneWay}"
                 TextWrapping="WrapWholeWords" />
               <Border
-                Padding="10,6"
+                Padding="12,8"
                 Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                 CornerRadius="{ThemeResource ControlCornerRadius}"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ViewModel.ProxyEndpointDisplay), Mode=OneWay}">
@@ -209,15 +209,15 @@
                       Grid.Column="0"
                       VerticalAlignment="Center"
                       Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                       <Button
                         x:Uid="AppsMaintenanceCopyPathButton"
-                        Padding="8,3"
+                        Padding="8,4"
                         AutomationProperties.AutomationId="AppsMaintenanceCopyUserDirButton"
                         Command="{x:Bind ViewModel.CopyScoopUserRootCommand}" />
                       <Button
                         x:Uid="AppsMaintenanceOpenFolderButton"
-                        Padding="8,3"
+                        Padding="8,4"
                         AutomationProperties.AutomationId="AppsMaintenanceOpenUserDirButton"
                         Command="{x:Bind ViewModel.OpenScoopUserRootCommand}" />
                     </StackPanel>
@@ -246,16 +246,16 @@
                       <ColumnDefinition Width="*" />
                       <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                       <TextBlock
                         x:Uid="AppsMaintenanceGlobalDirLabel"
                         VerticalAlignment="Center"
                         Style="{StaticResource BodyStrongTextBlockStyle}" />
                       <Border
-                        Padding="6,1"
+                        Padding="8,2"
                         VerticalAlignment="Center"
                         Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                        CornerRadius="4"
+                        CornerRadius="{ThemeResource ControlCornerRadius}"
                         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowScoopGlobalNotCreatedBadge), Mode=OneWay}">
                         <TextBlock
                           x:Uid="AppsMaintenanceDirNotCreatedBadge"
@@ -263,15 +263,15 @@
                           Style="{StaticResource CaptionTextBlockStyle}" />
                       </Border>
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                       <Button
                         x:Uid="AppsMaintenanceCopyPathButton"
-                        Padding="8,3"
+                        Padding="8,4"
                         AutomationProperties.AutomationId="AppsMaintenanceCopyGlobalDirButton"
                         Command="{x:Bind ViewModel.CopyScoopGlobalRootCommand}" />
                       <Button
                         x:Uid="AppsMaintenanceOpenFolderButton"
-                        Padding="8,3"
+                        Padding="8,4"
                         AutomationProperties.AutomationId="AppsMaintenanceOpenGlobalDirButton"
                         Command="{x:Bind ViewModel.OpenScoopGlobalRootCommand}" />
                     </StackPanel>
@@ -284,7 +284,7 @@
                     TextTrimming="CharacterEllipsis"
                     ToolTipService.ToolTip="{x:Bind ViewModel.ScoopGlobalRootDisplay, Mode=OneWay}" />
                   <Grid
-                    ColumnSpacing="6"
+                    ColumnSpacing="8"
                     Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasDistinctConfiguredGlobalPath), Mode=OneWay}">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="Auto" />
@@ -364,7 +364,7 @@
               </Grid.ColumnDefinitions>
 
               <StackPanel Grid.Column="0" Spacing="8">
-                <Grid ColumnSpacing="10">
+                <Grid ColumnSpacing="12">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -454,43 +454,43 @@
 
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <Border
-              Padding="10,4"
+              Padding="8,4"
               Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock x:Uid="AppsMaintenancePassLabel" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                 <TextBlock Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.PassCount, Mode=OneWay}" />
               </StackPanel>
             </Border>
             <Border
-              Padding="10,4"
+              Padding="8,4"
               Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock x:Uid="AppsMaintenanceWarningLabel" Foreground="{ThemeResource WinRackWarningTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                 <TextBlock Foreground="{ThemeResource WinRackWarningTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.WarningCount, Mode=OneWay}" />
               </StackPanel>
             </Border>
             <Border
-              Padding="10,4"
+              Padding="8,4"
               Background="{ThemeResource WinRackDangerTintBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackDangerTintBorderBrush}"
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock x:Uid="AppsMaintenanceErrorLabel" Foreground="{ThemeResource WinRackDangerTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                 <TextBlock Foreground="{ThemeResource WinRackDangerTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.ErrorCount, Mode=OneWay}" />
               </StackPanel>
             </Border>
             <Border
-              Padding="10,4"
+              Padding="8,4"
               Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
               CornerRadius="{ThemeResource ControlCornerRadius}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock x:Uid="AppsMaintenanceDismissedLabel" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                 <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind ViewModel.DismissedCount, Mode=OneWay}" />
               </StackPanel>
@@ -499,7 +499,7 @@
         </Grid>
 
         <!-- Baseline Rules -->
-        <StackPanel Spacing="10">
+        <StackPanel Spacing="12">
           <TextBlock x:Uid="AppsMaintenanceBaselineHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
           <ItemsRepeater ItemsSource="{x:Bind ViewModel.BaselineItems, Mode=OneWay}">
             <ItemsRepeater.Layout>
@@ -508,7 +508,7 @@
             <ItemsRepeater.ItemTemplate>
               <DataTemplate x:DataType="checkup:CheckupItemResult">
                 <Border
-                  Padding="14"
+                  Padding="16"
                   Background="{ThemeResource WinRackCardBackgroundBrush}"
                   BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                   BorderThickness="1"
@@ -544,7 +544,7 @@
                       Spacing="8"
                       VerticalAlignment="Center">
                       <Border
-                        Padding="8,3"
+                        Padding="8,4"
                         Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
                         BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                         BorderThickness="1"
@@ -557,7 +557,7 @@
                           Text="Ready" />
                       </Border>
                       <Border
-                        Padding="8,3"
+                        Padding="8,4"
                         Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
                         CornerRadius="{ThemeResource ControlCornerRadius}"
                         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsDismissed)}">
@@ -587,7 +587,7 @@
         </StackPanel>
 
         <!-- System Health Rules -->
-        <StackPanel Spacing="10">
+        <StackPanel Spacing="12">
           <TextBlock x:Uid="AppsMaintenanceSystemHealthHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
           <ItemsRepeater ItemsSource="{x:Bind ViewModel.SystemHealthItems, Mode=OneWay}">
             <ItemsRepeater.Layout>
@@ -596,7 +596,7 @@
             <ItemsRepeater.ItemTemplate>
               <DataTemplate x:DataType="checkup:CheckupItemResult">
                 <Border
-                  Padding="14"
+                  Padding="16"
                   Background="{ThemeResource WinRackCardBackgroundBrush}"
                   BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                   BorderThickness="1"
@@ -632,7 +632,7 @@
                       Spacing="8"
                       VerticalAlignment="Center">
                       <Border
-                        Padding="8,3"
+                        Padding="8,4"
                         Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
                         BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                         BorderThickness="1"
@@ -665,7 +665,7 @@
           <TextBlock x:Uid="AppsMaintenanceExternalHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
           <ItemsRepeater ItemsSource="{x:Bind ViewModel.ExternalNotices, Mode=OneWay}">
             <ItemsRepeater.Layout>
-              <StackLayout Spacing="6" />
+              <StackLayout Spacing="8" />
             </ItemsRepeater.Layout>
             <ItemsRepeater.ItemTemplate>
               <DataTemplate x:DataType="checkup:CheckupOutputNotice">
@@ -675,7 +675,7 @@
                   BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                   BorderThickness="1"
                   CornerRadius="{ThemeResource ControlCornerRadius}">
-                  <Grid ColumnSpacing="10">
+                  <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="Auto" />
                       <ColumnDefinition Width="*" />
@@ -703,7 +703,7 @@
           AutomationProperties.AutomationId="AppsMaintenanceDefenderExpander"
           Header="Windows Defender Exclusion (Optional / Elevated)"
           IsExpanded="False">
-          <StackPanel Spacing="10">
+          <StackPanel Spacing="12">
             <TextBlock
               x:Uid="AppsMaintenanceDefenderWarningText"
               Foreground="{ThemeResource TextFillColorSecondaryBrush}"

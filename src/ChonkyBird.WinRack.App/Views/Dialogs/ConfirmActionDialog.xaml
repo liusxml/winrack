@@ -6,7 +6,7 @@
   DefaultButton="Close">
   <ScrollViewer
     MaxHeight="420"
-    Padding="0,0,14,0"
+    Padding="0,0,16,0"
     HorizontalScrollMode="Disabled"
     VerticalScrollBarVisibility="Auto">
     <TextBlock

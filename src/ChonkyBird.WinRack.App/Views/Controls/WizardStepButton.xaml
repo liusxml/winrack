@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+  x:Class="ChonkyBird.WinRack.App.Views.Controls.WizardStepButton"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Button
+    x:Name="StepButton"
+    MinHeight="44"
+    Padding="0"
+    HorizontalAlignment="Stretch"
+    HorizontalContentAlignment="Stretch"
+    Click="OnStepButtonClick">
+    <Grid>
+      <Border
+        x:Name="ActiveHighlightBorder"
+        Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
+        BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="{ThemeResource ControlCornerRadius}"
+        Visibility="Collapsed" />
+      <Grid Padding="12,8" ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid Grid.Column="0" Width="28" Height="28" VerticalAlignment="Center">
+          <Border
+            x:Name="PendingCircle"
+            Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
+            CornerRadius="14">
+            <TextBlock
+              x:Name="PendingNumberText"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              Style="{StaticResource BodyStrongTextBlockStyle}" />
+          </Border>
+          <Border
+            x:Name="ActiveCircle"
+            Background="{ThemeResource AccentFillColorDefaultBrush}"
+            CornerRadius="14"
+            Visibility="Collapsed">
+            <TextBlock
+              x:Name="ActiveNumberText"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+              Style="{StaticResource BodyStrongTextBlockStyle}" />
+          </Border>
+          <Border
+            x:Name="CompletedCircle"
+            Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
+            BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="14"
+            Visibility="Collapsed">
+            <FontIcon
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              FontFamily="{ThemeResource SymbolThemeFontFamily}"
+              FontSize="12"
+              Foreground="{ThemeResource WinRackSuccessTextBrush}"
+              Glyph="&#xE73E;" />
+          </Border>
+        </Grid>
+        <TextBlock
+          x:Name="StepTitleText"
+          Grid.Column="1"
+          VerticalAlignment="Center"
+          Style="{StaticResource BodyStrongTextBlockStyle}"
+          TextTrimming="CharacterEllipsis" />
+      </Grid>
+    </Grid>
+  </Button>
+</UserControl>

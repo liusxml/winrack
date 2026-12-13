@@ -25,19 +25,19 @@
       </Grid.ColumnDefinitions>
 
       <StackPanel Grid.Column="0" Spacing="4">
-        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
           <controls:BrandIconChip
             ChipSize="34"
             IconSize="22"
             SvgUri="ms-appx:///Assets/Icons/tools/vfox.svg" />
           <TextBlock x:Uid="SdksPageTitle" VerticalAlignment="Center" Style="{StaticResource TitleTextBlockStyle}" />
           <Border
-            Padding="8,3"
+            Padding="8,4"
             VerticalAlignment="Center"
             Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
             BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
             BorderThickness="1"
-            CornerRadius="4"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
             ToolTipService.ToolTip="{x:Bind OverviewViewModel.EnvironmentSummaryText, Mode=OneWay}"
             Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(OverviewViewModel.IsVfoxAvailable), Mode=OneWay}">
             <TextBlock
@@ -46,10 +46,10 @@
               Text="{x:Bind OverviewViewModel.EnvironmentVersionBadgeText, Mode=OneWay}" />
           </Border>
           <Border
-            Padding="8,3"
+            Padding="8,4"
             VerticalAlignment="Center"
             Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-            CornerRadius="4"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
             Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(OverviewViewModel.IsScoopManaged), Mode=OneWay}">
             <TextBlock x:Uid="SdksScoopManagedBadge" Style="{StaticResource CaptionTextBlockStyle}" />
           </Border>
@@ -71,7 +71,7 @@
     <StackPanel
       Grid.Row="1"
       Margin="0,0,0,10"
-      Spacing="6"
+      Spacing="8"
       Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(OverviewViewModel.HasSharedEnvironmentAlerts), Mode=OneWay}">
       <InfoBar
         x:Uid="SdksVfoxMissingInfoBar"
@@ -107,7 +107,7 @@
       <StackPanel
         Grid.Row="0"
         Margin="0,0,0,10"
-        Spacing="6"
+        Spacing="8"
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenAnyTrue(PluginsViewModel.HasErrorBanner, PluginsViewModel.HasStatusMessage, OverviewViewModel.HasErrorBanner, OverviewViewModel.HasStatusMessage), Mode=OneWay}">
         <InfoBar
           IsClosable="False"
@@ -156,15 +156,15 @@
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
-          CornerRadius="8">
-          <Grid RowSpacing="10">
+          CornerRadius="{ThemeResource OverlayCornerRadius}">
+          <Grid RowSpacing="12">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
               <RowDefinition Height="Auto" />
               <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <Grid Grid.Row="0" ColumnSpacing="6">
+            <Grid Grid.Row="0" ColumnSpacing="8">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -219,7 +219,7 @@
                 SelectionMode="Single">
                 <ListView.ItemTemplate>
                   <DataTemplate x:DataType="vfoxModels:VfoxInstalledSdk">
-                    <Grid Padding="6,8" ColumnSpacing="10">
+                    <Grid Padding="6,8" ColumnSpacing="12">
                       <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
@@ -232,7 +232,7 @@
                         IconSize="18"
                         SvgUri="{x:Bind views:ViewBindHelpers.SdkIconUri(SdkName)}" />
 
-                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                         <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind SdkName}" />
                         <TextBlock
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -242,12 +242,12 @@
 
                       <Border
                         Grid.Column="2"
-                        Padding="7,2"
+                        Padding="8,2"
                         VerticalAlignment="Center"
                         Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
                         BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="4"
+                        CornerRadius="{ThemeResource ControlCornerRadius}"
                         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(ActiveGlobalVersion)}">
                         <TextBlock
                           Style="{StaticResource MonospaceCaptionTextBlockStyle}"
@@ -261,7 +261,7 @@
               <StackPanel
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
-                Spacing="10"
+                Spacing="12"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(PluginsViewModel.IsEmptyInstalledSdks), Mode=OneWay}">
                 <Image
                   Width="96"
@@ -294,12 +294,12 @@
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
-          CornerRadius="8">
+          CornerRadius="{ThemeResource OverlayCornerRadius}">
           <Grid>
             <StackPanel
               HorizontalAlignment="Center"
               VerticalAlignment="Center"
-              Spacing="10"
+              Spacing="12"
               Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNull(PluginsViewModel.SelectedInstalledSdk), Mode=OneWay}">
               <Image
                 Width="112"
@@ -330,12 +330,12 @@
                   <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                   <controls:BrandIconChip
                     ChipSize="36"
                     IconSize="22"
                     SvgUri="{x:Bind views:ViewBindHelpers.SdkIconUri(PluginsViewModel.SelectedInstalledSdk.SdkName), Mode=OneWay, FallbackValue=''}" />
-                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                  <StackPanel VerticalAlignment="Center" Spacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                       <TextBlock
                         VerticalAlignment="Center"
@@ -347,9 +347,9 @@
                         Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
                         BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="4"
+                        CornerRadius="{ThemeResource ControlCornerRadius}"
                         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonEmpty(PluginsViewModel.SelectedInstalledSdk.ActiveGlobalVersion), Mode=OneWay, FallbackValue=Collapsed}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
                           <TextBlock x:Uid="SdksGlobalActiveTag" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                           <TextBlock
                             Foreground="{ThemeResource WinRackSuccessTextBrush}"
@@ -361,7 +361,7 @@
                         Padding="8,2"
                         VerticalAlignment="Center"
                         Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                        CornerRadius="4"
+                        CornerRadius="{ThemeResource ControlCornerRadius}"
                         Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenNonEmpty(PluginsViewModel.SelectedInstalledSdk.ActiveGlobalVersion), Mode=OneWay, FallbackValue=Collapsed}">
                         <TextBlock
                           x:Uid="SdksNoGlobalBadge"
@@ -437,18 +437,18 @@
                     <DataTemplate x:DataType="sdkVm:SdkInstalledVersionRowItem">
                       <Border
                         Margin="0,3,12,3"
-                        Padding="12,10"
+                        Padding="12,8"
                         Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                         BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="6">
-                        <Grid ColumnSpacing="10">
+                        CornerRadius="{ThemeResource ControlCornerRadius}">
+                        <Grid ColumnSpacing="12">
                           <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                           </Grid.ColumnDefinitions>
 
-                          <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="3">
+                          <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                               <TextBlock
                                 VerticalAlignment="Center"
@@ -460,7 +460,7 @@
                                 Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
                                 BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="4"
+                                CornerRadius="{ThemeResource ControlCornerRadius}"
                                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsCurrentGlobal)}">
                                 <TextBlock x:Uid="SdksGlobalActiveTag" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                               </Border>
@@ -470,7 +470,7 @@
                                 Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
                                 BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="4"
+                                CornerRadius="{ThemeResource ControlCornerRadius}"
                                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsLinkedExternal)}">
                                 <TextBlock x:Uid="SdksLinkedExternalTag" Foreground="{ThemeResource WinRackAccentTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                               </Border>
@@ -480,7 +480,7 @@
                                 Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
                                 BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="4"
+                                CornerRadius="{ThemeResource ControlCornerRadius}"
                                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(HasAliases)}">
                                 <TextBlock
                                   Foreground="{ThemeResource WinRackAccentTextBrush}"
@@ -495,7 +495,7 @@
                               Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenSdkVersionSubtitleNonEmpty(RawLabel, Version)}" />
                           </StackPanel>
 
-                          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
+                          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
                             <Button
                               x:Uid="SdksUseGlobalButton"
                               Click="OnVersionRowUseGlobalClick"
@@ -530,7 +530,7 @@
                 <StackPanel
                   HorizontalAlignment="Center"
                   VerticalAlignment="Center"
-                  Spacing="10"
+                  Spacing="12"
                   Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenZero(PluginsViewModel.SelectedInstalledVersionRows.Count), Mode=OneWay}">
                   <TextBlock
                     x:Uid="SdksCockpitNoVersionsHint"
@@ -577,7 +577,7 @@
                     IsEnabled="{x:Bind views:ViewBindHelpers.IsNotNull(PluginsViewModel.SelectedInstalledSdk), Mode=OneWay}">
                     <DropDownButton.Flyout>
                       <Flyout x:Name="ManualInstallFlyout" Placement="BottomEdgeAlignedRight">
-                        <StackPanel Width="300" Spacing="10">
+                        <StackPanel Width="300" Spacing="12">
                           <TextBlock x:Uid="SdksManualInstallFlyoutTitle" Style="{StaticResource BodyStrongTextBlockStyle}" />
                           <TextBox
                             x:Uid="SdksManualVersionBox"
@@ -603,7 +603,7 @@
                 </Grid>
 
                 <!-- Row 1: Compact Options + Filter Summary Bar -->
-                <Grid Grid.Row="1" ColumnSpacing="10">
+                <Grid Grid.Row="1" ColumnSpacing="12">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -627,7 +627,7 @@
                   <ToggleButton
                     x:Uid="SdksLtsOnlyToggleButton"
                     Grid.Column="2"
-                    Padding="10,4"
+                    Padding="8,4"
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="SdksLtsOnlyToggleButton"
                     IsChecked="{x:Bind PluginsViewModel.ShowLtsOnly, Mode=TwoWay}"
@@ -662,8 +662,8 @@
                           Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                           BorderThickness="1"
-                          CornerRadius="6">
-                          <Grid ColumnSpacing="10">
+                          CornerRadius="{ThemeResource ControlCornerRadius}">
+                          <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                               <ColumnDefinition Width="*" />
                               <ColumnDefinition Width="Auto" />
@@ -676,12 +676,12 @@
                                 Text="{x:Bind Version}" />
 
                               <Border
-                                Padding="6,1"
+                                Padding="8,2"
                                 VerticalAlignment="Center"
                                 Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
                                 BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="4"
+                                CornerRadius="{ThemeResource ControlCornerRadius}"
                                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsLts)}">
                                 <TextBlock
                                   Foreground="{ThemeResource WinRackAccentTextBrush}"
@@ -690,10 +690,10 @@
                               </Border>
 
                               <Border
-                                Padding="6,1"
+                                Padding="8,2"
                                 VerticalAlignment="Center"
                                 Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                                CornerRadius="4"
+                                CornerRadius="{ThemeResource ControlCornerRadius}"
                                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenNonLtsNote(Note, IsLts)}">
                                 <TextBlock
                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -717,11 +717,11 @@
                                 Tag="{x:Bind}"
                                 Visibility="{x:Bind views:ViewBindHelpers.CollapsedWhenTrue(IsInstalled)}" />
                               <Border
-                                Padding="8,3"
+                                Padding="8,4"
                                 Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
                                 BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="4"
+                                CornerRadius="{ThemeResource ControlCornerRadius}"
                                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsInstalled)}">
                                 <TextBlock
                                   x:Uid="SdksRemoteVersionInstalledTag"
@@ -759,7 +759,7 @@
               </Grid>
 
               <!-- Sub-tab 3: Aliases -->
-              <Grid x:Name="CockpitAliasesPanel" Grid.Row="2" RowSpacing="10" Visibility="Collapsed">
+              <Grid x:Name="CockpitAliasesPanel" Grid.Row="2" RowSpacing="12" Visibility="Collapsed">
                 <Grid.RowDefinitions>
                   <RowDefinition Height="Auto" />
                   <RowDefinition Height="*" />
@@ -806,8 +806,8 @@
                           Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                           BorderThickness="1"
-                          CornerRadius="6">
-                          <Grid ColumnSpacing="10">
+                          CornerRadius="{ThemeResource ControlCornerRadius}">
+                          <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                               <ColumnDefinition Width="150" />
                               <ColumnDefinition Width="*" />
@@ -871,22 +871,22 @@
 
                   <ItemsRepeater ItemsSource="{x:Bind PluginsViewModel.DetectedCandidates, Mode=OneWay}">
                     <ItemsRepeater.Layout>
-                      <StackLayout Spacing="6" />
+                      <StackLayout Spacing="8" />
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                       <DataTemplate x:DataType="vfoxModels:VfoxLinkCandidate">
                         <Border
-                          Padding="10"
+                          Padding="12"
                           Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                           BorderThickness="1"
-                          CornerRadius="6">
+                          CornerRadius="{ThemeResource ControlCornerRadius}">
                           <Grid ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
                               <ColumnDefinition Width="*" />
                               <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Spacing="2">
+                            <StackPanel Grid.Column="0" Spacing="4">
                               <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind DirectoryPath}" TextTrimming="CharacterEllipsis" />
                               <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind DetectedVersion}" />
                             </StackPanel>
@@ -907,7 +907,7 @@
                     Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                     BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                     BorderThickness="1"
-                    CornerRadius="6">
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
                     <StackPanel Spacing="8">
                       <TextBlock x:Uid="SdksExternalManualHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
                       <Grid ColumnSpacing="8">
@@ -957,11 +957,11 @@
       <StackPanel MaxWidth="1060" Padding="0,0,12,0" HorizontalAlignment="Left" Spacing="12">
         <Grid>
           <Border
-            Padding="14"
+            Padding="16"
             Background="{ThemeResource WinRackCardBackgroundBrush}"
             BorderBrush="{ThemeResource WinRackCardBorderBrush}"
             BorderThickness="1"
-            CornerRadius="8">
+            CornerRadius="{ThemeResource OverlayCornerRadius}">
             <Grid ColumnSpacing="12">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -969,7 +969,7 @@
               </Grid.ColumnDefinitions>
 
               <StackPanel Grid.Column="0" Spacing="4">
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                   <TextBlock x:Uid="SdksDiagnosticsBannerTitle" Style="{StaticResource SubtitleTextBlockStyle}" />
                   <controls:HelpInfoButton
                     BodyKey="Help_Sdks_Diagnostics_Body"
@@ -1004,7 +1004,7 @@
         </Grid>
 
         <StackPanel
-          Spacing="6"
+          Spacing="8"
           Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenAnyTrue(OverviewViewModel.HasErrorBanner, OverviewViewModel.HasStatusMessage), Mode=OneWay}">
           <InfoBar
             IsClosable="False"
@@ -1023,12 +1023,12 @@
         <StackPanel Orientation="Horizontal" Spacing="8">
           <TextBlock x:Uid="SdksPathConflictsHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
           <Border
-            Padding="7,2"
+            Padding="8,2"
             VerticalAlignment="Center"
             Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
             BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
             BorderThickness="1"
-            CornerRadius="4"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
             Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(OverviewViewModel.PathConflictCount), Mode=OneWay}">
             <TextBlock
               Foreground="{ThemeResource WinRackWarningTextBrush}"
@@ -1038,29 +1038,29 @@
         </StackPanel>
 
         <Border
-          Padding="14"
+          Padding="16"
           Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
           BorderThickness="1"
-          CornerRadius="6"
+          CornerRadius="{ThemeResource ControlCornerRadius}"
           Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenHealthyReport(OverviewViewModel.HasDoctorReport, OverviewViewModel.PathConflictCount), Mode=OneWay}">
           <TextBlock x:Uid="SdksPathConflictsHealthyText" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{StaticResource BodyStrongTextBlockStyle}" />
         </Border>
 
         <ItemsRepeater ItemsSource="{x:Bind OverviewViewModel.PathConflicts, Mode=OneWay}">
           <ItemsRepeater.Layout>
-            <StackLayout Spacing="10" />
+            <StackLayout Spacing="12" />
           </ItemsRepeater.Layout>
           <ItemsRepeater.ItemTemplate>
             <DataTemplate x:DataType="diagModels:PathShadowConflict">
               <Border
-                Padding="14"
+                Padding="16"
                 Background="{ThemeResource WinRackCardBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
                 BorderThickness="1"
-                CornerRadius="8">
-                <StackPanel Spacing="10">
-                  <Grid ColumnSpacing="10">
+                CornerRadius="{ThemeResource OverlayCornerRadius}">
+                <StackPanel Spacing="12">
+                  <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="*" />
                       <ColumnDefinition Width="Auto" />
@@ -1078,7 +1078,7 @@
                       <Border
                         Padding="6,2"
                         Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                        CornerRadius="4"
+                        CornerRadius="{ThemeResource ControlCornerRadius}"
                         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(IsIgnoredByVfox)}">
                         <TextBlock x:Uid="SdksConflictMutedBadge" Style="{StaticResource CaptionTextBlockStyle}" />
                       </Border>
@@ -1092,7 +1092,7 @@
                   </Grid>
 
                   <!-- Side-by-side 2-column comparison: Winning vs Shadowed -->
-                  <Grid ColumnSpacing="10">
+                  <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="*" />
                       <ColumnDefinition Width="*" />
@@ -1100,15 +1100,15 @@
 
                     <Border
                       Grid.Column="0"
-                      Padding="10,8"
+                      Padding="12,8"
                       Background="{ThemeResource WinRackWarningTintBackgroundBrush}"
                       BorderBrush="{ThemeResource WinRackWarningTintBorderBrush}"
                       BorderThickness="1"
-                      CornerRadius="6">
+                      CornerRadius="{ThemeResource ControlCornerRadius}">
                       <StackPanel Spacing="4">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
                           <TextBlock x:Uid="SdksConflictWinnerLabel" Foreground="{ThemeResource WinRackWarningTextBrush}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                          <Border Padding="6,1" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
+                          <Border Padding="8,2" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="{ThemeResource ControlCornerRadius}">
                             <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind views:ViewBindHelpers.FormatPathOrigin(WinningEntry.Origin)}" />
                           </Border>
                         </StackPanel>
@@ -1120,12 +1120,12 @@
 
                     <Border
                       Grid.Column="1"
-                      Padding="10,8"
+                      Padding="12,8"
                       Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                       BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                       BorderThickness="1"
-                      CornerRadius="6">
-                      <StackPanel Spacing="6">
+                      CornerRadius="{ThemeResource ControlCornerRadius}">
+                      <StackPanel Spacing="8">
                         <TextBlock
                           x:Uid="SdksConflictShadowedLabel"
                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -1141,7 +1141,7 @@
                                   <ColumnDefinition Width="Auto" />
                                   <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Padding="6,1" VerticalAlignment="Top" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="4">
+                                <Border Grid.Column="0" Padding="8,2" VerticalAlignment="Top" Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}" CornerRadius="{ThemeResource ControlCornerRadius}">
                                   <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind views:ViewBindHelpers.FormatPathOrigin(Origin)}" />
                                 </Border>
                                 <TextBlock
@@ -1176,12 +1176,12 @@
             <ItemsRepeater.ItemTemplate>
               <DataTemplate x:DataType="diagModels:EffectivePathDirectory">
                 <Border
-                  Padding="10,6"
+                  Padding="12,8"
                   Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
                   BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                   BorderThickness="1"
-                  CornerRadius="4">
-                  <Grid ColumnSpacing="10">
+                  CornerRadius="{ThemeResource ControlCornerRadius}">
+                  <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="36" />
                       <ColumnDefinition Width="*" />
@@ -1202,10 +1202,10 @@
                       TextTrimming="CharacterEllipsis" />
                     <Border
                       Grid.Column="2"
-                      Padding="6,1"
+                      Padding="8,2"
                       VerticalAlignment="Center"
                       Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                      CornerRadius="4">
+                      CornerRadius="{ThemeResource ControlCornerRadius}">
                       <TextBlock
                         Style="{StaticResource CaptionTextBlockStyle}"
                         Text="{x:Bind views:ViewBindHelpers.FormatPathOrigin(Origin)}" />
@@ -1221,11 +1221,11 @@
         <TextBlock x:Uid="SdksDoctorHeading" Margin="0,4,0,0" Style="{StaticResource SubtitleTextBlockStyle}" />
 
         <Border
-          Padding="14"
+          Padding="16"
           Background="{ThemeResource WinRackSuccessTintBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackSuccessTintBorderBrush}"
           BorderThickness="1"
-          CornerRadius="6"
+          CornerRadius="{ThemeResource ControlCornerRadius}"
           Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenHealthyReport(OverviewViewModel.HasDoctorReport, OverviewViewModel.DoctorIssueCount), Mode=OneWay}">
           <TextBlock x:Uid="SdksDoctorHealthyText" Foreground="{ThemeResource WinRackSuccessTextBrush}" Style="{StaticResource BodyStrongTextBlockStyle}" />
         </Border>
@@ -1247,8 +1247,8 @@
                 Background="{ThemeResource WinRackCardBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                 BorderThickness="1"
-                CornerRadius="6">
-                <Grid ColumnSpacing="10">
+                CornerRadius="{ThemeResource ControlCornerRadius}">
+                <Grid ColumnSpacing="12">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -1262,7 +1262,7 @@
                     Glyph="{x:Bind views:ViewBindHelpers.DoctorSeverityGlyph(Severity)}"
                     VerticalAlignment="Top" />
 
-                  <StackPanel Grid.Column="1" Spacing="3">
+                  <StackPanel Grid.Column="1" Spacing="4">
                     <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Code}" />
                     <TextBlock
                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -1307,7 +1307,7 @@
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
-          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <TextBlock x:Uid="SdksSettingsSectionHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
             <controls:HelpInfoButton
               BodyKey="Help_Sdks_Config_Body"
@@ -1322,7 +1322,7 @@
         </Grid>
 
         <StackPanel
-          Spacing="6"
+          Spacing="8"
           Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenAnyTrue(SettingsViewModel.HasErrorBanner, SettingsViewModel.HasStatusMessage), Mode=OneWay}">
           <InfoBar
             IsClosable="False"
@@ -1339,11 +1339,11 @@
 
         <!-- Card 1: Storage sdkPath + vfox migrate -->
         <Border
-          Padding="14"
+          Padding="16"
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
-          CornerRadius="8">
+          CornerRadius="{ThemeResource OverlayCornerRadius}">
           <StackPanel Spacing="8">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <TextBlock x:Uid="SdksSettingsStorageHeading" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" />
@@ -1353,7 +1353,7 @@
                 Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
                 BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
                 BorderThickness="1"
-                CornerRadius="4">
+                CornerRadius="{ThemeResource ControlCornerRadius}">
                 <TextBlock
                   x:Uid="SdksSettingsMigrateSupportBadge"
                   Foreground="{ThemeResource WinRackAccentTextBrush}"
@@ -1379,7 +1379,7 @@
                 Style="{StaticResource AccentButtonStyle}" />
             </Grid>
             <Border
-              Padding="10,8"
+              Padding="12,8"
               Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackCardBorderBrush}"
               BorderThickness="1"
@@ -1405,15 +1405,15 @@
                   Text="{x:Bind SettingsViewModel.EffectiveStorageSdkPath, Mode=OneWay}"
                   TextTrimming="CharacterEllipsis"
                   ToolTipService.ToolTip="{x:Bind SettingsViewModel.EffectiveStorageSdkPath, Mode=OneWay}" />
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
                   <Button
                     x:Uid="SdksSettingsCopySdkPathButton"
-                    Padding="8,3"
+                    Padding="8,4"
                     AutomationProperties.AutomationId="SdksSettingsCopySdkPathButton"
                     Command="{x:Bind SettingsViewModel.CopyEffectiveStorageSdkPathCommand}" />
                   <Button
                     x:Uid="SdksSettingsOpenSdkPathButton"
-                    Padding="8,3"
+                    Padding="8,4"
                     AutomationProperties.AutomationId="SdksSettingsOpenSdkPathButton"
                     Command="{x:Bind SettingsViewModel.OpenEffectiveStorageSdkPathCommand}" />
                 </StackPanel>
@@ -1424,11 +1424,11 @@
 
         <!-- Card 2: Unified Proxy Card (Sync from WinRack + Settings Jump) -->
         <Border
-          Padding="14"
+          Padding="16"
           Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
           BorderThickness="1"
-          CornerRadius="8">
+          CornerRadius="{ThemeResource OverlayCornerRadius}">
           <Grid ColumnSpacing="12">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
@@ -1446,7 +1446,7 @@
                   Padding="7,1"
                   VerticalAlignment="Center"
                   Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                  CornerRadius="4">
+                  CornerRadius="{ThemeResource ControlCornerRadius}">
                   <TextBlock
                     Style="{StaticResource CaptionTextBlockStyle}"
                     Text="{x:Bind views:ViewBindHelpers.FormatProxySyncBadge(SettingsViewModel.IsVfoxProxySyncedWithWinRack), Mode=OneWay}" />
@@ -1487,7 +1487,7 @@
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
-          CornerRadius="8">
+          CornerRadius="{ThemeResource OverlayCornerRadius}">
           <StackPanel Spacing="12">
             <!-- Row 1: PATH mode + PATH preserve -->
             <Grid ColumnSpacing="12">
@@ -1629,7 +1629,7 @@
               <TextBlock x:Uid="SdksSettingsGithubExpanderHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
             </StackPanel>
           </Expander.Header>
-          <StackPanel Spacing="10">
+          <StackPanel Spacing="12">
             <InfoBar
               x:Uid="SdksSettingsGithubWarningInfoBar"
               IsClosable="False"
@@ -1688,7 +1688,7 @@
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
-          CornerRadius="8">
+          CornerRadius="{ThemeResource OverlayCornerRadius}">
           <StackPanel Spacing="12">
             <Grid ColumnSpacing="12">
               <Grid.ColumnDefinitions>
@@ -1696,7 +1696,7 @@
                 <ColumnDefinition Width="Auto" />
               </Grid.ColumnDefinitions>
 
-              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <TextBlock x:Uid="SdksSettingsShellHooksHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <controls:HelpInfoButton
                   BodyKey="Help_Sdks_ShellHooks_Body"
@@ -1762,13 +1762,13 @@
 
             <!-- PowerShell-only target path and badges -->
             <Border
-              Padding="10,8"
+              Padding="12,8"
               Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackCardBorderBrush}"
               BorderThickness="1"
               CornerRadius="{ThemeResource ControlCornerRadius}"
               Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(SettingsViewModel.IsPowerShellTabSelected), Mode=OneWay}">
-              <Grid ColumnSpacing="10">
+              <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="*" />
                   <ColumnDefinition Width="Auto" />
@@ -1783,19 +1783,19 @@
                   Text="{x:Bind SettingsViewModel.ProfilePathDisplay, Mode=OneWay}"
                   TextTrimming="CharacterEllipsis" />
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                   <Border
-                    Padding="7,2"
+                    Padding="8,2"
                     Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                    CornerRadius="4">
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
                     <TextBlock
                       Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind SettingsViewModel.VfoxProfileBadgeText, Mode=OneWay}" />
                   </Border>
                   <Border
-                    Padding="7,2"
+                    Padding="8,2"
                     Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                    CornerRadius="4">
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
                     <TextBlock
                       Style="{StaticResource CaptionTextBlockStyle}"
                       Text="{x:Bind SettingsViewModel.ExecutionPolicyBadgeText, Mode=OneWay}" />

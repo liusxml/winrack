@@ -52,7 +52,7 @@
         </ListView.ItemContainerStyle>
         <ListView.ItemTemplate>
           <DataTemplate x:DataType="shell:GlobalSearchResultItem">
-            <Grid Padding="10,8" ColumnSpacing="10">
+            <Grid Padding="12,8" ColumnSpacing="12">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -75,7 +75,7 @@
                   Text="{x:Bind CategoryLabel}" />
               </Border>
 
-              <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+              <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                 <TextBlock
                   Style="{StaticResource BodyStrongTextBlockStyle}"
                   Text="{x:Bind Title}"

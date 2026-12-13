@@ -36,8 +36,9 @@
           x:Name="GlobalSearchTriggerButton"
           MinWidth="260"
           MaxWidth="420"
-          Height="30"
-          Padding="10,0"
+          MinHeight="32"
+          Height="32"
+          Padding="12,0"
           HorizontalAlignment="Center"
           HorizontalContentAlignment="Stretch"
           AutomationProperties.AutomationId="GlobalSearchTriggerButton"
@@ -68,19 +69,7 @@
               Style="{StaticResource CaptionTextBlockStyle}"
               Text="Search apps, SDKs, shortcuts, commands..."
               TextTrimming="CharacterEllipsis" />
-            <Border
-              Grid.Column="2"
-              Padding="6,1"
-              VerticalAlignment="Center"
-              Background="{ThemeResource WinRackKeycapBackgroundBrush}"
-              BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
-              BorderThickness="1"
-              CornerRadius="4">
-              <TextBlock
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Style="{StaticResource MonospaceCaptionTextBlockStyle}"
-                Text="Ctrl+K" />
-            </Border>
+            <controls:KeycapBadge Grid.Column="2" IsCompact="True" Text="Ctrl+K" />
           </Grid>
         </Button>
       </TitleBar.Content>
@@ -89,17 +78,18 @@
         <StackPanel
           Margin="0,0,8,0"
           Orientation="Horizontal"
-          Spacing="6"
+          Spacing="8"
           VerticalAlignment="Center"
           Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowWorkbenchChrome), Mode=OneWay}">
           <Button
-            Height="30"
-            Padding="10,0"
+            MinHeight="32"
+            Height="32"
+            Padding="12,0"
             AutomationProperties.AutomationId="TitleBarConsoleButton"
             AutomationProperties.Name="{x:Bind ConsoleButtonLabel}"
             Command="{x:Bind ViewModel.ToggleTaskDrawerCommand}"
             ToolTipService.ToolTip="{x:Bind ConsoleButtonLabel}">
-            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <ProgressRing
                 Width="14"
                 Height="14"
@@ -117,7 +107,7 @@
               <Border
                 Padding="5,0"
                 Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                CornerRadius="4"
+                CornerRadius="{ThemeResource ControlCornerRadius}"
                 Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenPositive(ViewModel.TaskDrawer.HistoryCount), Mode=OneWay}">
                 <TextBlock
                   Style="{StaticResource CaptionTextBlockStyle}"
@@ -127,7 +117,9 @@
           </Button>
 
           <Button
-            Height="30"
+            MinWidth="32"
+            MinHeight="32"
+            Height="32"
             Padding="8,0"
             AutomationProperties.AutomationId="TitleBarShortcutsButton"
             AutomationProperties.Name="{x:Bind ShortcutsHelpLabel}"
@@ -135,7 +127,7 @@
             <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="13" Glyph="&#xE897;" />
             <Button.Flyout>
               <Flyout Placement="BottomEdgeAlignedRight">
-                <StackPanel MinWidth="260" Spacing="10">
+                <StackPanel MinWidth="260" Spacing="12">
                   <TextBlock
                     x:Uid="ShortcutsFlyoutHeading"
                     Style="{StaticResource BodyStrongTextBlockStyle}"
@@ -152,15 +144,7 @@
                       VerticalAlignment="Center"
                       Style="{StaticResource BodyTextBlockStyle}"
                       Text="Global search &amp; quick jump" />
-                    <Border
-                      Grid.Column="1"
-                      Padding="6,2"
-                      Background="{ThemeResource WinRackKeycapBackgroundBrush}"
-                      BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
-                      BorderThickness="1"
-                      CornerRadius="4">
-                      <TextBlock Style="{StaticResource MonospaceCaptionTextBlockStyle}" Text="Ctrl+K" />
-                    </Border>
+                    <controls:KeycapBadge Grid.Column="1" Text="Ctrl+K" />
                   </Grid>
 
                   <Grid ColumnSpacing="16">
@@ -174,15 +158,7 @@
                       VerticalAlignment="Center"
                       Style="{StaticResource BodyTextBlockStyle}"
                       Text="Focus active page filter" />
-                    <Border
-                      Grid.Column="1"
-                      Padding="6,2"
-                      Background="{ThemeResource WinRackKeycapBackgroundBrush}"
-                      BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
-                      BorderThickness="1"
-                      CornerRadius="4">
-                      <TextBlock Style="{StaticResource MonospaceCaptionTextBlockStyle}" Text="Ctrl+F" />
-                    </Border>
+                    <controls:KeycapBadge Grid.Column="1" Text="Ctrl+F" />
                   </Grid>
 
                   <Grid ColumnSpacing="16">
@@ -196,15 +172,7 @@
                       VerticalAlignment="Center"
                       Style="{StaticResource BodyTextBlockStyle}"
                       Text="Refresh current page" />
-                    <Border
-                      Grid.Column="1"
-                      Padding="6,2"
-                      Background="{ThemeResource WinRackKeycapBackgroundBrush}"
-                      BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
-                      BorderThickness="1"
-                      CornerRadius="4">
-                      <TextBlock Style="{StaticResource MonospaceCaptionTextBlockStyle}" Text="F5" />
-                    </Border>
+                    <controls:KeycapBadge Grid.Column="1" Text="F5" />
                   </Grid>
 
                   <Grid ColumnSpacing="16">
@@ -218,15 +186,7 @@
                       VerticalAlignment="Center"
                       Style="{StaticResource BodyTextBlockStyle}"
                       Text="Toggle task console drawer" />
-                    <Border
-                      Grid.Column="1"
-                      Padding="6,2"
-                      Background="{ThemeResource WinRackKeycapBackgroundBrush}"
-                      BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
-                      BorderThickness="1"
-                      CornerRadius="4">
-                      <TextBlock Style="{StaticResource MonospaceCaptionTextBlockStyle}" Text="Ctrl+`" />
-                    </Border>
+                    <controls:KeycapBadge Grid.Column="1" Text="Ctrl+`" />
                   </Grid>
 
                   <Grid ColumnSpacing="16">
@@ -240,15 +200,7 @@
                       VerticalAlignment="Center"
                       Style="{StaticResource BodyTextBlockStyle}"
                       Text="Collapse output drawer" />
-                    <Border
-                      Grid.Column="1"
-                      Padding="6,2"
-                      Background="{ThemeResource WinRackKeycapBackgroundBrush}"
-                      BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
-                      BorderThickness="1"
-                      CornerRadius="4">
-                      <TextBlock Style="{StaticResource MonospaceCaptionTextBlockStyle}" Text="Esc" />
-                    </Border>
+                    <controls:KeycapBadge Grid.Column="1" Text="Esc" />
                   </Grid>
                 </StackPanel>
               </Flyout>
@@ -334,20 +286,9 @@
             <PathIcon Data="M 5.5,3.5 A 2,2 0 1 1 1.5,3.5 A 2,2 0 1 1 5.5,3.5 Z M 14.5,3.5 A 2,2 0 1 1 10.5,3.5 A 2,2 0 1 1 14.5,3.5 Z M 10.2,12.5 A 2.2,2.2 0 1 1 5.8,12.5 A 2.2,2.2 0 1 1 10.2,12.5 Z M 5.2,2.9 H 10.8 V 4.1 H 5.2 Z M 3.9,5.3 L 4.9,4.8 L 7.6,10.4 L 6.6,10.9 Z M 12.1,5.3 L 11.1,4.8 L 8.4,10.4 L 9.4,10.9 Z" />
           </NavigationViewItem.Icon>
           <NavigationViewItem.Content>
-            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <TextBlock VerticalAlignment="Center" Text="{x:Bind NavAiCliLabel}" />
-              <Border
-                Padding="5,1"
-                VerticalAlignment="Center"
-                Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
-                BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="4">
-                <TextBlock
-                  Foreground="{ThemeResource WinRackAccentTextBrush}"
-                  Style="{StaticResource CaptionTextBlockStyle}"
-                  Text="{x:Bind NavAiCliBetaLabel}" />
-              </Border>
+              <controls:StatusPill Text="{x:Bind NavAiCliBetaLabel}" Tone="Accent" />
             </StackPanel>
           </NavigationViewItem.Content>
         </NavigationViewItem>

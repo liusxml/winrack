@@ -3,6 +3,7 @@
   x:Class="ChonkyBird.WinRack.App.Views.Dialogs.WtSettingsSnippetDialog"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:ChonkyBird.WinRack.App.Views.Controls"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   x:Uid="WtSettingsSnippetDialog"
   DefaultButton="Primary"
@@ -12,7 +13,7 @@
   </ContentDialog.Resources>
   <ScrollViewer
     MaxHeight="520"
-    Padding="0,0,14,0"
+    Padding="0,0,16,0"
     HorizontalScrollMode="Disabled"
     VerticalScrollBarVisibility="Auto">
     <StackPanel MinWidth="420" MaxWidth="600" Spacing="12">
@@ -23,16 +24,7 @@
       Text="WinRack never modifies Windows Terminal settings.json automatically. Hold Shift and click Settings in Windows Terminal to open settings.json and merge the fields you want:"
       TextWrapping="WrapWholeWords" />
 
-    <Border
-      Padding="12"
-      Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
-      BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-      BorderThickness="1"
-      CornerRadius="{ThemeResource ControlCornerRadius}">
-      <TextBlock
-        Style="{StaticResource MonospaceCodeBlockStyle}"
-        Text="{x:Bind ViewModel.RecommendedSnippet}" />
-    </Border>
+    <controls:CodePreviewBox CodeText="{x:Bind ViewModel.RecommendedSnippet}" />
 
     <InfoBar
       IsClosable="False"

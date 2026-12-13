@@ -67,6 +67,8 @@ public sealed partial class HelpInfoButton : UserControl
         typeof(HelpInfoButton),
         new PropertyMetadata(string.Empty, OnContentPropertyChanged));
 
+    private ILocalizationService? _localization;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="HelpInfoButton"/> class.
     /// </summary>
@@ -132,7 +134,7 @@ public sealed partial class HelpInfoButton : UserControl
 
     private static void OnContentPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is HelpInfoButton button)
+        if (d is HelpInfoButton { IsLoaded: true } button)
         {
             button.RefreshContent();
         }
@@ -143,20 +145,34 @@ public sealed partial class HelpInfoButton : UserControl
 
     private void RefreshContent()
     {
-        var localization = (Application.Current as App)?.Services.GetService<ILocalizationService>();
+        _localization ??= (Application.Current as App)?.Services.GetService<ILocalizationService>();
 
         var resolvedTitle = !string.IsNullOrWhiteSpace(HelpTitle)
             ? HelpTitle
-            : ResolveKey(localization, TitleKey, string.Empty);
+            : ResolveKey(_localization, TitleKey, string.Empty);
 
         var resolvedBody = !string.IsNullOrWhiteSpace(HelpBody)
             ? HelpBody
-            : ResolveKey(localization, BodyKey, string.Empty);
+            : ResolveKey(_localization, BodyKey, string.Empty);
 
-        var tooltipText = ResolveKey(localization, TooltipKey, "Learn more");
-        var accessibleName = string.IsNullOrWhiteSpace(resolvedTitle)
-            ? tooltipText
-            : $"{tooltipText}: {resolvedTitle}";
+        var tooltipText = ResolveKey(_localization, TooltipKey, "Learn more");
+        string accessibleName;
+        if (string.IsNullOrWhiteSpace(resolvedTitle))
+        {
+            accessibleName = tooltipText;
+        }
+        else if (_localization is not null)
+        {
+            accessibleName = _localization.FormatOrFallback(
+                "Common_HelpInfoAccessibleFormat",
+                $"{tooltipText}: {resolvedTitle}",
+                tooltipText,
+                resolvedTitle);
+        }
+        else
+        {
+            accessibleName = $"{tooltipText}: {resolvedTitle}";
+        }
 
         TitleTextBlock.Text = resolvedTitle;
         TitleTextBlock.Visibility = string.IsNullOrWhiteSpace(resolvedTitle)

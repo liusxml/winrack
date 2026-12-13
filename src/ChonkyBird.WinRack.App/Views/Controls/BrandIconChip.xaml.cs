@@ -1,6 +1,5 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace ChonkyBird.WinRack.App.Views.Controls;
 
@@ -53,7 +52,7 @@ public sealed partial class BrandIconChip : UserControl
         nameof(ChipCornerRadius),
         typeof(double),
         typeof(BrandIconChip),
-        new PropertyMetadata(6.0, OnLayoutPropertyChanged));
+        new PropertyMetadata(4.0, OnLayoutPropertyChanged));
 
     /// <summary>
     /// Identifies the <see cref="ShowChipChrome"/> dependency property.
@@ -64,8 +63,10 @@ public sealed partial class BrandIconChip : UserControl
         typeof(BrandIconChip),
         new PropertyMetadata(true, OnLayoutPropertyChanged));
 
+    private XamlRoot? _subscribedXamlRoot;
     private string? _appliedSvgUri;
-    private double _appliedRasterSize;
+    private int _appliedRasterPx;
+    private bool _refreshQueued;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BrandIconChip"/> class.
@@ -74,7 +75,8 @@ public sealed partial class BrandIconChip : UserControl
     {
         InitializeComponent();
         ApplyLayout();
-        ApplyVisual();
+        Loaded += OnControlLoaded;
+        Unloaded += OnControlUnloaded;
     }
 
     /// <summary>
@@ -136,7 +138,7 @@ public sealed partial class BrandIconChip : UserControl
         if (d is BrandIconChip chip)
         {
             chip.ApplyLayout();
-            chip.ApplyVisual();
+            chip.QueueVisualRefresh();
         }
     }
 
@@ -145,6 +147,58 @@ public sealed partial class BrandIconChip : UserControl
         if (d is BrandIconChip chip)
         {
             chip.ApplyLayout();
+        }
+    }
+
+    private void OnControlLoaded(object sender, RoutedEventArgs e)
+    {
+        SvgImageSourceCache.AttachScaleListener(this, ref _subscribedXamlRoot, OnXamlRootChanged);
+        ApplyLayout();
+        ApplyVisual();
+    }
+
+    private void OnControlUnloaded(object sender, RoutedEventArgs e)
+    {
+        SvgImageSourceCache.DetachScaleListener(ref _subscribedXamlRoot, OnXamlRootChanged);
+        _refreshQueued = false;
+    }
+
+    private void OnXamlRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
+    {
+        if (_appliedSvgUri is not null)
+        {
+            QueueVisualRefresh();
+        }
+    }
+
+    private void QueueVisualRefresh()
+    {
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        if (_refreshQueued)
+        {
+            return;
+        }
+
+        _refreshQueued = true;
+        if (DispatcherQueue is { } dispatcher)
+        {
+            _ = dispatcher.TryEnqueue(() =>
+            {
+                _refreshQueued = false;
+                if (IsLoaded)
+                {
+                    ApplyVisual();
+                }
+            });
+        }
+        else
+        {
+            _refreshQueued = false;
+            ApplyVisual();
         }
     }
 
@@ -166,28 +220,30 @@ public sealed partial class BrandIconChip : UserControl
     private void ApplyVisual()
     {
         var uriText = SvgUri;
-        if (!string.IsNullOrWhiteSpace(uriText) && Uri.TryCreate(uriText, UriKind.Absolute, out var uri))
+        if (!string.IsNullOrWhiteSpace(uriText))
         {
-            var rasterSize = Math.Ceiling(Math.Max(16.0, IconSize) * 2.0);
-            if (!string.Equals(_appliedSvgUri, uriText, StringComparison.Ordinal) ||
-                Math.Abs(_appliedRasterSize - rasterSize) > 0.5)
+            var rasterPx = SvgImageSourceCache.ComputeRasterPixelSize(IconSize, XamlRoot?.RasterizationScale ?? 1.0);
+            if (!string.Equals(_appliedSvgUri, uriText, StringComparison.Ordinal) || _appliedRasterPx != rasterPx)
             {
-                _appliedSvgUri = uriText;
-                _appliedRasterSize = rasterSize;
-                SvgImage.Source = new SvgImageSource(uri)
+                var source = SvgImageSourceCache.GetOrCreate(uriText, rasterPx);
+                if (source is not null)
                 {
-                    RasterizePixelWidth = rasterSize,
-                    RasterizePixelHeight = rasterSize,
-                };
+                    _appliedSvgUri = uriText;
+                    _appliedRasterPx = rasterPx;
+                    SvgImage.Source = source;
+                }
             }
 
-            SvgImage.Visibility = Visibility.Visible;
-            FallbackIcon.Visibility = Visibility.Collapsed;
-            return;
+            if (SvgImage.Source is not null)
+            {
+                SvgImage.Visibility = Visibility.Visible;
+                FallbackIcon.Visibility = Visibility.Collapsed;
+                return;
+            }
         }
 
         _appliedSvgUri = null;
-        _appliedRasterSize = 0;
+        _appliedRasterPx = 0;
         SvgImage.Source = null;
         SvgImage.Visibility = Visibility.Collapsed;
 

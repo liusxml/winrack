@@ -15,7 +15,7 @@
   </ContentDialog.Resources>
   <ScrollViewer
     MaxHeight="480"
-    Padding="0,0,14,0"
+    Padding="0,0,16,0"
     HorizontalScrollMode="Disabled"
     VerticalScrollBarVisibility="Auto">
     <StackPanel MinWidth="420" MaxWidth="540" Spacing="12">
@@ -82,13 +82,13 @@
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasHardAliasError), Mode=OneWay}" />
 
       <Border
-        Padding="10"
+        Padding="12"
         Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
         BorderBrush="{ThemeResource SystemFillColorCautionBrush}"
         BorderThickness="1"
-        CornerRadius="4"
+        CornerRadius="{ThemeResource ControlCornerRadius}"
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.IsShadowedByPathWarning), Mode=OneWay}">
-        <StackPanel Spacing="6">
+        <StackPanel Spacing="8">
           <TextBlock
             Style="{StaticResource CaptionTextBlockStyle}"
             Text="{x:Bind ViewModel.AliasValidationMessage, Mode=OneWay}"
@@ -101,7 +101,7 @@
       </Border>
 
       <StackPanel
-        Spacing="10"
+        Spacing="12"
         Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.ShowExecutableOptions), Mode=OneWay}">
         <TextBox
           x:Uid="RunAddArgumentsTextBox"

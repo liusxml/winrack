@@ -13,7 +13,7 @@
       Background="{ThemeResource WinRackCardBackgroundBrush}"
       BorderBrush="{ThemeResource WinRackCardBorderBrush}"
       BorderThickness="1"
-      CornerRadius="8">
+      CornerRadius="{ThemeResource OverlayCornerRadius}">
       <StackPanel Spacing="12">
         <StackPanel Orientation="Horizontal" Spacing="12">
           <FontIcon
@@ -21,10 +21,10 @@
             FontSize="24"
             Glyph="{x:Bind DomainGlyph}" />
           <Border
-            Padding="10,4"
+            Padding="8,4"
             VerticalAlignment="Center"
             Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-            CornerRadius="4">
+            CornerRadius="{ThemeResource ControlCornerRadius}">
             <TextBlock
               Style="{StaticResource CaptionTextBlockStyle}"
               Text="{x:Bind BadgeText}" />

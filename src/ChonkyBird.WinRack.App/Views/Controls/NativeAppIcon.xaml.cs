@@ -61,8 +61,12 @@ public sealed partial class NativeAppIcon : UserControl
         new PropertyMetadata(22.0, OnLayoutPropertyChanged));
 
     private CancellationTokenSource? _loadCts;
+    private XamlRoot? _subscribedXamlRoot;
     private long _loadGeneration;
     private bool _needsRefreshOnLoad;
+    private bool _refreshQueued;
+    private string? _appliedSvgUri;
+    private int _appliedRasterPx;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="NativeAppIcon"/> class.
@@ -126,7 +130,7 @@ public sealed partial class NativeAppIcon : UserControl
     {
         if (d is NativeAppIcon control)
         {
-            control.ScheduleVisualRefresh();
+            control.QueueVisualRefresh();
         }
     }
 
@@ -145,12 +149,14 @@ public sealed partial class NativeAppIcon : UserControl
         if (d is NativeAppIcon control)
         {
             control.ApplyLayout();
+            control.QueueVisualRefresh();
         }
     }
 
     private void OnControlLoaded(object sender, RoutedEventArgs e)
     {
-        if (_needsRefreshOnLoad)
+        SvgImageSourceCache.AttachScaleListener(this, ref _subscribedXamlRoot, OnXamlRootChanged);
+        if (_needsRefreshOnLoad || _appliedSvgUri is not null)
         {
             _needsRefreshOnLoad = false;
             ScheduleVisualRefresh();
@@ -159,9 +165,51 @@ public sealed partial class NativeAppIcon : UserControl
 
     private void OnControlUnloaded(object sender, RoutedEventArgs e)
     {
+        SvgImageSourceCache.DetachScaleListener(ref _subscribedXamlRoot, OnXamlRootChanged);
         _loadGeneration++;
         CancelPendingLoad();
+        _refreshQueued = false;
         _needsRefreshOnLoad = true;
+    }
+
+    private void OnXamlRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
+    {
+        if (_appliedSvgUri is not null)
+        {
+            QueueVisualRefresh();
+        }
+    }
+
+    private void QueueVisualRefresh()
+    {
+        if (!IsLoaded)
+        {
+            _needsRefreshOnLoad = true;
+            return;
+        }
+
+        if (_refreshQueued)
+        {
+            return;
+        }
+
+        _refreshQueued = true;
+        if (DispatcherQueue is { } dispatcher)
+        {
+            _ = dispatcher.TryEnqueue(() =>
+            {
+                _refreshQueued = false;
+                if (IsLoaded)
+                {
+                    ScheduleVisualRefresh();
+                }
+            });
+        }
+        else
+        {
+            _refreshQueued = false;
+            ScheduleVisualRefresh();
+        }
     }
 
     private void ApplyLayout()
@@ -171,7 +219,7 @@ public sealed partial class NativeAppIcon : UserControl
 
         ChipBorder.Width = outerSize;
         ChipBorder.Height = outerSize;
-        ChipBorder.CornerRadius = new CornerRadius(outerSize >= 34.0 ? 8.0 : 6.0);
+        ChipBorder.CornerRadius = new CornerRadius(outerSize >= 36.0 ? 8.0 : 4.0);
         IconImage.Width = innerSize;
         IconImage.Height = innerSize;
         FallbackIcon.FontSize = Math.Max(13.0, innerSize * 0.72);
@@ -184,20 +232,31 @@ public sealed partial class NativeAppIcon : UserControl
 
         // 1. Prefer bespoke bundled SVG when the package/tool has an official vector emblem.
         var knownSvgUri = IconAssetCatalog.TryResolveKnownAppSvgUri(KnownAppKey);
-        if (!string.IsNullOrWhiteSpace(knownSvgUri) && Uri.TryCreate(knownSvgUri, UriKind.Absolute, out var svgUri))
+        if (!string.IsNullOrWhiteSpace(knownSvgUri))
         {
-            var rasterSize = Math.Ceiling(Math.Max(16.0, IconSize) * 2.0);
-            IconImage.Source = new SvgImageSource(svgUri)
+            var rasterPx = SvgImageSourceCache.ComputeRasterPixelSize(IconSize, XamlRoot?.RasterizationScale ?? 1.0);
+            if (!string.Equals(_appliedSvgUri, knownSvgUri, StringComparison.Ordinal) || _appliedRasterPx != rasterPx)
             {
-                RasterizePixelWidth = rasterSize,
-                RasterizePixelHeight = rasterSize,
-            };
-            IconImage.Visibility = Visibility.Visible;
-            FallbackIcon.Visibility = Visibility.Collapsed;
-            return;
+                var svgSource = SvgImageSourceCache.GetOrCreate(knownSvgUri, rasterPx);
+                if (svgSource is not null)
+                {
+                    _appliedSvgUri = knownSvgUri;
+                    _appliedRasterPx = rasterPx;
+                    IconImage.Source = svgSource;
+                }
+            }
+
+            if (IconImage.Source is not null)
+            {
+                IconImage.Visibility = Visibility.Visible;
+                FallbackIcon.Visibility = Visibility.Collapsed;
+                return;
+            }
         }
 
         // 2. Show fallback glyph immediately to avoid stale icons during ListView recycling.
+        _appliedSvgUri = null;
+        _appliedRasterPx = 0;
         IconImage.Source = null;
         IconImage.Visibility = Visibility.Collapsed;
         FallbackIcon.Glyph = string.IsNullOrWhiteSpace(FallbackGlyph) ? "\uE756" : FallbackGlyph;

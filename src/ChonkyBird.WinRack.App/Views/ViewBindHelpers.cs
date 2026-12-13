@@ -13,6 +13,7 @@ using ChonkyBird.WinRack.Core.Vfox.Models;
 using ChonkyBird.WinRack.Presentation.Localization;
 using ChonkyBird.WinRack.Presentation.ViewModels.Apps;
 using ChonkyBird.WinRack.Presentation.ViewModels.Overview;
+using ChonkyBird.WinRack.Presentation.ViewModels.Run;
 using ChonkyBird.WinRack.Presentation.ViewModels.Shell;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -433,6 +434,69 @@ public static class ViewBindHelpers
         => severity is not (OverviewAttentionSeverity.Error or OverviewAttentionSeverity.Warning)
             ? Visibility.Visible
             : Visibility.Collapsed;
+
+    /// <summary>
+    /// Maps an infrastructure readiness pair onto a <see cref="Controls.StatusPillTone"/>.
+    /// </summary>
+    /// <param name="isReady">Whether the tool is installed and ready.</param>
+    /// <param name="isMissing">Whether the tool is confirmed missing.</param>
+    /// <returns>Semantic status pill tone.</returns>
+    public static Controls.StatusPillTone InfraPillTone(bool isReady, bool isMissing)
+    {
+        if (isReady)
+        {
+            return Controls.StatusPillTone.Success;
+        }
+
+        return isMissing ? Controls.StatusPillTone.Warning : Controls.StatusPillTone.Neutral;
+    }
+
+    /// <summary>
+    /// Maps a boolean ready flag onto <see cref="Controls.StatusPillTone.Success"/> or <see cref="Controls.StatusPillTone.Neutral"/>.
+    /// </summary>
+    /// <param name="isReady">Readiness flag.</param>
+    /// <returns>Semantic status pill tone.</returns>
+    public static Controls.StatusPillTone ReadyOrNeutralTone(bool isReady)
+        => isReady ? Controls.StatusPillTone.Success : Controls.StatusPillTone.Neutral;
+
+    /// <summary>
+    /// Maps a boolean aligned/healthy flag onto <see cref="Controls.StatusPillTone.Success"/> or <see cref="Controls.StatusPillTone.Warning"/>.
+    /// </summary>
+    /// <param name="isSuccess">Healthy or aligned flag.</param>
+    /// <returns>Semantic status pill tone.</returns>
+    public static Controls.StatusPillTone SuccessOrWarningTone(bool isSuccess)
+        => isSuccess ? Controls.StatusPillTone.Success : Controls.StatusPillTone.Warning;
+
+    /// <summary>
+    /// Maps a boolean healthy flag onto <see cref="Controls.StatusPillTone.Success"/> or <see cref="Controls.StatusPillTone.Danger"/>.
+    /// </summary>
+    /// <param name="isHealthy">Healthy flag.</param>
+    /// <returns>Semantic status pill tone.</returns>
+    public static Controls.StatusPillTone SuccessOrDangerTone(bool isHealthy)
+        => isHealthy ? Controls.StatusPillTone.Success : Controls.StatusPillTone.Danger;
+
+    /// <summary>
+    /// Maps a nullable <see cref="RunShortcutItem"/> onto its semantic health pill tone without relying on XAML enum fallback conversion.
+    /// </summary>
+    /// <param name="shortcut">Selected shortcut, or <see langword="null"/> when none is selected.</param>
+    /// <returns>Semantic status pill tone.</returns>
+    public static Controls.StatusPillTone ShortcutHealthTone(RunShortcutItem? shortcut)
+        => shortcut is null
+            ? Controls.StatusPillTone.Neutral
+            : SuccessOrDangerTone(shortcut.IsHealthy);
+
+    /// <summary>
+    /// Maps a WinRackMcp CLI security tier onto a <see cref="Controls.StatusPillTone"/>.
+    /// </summary>
+    /// <param name="level">Security tier level.</param>
+    /// <returns>Semantic status pill tone.</returns>
+    public static Controls.StatusPillTone TierTone(HeadlessRiskLevel level) => level switch
+    {
+        HeadlessRiskLevel.L0ReadOnly => Controls.StatusPillTone.Success,
+        HeadlessRiskLevel.L1SafeLaunch => Controls.StatusPillTone.Accent,
+        HeadlessRiskLevel.L2GuardedWrite => Controls.StatusPillTone.Warning,
+        _ => Controls.StatusPillTone.Danger,
+    };
 
     /// <summary>
     /// Formats a ratio pair such as passing Checkup rules over total active rules.

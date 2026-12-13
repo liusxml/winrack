@@ -10,7 +10,7 @@
   </ContentDialog.Resources>
   <ScrollViewer
     MaxHeight="520"
-    Padding="0,0,14,0"
+    Padding="0,0,16,0"
     HorizontalScrollMode="Disabled"
     VerticalScrollBarVisibility="Auto">
     <StackPanel MinWidth="420" MaxWidth="620" Spacing="12">
@@ -25,7 +25,7 @@
       Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
       BorderBrush="{ThemeResource WinRackCardBorderBrush}"
       BorderThickness="1"
-      CornerRadius="6">
+      CornerRadius="{ThemeResource ControlCornerRadius}">
       <StackPanel Spacing="4">
         <TextBlock
           Style="{StaticResource MonospaceCaptionTextBlockStyle}"
@@ -38,14 +38,14 @@
       </StackPanel>
     </Border>
 
-    <StackPanel Spacing="10">
+    <StackPanel Spacing="12">
       <Border
         Padding="12"
         Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
         BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
         BorderThickness="1"
-        CornerRadius="6">
-        <StackPanel Spacing="6">
+        CornerRadius="{ThemeResource ControlCornerRadius}">
+        <StackPanel Spacing="8">
           <TextBlock
             x:Uid="VfoxMigrateOptionMoveTitle"
             Style="{StaticResource BodyStrongTextBlockStyle}"
@@ -69,8 +69,8 @@
         Background="{ThemeResource WinRackCardBackgroundBrush}"
         BorderBrush="{ThemeResource WinRackCardBorderBrush}"
         BorderThickness="1"
-        CornerRadius="6">
-        <StackPanel Spacing="6">
+        CornerRadius="{ThemeResource ControlCornerRadius}">
+        <StackPanel Spacing="8">
           <TextBlock
             x:Uid="VfoxMigrateOptionConfigTitle"
             Style="{StaticResource BodyStrongTextBlockStyle}"
