@@ -557,11 +557,15 @@
                   TitleKey="Help_Onboarding_Terminal_Title" />
               </StackPanel>
               <Button
-                x:Uid="OnboardingStep1RefreshButton"
                 Grid.Column="1"
                 VerticalAlignment="Center"
                 AutomationProperties.AutomationId="OnboardingStep3RefreshButton"
-                Command="{x:Bind ViewModel.RefreshTerminalInfraCommand}" />
+                Command="{x:Bind ViewModel.RefreshTerminalInfraCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE72C;" />
+                  <TextBlock x:Uid="OnboardingStep1RefreshButtonText" Text="Re-detect" />
+                </StackPanel>
+              </Button>
             </Grid>
 
             <Grid ColumnSpacing="12">
@@ -627,8 +631,7 @@
                     <Button
                       x:Uid="OnboardingStep1WinGetInstallButton"
                       AutomationProperties.AutomationId="OnboardingStep3WtWinGetButton"
-                      Command="{x:Bind ViewModel.BootstrapWindowsTerminalWithWinGetCommand}"
-                      Style="{StaticResource AccentButtonStyle}" />
+                      Command="{x:Bind ViewModel.BootstrapWindowsTerminalWithWinGetCommand}" />
                     <Button
                       x:Uid="OnboardingStep1StoreButton"
                       AutomationProperties.AutomationId="OnboardingStep3WtStoreButton"
@@ -689,8 +692,7 @@
                     <Button
                       x:Uid="OnboardingStep1WinGetInstallButton"
                       AutomationProperties.AutomationId="OnboardingStep3PwshWinGetButton"
-                      Command="{x:Bind ViewModel.BootstrapPowerShell7WithWinGetCommand}"
-                      Style="{StaticResource AccentButtonStyle}" />
+                      Command="{x:Bind ViewModel.BootstrapPowerShell7WithWinGetCommand}" />
                     <Button
                       x:Uid="OnboardingStep1StoreButton"
                       AutomationProperties.AutomationId="OnboardingStep3PwshStoreButton"
@@ -1214,8 +1216,7 @@
                   <Button
                     x:Uid="OnboardingDoneWriteProfileButton"
                     AutomationProperties.AutomationId="OnboardingDoneWriteProfileButton"
-                    Command="{x:Bind ViewModel.WriteManagedProfileNowCommand}"
-                    Style="{StaticResource AccentButtonStyle}" />
+                    Command="{x:Bind ViewModel.WriteManagedProfileNowCommand}" />
                   <Button
                     x:Uid="OnboardingDoneCopyProfileButton"
                     AutomationProperties.AutomationId="OnboardingDoneManualCopyProfileButton"

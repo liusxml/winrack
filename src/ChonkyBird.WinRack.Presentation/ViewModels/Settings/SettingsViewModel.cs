@@ -797,8 +797,11 @@ public sealed partial class SettingsViewModel : ObservableObject
             var confirmMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
                 "Dialog_SupportBundle_Message",
                 "WinRack redacts known credentials and user-profile paths, excludes full environment variables, launcher targets, and raw audit rows, and reads files without acquiring write locks. Review the generated ZIP before sharing it publicly.");
+            var confirmAction = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                "Dialog_SupportBundle_PrimaryAction",
+                "Choose save location");
 
-            var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+            var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, confirmAction, closeActionText: null, cancellationToken)
                 .ConfigureAwait(false);
             if (!confirmed)
             {
@@ -999,8 +1002,11 @@ public sealed partial class SettingsViewModel : ObservableObject
                     $"Restore configuration state captured before '{snapshot.SourceSummary}' ({stampText})?",
                     snapshot.SourceSummary,
                     stampText);
+            var confirmAction = hasConflicts
+                ? _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_RollbackConflict_PrimaryAction", "Overwrite & restore")
+                : _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_RollbackConfirm_PrimaryAction", "Restore snapshot");
 
-            var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+            var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, confirmAction, closeActionText: null, cancellationToken)
                 .ConfigureAwait(false);
             if (!confirmed)
             {
@@ -1598,8 +1604,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         var confirmMessage = _errorCodeLocalizer.Localization.GetStringOrFallback(
             "Dialog_CleanupHost_Message",
             "Remove WinRack's run/ directory from User PATH and unregister the classic Explorer context menu? Your WinRack settings, shortcuts, and Scoop apps remain intact on disk.");
+        var confirmAction = _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Dialog_CleanupHost_PrimaryAction",
+            "Clean up registration");
 
-        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, confirmAction, closeActionText: null, cancellationToken)
             .ConfigureAwait(false);
         if (!confirmed)
         {

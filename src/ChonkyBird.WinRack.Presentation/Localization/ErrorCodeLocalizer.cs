@@ -57,8 +57,26 @@ public sealed class ErrorCodeLocalizer
             ? failure.Detail
             : SensitiveDataRedactor.Redact(failure.Detail);
         var redacted = new WinRackFailure(failure.Code, sanitizedDetail, failure.Parameters);
-        return CoreErrorMessageProvider.FormatFailure(redacted, culture);
+        var formatted = CoreErrorMessageProvider.FormatFailure(redacted, culture);
+        var guidance = GetFailureRecoveryGuidance(failure.Code);
+        return string.IsNullOrWhiteSpace(guidance)
+            ? formatted
+            : $"{formatted} {guidance}";
     }
+
+    private string? GetFailureRecoveryGuidance(WinRackErrorCode code) => code switch
+    {
+        WinRackErrorCode.LockBusy => Localization.GetStringOrFallback(
+            "ErrorRecovery_LockBusy",
+            "Wait for the other WinRack window or CLI command to finish, then try again."),
+        WinRackErrorCode.DeveloperModeDisabled => Localization.GetStringOrFallback(
+            "ErrorRecovery_DeveloperModeDisabled",
+            "Enable Developer Mode in Windows Settings > System > For developers, or run the fix from Maintenance & checkup."),
+        WinRackErrorCode.NetworkError => Localization.GetStringOrFallback(
+            "ErrorRecovery_NetworkError",
+            "Check your internet connection or verify the unified proxy settings on the Settings page, then retry."),
+        _ => null,
+    };
 
     /// <summary>
     /// Resolves a localized title for a canonical Checkup rule ID, falling back to <paramref name="fallbackTitle"/>

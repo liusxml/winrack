@@ -299,8 +299,7 @@
                     Grid.Column="0"
                     HorizontalAlignment="Stretch"
                     Command="{x:Bind ViewModel.LaunchShortcutCommand}"
-                    CommandParameter="{x:Bind ViewModel.SelectedShortcut, Mode=OneWay}"
-                    Style="{StaticResource AccentButtonStyle}" />
+                    CommandParameter="{x:Bind ViewModel.SelectedShortcut, Mode=OneWay}" />
                   <Button
                     x:Uid="RunDetailEditButton"
                     Grid.Column="1"

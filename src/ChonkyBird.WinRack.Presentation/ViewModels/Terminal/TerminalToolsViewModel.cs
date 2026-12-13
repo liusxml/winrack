@@ -764,8 +764,11 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
             $"Overwrite {StarshipConfigPathDisplay} with the official Starship '{presetName}' preset? WinRack saves a rollback snapshot before writing.",
             StarshipConfigPathDisplay,
             presetName);
+        var confirmAction = _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Terminal_StarshipPreset_ConfirmPrimaryAction",
+            "Apply preset");
 
-        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, confirmAction, closeActionText: null, cancellationToken)
             .ConfigureAwait(false);
         if (!confirmed || _disposed)
         {
@@ -936,13 +939,16 @@ public sealed partial class TerminalToolsViewModel : ObservableObject, IDisposab
 
         var confirmTitle = _errorCodeLocalizer.Localization.GetStringOrFallback(
             "Terminal_Profile_RemoveConfirmTitle",
-            "Remove Terminal Startup Hooks");
+            "Remove terminal startup hooks");
         var confirmMessage = _errorCodeLocalizer.Localization.FormatOrFallback(
             "Terminal_Profile_RemoveConfirmMessage",
             $"Remove WinRack's terminal startup hooks from {ProfilePathDisplay}? Your own profile lines (and any vfox SDK activation) remain intact, and a rollback snapshot is saved first.",
             ProfilePathDisplay);
+        var confirmAction = _errorCodeLocalizer.Localization.GetStringOrFallback(
+            "Terminal_Profile_RemoveConfirmPrimaryAction",
+            "Remove startup hooks");
 
-        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, cancellationToken)
+        var confirmed = await _dialogService.ShowConfirmationAsync(confirmTitle, confirmMessage, confirmAction, closeActionText: null, cancellationToken)
             .ConfigureAwait(false);
         if (!confirmed || _disposed)
         {

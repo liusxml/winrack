@@ -304,8 +304,9 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
                 "Dialog_RuntimeRecommend_Message",
                 $"'{packageSpec}' looks like a language runtime best managed in vfox. Install via Scoop anyway?",
                 packageSpec);
+            var primaryAction = _errorCodeLocalizer.Localization.GetStringOrFallback("Dialog_RuntimeRecommend_PrimaryAction", "Install via Scoop");
 
-            var confirmed = await _dialogService.ShowConfirmationAsync(title, message, cancellationToken)
+            var confirmed = await _dialogService.ShowConfirmationAsync(title, message, primaryAction, closeActionText: null, cancellationToken)
                 .ConfigureAwait(false);
             if (!confirmed)
             {

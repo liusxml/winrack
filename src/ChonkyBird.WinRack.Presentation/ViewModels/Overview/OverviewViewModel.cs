@@ -1328,13 +1328,8 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
 
         if (_dialogService is not null)
         {
-            var title = _errorCodeLocalizer.Localization.GetStringOrFallback(
-                "Dialog_UpdateAllUserOnly_Title",
-                "Global Scoop updates require Administrator");
-            var message = _errorCodeLocalizer.Localization.GetStringOrFallback(
-                "Dialog_UpdateAllUserOnly_Message",
-                "Global Scoop packages cannot be updated without Administrator privileges. Update user-scoped Scoop apps only?");
-            var confirmed = await _dialogService.ShowConfirmationAsync(title, message, cancellationToken)
+            var confirmed = await CoordinatedAppUpdateRunner
+                .ConfirmUserOnlyGlobalUpdateAsync(_dialogService, _errorCodeLocalizer, cancellationToken)
                 .ConfigureAwait(false);
             if (!confirmed)
             {

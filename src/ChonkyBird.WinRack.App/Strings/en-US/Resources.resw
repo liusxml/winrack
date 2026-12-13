@@ -19,19 +19,13 @@
     <value>The configured custom Scoop root does not contain a valid Scoop installation. Clear or fix it in Settings.</value>
   </data>
   <data name="AppsBucketsAddButton.Content" xml:space="preserve">
-    <value>Add Bucket</value>
-  </data>
-  <data name="AppsBucketsManifestCountLabel.Text" xml:space="preserve">
-    <value>manifests</value>
+    <value>Add bucket</value>
   </data>
   <data name="AppsBucketsNameInput.PlaceholderText" xml:space="preserve">
     <value>Bucket name</value>
   </data>
   <data name="AppsBucketsQuickAddLabel.Text" xml:space="preserve">
     <value>Known buckets:</value>
-  </data>
-  <data name="AppsBucketsRefreshButton.Content" xml:space="preserve">
-    <value>Refresh</value>
   </data>
   <data name="AppsBucketsRemoteUrlInput.PlaceholderText" xml:space="preserve">
     <value>Optional custom Git remote URL (https:// or git@)</value>
@@ -43,10 +37,7 @@
     <value>All buckets</value>
   </data>
   <data name="AppsExploreClearBucketButton.Content" xml:space="preserve">
-    <value>Clear Filter</value>
-  </data>
-  <data name="AppsExploreRefreshButton.Content" xml:space="preserve">
-    <value>Refresh Index</value>
+    <value>Clear filter</value>
   </data>
   <data name="AppsExploreRowHomepageButton.Content" xml:space="preserve">
     <value>Homepage</value>
@@ -64,7 +55,7 @@
     <value>Search packages by name, bucket, or description... (Ctrl+F)</value>
   </data>
   <data name="AppsInstalled_Scope_All" xml:space="preserve">
-    <value>All Scopes</value>
+    <value>All scopes</value>
   </data>
   <data name="AppsInstalled_Scope_Global" xml:space="preserve">
     <value>Global</value>
@@ -79,7 +70,7 @@
     <value>Homepage</value>
   </data>
   <data name="AppsInstalledDetailOpenFolderButton.Content" xml:space="preserve">
-    <value>Open App Folder</value>
+    <value>Open app folder</value>
   </data>
   <data name="AppsInstalledDetailUnholdButton.Content" xml:space="preserve">
     <value>Unhold</value>
@@ -94,10 +85,7 @@
     <value>License:</value>
   </data>
   <data name="AppsInstalledNotesHeading.Text" xml:space="preserve">
-    <value>Install Notes</value>
-  </data>
-  <data name="AppsInstalledRefreshButton.Content" xml:space="preserve">
-    <value>Refresh</value>
+    <value>Install notes</value>
   </data>
   <data name="AppsInstalledRowUpdateButton.Content" xml:space="preserve">
     <value>Update</value>
@@ -106,25 +94,19 @@
     <value>Filter installed apps by name or bucket... (Ctrl+F)</value>
   </data>
   <data name="AppsInstalledUpdateAllButton.Content" xml:space="preserve">
-    <value>Update All</value>
+    <value>Update all</value>
   </data>
   <data name="AppsMaintenanceBaselineHeading.Text" xml:space="preserve">
-    <value>Baseline Configuration Rules</value>
+    <value>Baseline configuration rules</value>
   </data>
   <data name="AppsMaintenanceCleanupAppsButton.Content" xml:space="preserve">
-    <value>Clean Old Versions</value>
+    <value>Clean old versions</value>
   </data>
   <data name="AppsMaintenanceCleanupCacheButton.Content" xml:space="preserve">
-    <value>Clean Cache</value>
+    <value>Clean cache</value>
   </data>
   <data name="AppsMaintenanceDefenderButton.Content" xml:space="preserve">
-    <value>Add Defender Exclusion</value>
-  </data>
-  <data name="AppsMaintenanceDismissedLabel.Text" xml:space="preserve">
-    <value>Dismissed:</value>
-  </data>
-  <data name="AppsMaintenanceErrorLabel.Text" xml:space="preserve">
-    <value>Errors:</value>
+    <value>Add Defender exclusion</value>
   </data>
   <data name="AppsMaintenanceExternalCheckupToggle.OffContent" xml:space="preserve">
     <value>Native checkup only</value>
@@ -133,13 +115,10 @@
     <value>Include scoop checkup</value>
   </data>
   <data name="AppsMaintenanceExternalHeading.Text" xml:space="preserve">
-    <value>External scoop checkup Notices</value>
-  </data>
-  <data name="AppsMaintenancePassLabel.Text" xml:space="preserve">
-    <value>Passed:</value>
+    <value>External Scoop checkup notices</value>
   </data>
   <data name="AppsMaintenanceRowDismissButton.Content" xml:space="preserve">
-    <value>Dismiss / Restore</value>
+    <value>Dismiss / restore</value>
   </data>
   <data name="AppsMaintenanceRowFixButton.Content" xml:space="preserve">
     <value>Fix</value>
@@ -148,10 +127,7 @@
     <value>Run Checkup</value>
   </data>
   <data name="AppsMaintenanceSystemHealthHeading.Text" xml:space="preserve">
-    <value>System Health Checks</value>
-  </data>
-  <data name="AppsMaintenanceWarningLabel.Text" xml:space="preserve">
-    <value>Warnings:</value>
+    <value>System health checks</value>
   </data>
   <data name="AppsTabBuckets.Text" xml:space="preserve">
     <value>Buckets</value>
@@ -163,7 +139,7 @@
     <value>Installed</value>
   </data>
   <data name="AppsTabMaintenance.Text" xml:space="preserve">
-    <value>Maintenance &amp; Checkup</value>
+    <value>Maintenance &amp; checkup</value>
   </data>
   <data name="CheckupRule_Aria2_Title" xml:space="preserve">
     <value>aria2 multi-connection downloads</value>
@@ -205,19 +181,19 @@
     <value>Apply "{0}" using administrator UAC elevation?</value>
   </data>
   <data name="Dialog_CheckupElevation_Title" xml:space="preserve">
-    <value>Administrator Elevation Required</value>
+    <value>Administrator elevation required</value>
   </data>
   <data name="Dialog_CloseActiveTask_Message" xml:space="preserve">
     <value>A configuration write task is still running. Wait for it to finish, or cancel it and close WinRack?</value>
   </data>
   <data name="Dialog_CloseActiveTask_Title" xml:space="preserve">
-    <value>Configuration Task Still Running</value>
+    <value>Operation still running</value>
   </data>
   <data name="Dialog_DefenderExclusion_Message" xml:space="preserve">
     <value>Add "{0}" to Windows Defender real-time exclusions? Files downloaded into this folder will not be scanned automatically.</value>
   </data>
   <data name="Dialog_DefenderExclusion_Title" xml:space="preserve">
-    <value>Confirm Defender Exclusion</value>
+    <value>Add Windows Defender exclusion</value>
   </data>
   <data name="Dialog_RemoveBucketConfirm_Message" xml:space="preserve">
     <value>Remove bucket "{0}" from Scoop?</value>
@@ -247,13 +223,13 @@
     <value>Uninstall "{0}" from Scoop?</value>
   </data>
   <data name="Dialog_UninstallConfirm_Title" xml:space="preserve">
-    <value>Uninstall Scoop App</value>
+    <value>Uninstall Scoop app</value>
   </data>
   <data name="Dialog_UpdateAllUserOnly_Message" xml:space="preserve">
     <value>Global packages require administrator privileges to update. Update all user-scoped packages now?</value>
   </data>
   <data name="Dialog_UpdateAllUserOnly_Title" xml:space="preserve">
-    <value>Update User-Scoped Apps Only</value>
+    <value>Update user-scoped apps only</value>
   </data>
   <data name="Maintenance_DefenderExcluded" xml:space="preserve">
     <value>Added Windows Defender exclusion for "{0}".</value>
@@ -271,7 +247,7 @@
     <value>Apps</value>
   </data>
   <data name="NavRunItem.Content" xml:space="preserve">
-    <value>Quick Launch</value>
+    <value>Quick launch</value>
   </data>
   <data name="NavSdksItem.Content" xml:space="preserve">
     <value>SDKs</value>
@@ -280,7 +256,7 @@
     <value>Cross-reference views for installed AI tools, vfox SDKs, and curated launchers will arrive in Phase 4.</value>
   </data>
   <data name="Placeholder_AiCli_Title" xml:space="preserve">
-    <value>AI &amp; CLI Workbench</value>
+    <value>AI &amp; CLI workbench</value>
   </data>
   <data name="Placeholder_BadgeFormat" xml:space="preserve">
     <value>Planned for {0}</value>
@@ -298,13 +274,13 @@
     <value>Win+R Quick Launch alias management, icon extraction, and classic context menu.</value>
   </data>
   <data name="Placeholder_Run_Title" xml:space="preserve">
-    <value>Win+R Quick Launch</value>
+    <value>Win+R quick launch</value>
   </data>
   <data name="Placeholder_Sdks_Description" xml:space="preserve">
     <value>Manage language runtimes, global defaults, and per-project .vfox.toml versions with vfox.</value>
   </data>
   <data name="Placeholder_Sdks_Title" xml:space="preserve">
-    <value>Language SDK Manager</value>
+    <value>Language SDK manager</value>
   </data>
   <data name="Settings_Language_EnUs" xml:space="preserve">
     <value>English (en-US)</value>
@@ -334,16 +310,16 @@
     <value>Follow Windows</value>
   </data>
   <data name="Settings_Trigger_CheckupBaseline" xml:space="preserve">
-    <value>Checkup Baseline Fix</value>
+    <value>Checkup baseline fix</value>
   </data>
   <data name="Settings_Trigger_LauncherRegistry" xml:space="preserve">
-    <value>Launcher Registry</value>
+    <value>Launcher registry</value>
   </data>
   <data name="Settings_Trigger_Settings" xml:space="preserve">
     <value>Settings</value>
   </data>
   <data name="Settings_Trigger_VfoxConfig" xml:space="preserve">
-    <value>vfox Config</value>
+    <value>vfox config</value>
   </data>
   <data name="Settings_UpdateAvailable" xml:space="preserve">
     <value>New release available: v{0} (current: v{1}).</value>
@@ -355,40 +331,37 @@
     <value>Browse...</value>
   </data>
   <data name="SettingsCheckUpdatesButton.Content" xml:space="preserve">
-    <value>Check for Updates</value>
+    <value>Check for updates</value>
   </data>
   <data name="SettingsClearButton.Content" xml:space="preserve">
     <value>Clear</value>
   </data>
   <data name="SettingsDataRootCard.Header" xml:space="preserve">
-    <value>Data Root Directory</value>
+    <value>Data root directory</value>
   </data>
   <data name="SettingsDataSectionHeading.Text" xml:space="preserve">
-    <value>Data &amp; Diagnostics</value>
+    <value>Data &amp; diagnostics</value>
   </data>
   <data name="SettingsLanguageCard.Description" xml:space="preserve">
     <value>Choose display language (save settings and restart to apply).</value>
   </data>
   <data name="SettingsLanguageCard.Header" xml:space="preserve">
-    <value>Display Language</value>
+    <value>Display language</value>
   </data>
   <data name="SettingsLanguageRestartNotice.Message" xml:space="preserve">
     <value>Restart WinRack to apply the newly selected display language across all views.</value>
   </data>
   <data name="SettingsLogsFolderCard.Header" xml:space="preserve">
-    <value>Logs Directory</value>
+    <value>Logs directory</value>
   </data>
   <data name="SettingsOpenLogsButton.Content" xml:space="preserve">
-    <value>Open Folder</value>
+    <value>Open folder</value>
   </data>
   <data name="SettingsOpenReleaseButton.Content" xml:space="preserve">
-    <value>Open Release Page</value>
+    <value>Open release page</value>
   </data>
   <data name="SettingsPageTitle.Text" xml:space="preserve">
     <value>Settings</value>
-  </data>
-  <data name="SettingsRefreshSnapshotsButton.Content" xml:space="preserve">
-    <value>Refresh</value>
   </data>
   <data name="SettingsRollbackButton.Content" xml:space="preserve">
     <value>Rollback</value>
@@ -400,22 +373,22 @@
     <value>Optional custom user Scoop folder override</value>
   </data>
   <data name="SettingsScoopRootCard.Header" xml:space="preserve">
-    <value>Custom Scoop Root</value>
+    <value>Custom Scoop root</value>
   </data>
   <data name="SettingsScoopRootInput.PlaceholderText" xml:space="preserve">
     <value>Leave empty to auto-detect Scoop</value>
   </data>
   <data name="SettingsSnapshotsHeading.Text" xml:space="preserve">
-    <value>Configuration Rollback Snapshots</value>
+    <value>Configuration rollback snapshots</value>
   </data>
   <data name="SettingsThemeCard.Description" xml:space="preserve">
     <value>Choose Light, Dark, or match Windows.</value>
   </data>
   <data name="SettingsThemeCard.Header" xml:space="preserve">
-    <value>Appearance Theme</value>
+    <value>Appearance theme</value>
   </data>
   <data name="SettingsUpdatesCard.Header" xml:space="preserve">
-    <value>Installed Version</value>
+    <value>Installed version</value>
   </data>
   <data name="SettingsUpdatesSectionHeading.Text" xml:space="preserve">
     <value>Updates</value>
@@ -493,22 +466,22 @@
     <value>{0} selected ({1} unsupported)</value>
   </data>
   <data name="Run_Dialog_AddTitle" xml:space="preserve">
-    <value>Add Win+R Alias</value>
+    <value>Add Win+R alias</value>
   </data>
   <data name="Run_Dialog_DeleteMessage" xml:space="preserve">
     <value>Remove Win+R alias '{0}' and delete its shortcut file?</value>
   </data>
   <data name="Run_Dialog_DeleteTitle" xml:space="preserve">
-    <value>Delete Win+R Alias</value>
+    <value>Delete Win+R alias</value>
   </data>
   <data name="Run_Dialog_EditTitle" xml:space="preserve">
-    <value>Edit Win+R Alias</value>
+    <value>Edit Win+R alias</value>
   </data>
   <data name="Run_Dialog_ResetCatalogMessage" xml:space="preserve">
     <value>Reset the corrupted shortcuts.json catalog to an empty list? The original file has been backed up.</value>
   </data>
   <data name="Run_Dialog_ResetCatalogTitle" xml:space="preserve">
-    <value>Reset Corrupted Shortcut Catalog</value>
+    <value>Reset corrupted shortcut catalog</value>
   </data>
   <data name="Run_Drop_Caption" xml:space="preserve">
     <value>Add to WinRack Run</value>
@@ -517,13 +490,13 @@
     <value>The shortcuts.json catalog is in read-only recovery mode. Reset the corrupted catalog before saving changes.</value>
   </data>
   <data name="Run_Filter_All" xml:space="preserve">
-    <value>All Sources</value>
+    <value>All sources</value>
   </data>
   <data name="Run_Filter_ScoopManaged" xml:space="preserve">
-    <value>Scoop Managed</value>
+    <value>Scoop managed</value>
   </data>
   <data name="Run_Filter_UserCustom" xml:space="preserve">
-    <value>User Custom</value>
+    <value>User custom</value>
   </data>
   <data name="Run_Health_Healthy" xml:space="preserve">
     <value>Healthy</value>
@@ -625,7 +598,7 @@
     <value>Microsoft Store (UWP) apps and Windows Installer on-demand shortcuts are not supported.</value>
   </data>
   <data name="RunAddAliasTextBox.Header" xml:space="preserve">
-    <value>Win+R Alias</value>
+    <value>Win+R alias</value>
   </data>
   <data name="RunAddAliasTextBox.PlaceholderText" xml:space="preserve">
     <value>e.g. code, docs, wt-dev</value>
@@ -652,28 +625,28 @@
     <value>Save</value>
   </data>
   <data name="RunAddIconPathTextBox.Header" xml:space="preserve">
-    <value>Custom Icon Path (optional)</value>
+    <value>Custom icon path (optional)</value>
   </data>
   <data name="RunAddIconPathTextBox.PlaceholderText" xml:space="preserve">
     <value>Path to .ico, .exe, or .dll</value>
   </data>
   <data name="RunAddKindCombo.Header" xml:space="preserve">
-    <value>Target Kind</value>
+    <value>Target kind</value>
   </data>
   <data name="RunAddOverrideShadowCheckBox.Content" xml:space="preserve">
     <value>Allow shadowing existing command on Windows PATH</value>
   </data>
   <data name="RunAddShortcutButton.Content" xml:space="preserve">
-    <value>Add Alias...</value>
+    <value>Add alias...</value>
   </data>
   <data name="RunAddTargetTextBox.Header" xml:space="preserve">
-    <value>Target Path or URL</value>
+    <value>Target path or URL</value>
   </data>
   <data name="RunAddTargetTextBox.PlaceholderText" xml:space="preserve">
     <value>C:\Tools\app.exe, folder path, .lnk file, or https://...</value>
   </data>
   <data name="RunAddWorkingDirTextBox.Header" xml:space="preserve">
-    <value>Working Directory (optional)</value>
+    <value>Working directory (optional)</value>
   </data>
   <data name="RunAddWorkingDirTextBox.PlaceholderText" xml:space="preserve">
     <value>Default startup directory</value>
@@ -685,7 +658,7 @@
     <value>Cancel</value>
   </data>
   <data name="RunBatchDialog.PrimaryButtonText" xml:space="preserve">
-    <value>Import Selected</value>
+    <value>Import selected</value>
   </data>
   <data name="RunBatchEmptyText.Text" xml:space="preserve">
     <value>No supported .exe, .cmd, .bat, .ps1, .lnk, .url, or folder targets were found.</value>
@@ -700,7 +673,7 @@
     <value>Arguments</value>
   </data>
   <data name="RunDetailDeleteButton.Content" xml:space="preserve">
-    <value>Delete Alias</value>
+    <value>Delete alias</value>
   </data>
   <data name="RunDetailEditButton.Content" xml:space="preserve">
     <value>Edit...</value>
@@ -709,25 +682,25 @@
     <value>Select a Win+R alias from the list to inspect its target, launch command, and health status.</value>
   </data>
   <data name="RunDetailOpenTargetButton.Content" xml:space="preserve">
-    <value>Open Target</value>
+    <value>Open target</value>
   </data>
   <data name="RunDetailScoopSourceLabel.Text" xml:space="preserve">
-    <value>Scoop Source</value>
+    <value>Scoop source</value>
   </data>
   <data name="RunDetailShortcutFileLabel.Text" xml:space="preserve">
-    <value>Managed Shortcut File</value>
+    <value>Managed shortcut file</value>
   </data>
   <data name="RunDetailTargetLabel.Text" xml:space="preserve">
     <value>Target</value>
   </data>
   <data name="RunDetailWorkingDirLabel.Text" xml:space="preserve">
-    <value>Working Directory</value>
+    <value>Working directory</value>
   </data>
   <data name="RunDropHintText.Text" xml:space="preserve">
     <value>Drag and drop apps, shortcuts (.lnk/.url), or folders here to add a Win+R alias.</value>
   </data>
   <data name="RunEmptyStateSubtitle.Text" xml:space="preserve">
-    <value>Click "Add Alias..." or "Import Desktop...", or drop files and folders here to create instant Win+R launch aliases.</value>
+    <value>Click "Add alias..." or open "More actions &gt; Import from Desktop...", or drop files and folders here to create instant Win+R launch aliases.</value>
   </data>
   <data name="RunEmptyStateTitle.Text" xml:space="preserve">
     <value>No Win+R aliases yet</value>
@@ -748,10 +721,10 @@
     <value>Filter by source</value>
   </data>
   <data name="RunPageTitle.Text" xml:space="preserve">
-    <value>Win+R Quick Launch</value>
+    <value>Win+R quick launch</value>
   </data>
   <data name="RunReconcileButton.Content" xml:space="preserve">
-    <value>Reconcile Dead Links</value>
+    <value>Reconcile dead links</value>
   </data>
   <data name="RunRefreshButton.Content" xml:space="preserve">
     <value>Refresh</value>
@@ -760,7 +733,7 @@
     <value>Add run/ to PATH</value>
   </data>
   <data name="RunResetCatalogButton.Content" xml:space="preserve">
-    <value>Reset Catalog</value>
+    <value>Reset catalog</value>
   </data>
   <data name="RunRowDeleteButton.Content" xml:space="preserve">
     <value>Delete</value>
@@ -772,7 +745,7 @@
     <value>Search alias, target path, or Scoop app... (Ctrl+F)</value>
   </data>
   <data name="RunUipiGuidanceInfoBar.Title" xml:space="preserve">
-    <value>Win+R Launch Behavior</value>
+    <value>Win+R launch behavior</value>
   </data>
   <data name="Settings_ClassicContextMenu_VerbLabel" xml:space="preserve">
     <value>Add to WinRack</value>
@@ -802,7 +775,7 @@
     <value>WinRack run/ directory is active on User PATH.</value>
   </data>
   <data name="SettingsClassicContextMenuCard.Header" xml:space="preserve">
-    <value>Classic Explorer Context Menu ("Add to WinRack")</value>
+    <value>Classic Explorer context menu ("Add to WinRack")</value>
   </data>
   <data name="SettingsClassicContextMenuToggle.OffContent" xml:space="preserve">
     <value>Off</value>
@@ -811,19 +784,19 @@
     <value>On</value>
   </data>
   <data name="SettingsCleanupHostButton.Content" xml:space="preserve">
-    <value>Clean Up Registry</value>
+    <value>Clean up registry</value>
   </data>
   <data name="SettingsHostCleanupCard.Header" xml:space="preserve">
-    <value>Windows PATH &amp; Context Menu Cleanup</value>
+    <value>Windows PATH &amp; context menu cleanup</value>
   </data>
   <data name="SettingsHostIntegrationHeading.Text" xml:space="preserve">
-    <value>Windows Host Integration</value>
+    <value>Windows host integration</value>
   </data>
   <data name="TaskDrawerCancelButton.Content" xml:space="preserve">
     <value>Cancel</value>
   </data>
   <data name="SdksAdoptReceiptsButton.Content" xml:space="preserve">
-    <value>Adopt Existing SDKs</value>
+    <value>Adopt existing SDKs</value>
   </data>
   <data name="SdksAliasNameBox.PlaceholderText" xml:space="preserve">
     <value>Alias name (e.g. lts)</value>
@@ -835,13 +808,13 @@
     <value>Aliases</value>
   </data>
   <data name="SdksAvailablePluginsHeading.Text" xml:space="preserve">
-    <value>Official Plugin Registry</value>
+    <value>Official plugin registry</value>
   </data>
   <data name="SdksClearGlobalButton.Content" xml:space="preserve">
     <value>Clear Global</value>
   </data>
   <data name="SdksCustomPluginHeading.Text" xml:space="preserve">
-    <value>Add Custom Plugin</value>
+    <value>Add custom plugin</value>
   </data>
   <data name="SdksCustomPluginNameBox.PlaceholderText" xml:space="preserve">
     <value>Plugin name</value>
@@ -850,13 +823,13 @@
     <value>Optional .zip/.lua source URL or local path</value>
   </data>
   <data name="SdksDetectExternalButton.Content" xml:space="preserve">
-    <value>Detect Local SDKs</value>
+    <value>Detect local SDKs</value>
   </data>
   <data name="SdksDoctorEmptyHint.Text" xml:space="preserve">
-    <value>Click "Run Doctor" to check vfox plugins, PATH conflicts, and SDK tracking records.</value>
+    <value>Click "Run doctor" to check vfox plugins, PATH conflicts, and SDK tracking records.</value>
   </data>
   <data name="SdksDoctorHeading.Text" xml:space="preserve">
-    <value>vfox Doctor</value>
+    <value>vfox doctor</value>
   </data>
   <data name="SdksDoctorReinstallButton.Content" xml:space="preserve">
     <value>Reinstall</value>
@@ -895,7 +868,7 @@
     <value>Project directory</value>
   </data>
   <data name="SdksExportSdksHeading.Text" xml:space="preserve">
-    <value>SDK Versions to Export (Aliases Auto-Resolve to Exact Version Numbers)</value>
+    <value>SDK versions to export (aliases auto-resolve to exact version numbers)</value>
   </data>
   <data name="SdksExportTomlButton.Content" xml:space="preserve">
     <value>Export .vfox.toml...</value>
@@ -904,10 +877,10 @@
     <value>Write mode</value>
   </data>
   <data name="SdksExternalLinkHeading.Text" xml:space="preserve">
-    <value>Link Existing External SDK</value>
+    <value>Link existing external SDK</value>
   </data>
   <data name="SdksFetchPluginsButton.Content" xml:space="preserve">
-    <value>Load Official Registry</value>
+    <value>Load official registry</value>
   </data>
   <data name="SdksGlobalActiveTag.Text" xml:space="preserve">
     <value>Global</value>
@@ -916,19 +889,19 @@
     <value>Install</value>
   </data>
   <data name="SdksInstalledPluginsHeading.Text" xml:space="preserve">
-    <value>Installed Plugins</value>
+    <value>Installed plugins</value>
   </data>
   <data name="SdksLinkDirectoryBox.PlaceholderText" xml:space="preserve">
     <value>External SDK directory...</value>
   </data>
   <data name="SdksLinkExternalButton.Content" xml:space="preserve">
-    <value>Link External SDK</value>
+    <value>Link external SDK</value>
   </data>
   <data name="SdksLinkVersionLabelBox.PlaceholderText" xml:space="preserve">
     <value>Version label</value>
   </data>
   <data name="SdksLinkedExternalTag.Text" xml:space="preserve">
-    <value>Linked External</value>
+    <value>Linked external</value>
   </data>
   <data name="SdksManualVersionBox.PlaceholderText" xml:space="preserve">
     <value>Exact version (e.g. 20.11.0)</value>
@@ -954,26 +927,23 @@
   <data name="SdksPluginsSearchBox.PlaceholderText" xml:space="preserve">
     <value>Filter available SDK plugins... (Ctrl+F)</value>
   </data>
-  <data name="SdksRefreshButton.Content" xml:space="preserve">
-    <value>Refresh</value>
-  </data>
   <data name="SdksRunDoctorButton.Content" xml:space="preserve">
-    <value>Run Doctor</value>
+    <value>Run doctor</value>
   </data>
   <data name="SdksScoopManagedBadge.Text" xml:space="preserve">
-    <value>Scoop Managed</value>
+    <value>Scoop managed</value>
   </data>
   <data name="SdksSearchVersionsButton.Content" xml:space="preserve">
-    <value>Search Versions</value>
+    <value>Search versions</value>
   </data>
   <data name="SdksSetAliasButton.Content" xml:space="preserve">
-    <value>Set Alias</value>
+    <value>Set alias</value>
   </data>
   <data name="SdksSettingsCopySnippetButton.Content" xml:space="preserve">
-    <value>Copy Snippet</value>
+    <value>Copy snippet</value>
   </data>
   <data name="SdksSettingsCustomHomeHeading.Text" xml:space="preserve">
-    <value>Custom vfox Home Directory</value>
+    <value>Custom vfox home directory</value>
   </data>
   <data name="SdksSettingsDiagnosticsIgnoreBox.Header" xml:space="preserve">
     <value>Diagnostics ignore rules (comma-separated)</value>
@@ -991,10 +961,10 @@
     <value>Enabled</value>
   </data>
   <data name="SdksSettingsLegacyHeading.Text" xml:space="preserve">
-    <value>Legacy Version Files</value>
+    <value>Legacy version files</value>
   </data>
   <data name="SdksSettingsPathHeading.Text" xml:space="preserve">
-    <value>PATH Ordering &amp; Preservation</value>
+    <value>PATH ordering &amp; preservation</value>
   </data>
   <data name="SdksSettingsPathPreserveBox.PlaceholderText" xml:space="preserve">
     <value>Comma-separated preserved paths</value>
@@ -1024,19 +994,19 @@
     <value>https://vfox-plugins.example.com</value>
   </data>
   <data name="SdksSettingsRegistryHeading.Text" xml:space="preserve">
-    <value>Registry &amp; Diagnostics Ignore</value>
+    <value>Registry &amp; diagnostics ignore</value>
   </data>
   <data name="SdksSettingsSaveButton.Content" xml:space="preserve">
     <value>Save</value>
   </data>
   <data name="SdksSettingsShellHooksHeading.Text" xml:space="preserve">
-    <value>vfox Shell Integration</value>
+    <value>vfox shell integration</value>
   </data>
   <data name="SdksSettingsShellHooksSubtext.Text" xml:space="preserve">
     <value>Write vfox activate pwsh into PowerShell $PROFILE (fenced &amp; backed up), or copy read-only activation snippets for Git Bash, Nushell, and CMD + Clink.</value>
   </data>
   <data name="SdksSettingsStorageHeading.Text" xml:space="preserve">
-    <value>SDK Storage Directory</value>
+    <value>SDK storage directory</value>
   </data>
   <data name="SdksSettingsStoragePathBox.PlaceholderText" xml:space="preserve">
     <value>Local directory path for installed SDKs...</value>
@@ -1048,10 +1018,10 @@
     <value>Overview</value>
   </data>
   <data name="SdksTabPlugins.Text" xml:space="preserve">
-    <value>Plugins &amp; Versions</value>
+    <value>Plugins &amp; versions</value>
   </data>
   <data name="SdksTabSettings.Text" xml:space="preserve">
-    <value>Settings &amp; Shell Hooks</value>
+    <value>Settings &amp; shell hooks</value>
   </data>
   <data name="SdksUninstallVersionButton.Content" xml:space="preserve">
     <value>Uninstall</value>
@@ -1060,16 +1030,16 @@
     <value>Remove</value>
   </data>
   <data name="SdksUpdateAllPluginsButton.Content" xml:space="preserve">
-    <value>Update All Plugins</value>
+    <value>Update all plugins</value>
   </data>
   <data name="SdksUseCandidateButton.Content" xml:space="preserve">
-    <value>Fill Form</value>
+    <value>Fill form</value>
   </data>
   <data name="SdksUseGlobalButton.Content" xml:space="preserve">
     <value>Set Global</value>
   </data>
   <data name="SdksVersionsHeading.Text" xml:space="preserve">
-    <value>Installed &amp; Remote Versions</value>
+    <value>Installed &amp; remote versions</value>
   </data>
   <data name="SdksVfoxMissingInfoBar.Title" xml:space="preserve">
     <value>vfox CLI not found</value>
@@ -1083,17 +1053,11 @@
   <data name="SdksVfoxTooOldInfoBar.Message" xml:space="preserve">
     <value>WinRack requires vfox &gt;= 1.1.0 for path.mode baseline and doctor diagnostics. Upgrade vfox and refresh.</value>
   </data>
-  <data name="Sdks_Confirm_AdoptMessage" xml:space="preserve">
-    <value>Create tracking records for manually installed SDKs so vfox doctor can monitor version health and drift?</value>
-  </data>
-  <data name="Sdks_Confirm_AdoptTitle" xml:space="preserve">
-    <value>Adopt Existing SDK Records</value>
-  </data>
   <data name="Sdks_Confirm_ReinstallMessage" xml:space="preserve">
     <value>Reinstall {0}@{1} to repair its tracking record mismatch? Existing files in this version directory will be replaced.</value>
   </data>
   <data name="Sdks_Confirm_ReinstallTitle" xml:space="preserve">
-    <value>Reinstall SDK Version</value>
+    <value>Reinstall SDK version</value>
   </data>
   <data name="Sdks_Confirm_RemovePluginMessage" xml:space="preserve">
     <value>Remove plugin '{0}' and its installed versions via vfox remove --yes?</value>
@@ -1106,18 +1070,6 @@
   </data>
   <data name="Sdks_Confirm_UninstallVersionTitle" xml:space="preserve">
     <value>Uninstall SDK version</value>
-  </data>
-  <data name="Sdks_Confirm_UnsetAliasMessage" xml:space="preserve">
-    <value>Remove alias "{1}" from {0}?</value>
-  </data>
-  <data name="Sdks_Confirm_UnsetAliasTitle" xml:space="preserve">
-    <value>Remove SDK Alias</value>
-  </data>
-  <data name="Sdks_Confirm_UnuseMessage" xml:space="preserve">
-    <value>Clear the active global version for '{0}' via vfox unuse -g?</value>
-  </data>
-  <data name="Sdks_Confirm_UnuseTitle" xml:space="preserve">
-    <value>Clear global SDK version</value>
   </data>
   <data name="Sdks_Env_Missing" xml:space="preserve">
     <value>vfox executable not found.</value>
@@ -1207,13 +1159,13 @@
     <value>PATH mode</value>
   </data>
   <data name="Sdks_Settings_PathMode_Aggressive" xml:space="preserve">
-    <value>Aggressive (Always prioritize vfox)</value>
+    <value>Aggressive (always prioritize vfox)</value>
   </data>
   <data name="Sdks_Settings_PathMode_Baseline" xml:space="preserve">
-    <value>Baseline (Recommended — preserves session venv)</value>
+    <value>Baseline (recommended — preserves session venv)</value>
   </data>
   <data name="Sdks_Settings_PathMode_Legacy" xml:space="preserve">
-    <value>Legacy (Keep existing system PATH order)</value>
+    <value>Legacy (keep existing system PATH order)</value>
   </data>
   <data name="Sdks_Settings_PathSaved" xml:space="preserve">
     <value>Saved PATH strategy settings.</value>
@@ -1333,7 +1285,7 @@
     <value>Setting global {0}@{1}</value>
   </data>
   <data name="SdksResetRegistryButton.Content" xml:space="preserve">
-    <value>Reset Mirror</value>
+    <value>Reset mirror</value>
   </data>
   <data name="SdksUnreadableInfoBar.Message" xml:space="preserve">
     <value>WinRack located the vfox binary, but running vfox --version did not return a valid version. Verify the binary or repair it in Scoop.</value>
@@ -1351,10 +1303,10 @@
     <value>Reset registry mirror override to vfox default.</value>
   </data>
   <data name="Onboarding_WindowTitle" xml:space="preserve">
-    <value>WinRack - Environment Setup Wizard</value>
+    <value>WinRack - Environment setup wizard</value>
   </data>
   <data name="OnboardingTitleBarText.Text" xml:space="preserve">
-    <value>WinRack Environment Setup Wizard</value>
+    <value>WinRack environment setup wizard</value>
   </data>
   <data name="OnboardingHeading.Text" xml:space="preserve">
     <value>Welcome to WinRack</value>
@@ -1363,7 +1315,7 @@
     <value>Configure your local development environment step by step. You can skip at any time.</value>
   </data>
   <data name="OnboardingProxySectionTitle.Text" xml:space="preserve">
-    <value>Download Proxy (Optional)</value>
+    <value>Download proxy (optional)</value>
   </data>
   <data name="OnboardingProxyTextBox.Header" xml:space="preserve">
     <value>Proxy URL</value>
@@ -1375,13 +1327,13 @@
     <value>Passed solely through child environment variables during bootstrap; never written into logs, CLI arguments, or permanent config.</value>
   </data>
   <data name="OnboardingCoreToolsSectionTitle.Text" xml:space="preserve">
-    <value>Core Tools &amp; Windows Prerequisites</value>
+    <value>Core tools &amp; Windows prerequisites</value>
   </data>
   <data name="OnboardingInstallScoopCheckBox.Content" xml:space="preserve">
     <value>Auto-install Scoop if not installed</value>
   </data>
   <data name="OnboardingEnableLongPathsCheckBox.Content" xml:space="preserve">
-    <value>Enable Windows Long Paths (UAC)</value>
+    <value>Enable Windows long paths (UAC)</value>
   </data>
   <data name="OnboardingEnableDeveloperModeCheckBox.Content" xml:space="preserve">
     <value>Enable Windows Developer Mode (UAC)</value>
@@ -1396,7 +1348,7 @@
     <value>Upgrade Scoop-managed vfox older than v1.1.0 automatically</value>
   </data>
   <data name="OnboardingBaselinesSectionTitle.Text" xml:space="preserve">
-    <value>Recommended Scoop Optimization Baselines</value>
+    <value>Recommended Scoop optimization baselines</value>
   </data>
   <data name="OnboardingAria2BaselineCheckBox.Content" xml:space="preserve">
     <value>Enable aria2 multi-connection downloads (aria2-split=5)</value>
@@ -1408,22 +1360,22 @@
     <value>Add official extras Scoop bucket</value>
   </data>
   <data name="OnboardingStepResultsHeading.Text" xml:space="preserve">
-    <value>Step Execution Summary</value>
+    <value>Step execution summary</value>
   </data>
   <data name="OnboardingWarningsHeading.Text" xml:space="preserve">
-    <value>Notices &amp; Manual Remediation</value>
+    <value>Notices &amp; manual remediation</value>
   </data>
   <data name="OnboardingOutputExpander.Header" xml:space="preserve">
-    <value>Setup Output Log</value>
+    <value>Setup output log</value>
   </data>
   <data name="OnboardingSkipButton.Content" xml:space="preserve">
-    <value>Skip Setup</value>
+    <value>Skip setup</value>
   </data>
   <data name="OnboardingCancelButton.Content" xml:space="preserve">
     <value>Cancel</value>
   </data>
   <data name="OnboardingRunSetupButton.Content" xml:space="preserve">
-    <value>Run Setup</value>
+    <value>Run setup</value>
   </data>
   <data name="OnboardingEnterAppButton.Content" xml:space="preserve">
     <value>Enter WinRack</value>
@@ -1444,28 +1396,25 @@
     <value>Setup encountered blocking errors. Review the step details below, adjust options, and retry or skip.</value>
   </data>
   <data name="Onboarding_Step_ProxySetup" xml:space="preserve">
-    <value>Step 1 · Transient Proxy</value>
+    <value>Step 1 · Transient proxy</value>
   </data>
   <data name="Onboarding_Step_InstallScoop" xml:space="preserve">
-    <value>Step 2 · Scoop Environment</value>
+    <value>Step 2 · Scoop environment</value>
   </data>
   <data name="Onboarding_Step_PrerequisitesAndVfox" xml:space="preserve">
-    <value>Step 3 · Windows Prerequisites &amp; vfox</value>
+    <value>Step 3 · Windows prerequisites &amp; vfox</value>
   </data>
   <data name="Onboarding_Step_ApplyBaselines" xml:space="preserve">
-    <value>Step 4 · Scoop Baselines</value>
+    <value>Step 4 · Scoop baselines</value>
   </data>
   <data name="AiCliPageTitle.Text" xml:space="preserve">
     <value>WinRackMcp</value>
   </data>
-  <data name="AiCliRefreshButton.Content" xml:space="preserve">
-    <value>Refresh</value>
-  </data>
   <data name="AiCliReadinessHeading.Text" xml:space="preserve">
-    <value>Synchronous CLI (winrack.exe) Readiness</value>
+    <value>Synchronous CLI (winrack.exe) readiness</value>
   </data>
   <data name="AiCliSkillHeading.Text" xml:space="preserve">
-    <value>AI Agent Skill Document (SKILL.md)</value>
+    <value>AI agent skill document (SKILL.md)</value>
   </data>
   <data name="AiCliCopySkillButton.Content" xml:space="preserve">
     <value>Copy SKILL.md</value>
@@ -1474,16 +1423,16 @@
     <value>Export SKILL.md...</value>
   </data>
   <data name="AiCliSkillPreviewExpander.Header" xml:space="preserve">
-    <value>Preview SKILL.md Content</value>
+    <value>Preview SKILL.md content</value>
   </data>
   <data name="AiCliPolicyHeading.Text" xml:space="preserve">
-    <value>Headless Security Tiers (L0–L3)</value>
+    <value>Headless security tiers (L0–L3)</value>
   </data>
   <data name="AiCliAuditHeading.Text" xml:space="preserve">
-    <value>Cross-Role Audit Trail</value>
+    <value>Cross-role audit trail</value>
   </data>
   <data name="AiCliOpenAuditFolderButton.Content" xml:space="preserve">
-    <value>Open Audit Folder</value>
+    <value>Open audit folder</value>
   </data>
   <data name="AiCliAuditSearchBox.PlaceholderText" xml:space="preserve">
     <value>Search operation, target, detail, or error code...</value>
@@ -1522,7 +1471,7 @@
     <value>Copied SKILL.md instructions to clipboard.</value>
   </data>
   <data name="AiCli_Skill_SaveFilterLabel" xml:space="preserve">
-    <value>Markdown Document</value>
+    <value>Markdown document</value>
   </data>
   <data name="AiCli_Skill_Exported" xml:space="preserve">
     <value>Exported SKILL.md to {0}.</value>
@@ -1540,37 +1489,37 @@
     <value>Elevation (UAC)</value>
   </data>
   <data name="AiCli_Policy_L0_Title" xml:space="preserve">
-    <value>Read-Only Queries &amp; Diagnostics</value>
+    <value>Read-only queries &amp; diagnostics</value>
   </data>
   <data name="AiCli_Policy_L0_Description" xml:space="preserve">
     <value>Lock-free inspection of installed apps, local Scoop catalog, vfox SDKs, audit history, and environment health.</value>
   </data>
   <data name="AiCli_Policy_L1_Title" xml:space="preserve">
-    <value>Allowlisted Quick Launch</value>
+    <value>Allowlisted quick launch</value>
   </data>
   <data name="AiCli_Policy_L1_Description" xml:space="preserve">
     <value>Launches only registered WinRack Run alias entries after rebuilding a clean environment block from the Windows Registry.</value>
   </data>
   <data name="AiCli_Policy_L2_Title" xml:space="preserve">
-    <value>Guarded Headless Mutations</value>
+    <value>Guarded headless mutations</value>
   </data>
   <data name="AiCli_Policy_L2_Description" xml:space="preserve">
     <value>Guarded by domain locks and official ScoopInstaller bucket verification; runtime installs route to sdk install.</value>
   </data>
   <data name="AiCli_Policy_L3_Title" xml:space="preserve">
-    <value>Interactive Desktop Only (Blocked in CLI)</value>
+    <value>Interactive desktop only (blocked in CLI)</value>
   </data>
   <data name="AiCli_Policy_L3_Description" xml:space="preserve">
     <value>Rejected cleanly with REQUIRES_INTERACTIVE_GUI (exit code 3) and must be confirmed inside the WinRack desktop app.</value>
   </data>
   <data name="Dialog_SupportBundle_Title" xml:space="preserve">
-    <value>Export Diagnostic Support Bundle</value>
+    <value>Export diagnostic support bundle</value>
   </data>
   <data name="Dialog_SupportBundle_Message" xml:space="preserve">
     <value>WinRack redacts known credentials and user-profile paths, excludes full environment variables, launcher targets, and raw audit rows, and reads files without acquiring write locks. Review the generated ZIP before sharing it publicly.</value>
   </data>
   <data name="Settings_SupportBundle_SaveFilterLabel" xml:space="preserve">
-    <value>ZIP Archive</value>
+    <value>ZIP archive</value>
   </data>
   <data name="Settings_SupportBundle_Exported" xml:space="preserve">
     <value>Exported redacted support bundle to {0}.</value>
@@ -1579,22 +1528,22 @@
     <value>Exported redacted support bundle to {0} (oldest log lines were trimmed to stay within the size limit).</value>
   </data>
   <data name="SettingsSupportBundleCard.Header" xml:space="preserve">
-    <value>Diagnostic Support Bundle</value>
+    <value>Diagnostic support bundle</value>
   </data>
   <data name="SettingsSupportBundleCard.Description" xml:space="preserve">
     <value>Export a redacted diagnostic archive for troubleshooting.</value>
   </data>
   <data name="SettingsExportSupportBundleButton.Content" xml:space="preserve">
-    <value>Export Support Bundle...</value>
+    <value>Export support bundle...</value>
   </data>
   <data name="SettingsOnboardingWizardCard.Header" xml:space="preserve">
-    <value>Environment Setup Wizard</value>
+    <value>Environment setup wizard</value>
   </data>
   <data name="SettingsOnboardingWizardCard.Description" xml:space="preserve">
     <value>Reopen the setup wizard to configure or complete your environment.</value>
   </data>
   <data name="SettingsRunOnboardingButton.Content" xml:space="preserve">
-    <value>Open Setup Wizard</value>
+    <value>Open setup wizard</value>
   </data>
   <data name="AiCli_AuditSearch_AutomationName" xml:space="preserve">
     <value>Filter audit log entries</value>
@@ -1630,7 +1579,7 @@
     <value>Keyboard shortcuts</value>
   </data>
   <data name="ShortcutsFlyoutHeading.Text" xml:space="preserve">
-    <value>Keyboard Shortcuts</value>
+    <value>Keyboard shortcuts</value>
   </data>
   <data name="ShortcutsFlyoutGlobalSearch.Text" xml:space="preserve">
     <value>Global search &amp; quick jump</value>
@@ -1648,7 +1597,7 @@
     <value>Collapse output drawer</value>
   </data>
   <data name="TaskDrawerIdleTitle.Text" xml:space="preserve">
-    <value>Task Output Console</value>
+    <value>Task output console</value>
   </data>
   <data name="TaskDrawerRecentLabel.Text" xml:space="preserve">
     <value>Recent:</value>
@@ -1657,7 +1606,7 @@
     <value>No command output yet. Live logs from Scoop and vfox tasks appear here.</value>
   </data>
   <data name="GlobalSearchDialog.Title" xml:space="preserve">
-    <value>Quick Jump &amp; Search</value>
+    <value>Quick jump &amp; search</value>
   </data>
   <data name="GlobalSearchDialog.CloseButtonText" xml:space="preserve">
     <value>Close</value>
@@ -1690,79 +1639,79 @@
     <value>Active global: {0}</value>
   </data>
   <data name="GlobalSearch_Cmd_Overview" xml:space="preserve">
-    <value>Overview Dashboard</value>
+    <value>Overview dashboard</value>
   </data>
   <data name="GlobalSearch_Cmd_Overview_Desc" xml:space="preserve">
     <value>Workstation health, updates, SDKs, and proxy summary</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsInstalled" xml:space="preserve">
-    <value>Installed Scoop Apps</value>
+    <value>Installed Scoop apps</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsInstalled_Desc" xml:space="preserve">
     <value>Manage, update, hold, or uninstall Scoop packages</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsExplore" xml:space="preserve">
-    <value>Explore Scoop Index</value>
+    <value>Explore Scoop index</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsExplore_Desc" xml:space="preserve">
     <value>Search local Scoop bucket index offline and install apps</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsBuckets" xml:space="preserve">
-    <value>Manage Scoop Buckets</value>
+    <value>Manage Scoop buckets</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsBuckets_Desc" xml:space="preserve">
     <value>Add known official or custom Scoop buckets</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsMaintenance" xml:space="preserve">
-    <value>Scoop Maintenance &amp; Checkup</value>
+    <value>Scoop maintenance &amp; checkup</value>
   </data>
   <data name="GlobalSearch_Cmd_AppsMaintenance_Desc" xml:space="preserve">
     <value>Clean cache or old versions and run environment checkup</value>
   </data>
   <data name="GlobalSearch_Cmd_Sdks" xml:space="preserve">
-    <value>SDK Runtime Workbench (vfox)</value>
+    <value>SDK runtime workbench (vfox)</value>
   </data>
   <data name="GlobalSearch_Cmd_Sdks_Desc" xml:space="preserve">
     <value>Install SDK versions, manage plugins, aliases, and external links</value>
   </data>
   <data name="GlobalSearch_Cmd_SdksDiagnostics" xml:space="preserve">
-    <value>SDK Diagnostics &amp; PATH Conflicts</value>
+    <value>SDK diagnostics &amp; PATH conflicts</value>
   </data>
   <data name="GlobalSearch_Cmd_SdksDiagnostics_Desc" xml:space="preserve">
     <value>Inspect vfox doctor findings and PATH executable shadowing</value>
   </data>
   <data name="GlobalSearch_Cmd_Run" xml:space="preserve">
-    <value>Win+R Quick Launch</value>
+    <value>Win+R quick launch</value>
   </data>
   <data name="GlobalSearch_Cmd_Run_Desc" xml:space="preserve">
     <value>Curate run/ aliases, reconcile health, and bind Scoop apps</value>
   </data>
   <data name="GlobalSearch_Cmd_AiCli" xml:space="preserve">
-    <value>WinRackMcp (Beta) / Audit Log</value>
+    <value>WinRackMcp (Beta) / Audit log</value>
   </data>
   <data name="GlobalSearch_Cmd_AiCli_Desc" xml:space="preserve">
     <value>Inspect CLI tiers, SKILL.md, diagnostic support bundles, and audit log</value>
   </data>
   <data name="GlobalSearch_Cmd_UnifiedProxy" xml:space="preserve">
-    <value>Unified Network Proxy Settings</value>
+    <value>Unified network proxy settings</value>
   </data>
   <data name="GlobalSearch_Cmd_UnifiedProxy_Desc" xml:space="preserve">
     <value>Configure Scoop and vfox proxy settings together</value>
   </data>
   <data name="GlobalSearch_Cmd_Settings" xml:space="preserve">
-    <value>Settings &amp; Rollback Snapshots</value>
+    <value>Settings &amp; rollback snapshots</value>
   </data>
   <data name="GlobalSearch_Cmd_Settings_Desc" xml:space="preserve">
     <value>Theme, display language, custom Scoop root, and configuration snapshots</value>
   </data>
   <data name="GlobalSearch_Cmd_ToggleConsole" xml:space="preserve">
-    <value>Toggle Task Output Console</value>
+    <value>Toggle task output console</value>
   </data>
   <data name="GlobalSearch_Cmd_ToggleConsole_Desc" xml:space="preserve">
     <value>Show or hide live command output and recent task history</value>
   </data>
   <data name="OverviewTitleText.Text" xml:space="preserve">
-    <value>Workbench Overview</value>
+    <value>Workbench overview</value>
   </data>
   <data name="OverviewSubtitleText.Text" xml:space="preserve">
     <value>Offline local snapshot across Scoop apps, vfox SDKs, Quick Launch aliases, and environment health.</value>
@@ -1771,13 +1720,13 @@
     <value>Refresh</value>
   </data>
   <data name="OverviewKpiAppsLabel.Text" xml:space="preserve">
-    <value>Scoop Apps</value>
+    <value>Scoop apps</value>
   </data>
   <data name="OverviewKpiSdksLabel.Text" xml:space="preserve">
-    <value>vfox Runtimes</value>
+    <value>vfox runtimes</value>
   </data>
   <data name="OverviewKpiRunLabel.Text" xml:space="preserve">
-    <value>Quick Launch</value>
+    <value>Quick launch</value>
   </data>
   <data name="OverviewKpiHealthLabel.Text" xml:space="preserve">
     <value>Environment &amp; PATH</value>
@@ -1786,7 +1735,7 @@
     <value>All checks passing</value>
   </data>
   <data name="OverviewAttentionHeading.Text" xml:space="preserve">
-    <value>Health &amp; Configuration Todos</value>
+    <value>Health &amp; configuration todos</value>
   </data>
   <data name="OverviewAllClearTitle.Text" xml:space="preserve">
     <value>No PATH conflicts, pending baselines, or broken shortcuts.</value>
@@ -1795,13 +1744,13 @@
     <value>No proxy mismatches, PATH conflicts, broken shortcuts, or Checkup warnings detected.</value>
   </data>
   <data name="OverviewProxyHeading.Text" xml:space="preserve">
-    <value>Unified Network Proxy</value>
+    <value>Unified network proxy</value>
   </data>
   <data name="OverviewProxyConfigureButton.Content" xml:space="preserve">
     <value>Configure in Settings</value>
   </data>
   <data name="OverviewRuntimesHeading.Text" xml:space="preserve">
-    <value>Active SDK Runtimes</value>
+    <value>Active SDK runtimes</value>
   </data>
   <data name="OverviewRuntimesManageLink.Content" xml:space="preserve">
     <value>Open SDKs</value>
@@ -1810,10 +1759,10 @@
     <value>No vfox SDK plugins installed yet.</value>
   </data>
   <data name="OverviewStorageHeading.Text" xml:space="preserve">
-    <value>Scoop Environment &amp; Storage</value>
+    <value>Scoop environment &amp; storage</value>
   </data>
   <data name="OverviewStorageMaintenanceLink.Content" xml:space="preserve">
-    <value>Open Maintenance &amp; Checkup</value>
+    <value>Open maintenance &amp; checkup</value>
   </data>
   <data name="Overview_NotDetected" xml:space="preserve">
     <value>Not detected</value>
@@ -1864,7 +1813,7 @@
     <value>One or more managed shortcuts point to missing targets or need reconciliation.</value>
   </data>
   <data name="Overview_Alert_Updates_Title" xml:space="preserve">
-    <value>{0} Scoop App Update(s) Available</value>
+    <value>{0} Scoop app update(s) available</value>
   </data>
   <data name="Overview_Alert_Updates_Subtitle" xml:space="preserve">
     <value>Newer versions detected in local Scoop buckets.</value>
@@ -1888,10 +1837,10 @@
     <value>Repair</value>
   </data>
   <data name="Overview_Alert_Action_ViewUpdates" xml:space="preserve">
-    <value>View Updates</value>
+    <value>View updates</value>
   </data>
   <data name="Overview_Alert_Action_Clean" xml:space="preserve">
-    <value>Clean Up</value>
+    <value>Clean up</value>
   </data>
   <data name="Overview_Badge_Updates" xml:space="preserve">
     <value>{0} update(s)</value>
@@ -1936,22 +1885,22 @@
     <value>Held</value>
   </data>
   <data name="AppsInstalledMenuOpenFolder.Text" xml:space="preserve">
-    <value>Open App Folder</value>
+    <value>Open app folder</value>
   </data>
   <data name="AppsInstalledMenuOpenPersist.Text" xml:space="preserve">
-    <value>Open Persist Data Folder</value>
+    <value>Open persist data folder</value>
   </data>
   <data name="AppsInstalledMenuHomepage.Text" xml:space="preserve">
-    <value>Open Homepage</value>
+    <value>Open homepage</value>
   </data>
   <data name="AppsInstalledMenuUninstall.Text" xml:space="preserve">
     <value>Uninstall</value>
   </data>
   <data name="AppsInstalledMenuPurgeUninstall.Text" xml:space="preserve">
-    <value>Uninstall &amp; Purge Data</value>
+    <value>Uninstall &amp; purge data</value>
   </data>
   <data name="AppsInstalledShortcutCardHeading.Text" xml:space="preserve">
-    <value>Win+R Quick Launch Alias</value>
+    <value>Win+R quick launch alias</value>
   </data>
   <data name="AppsInstalledShortcutUnboundText.Text" xml:space="preserve">
     <value>Not bound to a Win+R alias yet</value>
@@ -1960,7 +1909,7 @@
     <value>Configure</value>
   </data>
   <data name="AppsInstalledPathHeading.Text" xml:space="preserve">
-    <value>Install Location</value>
+    <value>Install location</value>
   </data>
   <data name="Dialog_PurgeUninstallConfirm_Title" xml:space="preserve">
     <value>Uninstall and purge persistent data</value>
@@ -1978,7 +1927,7 @@
     <value>Installed "{0}". Bind a Win+R Quick Launch alias now?</value>
   </data>
   <data name="AppsExploreBindRunButton.Content" xml:space="preserve">
-    <value>Bind Win+R Alias</value>
+    <value>Bind Win+R alias</value>
   </data>
   <data name="AppsExploreDetailInstalledBadge.Text" xml:space="preserve">
     <value>Installed</value>
@@ -1993,7 +1942,7 @@
     <value>Install</value>
   </data>
   <data name="AppsExploreAdvancedExpander.Header" xml:space="preserve">
-    <value>Advanced Install Options</value>
+    <value>Advanced install options</value>
   </data>
   <data name="AppsExploreGlobalFlagToggle.Header" xml:space="preserve">
     <value>Install globally (--global)</value>
@@ -2005,10 +1954,10 @@
     <value>Skip hash verification (--skip)</value>
   </data>
   <data name="AppsBucketsCustomExpander.Header" xml:space="preserve">
-    <value>Add Custom Bucket (Git Repository)</value>
+    <value>Add custom bucket (Git repository)</value>
   </data>
   <data name="AppsBucketsKnownHeading.Text" xml:space="preserve">
-    <value>Known Official Buckets</value>
+    <value>Known official buckets</value>
   </data>
   <data name="AppsBucketsKnownAddedBadge.Text" xml:space="preserve">
     <value>Added</value>
@@ -2017,7 +1966,7 @@
     <value>Add</value>
   </data>
   <data name="AppsBucketsInstalledHeading.Text" xml:space="preserve">
-    <value>Installed Local Buckets</value>
+    <value>Installed local buckets</value>
   </data>
   <data name="AppsBuckets_Known_Main" xml:space="preserve">
     <value>Core CLI tools and foundational Scoop packages</value>
@@ -2044,7 +1993,7 @@
     <value>PHP builds and extensions (prefer vfox for runtimes)</value>
   </data>
   <data name="AppsMaintenanceStorageHeading.Text" xml:space="preserve">
-    <value>Disk &amp; Cache Cleanup</value>
+    <value>Disk &amp; cache cleanup</value>
   </data>
   <data name="AppsMaintenance_CacheFilesFormat" xml:space="preserve">
     <value>{0} cached file(s)</value>
@@ -2053,7 +2002,7 @@
     <value>{0} old version(s) across {1} app(s)</value>
   </data>
   <data name="AppsMaintenanceConfigHeading.Text" xml:space="preserve">
-    <value>Scoop Core Settings</value>
+    <value>Scoop core settings</value>
   </data>
   <data name="AppsMaintenanceAria2Toggle.Header" xml:space="preserve">
     <value>Multi-connection downloads</value>
@@ -2071,7 +2020,7 @@
     <value>Saved Scoop core settings to config.json.</value>
   </data>
   <data name="AppsMaintenanceProxyHeading.Text" xml:space="preserve">
-    <value>Unified Network Proxy</value>
+    <value>Unified network proxy</value>
   </data>
   <data name="AppsMaintenanceProxyUnifiedHint.Text" xml:space="preserve">
     <value>Managed centrally in Settings.</value>
@@ -2080,7 +2029,7 @@
     <value>Configure in Settings</value>
   </data>
   <data name="AppsMaintenanceDefenderExpander.Header" xml:space="preserve">
-    <value>Windows Defender Exclusion (Optional / Elevated)</value>
+    <value>Windows Defender exclusion (optional / elevated)</value>
   </data>
   <data name="AppsMaintenanceDefenderWarningText.Text" xml:space="preserve">
     <value>Excluding the Scoop folder speeds up unpacking, but real-time antivirus scanning will skip executables extracted inside it. Apply only if you accept this trade-off.</value>
@@ -2089,58 +2038,55 @@
     <value>More actions</value>
   </data>
   <data name="SdksTabWorkbench.Text" xml:space="preserve">
-    <value>SDK Workbench</value>
+    <value>SDK workbench</value>
   </data>
   <data name="SdksTabDiagnostics.Text" xml:space="preserve">
-    <value>Diagnostics &amp; PATH Conflicts</value>
-  </data>
-  <data name="SdksWorkbenchAddPluginButton.Content" xml:space="preserve">
-    <value>+ Add Plugin...</value>
+    <value>Diagnostics &amp; PATH conflicts</value>
   </data>
   <data name="SdksUpdateAllPluginsMenuItem.Text" xml:space="preserve">
-    <value>Update All Plugins</value>
+    <value>Update all plugins</value>
   </data>
   <data name="SdksExportTomlMenuItem.Text" xml:space="preserve">
     <value>Export .vfox.toml...</value>
   </data>
   <data name="SdksRefreshMenuItem.Text" xml:space="preserve">
-    <value>Refresh Inventory</value>
+    <value>Refresh inventory</value>
   </data>
   <data name="SdksWorkbenchSelectPrompt.Text" xml:space="preserve">
-    <value>Select an installed SDK on the left or click "+ Add Plugin..." to get started.</value>
+    <value>Select an installed SDK on the left or click "Add plugin..." to get started.</value>
   </data>
   <data name="SdksPluginUpdateMenuItem.Text" xml:space="preserve">
-    <value>Update Plugin</value>
+    <value>Update plugin</value>
   </data>
   <data name="SdksClearGlobalMenuItem.Text" xml:space="preserve">
-    <value>Clear Global Default</value>
+    <value>Clear global default</value>
   </data>
   <data name="SdksPluginRemoveMenuItem.Text" xml:space="preserve">
-    <value>Remove Plugin</value>
+    <value>Remove plugin</value>
   </data>
   <data name="SdksCockpitTabInstalled.Text" xml:space="preserve">
-    <value>Installed Versions</value>
+    <value>Installed versions</value>
   </data>
   <data name="SdksCockpitTabInstall.Text" xml:space="preserve">
-    <value>Install New</value>
+    <value>Install new</value>
   </data>
   <data name="SdksCockpitTabAliases.Text" xml:space="preserve">
     <value>Aliases</value>
   </data>
   <data name="SdksCockpitTabExternal.Text" xml:space="preserve">
-    <value>External Links</value>
+    <value>External links</value>
   </data>
   <data name="SdksQuickAliasButton.Content" xml:space="preserve">
     <value>Alias</value>
   </data>
   <data name="SdksCockpitNoVersionsHint.Text" xml:space="preserve">
-    <value>No versions installed for this SDK yet. Install a version above or link an existing local folder under "External Links".</value>
+    <value>No versions installed for this SDK yet. Install a version above or link an existing local folder under "External links".</value>
   </data>
   <data name="SdksVersionFilterBox.PlaceholderText" xml:space="preserve">
     <value>Filter remote versions (e.g. 20, lts, npm)...</value>
   </data>
   <data name="SdksCockpitSearchHint.Text" xml:space="preserve">
-    <value>Click "Search Versions" to load remote releases, or open "Specify Version" to install directly.</value>
+    <value>Click "Search versions" to load remote releases, or open "Specify version" to install directly.</value>
   </data>
   <data name="SdksCockpitSearchNoMatchHint.Text" xml:space="preserve">
     <value>No remote versions match the current filter.</value>
@@ -2149,22 +2095,22 @@
     <value>No aliases configured for this SDK yet.</value>
   </data>
   <data name="SdksExternalManualHeading.Text" xml:space="preserve">
-    <value>Link External Folder Manually</value>
+    <value>Link external folder manually</value>
   </data>
   <data name="SdksAddPluginDialog.Title" xml:space="preserve">
-    <value>Add SDK Plugin</value>
+    <value>Add SDK plugin</value>
   </data>
   <data name="SdksAddPluginDialog.CloseButtonText" xml:space="preserve">
     <value>Close</value>
   </data>
   <data name="SdksAddPluginTabRegistry.Text" xml:space="preserve">
-    <value>Official Registry</value>
+    <value>Official registry</value>
   </data>
   <data name="SdksAddPluginTabCustom.Text" xml:space="preserve">
-    <value>Custom Git / Archive</value>
+    <value>Custom Git / archive</value>
   </data>
   <data name="SdksAddPluginRegistryHint.Text" xml:space="preserve">
-    <value>Click Fetch Available Plugins to load the upstream vfox registry catalog.</value>
+    <value>Click "Load official registry" to load the upstream vfox registry catalog.</value>
   </data>
   <data name="SdksPluginAddedBadge.Text" xml:space="preserve">
     <value>Added</value>
@@ -2173,7 +2119,7 @@
     <value>Install a custom vfox plugin from a Git repository URL or local archive (.lua / .zip).</value>
   </data>
   <data name="SdksDiagnosticsBannerTitle.Text" xml:space="preserve">
-    <value>SDK Integrity &amp; PATH Shadow Diagnostics</value>
+    <value>SDK integrity &amp; PATH shadow diagnostics</value>
   </data>
   <data name="SdksDiagnosticsBannerSubtitle.Text" xml:space="preserve">
     <value>Check vfox environment health and PATH shadow conflicts.</value>
@@ -2182,7 +2128,7 @@
     <value>All vfox doctor checks passed with no findings.</value>
   </data>
   <data name="SdksPathConflictsHeading.Text" xml:space="preserve">
-    <value>Effective PATH Shadow Conflicts</value>
+    <value>Effective PATH shadow conflicts</value>
   </data>
   <data name="SdksPathConflictsHealthyText.Text" xml:space="preserve">
     <value>No active executable shadow conflicts detected on Windows PATH.</value>
@@ -2191,13 +2137,13 @@
     <value>Muted in vfox</value>
   </data>
   <data name="SdksConflictWinnerLabel.Text" xml:space="preserve">
-    <value>Active Winner</value>
+    <value>Active winner</value>
   </data>
   <data name="SdksConflictShadowedLabel.Text" xml:space="preserve">
-    <value>Shadowed Behind Winner</value>
+    <value>Shadowed behind winner</value>
   </data>
   <data name="SdksSettingsUnifiedProxyHeading.Text" xml:space="preserve">
-    <value>Unified Network Proxy (Scoop &amp; vfox)</value>
+    <value>Unified network proxy (Scoop &amp; vfox)</value>
   </data>
   <data name="SdksSettingsUnifiedProxyHint.Text" xml:space="preserve">
     <value>Network proxy credentials and alignment for both Scoop and vfox are managed centrally in Settings.</value>
@@ -2233,19 +2179,19 @@
     <value>More shortcut actions</value>
   </data>
   <data name="RunUipiFlyoutTitle.Text" xml:space="preserve">
-    <value>Win+R Launch &amp; Elevation Guidance</value>
+    <value>Win+R launch &amp; elevation guidance</value>
   </data>
   <data name="RunMenuImportDesktop.Text" xml:space="preserve">
     <value>Import from Desktop...</value>
   </data>
   <data name="RunMenuReconcile.Text" xml:space="preserve">
-    <value>Reconcile Dead Scoop Links</value>
+    <value>Reconcile dead Scoop links</value>
   </data>
   <data name="RunMenuOpenFolder.Text" xml:space="preserve">
-    <value>Open run/ Folder</value>
+    <value>Open run/ folder</value>
   </data>
   <data name="RunMenuRefresh.Text" xml:space="preserve">
-    <value>Refresh Shortcuts</value>
+    <value>Refresh shortcuts</value>
   </data>
   <data name="Run_Filter_Broken" xml:space="preserve">
     <value>Broken</value>
@@ -2257,7 +2203,7 @@
     <value>Launch</value>
   </data>
   <data name="RunDetailCliHeading.Text" xml:space="preserve">
-    <value>CLI Launch Command</value>
+    <value>CLI launch command</value>
   </data>
   <data name="RunDetailCopyCliButton.Content" xml:space="preserve">
     <value>Copy</value>
@@ -2275,7 +2221,7 @@
     <value>CLI &amp; SKILL.md</value>
   </data>
   <data name="AiCliTabAuditLog.Text" xml:space="preserve">
-    <value>Cross-Role Audit Log</value>
+    <value>Cross-role audit log</value>
   </data>
   <data name="AiCliOnPathBadge.Text" xml:space="preserve">
     <value>On PATH</value>
@@ -2302,10 +2248,10 @@
     <value>Dark</value>
   </data>
   <data name="SettingsProxySectionHeading.Text" xml:space="preserve">
-    <value>Unified Network Proxy</value>
+    <value>Unified network proxy</value>
   </data>
   <data name="SettingsProxyCardTitle.Text" xml:space="preserve">
-    <value>Scoop &amp; vfox Proxy Control Center</value>
+    <value>Scoop &amp; vfox proxy control center</value>
   </data>
   <data name="SettingsProxyCardSubtitle.Text" xml:space="preserve">
     <value>Manage and sync proxy settings for Scoop and vfox.</value>
@@ -2335,10 +2281,10 @@
     <value>Apply to vfox (config.yaml)</value>
   </data>
   <data name="SettingsProxyApplyButton.Content" xml:space="preserve">
-    <value>Apply Proxy</value>
+    <value>Apply proxy</value>
   </data>
   <data name="SettingsProxyClearButton.Content" xml:space="preserve">
-    <value>Disable &amp; Clear Saved URL</value>
+    <value>Disable &amp; clear saved URL</value>
   </data>
   <data name="Settings_Proxy_OffBadge" xml:space="preserve">
     <value>Off</value>
@@ -2356,10 +2302,10 @@
     <value>Select at least one target engine (Scoop or vfox).</value>
   </data>
   <data name="AppsInstalledCheckUpdatesButton.Content" xml:space="preserve">
-    <value>Check Updates</value>
+    <value>Check updates</value>
   </data>
   <data name="AppsInstalled_UpdateAllFormat" xml:space="preserve">
-    <value>Update All ({0})</value>
+    <value>Update all ({0})</value>
   </data>
   <data name="AppsInstalled_UpdateToFormat" xml:space="preserve">
     <value>Update to {0}</value>
@@ -2368,7 +2314,7 @@
     <value>Up to date</value>
   </data>
   <data name="AppsInstalledMenuForceUpdate.Text" xml:space="preserve">
-    <value>Check / Re-run Update</value>
+    <value>Check / re-run update</value>
   </data>
   <data name="Task_CheckUpdatesTitle" xml:space="preserve">
     <value>Updating Scoop and package buckets</value>
@@ -2377,25 +2323,25 @@
     <value>Close</value>
   </data>
   <data name="NavTerminalItem.Content" xml:space="preserve">
-    <value>Terminal Tools</value>
+    <value>Terminal tools</value>
   </data>
   <data name="GlobalSearch_Cmd_Onboarding" xml:space="preserve">
-    <value>Run 4-Step Environment Setup Wizard</value>
+    <value>Run 4-step environment setup wizard</value>
   </data>
   <data name="GlobalSearch_Cmd_Onboarding_Desc" xml:space="preserve">
     <value>Configure terminal tools, Scoop, vfox, Win+R Quick Launch &amp; $PROFILE</value>
   </data>
   <data name="GlobalSearch_Cmd_Terminal" xml:space="preserve">
-    <value>Terminal Tools &amp; PowerShell $PROFILE</value>
+    <value>Terminal tools &amp; PowerShell $PROFILE</value>
   </data>
   <data name="GlobalSearch_Cmd_Terminal_Desc" xml:space="preserve">
     <value>Windows Terminal, PowerShell 7, terminal enhancements &amp; $PROFILE</value>
   </data>
   <data name="OverviewTerminalHeading.Text" xml:space="preserve">
-    <value>Terminal Tools</value>
+    <value>Terminal tools</value>
   </data>
   <data name="OverviewTerminalManageButton.Content" xml:space="preserve">
-    <value>Manage Terminal Tools</value>
+    <value>Manage terminal tools</value>
   </data>
   <data name="Overview_Terminal_WtReady" xml:space="preserve">
     <value>Windows Terminal ready</value>
@@ -2422,10 +2368,10 @@
     <value>PowerShell $PROFILE</value>
   </data>
   <data name="Settings_Trigger_TerminalConfig" xml:space="preserve">
-    <value>Terminal Config</value>
+    <value>Terminal config</value>
   </data>
   <data name="Settings_Trigger_UnifiedProxySync" xml:space="preserve">
-    <value>Unified Proxy Sync</value>
+    <value>Unified proxy sync</value>
   </data>
   <data name="Settings_Proxy_ModeSystemSummary" xml:space="preserve">
     <value>Follow system proxy (synced)</value>
@@ -2443,13 +2389,13 @@
     <value>Synchronized Scoop and vfox proxy configurations from WinRack.</value>
   </data>
   <data name="SettingsProxyModeSystem.Text" xml:space="preserve">
-    <value>Follow System Proxy</value>
+    <value>Follow system proxy</value>
   </data>
   <data name="SettingsProxyModeNone.Text" xml:space="preserve">
-    <value>Direct (No Proxy)</value>
+    <value>Direct (no proxy)</value>
   </data>
   <data name="SettingsProxyModeCustom.Text" xml:space="preserve">
-    <value>Custom Proxy</value>
+    <value>Custom proxy</value>
   </data>
   <data name="SettingsProxySocksWarning.Message" xml:space="preserve">
     <value>Scoop and aria2 primarily support HTTP/HTTPS proxies. Prefer an HTTP proxy port (such as http://127.0.0.1:7890) for full compatibility.</value>
@@ -2458,10 +2404,10 @@
     <value>Target configuration format preview</value>
   </data>
   <data name="SettingsProxySaveSyncButton.Content" xml:space="preserve">
-    <value>Save &amp; Sync to Scoop &amp; vfox</value>
+    <value>Save &amp; sync to Scoop &amp; vfox</value>
   </data>
   <data name="SettingsProxySyncAllButton.Content" xml:space="preserve">
-    <value>Sync All Engines</value>
+    <value>Sync all engines</value>
   </data>
   <data name="AppsMaintenanceAria2SplitCombo.Header" xml:space="preserve">
     <value>Download splits</value>
@@ -2488,7 +2434,7 @@
     <value>Synced WinRack unified proxy settings into Scoop config.json.</value>
   </data>
   <data name="SdksCopyVersionPathButton.Content" xml:space="preserve">
-    <value>Copy Path</value>
+    <value>Copy path</value>
   </data>
   <data name="SdksInstallUseGlobalCheck.Content" xml:space="preserve">
     <value>Set as global default after install</value>
@@ -2500,10 +2446,10 @@
     <value>e.g. 3.12-db (install as a second copy)</value>
   </data>
   <data name="SdksManualInstallButton.Content" xml:space="preserve">
-    <value>Specify Version</value>
+    <value>Specify version</value>
   </data>
   <data name="SdksManualInstallFlyoutTitle.Text" xml:space="preserve">
-    <value>Install Specific Version</value>
+    <value>Install specific version</value>
   </data>
   <data name="SdksManualVersionBox.Header" xml:space="preserve">
     <value>Exact version</value>
@@ -2557,7 +2503,7 @@
     <value>Terminal enhancements and PowerShell $PROFILE hooks are managed in Terminal Tools.</value>
   </data>
   <data name="SdksSettingsOpenTerminalButton.Content" xml:space="preserve">
-    <value>Open Terminal Tools</value>
+    <value>Open terminal tools</value>
   </data>
   <data name="Sdks_Settings_StoragePathInvalid" xml:space="preserve">
     <value>SDK storage path must be a valid local drive-rooted directory.</value>
@@ -2572,13 +2518,13 @@
     <value>Synced WinRack unified proxy settings into vfox config.yaml securely.</value>
   </data>
   <data name="VfoxMigrateDialog.Title" xml:space="preserve">
-    <value>Change vfox SDK Storage Directory (storage.sdkPath)</value>
+    <value>Change vfox SDK storage directory (storage.sdkPath)</value>
   </data>
   <data name="VfoxMigrateDialog.PrimaryButtonText" xml:space="preserve">
     <value>Run vfox migrate</value>
   </data>
   <data name="VfoxMigrateDialog.SecondaryButtonText" xml:space="preserve">
-    <value>Update config.yaml Only</value>
+    <value>Update config.yaml only</value>
   </data>
   <data name="VfoxMigrateDialog_IntroFormat" xml:space="preserve">
     <value>Detected {0} installed SDK plugin(s). Choose how to update your SDK storage folder (WinRack locks SDK writes safely and saves a rollback snapshot first):</value>
@@ -2590,7 +2536,7 @@
     <value>New path: {0}</value>
   </data>
   <data name="VfoxMigrateOptionMoveTitle.Text" xml:space="preserve">
-    <value>Migrate existing SDKs (Recommended)</value>
+    <value>Migrate existing SDKs (recommended)</value>
   </data>
   <data name="VfoxMigrateOptionMoveDesc.Text" xml:space="preserve">
     <value>Runs vfox migrate to move installed SDKs, update symlinks, and synchronize config.yaml.</value>
@@ -2602,10 +2548,10 @@
     <value>Updates storage.sdkPath without moving existing files. Use if you already moved the directory manually.</value>
   </data>
   <data name="ProfileWriteConfirmDialog.Title" xml:space="preserve">
-    <value>Write WinRack Managed Block to $PROFILE</value>
+    <value>Write WinRack managed block to $PROFILE</value>
   </data>
   <data name="ProfileWriteConfirmDialog.PrimaryButtonText" xml:space="preserve">
-    <value>Back Up and Write</value>
+    <value>Back up &amp; write</value>
   </data>
   <data name="ProfileWriteConfirmPathLabel.Text" xml:space="preserve">
     <value>Target PowerShell $PROFILE:</value>
@@ -2629,7 +2575,7 @@
     <value>Recommended Windows Terminal settings.json (Read-Only)</value>
   </data>
   <data name="WtSettingsSnippetDialog.PrimaryButtonText" xml:space="preserve">
-    <value>Copy Snippet</value>
+    <value>Copy snippet</value>
   </data>
   <data name="WtSettingsSnippetDialogIntro.Text" xml:space="preserve">
     <value>WinRack never modifies Windows Terminal settings.json automatically. Hold Shift and click Settings in Windows Terminal to open settings.json and merge the fields you want:</value>
@@ -2638,7 +2584,7 @@
     <value>Copied recommended Windows Terminal settings.json snippet to clipboard.</value>
   </data>
   <data name="TerminalPageTitle.Text" xml:space="preserve">
-    <value>Terminal Tools</value>
+    <value>Terminal tools</value>
   </data>
   <data name="TerminalPageSubtitle.Text" xml:space="preserve">
     <value>Manage Windows Terminal, PowerShell 7, optional terminal enhancements, and PowerShell $PROFILE startup configuration.</value>
@@ -2647,10 +2593,10 @@
     <value>Re-detect</value>
   </data>
   <data name="TerminalWtSnippetButton.Content" xml:space="preserve">
-    <value>Recommended settings.json...</value>
+    <value>Recommended settings.json</value>
   </data>
   <data name="TerminalSectionInfraHeading.Text" xml:space="preserve">
-    <value>1. Core Terminal Apps</value>
+    <value>1. Core terminal apps</value>
   </data>
   <data name="TerminalSectionInfraHint.Text" xml:space="preserve">
     <value>Installed via Microsoft Store or official WinGet (never via Scoop) for automatic updates and native default terminal hosting.</value>
@@ -2659,7 +2605,7 @@
     <value>Install via WinGet</value>
   </data>
   <data name="TerminalWtViewSnippetButton.Content" xml:space="preserve">
-    <value>Recommended settings.json...</value>
+    <value>Recommended settings.json</value>
   </data>
   <data name="TerminalPwshInstallWinGetButton.Content" xml:space="preserve">
     <value>Install via WinGet</value>
@@ -2668,7 +2614,7 @@
     <value>Microsoft Store</value>
   </data>
   <data name="TerminalCopyCommandButton.Content" xml:space="preserve">
-    <value>Copy Command</value>
+    <value>Copy command</value>
   </data>
   <data name="TerminalPwshTelemetryToggle.Header" xml:space="preserve">
     <value>Disable PowerShell telemetry</value>
@@ -2677,10 +2623,10 @@
     <value>Check LTS updates only</value>
   </data>
   <data name="TerminalPwshSaveEnvButton.Content" xml:space="preserve">
-    <value>Save Environment Variables</value>
+    <value>Save environment variables</value>
   </data>
   <data name="TerminalSectionKitHeading.Text" xml:space="preserve">
-    <value>2. Terminal Enhancements (Optional)</value>
+    <value>2. Terminal enhancements (optional)</value>
   </data>
   <data name="TerminalKitAllInstalledBadge.Text" xml:space="preserve">
     <value>All 5 items installed</value>
@@ -2689,13 +2635,13 @@
     <value>Install</value>
   </data>
   <data name="TerminalStarshipPresetHeading.Text" xml:space="preserve">
-    <value>Starship Official Preset</value>
+    <value>Starship official preset</value>
   </data>
   <data name="TerminalStarshipApplyButton.Content" xml:space="preserve">
-    <value>Apply Preset...</value>
+    <value>Apply preset...</value>
   </data>
   <data name="TerminalSectionProfileHeading.Text" xml:space="preserve">
-    <value>3. Terminal Startup Configuration ($PROFILE)</value>
+    <value>3. Terminal startup configuration ($PROFILE)</value>
   </data>
   <data name="TerminalSectionProfileHint.Text" xml:space="preserve">
     <value>Manages PSReadLine, Starship, and zoxide inside WinRack's fenced $PROFILE block without overwriting vfox SDK activation.</value>
@@ -2713,10 +2659,10 @@
     <value>CMD + Clink</value>
   </data>
   <data name="TerminalProfileOptPsReadLine.Content" xml:space="preserve">
-    <value>1. PSReadLine Prediction</value>
+    <value>1. PSReadLine prediction</value>
   </data>
   <data name="TerminalProfileOptStarship.Content" xml:space="preserve">
-    <value>2. Starship Prompt</value>
+    <value>2. Starship prompt</value>
   </data>
   <data name="TerminalProfileOptVfox.Content" xml:space="preserve">
     <value>3. vfox activate pwsh</value>
@@ -2725,16 +2671,16 @@
     <value>3. zoxide init (last)</value>
   </data>
   <data name="TerminalProfileWriteButton.Content" xml:space="preserve">
-    <value>Write Managed Block...</value>
+    <value>Write managed block...</value>
   </data>
   <data name="TerminalProfileRemoveButton.Content" xml:space="preserve">
-    <value>Remove Managed Block...</value>
+    <value>Remove managed block...</value>
   </data>
   <data name="TerminalProfileCopyButton.Content" xml:space="preserve">
-    <value>Copy Snippet</value>
+    <value>Copy snippet</value>
   </data>
   <data name="TerminalProfileRevealButton.Content" xml:space="preserve">
-    <value>Reveal File</value>
+    <value>Reveal file</value>
   </data>
   <data name="Terminal_Kit_Desc_Starship" xml:space="preserve">
     <value>Cross-shell prompt showing Git and SDK versions.</value>
@@ -2758,7 +2704,7 @@
     <value>Installed</value>
   </data>
   <data name="Terminal_Kit_InstallMissingFormat" xml:space="preserve">
-    <value>Install All ({0})</value>
+    <value>Install all ({0})</value>
   </data>
   <data name="Terminal_Badge_WtMissing" xml:space="preserve">
     <value>wt.exe not detected</value>
@@ -2788,10 +2734,10 @@
     <value>Unable to resolve local PowerShell $PROFILE path</value>
   </data>
   <data name="Terminal_Profile_BlockPresent" xml:space="preserve">
-    <value>WinRack Managed Block Active</value>
+    <value>WinRack managed block active</value>
   </data>
   <data name="Terminal_Profile_BlockAbsent" xml:space="preserve">
-    <value>Managed Block Not Written</value>
+    <value>Managed block not written</value>
   </data>
   <data name="Terminal_ExecPolicy_Ready" xml:space="preserve">
     <value>Execution policy: Ready</value>
@@ -2866,55 +2812,52 @@
     <value>Overwrite {0} with the official Starship '{1}' preset? WinRack saves a rollback snapshot before writing.</value>
   </data>
   <data name="Terminal_Profile_RemoveConfirmTitle" xml:space="preserve">
-    <value>Remove Terminal Startup Hooks</value>
+    <value>Remove terminal startup hooks</value>
   </data>
   <data name="Terminal_Profile_RemoveConfirmMessage" xml:space="preserve">
     <value>Remove WinRack's terminal startup hooks from "{0}"? Your own profile lines (and any vfox SDK activation) remain untouched, and a rollback snapshot is saved first.</value>
   </data>
   <data name="OnboardingRerunHeading.Text" xml:space="preserve">
-    <value>Re-run Environment Setup Wizard</value>
+    <value>Re-run environment setup wizard</value>
   </data>
   <data name="OnboardingReturnToWorkbenchButton.Content" xml:space="preserve">
-    <value>Return to Workbench</value>
+    <value>Return to workbench</value>
   </data>
   <data name="OnboardingStep1PillTitle.Text" xml:space="preserve">
-    <value>Scoop Apps</value>
+    <value>Scoop apps</value>
   </data>
   <data name="OnboardingStep1PillSub.Text" xml:space="preserve">
     <value>Directories · Baselines</value>
   </data>
   <data name="OnboardingStep2PillTitle.Text" xml:space="preserve">
-    <value>vfox Runtimes</value>
+    <value>vfox runtimes</value>
   </data>
   <data name="OnboardingStep2PillSub.Text" xml:space="preserve">
     <value>Multi-Version SDKs</value>
   </data>
   <data name="OnboardingStep3PillTitle.Text" xml:space="preserve">
-    <value>Terminal Tools</value>
+    <value>Terminal tools</value>
   </data>
   <data name="OnboardingStep3PillSub.Text" xml:space="preserve">
     <value>WT · PowerShell 7 · Kit</value>
   </data>
   <data name="OnboardingStep4PillTitle.Text" xml:space="preserve">
-    <value>Quick Launch &amp; Finish</value>
+    <value>Quick launch &amp; finish</value>
   </data>
   <data name="OnboardingStep4PillSub.Text" xml:space="preserve">
     <value>Win+R · Run Setup</value>
   </data>
   <data name="OnboardingStep1InfraHeading.Text" xml:space="preserve">
-    <value>3. Terminal Tools (Optional)</value>
+    <value>3. Terminal tools (optional)</value>
   </data>
   <data name="OnboardingStep1InfraDesc.Text" xml:space="preserve">
     <value>Installing official Windows Terminal and PowerShell 7 is recommended for the best experience. This step is optional and can be skipped.</value>
-  </data>
-  <data name="OnboardingStep1RefreshButton.Content" xml:space="preserve">
-    <value>Re-detect</value>
   </data>
   <data name="OnboardingStep1WtCaption.Text" xml:space="preserve">
     <value>Modern multi-tab Windows terminal with GPU acceleration.</value>
   </data>
   <data name="OnboardingStep1WtSnippetButton.Content" xml:space="preserve">
-    <value>Recommended settings.json...</value>
+    <value>Recommended settings.json</value>
   </data>
   <data name="OnboardingStep1WinGetInstallButton.Content" xml:space="preserve">
     <value>Install via WinGet</value>
@@ -2923,7 +2866,7 @@
     <value>Microsoft Store</value>
   </data>
   <data name="OnboardingStep1CopyCommandButton.Content" xml:space="preserve">
-    <value>Copy Command</value>
+    <value>Copy command</value>
   </data>
   <data name="OnboardingStep1PwshCaption.Text" xml:space="preserve">
     <value>Cross-platform modern PowerShell with native UTF-8.</value>
@@ -2941,13 +2884,13 @@
     <value>Next: Configure Scoop →</value>
   </data>
   <data name="OnboardingStep2DirHeading.Text" xml:space="preserve">
-    <value>1. Scoop Installation Directories</value>
+    <value>1. Scoop installation directories</value>
   </data>
   <data name="OnboardingStep2DirDesc.Text" xml:space="preserve">
     <value>Stores Scoop-managed CLI utilities and portable desktop apps. Clear a field to use the official default path.</value>
   </data>
   <data name="OnboardingStep2ScoopDirLabel.Text" xml:space="preserve">
-    <value>Scoop User Directory</value>
+    <value>Scoop user directory</value>
   </data>
   <data name="OnboardingStep2ScoopDirBox.PlaceholderText" xml:space="preserve">
     <value>Clear for official default (%USERPROFILE%\scoop)</value>
@@ -2956,7 +2899,7 @@
     <value>Requires a local NTFS volume; clear for official default.</value>
   </data>
   <data name="OnboardingStep2ScoopGlobalDirLabel.Text" xml:space="preserve">
-    <value>Scoop Global Directory (Optional)</value>
+    <value>Scoop global directory (optional)</value>
   </data>
   <data name="OnboardingStep2ScoopGlobalDirBox.PlaceholderText" xml:space="preserve">
     <value>Clear for official default (C:\ProgramData\scoop)</value>
@@ -2968,7 +2911,7 @@
     <value>Browse...</value>
   </data>
   <data name="OnboardingStep2OptionsHeading.Text" xml:space="preserve">
-    <value>Recommended Initialization Options</value>
+    <value>Recommended initialization options</value>
   </data>
   <data name="OnboardingScoopDownloadBaselinesCheckBox.Content" xml:space="preserve">
     <value>Enable aria2 multi-connection, extract tools &amp; extras bucket</value>
@@ -2980,16 +2923,16 @@
     <value>Every configuration update records a rollback snapshot automatically. Windows Defender exclusions are never enabled by default.</value>
   </data>
   <data name="OnboardingBackToTerminalButton.Content" xml:space="preserve">
-    <value>← Back: Terminal Tools</value>
+    <value>← Back: Terminal tools</value>
   </data>
   <data name="OnboardingNextToVfoxButton.Content" xml:space="preserve">
     <value>Next: Configure vfox →</value>
   </data>
   <data name="OnboardingNextToTerminalButton.Content" xml:space="preserve">
-    <value>Next: Terminal Tools →</value>
+    <value>Next: Terminal tools →</value>
   </data>
   <data name="OnboardingStep3VfoxHeading.Text" xml:space="preserve">
-    <value>2. vfox Multi-Version SDK Runtime Manager (Optional)</value>
+    <value>2. vfox multi-version SDK runtime manager (optional)</value>
   </data>
   <data name="OnboardingStep3VfoxDesc.Text" xml:space="preserve">
     <value>Multi-version runtime manager (Node.js / Java / Python / Go, etc.).</value>
@@ -3001,7 +2944,7 @@
     <value>Skip vfox</value>
   </data>
   <data name="OnboardingStep3VfoxSdkPathLabel.Text" xml:space="preserve">
-    <value>vfox SDK Storage Directory</value>
+    <value>vfox SDK storage directory</value>
   </data>
   <data name="OnboardingStep3VfoxSdkPathBox.PlaceholderText" xml:space="preserve">
     <value>Clear for official default (%USERPROFILE%\.vfox\sdks)</value>
@@ -3013,7 +2956,7 @@
     <value>Recommended official defaults will be applied automatically (baseline PATH mode and 24h remote version cache). You can adjust these anytime under SDKs → Settings &amp; Shell Hooks.</value>
   </data>
   <data name="OnboardingStep3VfoxAdvancedExpander.Header" xml:space="preserve">
-    <value>Advanced Options (defaults recommended)</value>
+    <value>Advanced options (defaults recommended)</value>
   </data>
   <data name="OnboardingStep2AutoWriteVfoxProfileCheckBox.Content" xml:space="preserve">
     <value>Auto-configure vfox activation in PowerShell ($PROFILE)</value>
@@ -3031,16 +2974,16 @@
     <value>← Back: Scoop</value>
   </data>
   <data name="OnboardingNextToRunButton.Content" xml:space="preserve">
-    <value>Next: Quick Launch →</value>
+    <value>Next: Quick launch →</value>
   </data>
   <data name="OnboardingStep4RunHeading.Text" xml:space="preserve">
-    <value>4. Win+R Quick Launch</value>
+    <value>4. Win+R quick launch</value>
   </data>
   <data name="OnboardingStep4RunDesc.Text" xml:space="preserve">
     <value>Launch frequent apps, folders, and URLs via Windows Run (Win+R) short aliases with zero background residency after exit.</value>
   </data>
   <data name="OnboardingStep4RunPathCheckBox.Content" xml:space="preserve">
-    <value>Enable Win+R Quick Launch (Recommended)</value>
+    <value>Enable Win+R quick launch (recommended)</value>
   </data>
   <data name="OnboardingStep4RunPathCaption.Text" xml:space="preserve">
     <value>Adds WinRack's run/ folder to your user PATH so Win+R aliases work immediately (without altering system PATHEXT file-extension rules).</value>
@@ -3052,7 +2995,7 @@
     <value>Adds a classic right-click menu entry for files and folders (current user only, no admin needed). Uncheck to keep menus minimal.</value>
   </data>
   <data name="OnboardingStep4KitHeading.Text" xml:space="preserve">
-    <value>Optional: Terminal Enhancements (Unchecked by Default)</value>
+    <value>Optional: Terminal enhancements (unchecked by default)</value>
   </data>
   <data name="OnboardingStep4KitDesc.Text" xml:space="preserve">
     <value>Prompt theme, smart directory jump, fuzzy search, viewer &amp; Nerd Font.</value>
@@ -3076,25 +3019,25 @@
     <value>JetBrainsMono Nerd Font — Coding font with terminal glyphs</value>
   </data>
   <data name="OnboardingStep4ProfileHeading.Text" xml:space="preserve">
-    <value>PowerShell Terminal Integration ($PROFILE)</value>
+    <value>PowerShell terminal integration ($PROFILE)</value>
   </data>
   <data name="OnboardingStep4AutoWriteProfileCheckBox.Content" xml:space="preserve">
-    <value>Auto-configure PowerShell terminal integration (Recommended)</value>
+    <value>Auto-configure PowerShell terminal integration (recommended)</value>
   </data>
   <data name="OnboardingStep4AutoWriteProfileCaption.Text" xml:space="preserve">
     <value>Configures CurrentUser RemoteSigned (no admin needed) and writes only inside the WinRack managed block with an automatic rollback snapshot. Uncheck to copy manually after setup.</value>
   </data>
   <data name="OnboardingStep4ProfilePreviewExpander.Header" xml:space="preserve">
-    <value>Preview WinRack Managed Block (Selected Components Only)</value>
+    <value>Preview WinRack managed block (selected components only)</value>
   </data>
   <data name="OnboardingStep4ProfilePreviewTitle.Text" xml:space="preserve">
-    <value>PowerShell $PROFILE Integration Preview</value>
+    <value>PowerShell $PROFILE integration preview</value>
   </data>
   <data name="OnboardingDoneAutoProfilePreviewExpander.Header" xml:space="preserve">
-    <value>View Applied WinRack Managed Block</value>
+    <value>View applied WinRack managed block</value>
   </data>
   <data name="OnboardingDoneManualProfilePreviewExpander.Header" xml:space="preserve">
-    <value>Preview Snippet for Manual Setup</value>
+    <value>Preview snippet for manual setup</value>
   </data>
   <data name="OnboardingBackToVfoxButton.Content" xml:space="preserve">
     <value>← Back: vfox</value>
@@ -3112,16 +3055,16 @@
     <value>Copy the snippet below manually, or let WinRack write it safely anytime.</value>
   </data>
   <data name="OnboardingDoneWriteProfileButton.Content" xml:space="preserve">
-    <value>Write Managed Block Now...</value>
+    <value>Write managed block now...</value>
   </data>
   <data name="OnboardingDoneCopyProfileButton.Content" xml:space="preserve">
-    <value>Copy Snippet</value>
+    <value>Copy snippet</value>
   </data>
   <data name="OnboardingDoneOpenProfileButton.Content" xml:space="preserve">
-    <value>Reveal Profile File</value>
+    <value>Reveal profile file</value>
   </data>
   <data name="OnboardingBackToAdjustButton.Content" xml:space="preserve">
-    <value>← Adjust Options</value>
+    <value>← Adjust options</value>
   </data>
   <data name="Onboarding_Step1_WtInstalledBadge" xml:space="preserve">
     <value>Installed</value>
@@ -3142,10 +3085,10 @@
     <value>{0} / 5 selected</value>
   </data>
   <data name="Onboarding_Step4_KitSelectAll" xml:space="preserve">
-    <value>Select All 5</value>
+    <value>Select all 5</value>
   </data>
   <data name="Onboarding_Step4_KitClearAll" xml:space="preserve">
-    <value>Deselect All</value>
+    <value>Deselect all</value>
   </data>
   <data name="Dialog_RunningUpdate_ShellProtected" xml:space="preserve">
     <value>Interactive terminal or shell detected. Automatic close is disabled to protect active sessions; save your work and close it manually before updating.</value>
@@ -3211,7 +3154,7 @@
     <value>WinRack v{0} → v{1} is available via Scoop. Close WinRack and run the standalone updater?</value>
   </data>
   <data name="RunningAppsUpdateDialog.Title" xml:space="preserve">
-    <value>Running Applications Detected</value>
+    <value>Running applications detected</value>
   </data>
   <data name="RunningAppsUpdateDialog.CloseButtonText" xml:space="preserve">
     <value>Done</value>
@@ -3223,25 +3166,25 @@
     <value>WinRack update separated</value>
   </data>
   <data name="RunningAppsUpdateWinRackNotice.Message" xml:space="preserve">
-    <value>WinRack itself was skipped in this batch to avoid locking its own files. Use "Close &amp; Update WinRack..." from Overview or Settings.</value>
+    <value>WinRack itself was skipped in this batch to avoid locking its own files. Use "Close &amp; update WinRack..." from Overview or Settings.</value>
   </data>
   <data name="RunningAppsUpdateRelaunchCheckBox.Content" xml:space="preserve">
     <value>Relaunch app automatically after update</value>
   </data>
   <data name="RunningAppsUpdateCloseAndUpdateButton.Content" xml:space="preserve">
-    <value>Gracefully Close &amp; Update</value>
+    <value>Gracefully close &amp; update</value>
   </data>
   <data name="RunningAppsUpdateForceTerminateButton.Content" xml:space="preserve">
-    <value>Confirm Terminate &amp; Update</value>
+    <value>Confirm terminate &amp; update</value>
   </data>
   <data name="RunningAppsUpdateSkipButton.Content" xml:space="preserve">
-    <value>Skip for Now</value>
+    <value>Skip for now</value>
   </data>
   <data name="SelfUpdateDialog.Title" xml:space="preserve">
     <value>Update WinRack via Scoop</value>
   </data>
   <data name="SelfUpdateDialog.PrimaryButtonText" xml:space="preserve">
-    <value>Close &amp; Update WinRack</value>
+    <value>Close &amp; update WinRack</value>
   </data>
   <data name="SelfUpdateBlockingTasksInfoBar.Title" xml:space="preserve">
     <value>Active task in progress</value>
@@ -3265,13 +3208,13 @@
     <value>Close &amp; Self-Update</value>
   </data>
   <data name="OverviewSelfUpdateHeading.Text" xml:space="preserve">
-    <value>WinRack Update Available</value>
+    <value>WinRack update available</value>
   </data>
   <data name="OverviewSelfUpdateButton.Content" xml:space="preserve">
-    <value>Close &amp; Update WinRack...</value>
+    <value>Close &amp; update WinRack...</value>
   </data>
   <data name="SettingsDetachedSelfUpdateButton.Content" xml:space="preserve">
-    <value>Close &amp; Update WinRack...</value>
+    <value>Close &amp; update WinRack...</value>
   </data>
   <data name="Settings_SnapshotKind_Registry" xml:space="preserve">
     <value>Registry</value>
@@ -3442,10 +3385,10 @@
     <value>Saved vfox activation in PowerShell $PROFILE (rollback snapshot saved).</value>
   </data>
   <data name="SdksProfileRemoveButton.Content" xml:space="preserve">
-    <value>Remove vfox Hook</value>
+    <value>Remove vfox hook</value>
   </data>
   <data name="SdksProfileWriteButton.Content" xml:space="preserve">
-    <value>Write vfox Hook...</value>
+    <value>Write vfox hook...</value>
   </data>
   <data name="Terminal_Status_CopiedPwshPath" xml:space="preserve">
     <value>Copied PowerShell 7 path: {0}</value>
@@ -3454,19 +3397,19 @@
     <value>Copied Windows Terminal path: {0}</value>
   </data>
   <data name="TerminalCopyPathButton.Content" xml:space="preserve">
-    <value>Copy Path</value>
+    <value>Copy path</value>
   </data>
   <data name="OverviewSyncBucketsButtonText.Text" xml:space="preserve">
-    <value>Sync Buckets</value>
+    <value>Sync buckets</value>
   </data>
   <data name="OverviewFullDiagnosticsButtonText.Text" xml:space="preserve">
-    <value>Full Diagnostics</value>
+    <value>Full diagnostics</value>
   </data>
   <data name="OverviewTerminalStripHeading.Text" xml:space="preserve">
     <value>Environment</value>
   </data>
   <data name="OverviewWtSnippetButton.Content" xml:space="preserve">
-    <value>WT Snippet</value>
+    <value>WT snippet</value>
   </data>
   <data name="OverviewKpiAppsUnit.Text" xml:space="preserve">
     <value>installed</value>
@@ -3493,13 +3436,13 @@
     <value>PATH clear</value>
   </data>
   <data name="OverviewSdkQuickSwitchHeading.Text" xml:space="preserve">
-    <value>Global SDK Quick Switch (vfox use -g)</value>
+    <value>Global SDK quick switch (vfox use -g)</value>
   </data>
   <data name="OverviewExportTomlButtonText.Text" xml:space="preserve">
     <value>Export .vfox.toml</value>
   </data>
   <data name="OverviewUpdateAllAppsButton.Content" xml:space="preserve">
-    <value>Update All</value>
+    <value>Update all</value>
   </data>
   <data name="OverviewUpdatableAppsEmptyText.Text" xml:space="preserve">
     <value>All regular Scoop applications are up to date.</value>
@@ -3520,7 +3463,7 @@
     <value>{0} baseline alert(s)</value>
   </data>
   <data name="Overview_UpdatableApps_HeadingFormat" xml:space="preserve">
-    <value>Updatable Scoop Apps ({0})</value>
+    <value>Updatable Scoop apps ({0})</value>
   </data>
   <data name="Overview_Strip_WtMissing" xml:space="preserve">
     <value>WT · Not installed</value>
@@ -3607,115 +3550,115 @@
     <value>{0}: {1}</value>
   </data>
   <data name="Help_Onboarding_Terminal_Title" xml:space="preserve">
-    <value>Why Official Microsoft Channels?</value>
+    <value>Why official Microsoft channels?</value>
   </data>
   <data name="Help_Onboarding_Terminal_Body" xml:space="preserve">
     <value>Installing Windows Terminal and PowerShell 7 via Microsoft Store or official WinGet enables native default-terminal hosting and automatic updates. This step is completely optional and never blocks setup.</value>
   </data>
   <data name="Help_Onboarding_Proxy_Title" xml:space="preserve">
-    <value>Proxy Security &amp; Sync</value>
+    <value>Proxy security &amp; sync</value>
   </data>
   <data name="Help_Onboarding_Proxy_Body" xml:space="preserve">
     <value>During setup, the proxy is passed only via child-process environment variables and is never written to logs or CLI arguments. If saved as WinRack unified proxy, WinRack encrypts its own saved preference with Windows DPAPI (CurrentUser); synced Scoop/vfox config files use each tool's native format and may contain plaintext credentials if an authenticated proxy is configured.</value>
   </data>
   <data name="Help_Onboarding_ScoopDirs_Title" xml:space="preserve">
-    <value>User vs. Global Scoop Directories</value>
+    <value>User vs. global Scoop directories</value>
   </data>
   <data name="Help_Onboarding_ScoopDirs_Body" xml:space="preserve">
     <value>Scoop Root (-ScoopDir) stores regular user-installed apps (no admin needed). Scoop Global (-ScoopGlobalDir) is only used when installing apps with --global for all Windows users. Leave either field empty to use Scoop's official default path.</value>
   </data>
   <data name="Help_Onboarding_Baselines_Title" xml:space="preserve">
-    <value>Rollback Snapshots &amp; Defender Policy</value>
+    <value>Rollback snapshots &amp; Defender policy</value>
   </data>
   <data name="Help_Onboarding_Baselines_Body" xml:space="preserve">
     <value>WinRack automatically captures a rollback snapshot before modifying Scoop configuration or Windows registry keys. Windows Defender folder exclusions involve a security trade-off and are never enabled automatically; you can configure them manually in Apps → Maintenance.</value>
   </data>
   <data name="Help_Onboarding_Vfox_Title" xml:space="preserve">
-    <value>Recommended vfox Defaults &amp; Options</value>
+    <value>Recommended vfox defaults &amp; options</value>
   </data>
   <data name="Help_Onboarding_Vfox_Body" xml:space="preserve">
     <value>WinRack applies official vfox defaults automatically: baseline PATH ordering (path.mode=baseline) and 24-hour remote version caching. Advanced options let you skip legacy .nvmrc/.python-version files for faster cd switching and enable lightweight PATH conflict checks (diagnostics.onUse).</value>
   </data>
   <data name="Help_Onboarding_Run_Title" xml:space="preserve">
-    <value>Zero Background Residency &amp; Safe PATH</value>
+    <value>Zero background residency &amp; safe PATH</value>
   </data>
   <data name="Help_Onboarding_Run_Body" xml:space="preserve">
     <value>WinRack adds only its managed run/ folder to your user PATH so Win+R aliases work natively even after WinRack closes—with zero background processes and without modifying system PATHEXT. The classic context menu registers for the current user only (no admin required).</value>
   </data>
   <data name="Help_Onboarding_Profile_Title" xml:space="preserve">
-    <value>Safe Fenced $PROFILE Block</value>
+    <value>Safe fenced $PROFILE block</value>
   </data>
   <data name="Help_Onboarding_Profile_Body" xml:space="preserve">
     <value>Sets CurrentUser RemoteSigned execution policy (no admin needed) and appends only a fenced WinRack block (# &gt;&gt;&gt; WinRack managed block &gt;&gt;&gt;) at the end of $PROFILE. Your existing profile content is untouched, a rollback snapshot is saved before writing, and you can remove the block anytime.</value>
   </data>
   <data name="Help_Terminal_Infra_Title" xml:space="preserve">
-    <value>Official Channels &amp; Non-Destructive Policy</value>
+    <value>Official channels &amp; non-destructive policy</value>
   </data>
   <data name="Help_Terminal_Infra_Body" xml:space="preserve">
     <value>Windows Terminal and PowerShell 7 are installed via Microsoft Store or official WinGet (never Scoop) for native default-terminal hosting and automatic updates. WinRack never overwrites Windows Terminal settings.json automatically—use the snippet viewer to review and copy recommended settings.</value>
   </data>
   <data name="Help_Terminal_Pwsh_Title" xml:space="preserve">
-    <value>PowerShell 7 Environment Keys &amp; Safe Updates</value>
+    <value>PowerShell 7 environment keys &amp; safe updates</value>
   </data>
   <data name="Help_Terminal_Pwsh_Body" xml:space="preserve">
     <value>The toggles write user-level HKCU\Environment variables: POWERSHELL_TELEMETRY_OPTOUT=1 and POWERSHELL_UPDATECHECK=LTS. If PowerShell 7 was installed via Scoop, WinRack automatically routes updates through Windows PowerShell 5.1 so pwsh never locks itself.</value>
   </data>
   <data name="Help_Terminal_Profile_Title" xml:space="preserve">
-    <value>Managed Block Order &amp; Shell Boundaries</value>
+    <value>Managed block order &amp; shell boundaries</value>
   </data>
   <data name="Help_Terminal_Profile_Body" xml:space="preserve">
     <value>WinRack assembles hooks in conflict-free order (PSReadLine → Starship → vfox → zoxide last) and updates only its fenced $PROFILE block after saving a rollback snapshot. Terminal enhancements and vfox SDK activation merge independently without overwriting each other. .bashrc, CMD AutoRun, and PATHEXT are never modified.</value>
   </data>
   <data name="Help_Overview_SdkSwitch_Title" xml:space="preserve">
-    <value>Global SDK Quick Switch (vfox use -g)</value>
+    <value>Global SDK quick switch (vfox use -g)</value>
   </data>
   <data name="Help_Overview_SdkSwitch_Body" xml:space="preserve">
     <value>Selecting a version executes vfox use -g (or unuse -g) and broadcasts a Windows environment change notification so newly opened terminals pick up the new version immediately. Active terminal sessions can refresh via their shell hook or reopen.</value>
   </data>
   <data name="Help_Apps_ScoopConfig_Title" xml:space="preserve">
-    <value>Scoop config.json Keys Reference</value>
+    <value>Scoop config.json keys reference</value>
   </data>
   <data name="Help_Apps_ScoopConfig_Body" xml:space="preserve">
     <value>Maps directly to Scoop's config.json keys: aria2-enabled &amp; aria2-split (multi-connection download), use_lessmsi (MSI extraction), use_external_7zip (use system 7z.exe), use_isolated_path (isolate shims into SCOOP_PATH), use_sqlite_cache (SQLite search cache), show_update_log (git commits on update), autostash_on_conflict (auto-stash dirty buckets), and cat_style=full (bat syntax highlighting).</value>
   </data>
   <data name="Help_Sdks_Diagnostics_Title" xml:space="preserve">
-    <value>Read-Only Diagnostics Scope</value>
+    <value>Read-only diagnostics scope</value>
   </data>
   <data name="Help_Sdks_Diagnostics_Body" xml:space="preserve">
     <value>Runs vfox doctor in read-only mode and inspects your effective Windows PATH order across System/User directories, Scoop shims, vfox managed runtimes, and WinRack Quick Launch to highlight executable shadowing without modifying any files.</value>
   </data>
   <data name="Help_Sdks_Config_Title" xml:space="preserve">
-    <value>vfox config.yaml Keys &amp; PATH Modes</value>
+    <value>vfox config.yaml keys &amp; PATH modes</value>
   </data>
   <data name="Help_Sdks_Config_Body" xml:space="preserve">
     <value>Edits ~/.vfox/config.yaml keys while preserving comments: storage.sdkPath, path.mode (baseline keeps post-activation paths like venvs ahead while putting system paths behind vfox; aggressive forces vfox first; legacy keeps pre-existing paths ahead), path.preserve, legacyVersionFile, registry.address, cache.availableHookDuration, github.baseUrl, gitignore.enable, and diagnostics.onUse.</value>
   </data>
   <data name="Help_Sdks_ShellHooks_Title" xml:space="preserve">
-    <value>Partial $PROFILE Merge &amp; Multi-Shell Policy</value>
+    <value>Partial $PROFILE merge &amp; multi-shell policy</value>
   </data>
   <data name="Help_Sdks_ShellHooks_Body" xml:space="preserve">
     <value>Writing or removing the vfox hook updates only the vfox activation line inside WinRack's fenced $PROFILE block (preserving PSReadLine, Starship, and zoxide configured in Terminal Tools) with an automatic rollback snapshot. Git Bash, Nushell, and CMD + Clink are read-only copyable snippets.</value>
   </data>
   <data name="Help_Settings_Proxy_Title" xml:space="preserve">
-    <value>Unified Proxy Security &amp; Format Conversion</value>
+    <value>Unified proxy security &amp; format conversion</value>
   </data>
   <data name="Help_Settings_Proxy_Body" xml:space="preserve">
     <value>WinRack converts proxy formats automatically (stripping http:// for Scoop while keeping full URLs for vfox), saves a rollback snapshot, and writes under cross-process locks. WinRack encrypts its own saved preference with Windows DPAPI (CurrentUser) and never exposes credentials in CLI arguments or logs; synced Scoop/vfox config files use each tool's native format and may contain plaintext credentials if an authenticated proxy is configured.</value>
   </data>
   <data name="Help_Settings_SupportBundle_Title" xml:space="preserve">
-    <value>What Is Included &amp; Redacted</value>
+    <value>What is included &amp; redacted</value>
   </data>
   <data name="Help_Settings_SupportBundle_Body" xml:space="preserve">
     <value>Includes environment summary, doctor diagnostics, recent redacted logs (last 3 days, capped at 10 MB), and sanitized configs (DPAPI proxy ciphertext stripped). Excludes full environment variables, private shortcut targets, and raw audit rows. User profile paths are replaced with &lt;USERPROFILE&gt;.</value>
   </data>
   <data name="Help_Run_Uipi_Title" xml:space="preserve">
-    <value>Elevation &amp; Drag-and-Drop Notice</value>
+    <value>Elevation &amp; drag-and-drop notice</value>
   </data>
   <data name="Sdks_Tab_Diagnostics" xml:space="preserve">
-    <value>Diagnostics &amp; PATH Conflicts</value>
+    <value>Diagnostics &amp; PATH conflicts</value>
   </data>
   <data name="Sdks_Tab_DiagnosticsWithCount" xml:space="preserve">
-    <value>Diagnostics &amp; PATH Conflicts ({0})</value>
+    <value>Diagnostics &amp; PATH conflicts ({0})</value>
   </data>
   <data name="Sdks_Workbench_SdkSummaryFormat" xml:space="preserve">
     <value>{0} versions · {1} aliases</value>
@@ -3730,49 +3673,49 @@
     <value>Reinstall</value>
   </data>
   <data name="SdksGoToInstallButton.Content" xml:space="preserve">
-    <value>Install New Version</value>
+    <value>Install new version</value>
   </data>
   <data name="Sdks_Confirm_ReinstallVersionTitle" xml:space="preserve">
-    <value>Reinstall SDK Version</value>
+    <value>Reinstall SDK version</value>
   </data>
   <data name="Sdks_Confirm_ReinstallVersionMessage" xml:space="preserve">
     <value>Reinstall {0}@{1} with a fresh copy via vfox install --reinstall?</value>
   </data>
   <data name="Sdks_Diagnostics_EffectivePathHeaderFormat" xml:space="preserve">
-    <value>View Effective PATH ({0})</value>
+    <value>View effective PATH ({0})</value>
   </data>
   <data name="SdksSettingsSectionHeading.Text" xml:space="preserve">
-    <value>vfox Core Configuration &amp; Migration (config.yaml)</value>
+    <value>vfox core configuration &amp; migration (config.yaml)</value>
   </data>
   <data name="SdksSettingsMigrateSupportBadge.Text" xml:space="preserve">
     <value>Supports vfox migrate</value>
   </data>
   <data name="SdksSettingsMigrateSaveButton.Content" xml:space="preserve">
-    <value>Change / Migrate...</value>
+    <value>Change / migrate...</value>
   </data>
   <data name="SdksSettingsPathModeCombo.Header" xml:space="preserve">
-    <value>PATH Strategy</value>
+    <value>PATH strategy</value>
   </data>
   <data name="SdksSettingsPathPreserveBox.Header" xml:space="preserve">
-    <value>Preserved PATH Directories (Optional)</value>
+    <value>Preserved PATH directories (optional)</value>
   </data>
   <data name="SdksSettingsCacheDurationCombo.Header" xml:space="preserve">
-    <value>Remote Version Cache Duration</value>
+    <value>Remote version cache duration</value>
   </data>
   <data name="SdksSettingsLegacyStrategyCombo.Header" xml:space="preserve">
-    <value>Legacy Version File Strategy</value>
+    <value>Legacy version file strategy</value>
   </data>
   <data name="SdksSettingsSaveCoreButton.Content" xml:space="preserve">
-    <value>Save Configuration</value>
+    <value>Save configuration</value>
   </data>
   <data name="SdksSettingsGithubExpanderHeader.Text" xml:space="preserve">
-    <value>Advanced: GitHub Download Mirror (Off by default)</value>
+    <value>Advanced: GitHub download mirror (off by default)</value>
   </data>
   <data name="SdksSettingsGithubWarningInfoBar.Message" xml:space="preserve">
     <value>vfox does not verify cryptographic signatures on plugin archives. Setting github.baseUrl allows that mirror to serve executable Lua scripts—only configure a mirror you fully trust.</value>
   </data>
   <data name="SdksSettingsGithubSaveButton.Content" xml:space="preserve">
-    <value>Acknowledge &amp; Save</value>
+    <value>Acknowledge &amp; save</value>
   </data>
   <data name="Sdks_Settings_CoreConfigSaved" xml:space="preserve">
     <value>Saved vfox core configuration and recorded a rollback snapshot.</value>
@@ -3796,22 +3739,22 @@
     <value>0 (disable cache)</value>
   </data>
   <data name="AppsMaintenanceDirsHeading.Text" xml:space="preserve">
-    <value>Scoop Directories</value>
+    <value>Scoop directories</value>
   </data>
   <data name="AppsMaintenanceUserDirLabel.Text" xml:space="preserve">
-    <value>Scoop User Directory</value>
+    <value>Scoop user directory</value>
   </data>
   <data name="AppsMaintenanceGlobalDirLabel.Text" xml:space="preserve">
-    <value>Scoop Global Directory</value>
+    <value>Scoop global directory</value>
   </data>
   <data name="AppsMaintenanceDirNotCreatedBadge.Text" xml:space="preserve">
     <value>Not created yet</value>
   </data>
   <data name="AppsMaintenanceCopyPathButton.Content" xml:space="preserve">
-    <value>Copy Path</value>
+    <value>Copy path</value>
   </data>
   <data name="AppsMaintenanceOpenFolderButton.Content" xml:space="preserve">
-    <value>Open Folder</value>
+    <value>Open folder</value>
   </data>
   <data name="AppsMaintenance_PathCopied" xml:space="preserve">
     <value>Copied path: {0}</value>
@@ -3820,12 +3763,123 @@
     <value>Active directory:</value>
   </data>
   <data name="SdksSettingsCopySdkPathButton.Content" xml:space="preserve">
-    <value>Copy Path</value>
+    <value>Copy path</value>
   </data>
   <data name="SdksSettingsOpenSdkPathButton.Content" xml:space="preserve">
-    <value>Open Folder</value>
+    <value>Open folder</value>
   </data>
   <data name="Sdks_Settings_SdkPathCopied" xml:space="preserve">
     <value>Copied SDK directory path: {0}</value>
+  </data>
+  <data name="AppsInstalledRefreshButtonText.Text" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="AppsExploreRefreshButtonText.Text" xml:space="preserve">
+    <value>Refresh index</value>
+  </data>
+  <data name="AppsBucketsRefreshButtonText.Text" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="SdksRefreshButtonText.Text" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="AiCliRefreshButtonText.Text" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="OnboardingStep1RefreshButtonText.Text" xml:space="preserve">
+    <value>Re-detect</value>
+  </data>
+  <data name="SettingsRefreshSnapshotsButtonText.Text" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="SdksWorkbenchAddPluginButtonText.Text" xml:space="preserve">
+    <value>Add plugin...</value>
+  </data>
+  <data name="AppsBuckets_ManifestCountFormat" xml:space="preserve">
+    <value>{0} manifests</value>
+  </data>
+  <data name="AppsMaintenance_PassBadgeFormat" xml:space="preserve">
+    <value>Passed: {0}</value>
+  </data>
+  <data name="AppsMaintenance_WarningBadgeFormat" xml:space="preserve">
+    <value>Warnings: {0}</value>
+  </data>
+  <data name="AppsMaintenance_ErrorBadgeFormat" xml:space="preserve">
+    <value>Errors: {0}</value>
+  </data>
+  <data name="AppsMaintenance_DismissedBadgeFormat" xml:space="preserve">
+    <value>Dismissed: {0}</value>
+  </data>
+  <data name="Dialog_CloseActiveTask_PrimaryAction" xml:space="preserve">
+    <value>Cancel task &amp; close</value>
+  </data>
+  <data name="Dialog_CloseActiveTask_CloseAction" xml:space="preserve">
+    <value>Keep running</value>
+  </data>
+  <data name="Dialog_RemoveBucketConfirm_PrimaryAction" xml:space="preserve">
+    <value>Remove bucket</value>
+  </data>
+  <data name="Dialog_RuntimeRecommend_PrimaryAction" xml:space="preserve">
+    <value>Install via Scoop</value>
+  </data>
+  <data name="Dialog_UpdateAllUserOnly_PrimaryAction" xml:space="preserve">
+    <value>Update user apps only</value>
+  </data>
+  <data name="Dialog_UninstallConfirm_PrimaryAction" xml:space="preserve">
+    <value>Uninstall</value>
+  </data>
+  <data name="Dialog_PurgeUninstallConfirm_PrimaryAction" xml:space="preserve">
+    <value>Uninstall &amp; purge</value>
+  </data>
+  <data name="Dialog_CheckupElevation_PrimaryAction" xml:space="preserve">
+    <value>Apply as administrator</value>
+  </data>
+  <data name="Dialog_DefenderExclusion_PrimaryAction" xml:space="preserve">
+    <value>Add exclusion</value>
+  </data>
+  <data name="Run_Dialog_DeletePrimaryAction" xml:space="preserve">
+    <value>Delete alias</value>
+  </data>
+  <data name="Run_Dialog_ResetCatalogPrimaryAction" xml:space="preserve">
+    <value>Reset catalog</value>
+  </data>
+  <data name="Sdks_Confirm_RemovePluginPrimaryAction" xml:space="preserve">
+    <value>Remove plugin</value>
+  </data>
+  <data name="Sdks_Confirm_ReinstallPrimaryAction" xml:space="preserve">
+    <value>Reinstall</value>
+  </data>
+  <data name="Sdks_Confirm_UninstallVersionPrimaryAction" xml:space="preserve">
+    <value>Uninstall version</value>
+  </data>
+  <data name="Sdks_Profile_RemoveConfirmPrimaryAction" xml:space="preserve">
+    <value>Remove vfox hook</value>
+  </data>
+  <data name="Terminal_StarshipPreset_ConfirmPrimaryAction" xml:space="preserve">
+    <value>Apply preset</value>
+  </data>
+  <data name="Terminal_Profile_RemoveConfirmPrimaryAction" xml:space="preserve">
+    <value>Remove startup hooks</value>
+  </data>
+  <data name="Dialog_SupportBundle_PrimaryAction" xml:space="preserve">
+    <value>Choose save location</value>
+  </data>
+  <data name="Dialog_RollbackConfirm_PrimaryAction" xml:space="preserve">
+    <value>Restore snapshot</value>
+  </data>
+  <data name="Dialog_RollbackConflict_PrimaryAction" xml:space="preserve">
+    <value>Overwrite &amp; restore</value>
+  </data>
+  <data name="Dialog_CleanupHost_PrimaryAction" xml:space="preserve">
+    <value>Clean up registration</value>
+  </data>
+  <data name="ErrorRecovery_LockBusy" xml:space="preserve">
+    <value>Wait for the other WinRack window or CLI command to finish, then try again.</value>
+  </data>
+  <data name="ErrorRecovery_DeveloperModeDisabled" xml:space="preserve">
+    <value>Enable Developer Mode in Windows Settings &gt; System &gt; For developers, or run the fix from Maintenance &amp; checkup.</value>
+  </data>
+  <data name="ErrorRecovery_NetworkError" xml:space="preserve">
+    <value>Check your internet connection or verify the unified proxy settings on the Settings page, then retry.</value>
   </data>
 </root>

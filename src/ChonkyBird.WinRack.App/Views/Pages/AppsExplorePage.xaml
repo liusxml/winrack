@@ -62,11 +62,14 @@
       </Border>
 
       <Button
-        x:Uid="AppsExploreRefreshButton"
         Grid.Column="4"
         AutomationProperties.AutomationId="AppsExploreRefreshButton"
-        Command="{x:Bind ViewModel.RefreshCatalogCommand}"
-        Style="{StaticResource AccentButtonStyle}" />
+        Command="{x:Bind ViewModel.RefreshCatalogCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE72C;" />
+          <TextBlock x:Uid="AppsExploreRefreshButtonText" Text="Refresh index" />
+        </StackPanel>
+      </Button>
     </Grid>
 
     <ProgressBar
@@ -155,7 +158,6 @@
                 x:Uid="AppsExploreRowInstallButton"
                 Grid.Column="1"
                 Click="OnInstallClick"
-                Style="{StaticResource AccentButtonStyle}"
                 Tag="{x:Bind}"
                 VerticalAlignment="Center" />
             </Grid>

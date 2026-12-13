@@ -58,6 +58,13 @@ public sealed class LocalizationAndAppsViewModelTests
             WinRackErrorCode.NetworkError,
             "Proxy failed https://alice:secret123@proxy.local:8080"));
         Assert.DoesNotContain("secret123", formatted, StringComparison.Ordinal);
+        Assert.Contains("Settings", formatted, StringComparison.OrdinalIgnoreCase);
+
+        var lockBusyFormatted = localizer.FormatFailure(new WinRackFailure(WinRackErrorCode.LockBusy, "Lock busy"));
+        Assert.Contains("try again", lockBusyFormatted, StringComparison.OrdinalIgnoreCase);
+
+        var devModeFormatted = localizer.FormatFailure(new WinRackFailure(WinRackErrorCode.DeveloperModeDisabled, "Disabled"));
+        Assert.Contains("Developer Mode", devModeFormatted, StringComparison.OrdinalIgnoreCase);
 
         Assert.Equal("Localized Aria2 Title", localizer.GetCheckupRuleTitle("baseline.aria2", "Fallback Aria2"));
         Assert.Equal("Fallback LongPaths", localizer.GetCheckupRuleTitle("baseline.long-paths", "Fallback LongPaths"));

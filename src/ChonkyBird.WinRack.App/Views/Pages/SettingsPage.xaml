@@ -255,14 +255,22 @@
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Style="{StaticResource CaptionTextBlockStyle}"
                 Text="Target configuration format preview" />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="Scoop →" />
-                <TextBlock Style="{StaticResource MonospaceCaptionTextBlockStyle}" Text="{x:Bind ViewModel.ScoopProxyPreviewDisplay, Mode=OneWay}" />
-              </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="vfox →" />
-                <TextBlock Style="{StaticResource MonospaceCaptionTextBlockStyle}" Text="{x:Bind ViewModel.VfoxProxyPreviewDisplay, Mode=OneWay}" />
-              </StackPanel>
+              <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="52" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="Scoop" />
+                <TextBlock Grid.Column="1" Style="{StaticResource MonospaceCaptionTextBlockStyle}" Text="{x:Bind ViewModel.ScoopProxyPreviewDisplay, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+              </Grid>
+              <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="52" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{StaticResource CaptionTextBlockStyle}" Text="vfox" />
+                <TextBlock Grid.Column="1" Style="{StaticResource MonospaceCaptionTextBlockStyle}" Text="{x:Bind ViewModel.VfoxProxyPreviewDisplay, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+              </Grid>
             </StackPanel>
           </Border>
 
@@ -282,8 +290,7 @@
               x:Uid="SettingsProxySaveSyncButton"
               AutomationProperties.AutomationId="SettingsProxySaveSyncButton"
               Command="{x:Bind ViewModel.SaveAndSyncUnifiedProxyCommand}"
-              Content="Save &amp; Sync to Scoop &amp; vfox"
-              Style="{StaticResource AccentButtonStyle}" />
+              Content="Save &amp; sync to Scoop &amp; vfox" />
             <Button
               x:Uid="SettingsProxySyncAllButton"
               AutomationProperties.AutomationId="SettingsProxySyncAllButton"
@@ -400,9 +407,13 @@
           Style="{StaticResource SubtitleTextBlockStyle}"
           VerticalAlignment="Center" />
         <Button
-          x:Uid="SettingsRefreshSnapshotsButton"
           Grid.Column="1"
-          Command="{x:Bind ViewModel.RefreshSnapshotsCommand}" />
+          Command="{x:Bind ViewModel.RefreshSnapshotsCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE72C;" />
+            <TextBlock x:Uid="SettingsRefreshSnapshotsButtonText" Text="Refresh" />
+          </StackPanel>
+        </Button>
       </Grid>
 
       <ItemsRepeater ItemsSource="{x:Bind ViewModel.Snapshots, Mode=OneWay}">

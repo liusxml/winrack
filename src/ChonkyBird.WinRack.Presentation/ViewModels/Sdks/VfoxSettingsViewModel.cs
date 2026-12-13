@@ -1506,7 +1506,10 @@ public sealed partial class VfoxSettingsViewModel : ObservableObject, IDisposabl
                 "Sdks_Profile_RemoveConfirmMessage",
                 $"Remove vfox activation from {ProfilePathDisplay}? Your other profile settings and terminal hooks remain intact and a rollback snapshot is saved first.",
                 ProfilePathDisplay);
-            var confirmed = await _dialogService.ShowConfirmationAsync(title, message, cancellationToken)
+            var primaryAction = _errorCodeLocalizer.Localization.GetStringOrFallback(
+                "Sdks_Profile_RemoveConfirmPrimaryAction",
+                "Remove vfox hook");
+            var confirmed = await _dialogService.ShowConfirmationAsync(title, message, primaryAction, closeActionText: null, cancellationToken)
                 .ConfigureAwait(false);
             if (!confirmed || _disposed)
             {

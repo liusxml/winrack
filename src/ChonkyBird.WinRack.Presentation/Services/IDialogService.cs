@@ -18,6 +18,27 @@ public interface IDialogService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Displays an explicit user confirmation prompt with action-specific button labels.
+    /// </summary>
+    /// <param name="title">Localized dialog title.</param>
+    /// <param name="message">Localized confirmation body text.</param>
+    /// <param name="primaryActionText">
+    /// Optional localized primary action verb (for example, "Uninstall"); defaults to the host's confirm label when <see langword="null"/> or blank.
+    /// </param>
+    /// <param name="closeActionText">
+    /// Optional localized cancel or dismiss button label; defaults to the host's cancel label when <see langword="null"/> or blank.
+    /// </param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns><see langword="true"/> if confirmed; otherwise <see langword="false"/>.</returns>
+    Task<bool> ShowConfirmationAsync(
+        string title,
+        string message,
+        string? primaryActionText,
+        string? closeActionText,
+        CancellationToken cancellationToken = default)
+        => ShowConfirmationAsync(title, message, cancellationToken);
+
+    /// <summary>
     /// Prompts the user to select a local folder path.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
