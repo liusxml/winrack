@@ -29,6 +29,7 @@
         x:Name="KindComboBox"
         x:Uid="RunAddKindCombo"
         HorizontalAlignment="Stretch"
+        AutomationProperties.AutomationId="RunAddKindCombo"
         ItemsSource="{x:Bind KindOptions}"
         SelectionChanged="OnKindSelectionChanged">
         <ComboBox.ItemTemplate>
@@ -46,11 +47,13 @@
         <TextBox
           x:Uid="RunAddTargetTextBox"
           Grid.Column="0"
+          AutomationProperties.AutomationId="RunAddTargetTextBox"
           Text="{x:Bind ViewModel.TargetPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         <Button
           x:Uid="RunAddBrowseTargetButton"
           Grid.Column="1"
           VerticalAlignment="Bottom"
+          AutomationProperties.AutomationId="RunAddBrowseTargetButton"
           Command="{x:Bind ViewModel.BrowseTargetCommand}"
           IsEnabled="{x:Bind ViewModel.CanBrowseTarget, Mode=OneWay}" />
       </Grid>
@@ -70,6 +73,7 @@
 
       <TextBox
         x:Uid="RunAddAliasTextBox"
+        AutomationProperties.AutomationId="RunAddAliasTextBox"
         FontFamily="{StaticResource MonospaceFontFamily}"
         MaxLength="32"
         Text="{x:Bind ViewModel.Alias, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
@@ -95,6 +99,7 @@
             TextWrapping="WrapWholeWords" />
           <CheckBox
             x:Uid="RunAddOverrideShadowCheckBox"
+            AutomationProperties.AutomationId="RunAddOverrideShadowCheckBox"
             Click="OnForceShadowedOverrideClick"
             IsChecked="{x:Bind ViewModel.ForceShadowedOverride, Mode=OneWay}" />
         </StackPanel>
@@ -105,6 +110,7 @@
         Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.ShowExecutableOptions), Mode=OneWay}">
         <TextBox
           x:Uid="RunAddArgumentsTextBox"
+          AutomationProperties.AutomationId="RunAddArgumentsTextBox"
           Text="{x:Bind ViewModel.Arguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
         <Grid ColumnSpacing="8">
@@ -115,11 +121,13 @@
           <TextBox
             x:Uid="RunAddWorkingDirTextBox"
             Grid.Column="0"
+            AutomationProperties.AutomationId="RunAddWorkingDirTextBox"
             Text="{x:Bind ViewModel.WorkingDirectory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
           <Button
             x:Uid="RunAddBrowseWorkingDirButton"
             Grid.Column="1"
             VerticalAlignment="Bottom"
+            AutomationProperties.AutomationId="RunAddBrowseWorkingDirButton"
             Command="{x:Bind ViewModel.BrowseWorkingDirectoryCommand}" />
         </Grid>
       </StackPanel>
@@ -132,11 +140,13 @@
         <TextBox
           x:Uid="RunAddIconPathTextBox"
           Grid.Column="0"
+          AutomationProperties.AutomationId="RunAddIconPathTextBox"
           Text="{x:Bind ViewModel.IconPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         <Button
           x:Uid="RunAddBrowseIconButton"
           Grid.Column="1"
           VerticalAlignment="Bottom"
+          AutomationProperties.AutomationId="RunAddBrowseIconButton"
           Command="{x:Bind ViewModel.BrowseIconCommand}" />
       </Grid>
     </StackPanel>

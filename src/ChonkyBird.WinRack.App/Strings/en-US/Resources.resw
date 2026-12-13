@@ -3954,4 +3954,34 @@
   <data name="AiCliAuditCtxOpenFolder.Text" xml:space="preserve">
     <value>Open audit log folder</value>
   </data>
+  <data name="AppsInstalledEmptyPanel.Title" xml:space="preserve">
+    <value>No matching Scoop apps</value>
+  </data>
+  <data name="AppsInstalledEmptyPanel.Subtitle" xml:space="preserve">
+    <value>Try clearing your search or status filter, or install apps from the Explore tab.</value>
+  </data>
+  <data name="AppsInstalledEmptyPanel.PrimaryActionText" xml:space="preserve">
+    <value>Clear filters</value>
+  </data>
+  <data name="AppsExploreEmptyPanel.Title" xml:space="preserve">
+    <value>No catalog packages match</value>
+  </data>
+  <data name="AppsExploreEmptyPanel.Subtitle" xml:space="preserve">
+    <value>Adjust your search keywords or bucket filter, or refresh the local bucket index.</value>
+  </data>
+  <data name="AppsExploreEmptyPanel.PrimaryActionText" xml:space="preserve">
+    <value>Clear filters</value>
+  </data>
+  <data name="AppsBucketsEmptyPanel.Title" xml:space="preserve">
+    <value>No local Scoop buckets yet</value>
+  </data>
+  <data name="AppsBucketsEmptyPanel.Subtitle" xml:space="preserve">
+    <value>Add an official known bucket above or register a custom Git bucket repository.</value>
+  </data>
+  <data name="SettingsSnapshotsEmptyPanel.Title" xml:space="preserve">
+    <value>No rollback snapshots yet</value>
+  </data>
+  <data name="SettingsSnapshotsEmptyPanel.Subtitle" xml:space="preserve">
+    <value>Automatic backup snapshots appear here whenever WinRack updates settings, profiles, proxy configs, or registry entries.</value>
+  </data>
 </root>

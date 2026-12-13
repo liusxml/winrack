@@ -6,9 +6,31 @@
   xmlns:controls="using:ChonkyBird.WinRack.App.Views.Controls"
   xmlns:views="using:ChonkyBird.WinRack.App.Views">
   <Grid x:Name="RootLayout" Background="Transparent">
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup x:Name="ShellWidthStates">
+        <VisualState x:Name="WideShellState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="760" />
+          </VisualState.StateTriggers>
+        </VisualState>
+        <VisualState x:Name="CompactShellState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="0" />
+          </VisualState.StateTriggers>
+          <VisualState.Setters>
+            <Setter Target="GlobalSearchTriggerButton.MinWidth" Value="36" />
+            <Setter Target="GlobalSearchTriggerButton.Padding" Value="8,0" />
+            <Setter Target="GlobalSearchPlaceholderText.Visibility" Value="Collapsed" />
+            <Setter Target="GlobalSearchKeycap.Visibility" Value="Collapsed" />
+            <Setter Target="TitleBarConsoleButtonText.Visibility" Value="Collapsed" />
+          </VisualState.Setters>
+        </VisualState>
+      </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
     <Grid.KeyboardAccelerators>
       <KeyboardAccelerator Key="K" Modifiers="Control" Invoked="OnGlobalSearchShortcutInvoked" />
       <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnSearchShortcutInvoked" />
+      <KeyboardAccelerator Key="J" Modifiers="Control" Invoked="OnConsoleShortcutInvoked" />
       <KeyboardAccelerator Key="F5" Invoked="OnRefreshShortcutInvoked" />
       <KeyboardAccelerator Key="Escape" Invoked="OnEscapeShortcutInvoked" />
     </Grid.KeyboardAccelerators>
@@ -35,6 +57,7 @@
       <TitleBar.Content>
         <Button
           x:Name="GlobalSearchTriggerButton"
+          AccessKey="K"
           MinWidth="260"
           MaxWidth="420"
           MinHeight="32"
@@ -63,6 +86,7 @@
               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
               Glyph="&#xE721;" />
             <TextBlock
+              x:Name="GlobalSearchPlaceholderText"
               x:Uid="TitleBarSearchPlaceholder"
               Grid.Column="1"
               VerticalAlignment="Center"
@@ -70,7 +94,7 @@
               Style="{StaticResource CaptionTextBlockStyle}"
               Text="Search apps, SDKs, shortcuts, commands..."
               TextTrimming="CharacterEllipsis" />
-            <controls:KeycapBadge Grid.Column="2" IsCompact="True" Text="Ctrl+K" />
+            <controls:KeycapBadge x:Name="GlobalSearchKeycap" Grid.Column="2" IsCompact="True" Text="Ctrl+K" />
           </Grid>
         </Button>
       </TitleBar.Content>
@@ -83,6 +107,7 @@
           VerticalAlignment="Center"
           Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.ShowWorkbenchChrome), Mode=OneWay}">
           <Button
+            AccessKey="J"
             MinHeight="32"
             Height="32"
             Padding="12,0"
@@ -102,6 +127,7 @@
                 Glyph="&#xE756;"
                 Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(ViewModel.TaskDrawer.IsRunning), Mode=OneWay}" />
               <TextBlock
+                x:Name="TitleBarConsoleButtonText"
                 x:Uid="TitleBarConsoleButtonText"
                 Style="{StaticResource CaptionTextBlockStyle}"
                 Text="Console" />
@@ -187,7 +213,10 @@
                       VerticalAlignment="Center"
                       Style="{StaticResource BodyTextBlockStyle}"
                       Text="Toggle task console drawer" />
-                    <controls:KeycapBadge Grid.Column="1" Text="Ctrl+`" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                      <controls:KeycapBadge Text="Ctrl+`" />
+                      <controls:KeycapBadge Text="Ctrl+J" />
+                    </StackPanel>
                   </Grid>
 
                   <Grid ColumnSpacing="16">
@@ -229,11 +258,12 @@
       IsPaneVisible="{x:Bind ViewModel.ShowWorkbenchChrome, Mode=OneWay}"
       IsSettingsVisible="True"
       OpenPaneLength="220"
-      PaneDisplayMode="Left"
+      PaneDisplayMode="Auto"
       SelectionChanged="OnNavigationSelectionChanged">
       <NavigationView.MenuItems>
         <NavigationViewItem
           x:Uid="NavOverviewItem"
+          AccessKey="1"
           AutomationProperties.AutomationId="NavOverviewItem"
           Content="Overview"
           Tag="Overview">
@@ -243,6 +273,7 @@
         </NavigationViewItem>
         <NavigationViewItem
           x:Uid="NavAppsItem"
+          AccessKey="2"
           AutomationProperties.AutomationId="NavAppsItem"
           Tag="Apps">
           <NavigationViewItem.Icon>
@@ -256,6 +287,7 @@
         </NavigationViewItem>
         <NavigationViewItem
           x:Uid="NavSdksItem"
+          AccessKey="3"
           AutomationProperties.AutomationId="NavSdksItem"
           Tag="Sdks">
           <NavigationViewItem.Icon>
@@ -264,6 +296,7 @@
         </NavigationViewItem>
         <NavigationViewItem
           x:Uid="NavRunItem"
+          AccessKey="4"
           AutomationProperties.AutomationId="NavRunItem"
           Tag="Run">
           <NavigationViewItem.Icon>
@@ -272,6 +305,7 @@
         </NavigationViewItem>
         <NavigationViewItem
           x:Uid="NavTerminalItem"
+          AccessKey="5"
           AutomationProperties.AutomationId="NavTerminalItem"
           Content="Terminal Tools"
           Tag="Terminal">
@@ -280,6 +314,7 @@
           </NavigationViewItem.Icon>
         </NavigationViewItem>
         <NavigationViewItem
+          AccessKey="6"
           AutomationProperties.AutomationId="NavAiCliItem"
           AutomationProperties.Name="{x:Bind NavAiCliAccessibleName}"
           Tag="AiCli">

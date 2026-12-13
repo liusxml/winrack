@@ -7,7 +7,9 @@ using ChonkyBird.WinRack.Core.Orchestration.Bootstrap;
 using ChonkyBird.WinRack.Core.Orchestration.Diagnostics;
 using ChonkyBird.WinRack.Core.Scoop.Models;
 using ChonkyBird.WinRack.Presentation.Localization;
+using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.Apps;
+using ChonkyBird.WinRack.Presentation.ViewModels.Overview;
 
 namespace ChonkyBird.WinRack.App.Views;
 
@@ -646,4 +648,64 @@ public static class ViewBindHelpers
         => string.IsNullOrWhiteSpace(latestVersion)
             ? currentVersion ?? string.Empty
             : $"{currentVersion} → {latestVersion}";
+
+    /// <summary>
+    /// Builds a deterministic UI Automation identifier combining a stable control prefix with a sanitized item key.
+    /// </summary>
+    /// <param name="prefix">Stable control prefix (for example <c>OverviewSdkCombo</c>).</param>
+    /// <param name="rawKey">Item key such as a package name, SDK name, or rule identifier.</param>
+    /// <returns>Sanitized alphanumeric-and-underscore automation identifier.</returns>
+    public static string FormatAutomationId(string prefix, string? rawKey)
+        => $"{prefix}_{SanitizeAutomationToken(rawKey)}";
+
+    /// <summary>
+    /// Builds a deterministic UI Automation identifier combining a stable prefix with two sanitized item keys.
+    /// </summary>
+    /// <param name="prefix">Stable control prefix.</param>
+    /// <param name="primaryKey">Primary key segment (for example bucket or SDK name).</param>
+    /// <param name="secondaryKey">Secondary key segment (for example package name or version).</param>
+    /// <returns>Sanitized alphanumeric-and-underscore automation identifier.</returns>
+    public static string FormatAutomationId(string prefix, string? primaryKey, string? secondaryKey)
+        => $"{prefix}_{SanitizeAutomationToken(primaryKey)}_{SanitizeAutomationToken(secondaryKey)}";
+
+    /// <summary>
+    /// Builds a locale-independent UI Automation identifier for an overview attention item action button.
+    /// </summary>
+    /// <param name="targetPage">Destination navigation page.</param>
+    /// <param name="severity">Attention item severity.</param>
+    /// <returns>Deterministic ASCII automation identifier.</returns>
+    public static string FormatAttentionAutomationId(AppPageKey targetPage, OverviewAttentionSeverity severity)
+        => $"OverviewAttentionAction_{targetPage}_{severity}";
+
+    private static string SanitizeAutomationToken(string? rawKey)
+    {
+        if (string.IsNullOrWhiteSpace(rawKey))
+        {
+            return "Item";
+        }
+
+        Span<char> buffer = rawKey.Length <= 64 ? stackalloc char[rawKey.Length] : new char[rawKey.Length];
+        var written = 0;
+        var lastWasUnderscore = false;
+        foreach (var ch in rawKey)
+        {
+            if (char.IsAsciiLetterOrDigit(ch))
+            {
+                buffer[written++] = ch;
+                lastWasUnderscore = false;
+            }
+            else if (!lastWasUnderscore && written > 0)
+            {
+                buffer[written++] = '_';
+                lastWasUnderscore = true;
+            }
+        }
+
+        while (written > 0 && buffer[written - 1] == '_')
+        {
+            written--;
+        }
+
+        return written == 0 ? "Item" : new string(buffer[..written]);
+    }
 }

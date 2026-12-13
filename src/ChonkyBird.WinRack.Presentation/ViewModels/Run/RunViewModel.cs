@@ -42,6 +42,7 @@ public sealed partial class RunViewModel : ObservableObject
     private readonly TaskDrawerViewModel? _taskDrawer;
     private readonly IClipboardService? _clipboardService;
     private readonly IFreshEnvironmentLauncher? _shortcutLauncher;
+    private readonly PageFilterStateStore? _filterStateStore;
     private readonly List<RunShortcutItem> _allItems = [];
     private readonly bool _isInitializing;
 
@@ -66,6 +67,7 @@ public sealed partial class RunViewModel : ObservableObject
     /// <param name="taskDrawer">Optional shared drawer tracker registering Run writes for window-close protection.</param>
     /// <param name="clipboardService">Optional clipboard service for copying <c>winrack launch</c> commands.</param>
     /// <param name="shortcutLauncher">Optional fresh-environment shortcut launcher for direct Run execution.</param>
+    /// <param name="filterStateStore">Optional session-scoped filter and selection state store.</param>
     public RunViewModel(
         IShortcutCatalogService catalogService,
         ShortcutReconciler shortcutReconciler,
@@ -81,7 +83,8 @@ public sealed partial class RunViewModel : ObservableObject
         Func<IReadOnlyList<string>>? desktopCandidateEnumerator = null,
         TaskDrawerViewModel? taskDrawer = null,
         IClipboardService? clipboardService = null,
-        IFreshEnvironmentLauncher? shortcutLauncher = null)
+        IFreshEnvironmentLauncher? shortcutLauncher = null,
+        PageFilterStateStore? filterStateStore = null)
     {
         ArgumentNullException.ThrowIfNull(catalogService);
         ArgumentNullException.ThrowIfNull(shortcutReconciler);
@@ -109,10 +112,13 @@ public sealed partial class RunViewModel : ObservableObject
         _taskDrawer = taskDrawer;
         _clipboardService = clipboardService;
         _shortcutLauncher = shortcutLauncher;
+        _filterStateStore = filterStateStore;
 
+        var savedState = _filterStateStore?.GetRun();
         _isInitializing = true;
-        SearchQuery = string.Empty;
-        OwnerFilter = RunOwnerFilter.All;
+        SearchQuery = savedState?.SearchQuery ?? string.Empty;
+        OwnerFilter = savedState?.OwnerFilter ?? RunOwnerFilter.All;
+        _pendingSelectionAliasId = savedState?.SelectedAliasId;
         SelectedShortcut = null;
         IsLoading = false;
         IsBusy = false;
@@ -297,6 +303,10 @@ public sealed partial class RunViewModel : ObservableObject
         if (request.SearchQuery is not null)
         {
             SearchQuery = request.SearchQuery;
+        }
+        else if (request.FilterBrokenOnly || !string.IsNullOrWhiteSpace(request.SelectedAliasId))
+        {
+            SearchQuery = string.Empty;
         }
 
         if (!string.IsNullOrWhiteSpace(request.SelectedAliasId))
@@ -487,6 +497,7 @@ public sealed partial class RunViewModel : ObservableObject
         _ = value;
         if (!_isInitializing)
         {
+            PersistFilterState();
             ApplyFilter();
         }
     }
@@ -496,6 +507,7 @@ public sealed partial class RunViewModel : ObservableObject
         _ = value;
         if (!_isInitializing)
         {
+            PersistFilterState();
             ApplyFilter();
         }
     }
@@ -503,8 +515,19 @@ public sealed partial class RunViewModel : ObservableObject
     partial void OnSelectedShortcutChanged(RunShortcutItem? value)
     {
         _ = value;
+        if (!_isInitializing)
+        {
+            PersistFilterState();
+        }
+
         OnPropertyChanged(nameof(HasSelectedShortcut));
     }
+
+    private void PersistFilterState()
+        => _filterStateStore?.SaveRun(new RunFilterState(
+            SearchQuery,
+            OwnerFilter,
+            SelectedShortcut?.AliasId ?? _pendingSelectionAliasId));
 
     partial void OnBrokenUserCountChanged(int value)
     {

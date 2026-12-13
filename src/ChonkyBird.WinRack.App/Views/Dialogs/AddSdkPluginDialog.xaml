@@ -22,9 +22,10 @@
     <SelectorBar
       x:Name="ModeSelectorBar"
       Grid.Row="0"
+      AutomationProperties.AutomationId="SdksAddPluginModeSelectorBar"
       SelectionChanged="OnModeSelectionChanged">
-      <SelectorBarItem x:Uid="SdksAddPluginTabRegistry" IsSelected="True" Tag="Registry" />
-      <SelectorBarItem x:Uid="SdksAddPluginTabCustom" Tag="Custom" />
+      <SelectorBarItem x:Uid="SdksAddPluginTabRegistry" AutomationProperties.AutomationId="SdksAddPluginTabRegistry" IsSelected="True" Tag="Registry" />
+      <SelectorBarItem x:Uid="SdksAddPluginTabCustom" AutomationProperties.AutomationId="SdksAddPluginTabCustom" Tag="Custom" />
     </SelectorBar>
 
     <StackPanel Grid.Row="1" Spacing="8">
@@ -63,11 +64,13 @@
           x:Name="PluginSearchBox"
           x:Uid="SdksPluginsSearchBox"
           Grid.Column="0"
+          AutomationProperties.AutomationId="SdksAddPluginSearchBox"
           QueryIcon="Find"
           Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         <Button
           x:Uid="SdksFetchPluginsButton"
           Grid.Column="1"
+          AutomationProperties.AutomationId="SdksFetchPluginsButton"
           Command="{x:Bind ViewModel.FetchAvailablePluginsCommand}"
           Style="{StaticResource AccentButtonStyle}" />
       </Grid>
@@ -124,6 +127,7 @@
                   Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(IsInstalled)}" />
                 <Button
                   x:Uid="SdksPluginAddButton"
+                  AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('SdksRegistryPluginAdd', Name)}"
                   Click="OnRegistryPluginAddClick"
                   Tag="{x:Bind}"
                   Visibility="{x:Bind views:VisibilityBindHelpers.CollapsedWhenTrue(IsInstalled)}" />
@@ -143,13 +147,16 @@
         TextWrapping="WrapWholeWords" />
       <TextBox
         x:Uid="SdksCustomPluginNameBox"
+        AutomationProperties.AutomationId="SdksCustomPluginNameBox"
         Text="{x:Bind ViewModel.CustomPluginName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
       <TextBox
         x:Uid="SdksCustomPluginUrlBox"
+        AutomationProperties.AutomationId="SdksCustomPluginUrlBox"
         Text="{x:Bind ViewModel.CustomPluginSourceUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
       <Button
         x:Uid="SdksPluginAddButton"
         HorizontalAlignment="Left"
+        AutomationProperties.AutomationId="SdksAddCustomPluginButton"
         Command="{x:Bind ViewModel.AddCustomPluginCommand}"
         Style="{StaticResource AccentButtonStyle}" />
     </StackPanel>

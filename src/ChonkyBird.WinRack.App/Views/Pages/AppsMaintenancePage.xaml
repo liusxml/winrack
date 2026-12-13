@@ -9,6 +9,28 @@
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
   <Grid RowSpacing="12" Background="Transparent">
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup x:Name="AppsMaintenanceWidthStates">
+        <VisualState x:Name="WideState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="820" />
+          </VisualState.StateTriggers>
+        </VisualState>
+        <VisualState x:Name="NarrowState">
+          <VisualState.StateTriggers>
+            <AdaptiveTrigger MinWindowWidth="0" />
+          </VisualState.StateTriggers>
+          <VisualState.Setters>
+            <Setter Target="TopOpsRightCol.Width" Value="0" />
+            <Setter Target="UnifiedProxyCard.(Grid.Row)" Value="1" />
+            <Setter Target="UnifiedProxyCard.(Grid.Column)" Value="0" />
+            <Setter Target="ScoopDirsRightCol.Width" Value="0" />
+            <Setter Target="ScoopGlobalDirCard.(Grid.Row)" Value="1" />
+            <Setter Target="ScoopGlobalDirCard.(Grid.Column)" Value="0" />
+          </VisualState.Setters>
+        </VisualState>
+      </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
@@ -40,14 +62,19 @@
     <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
       <StackPanel Padding="0,0,4,24" Spacing="16">
         <!-- Top Balanced 2-Column Operations Grid: Disk Cleanup + Unified Proxy Link -->
-        <Grid ColumnSpacing="12">
+        <Grid ColumnSpacing="12" RowSpacing="12">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="*" />
+            <ColumnDefinition x:Name="TopOpsRightCol" Width="*" />
           </Grid.ColumnDefinitions>
 
           <!-- Card 1: Disk & Cache Cleanup -->
           <Border
+            Grid.Row="0"
             Grid.Column="0"
             Padding="16"
             Background="{ThemeResource WinRackCardBackgroundBrush}"
@@ -87,6 +114,8 @@
 
           <!-- Card 2: Unified Proxy Link + Sync From WinRack -->
           <Border
+            x:Name="UnifiedProxyCard"
+            Grid.Row="0"
             Grid.Column="1"
             Padding="16"
             Background="{ThemeResource WinRackCardBackgroundBrush}"
@@ -184,14 +213,19 @@
                 TitleKey="Help_Onboarding_ScoopDirs_Title" />
             </StackPanel>
 
-            <Grid ColumnSpacing="12">
+            <Grid ColumnSpacing="12" RowSpacing="12">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="ScoopDirsRightCol" Width="*" />
               </Grid.ColumnDefinitions>
 
               <!-- Scoop User Root -->
               <Border
+                Grid.Row="0"
                 Grid.Column="0"
                 Padding="12"
                 Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
@@ -234,6 +268,8 @@
 
               <!-- Scoop Global Root -->
               <Border
+                x:Name="ScoopGlobalDirCard"
+                Grid.Row="0"
                 Grid.Column="1"
                 Padding="12"
                 Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
@@ -320,7 +356,10 @@
         </Border>
 
         <!-- Full-Width Native SettingsExpander: Scoop Core Settings -->
-        <toolkit:SettingsExpander IsExpanded="True">
+        <toolkit:SettingsExpander
+          AutomationProperties.AutomationId="AppsMaintenanceCoreSettingsExpander"
+          views:AutomationIdHelper.ExpanderToggleAutomationId="AppsMaintenanceCoreSettingsExpanderToggle"
+          IsExpanded="True">
           <toolkit:SettingsExpander.HeaderIcon>
             <ImageIcon Width="20" Height="20" Source="ms-appx:///Assets/Icons/tools/scoop.svg" />
           </toolkit:SettingsExpander.HeaderIcon>
@@ -513,10 +552,12 @@
                       </Border>
                       <Button
                         x:Uid="AppsMaintenanceRowFixButton"
+                        AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('AppsMaintenanceBaselineFix', RuleId)}"
                         Click="OnApplyFixClick"
                         Tag="{x:Bind}"
                         Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenCanAutoFixRule(CanAutoFix, IsDismissed, Severity)}" />
                       <Button
+                        AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('AppsMaintenanceBaselineDismiss', RuleId)}"
                         Click="OnToggleDismissClick"
                         Content="{x:Bind views:ViewBindHelpers.FormatCheckupDismissLabel(IsDismissed)}"
                         Tag="{x:Bind}"
@@ -589,6 +630,7 @@
                       </Border>
                       <Button
                         x:Uid="AppsMaintenanceRowFixButton"
+                        AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('AppsMaintenanceSystemFix', RuleId)}"
                         Click="OnApplyFixClick"
                         Tag="{x:Bind}"
                         Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenCanAutoFixRule(CanAutoFix, IsDismissed, Severity)}" />

@@ -40,10 +40,12 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
               <Button
                 x:Uid="SdksAdoptReceiptsButton"
+                AutomationProperties.AutomationId="SdksAdoptReceiptsButton"
                 Command="{x:Bind OverviewViewModel.AdoptReceiptsCommand, Mode=OneWay}"
                 Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(OverviewViewModel.HasAdoptableReceipts), Mode=OneWay, FallbackValue=Collapsed}" />
               <Button
                 x:Uid="SdksRunDoctorButton"
+                AutomationProperties.AutomationId="SdksRunDoctorButton"
                 Command="{x:Bind OverviewViewModel.RunDoctorCommand, Mode=OneWay}"
                 Style="{StaticResource AccentButtonStyle}" />
             </StackPanel>
@@ -140,6 +142,7 @@
 
                   <Button
                     Grid.Column="1"
+                    AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('SdksConflictAction', CommandName)}"
                     Click="OnConflictActionClick"
                     Content="{x:Bind views:ViewBindHelpers.FormatConflictActionLabel(InvolvesWinRackRun, InvolvesScoop, InvolvesVfox)}"
                     Tag="{x:Bind}" />
@@ -220,6 +223,7 @@
       <Expander
         HorizontalAlignment="Stretch"
         HorizontalContentAlignment="Stretch"
+        AutomationProperties.AutomationId="SdksEffectivePathExpander"
         Header="{x:Bind views:ViewBindHelpers.FormatEffectivePathExpanderHeader(OverviewViewModel.EffectivePathEntryCount), Mode=OneWay, FallbackValue=''}"
         IsExpanded="False"
         Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(OverviewViewModel.HasEffectivePathEntries), Mode=OneWay, FallbackValue=Collapsed}">
@@ -335,6 +339,7 @@
                   x:Uid="SdksDoctorReinstallButton"
                   Grid.Column="2"
                   VerticalAlignment="Center"
+                  AutomationProperties.AutomationId="{x:Bind views:ViewBindHelpers.FormatAutomationId('SdksDoctorReinstall', Code)}"
                   Click="OnOverviewReinstallDriftClick"
                   Tag="{x:Bind}"
                   Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenDoctorReinstallable(IsSdkDrift, SdkName, Version)}" />

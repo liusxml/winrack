@@ -37,6 +37,7 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
     private readonly ErrorCodeLocalizer _errorCodeLocalizer;
     private readonly IUiDispatcher _uiDispatcher;
     private readonly INavigationService? _navigationService;
+    private readonly PageFilterStateStore? _filterStateStore;
     private readonly bool _isInitializing;
 
     private FrozenSet<string> _installedNames = FrozenSet<string>.Empty;
@@ -56,6 +57,7 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
     /// <param name="errorCodeLocalizer">Error and localized resource helper.</param>
     /// <param name="uiDispatcher">UI thread dispatcher.</param>
     /// <param name="navigationService">Optional navigation service for post-install Run binding and SDKs handoff.</param>
+    /// <param name="filterStateStore">Optional session-scoped filter and selection state store.</param>
     public AppsExploreViewModel(
         ScoopWorkspaceStore workspaceStore,
         IScoopCommandExecutor commandExecutor,
@@ -65,7 +67,8 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
         IShellLauncher shellLauncher,
         ErrorCodeLocalizer errorCodeLocalizer,
         IUiDispatcher uiDispatcher,
-        INavigationService? navigationService = null)
+        INavigationService? navigationService = null,
+        PageFilterStateStore? filterStateStore = null)
     {
         ArgumentNullException.ThrowIfNull(workspaceStore);
         ArgumentNullException.ThrowIfNull(commandExecutor);
@@ -85,10 +88,13 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
         _errorCodeLocalizer = errorCodeLocalizer;
         _uiDispatcher = uiDispatcher;
         _navigationService = navigationService;
+        _filterStateStore = filterStateStore;
 
+        var savedState = _filterStateStore?.GetAppsExplore();
         _isInitializing = true;
-        SearchQuery = string.Empty;
-        SelectedBucketFilter = null;
+        SearchQuery = savedState?.SearchQuery ?? string.Empty;
+        SelectedBucketFilter = savedState?.SelectedBucketFilter;
+        _pendingPackageSelection = savedState?.SelectedPackageName;
         SelectedEntry = null;
         SelectedRow = null;
         AllowRuntimePackageOverride = false;
@@ -246,6 +252,7 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
         if (!string.IsNullOrWhiteSpace(request.SelectedPackageName))
         {
             _pendingPackageSelection = request.SelectedPackageName.Trim();
+            SelectedBucketFilter = null;
         }
 
         if (request.SearchQuery is not null)
@@ -254,6 +261,7 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
         }
         else if (_pendingPackageSelection is not null)
         {
+            SearchQuery = string.Empty;
             ExecuteSearch();
         }
     }
@@ -274,6 +282,7 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
     {
         if (!_isInitializing)
         {
+            PersistFilterState();
             ExecuteSearch();
         }
     }
@@ -282,6 +291,7 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
     {
         if (!_isInitializing)
         {
+            PersistFilterState();
             ExecuteSearch();
         }
     }
@@ -290,6 +300,7 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
     {
         if (!_isInitializing)
         {
+            PersistFilterState();
             if (!_isSyncingSelection)
             {
                 _isSyncingSelection = true;
@@ -408,6 +419,13 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void ClearFilters()
+    {
+        SearchQuery = string.Empty;
+        SelectedBucketFilter = null;
+    }
+
+    [RelayCommand]
     private void OpenHomepage(ScoopCatalogEntry? entry)
         => _shellLauncher.TryOpenExternalHttpUri((entry ?? SelectedEntry)?.Homepage);
 
@@ -516,6 +534,12 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
         IsSelectedEntryRuntime = IsManagedRuntimePackage(entry.PackageName);
         IsSelectedEntryInstalled = _installedNames.Contains(entry.PackageName);
     }
+
+    private void PersistFilterState()
+        => _filterStateStore?.SaveAppsExplore(new AppsExploreFilterState(
+            SearchQuery,
+            SelectedBucketFilter,
+            SelectedEntry?.PackageName ?? _pendingPackageSelection));
 
     [GeneratedRegex(
         "^(nodejs|node|python|java|openjdk|temurin|corretto|zulu|graalvm|golang|go|rust|rustup|dotnet|dotnet-sdk|ruby|php|zig|bun|deno|gradle|maven|flutter|dart|kotlin|elixir|erlang|julia|nim|crystal)([0-9._-].*)?$",
