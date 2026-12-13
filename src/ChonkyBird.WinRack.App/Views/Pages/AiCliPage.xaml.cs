@@ -16,16 +16,19 @@ namespace ChonkyBird.WinRack.App.Views.Pages;
 /// </summary>
 public sealed partial class AiCliPage : Page, ISearchablePage, IRefreshablePage, IDeepLinkTarget
 {
+    private readonly IServiceScope _serviceScope;
     private AiCliNavigationRequest? _pendingRequest;
     private bool _isSyncingRoleFilter;
     private bool _subscribed;
+    private bool _disposed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AiCliPage"/> class.
     /// </summary>
     public AiCliPage()
     {
-        var services = App.CurrentInstance.Services;
+        _serviceScope = App.CurrentInstance.Services.CreateScope();
+        var services = _serviceScope.ServiceProvider;
         ViewModel = services.GetRequiredService<AiCliViewModel>();
 
         var localization = services.GetRequiredService<ILocalizationService>();
@@ -58,7 +61,7 @@ public sealed partial class AiCliPage : Page, ISearchablePage, IRefreshablePage,
 
     /// <inheritdoc />
     public Task RefreshAsync()
-        => ViewModel.LoadCommand.CanExecute(null)
+        => !_disposed && ViewModel.LoadCommand.CanExecute(null)
             ? ViewModel.LoadCommand.ExecuteAsync(null)
             : Task.CompletedTask;
 
@@ -101,6 +104,11 @@ public sealed partial class AiCliPage : Page, ISearchablePage, IRefreshablePage,
 
     private void OnPageLoaded(object sender, RoutedEventArgs e)
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         if (!_subscribed)
         {
             ViewModel.PropertyChanged += OnViewModelPropertyChanged;
@@ -128,8 +136,21 @@ public sealed partial class AiCliPage : Page, ISearchablePage, IRefreshablePage,
             _subscribed = false;
         }
 
-        ViewModel.LoadCommand.Cancel();
-        ViewModel.ExportSkillCommand.Cancel();
+        if (!_disposed)
+        {
+            _disposed = true;
+            ViewModel.LoadCommand.Cancel();
+            ViewModel.ExportSkillCommand.Cancel();
+            _serviceScope.Dispose();
+        }
+    }
+
+    private void OnStatusInfoBarClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (!_disposed && args.Reason == InfoBarCloseReason.CloseButton)
+        {
+            ViewModel.StatusMessage = null;
+        }
     }
 
     private void OnSectionSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)

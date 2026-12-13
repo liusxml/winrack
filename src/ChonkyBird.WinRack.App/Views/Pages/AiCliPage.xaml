@@ -74,7 +74,8 @@
 
     <StackPanel Grid.Row="2" Spacing="6">
       <InfoBar
-        IsClosable="False"
+        Closed="OnStatusInfoBarClosed"
+        IsClosable="True"
         IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.StatusMessage), Mode=OneWay}"
         Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
         Severity="Success" />

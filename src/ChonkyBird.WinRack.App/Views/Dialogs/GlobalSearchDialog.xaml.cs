@@ -31,6 +31,7 @@ public sealed partial class GlobalSearchDialog : ContentDialog
 
     private void OnDialogOpened(ContentDialog sender, ContentDialogOpenedEventArgs args)
     {
+        Opened -= OnDialogOpened;
         SearchInputBox.Focus(FocusState.Programmatic);
         _ = ViewModel.PrepareAsync();
     }

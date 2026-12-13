@@ -435,25 +435,36 @@ public sealed partial class SdksPage : Page, ISearchablePage, IRefreshablePage, 
             return;
         }
 
-        using var dialogViewModel = OverviewViewModel.CreateExportDialogViewModel();
-        while (!_disposed)
+        var dialogViewModel = OverviewViewModel.CreateExportDialogViewModel();
+        if (await ExportVfoxTomlDialog.ShowAndExportAsync(_dialogService, dialogViewModel, _localization)
+                .ConfigureAwait(true) is { } generated
+            && !_disposed)
         {
-            var result = await _dialogService.ShowContentDialogAsync(
-                () => new ExportVfoxTomlDialog(dialogViewModel, _localization)).ConfigureAwait(true);
-            if (_disposed || result != ContentDialogResult.Primary)
-            {
-                return;
-            }
+            OverviewViewModel.ReportExportSuccess(generated);
+        }
+    }
 
-            if (await dialogViewModel.ExportAsync().ConfigureAwait(true))
-            {
-                if (dialogViewModel.LastResult is { } generated && !_disposed)
-                {
-                    OverviewViewModel.ReportExportSuccess(generated);
-                }
+    private void OnPluginsStatusInfoBarClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (!_disposed && args.Reason == InfoBarCloseReason.CloseButton)
+        {
+            PluginsViewModel.StatusMessage = null;
+        }
+    }
 
-                return;
-            }
+    private void OnOverviewStatusInfoBarClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (!_disposed && args.Reason == InfoBarCloseReason.CloseButton)
+        {
+            OverviewViewModel.StatusMessage = null;
+        }
+    }
+
+    private void OnSettingsStatusInfoBarClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (!_disposed && args.Reason == InfoBarCloseReason.CloseButton)
+        {
+            SettingsViewModel.StatusMessage = null;
         }
     }
 

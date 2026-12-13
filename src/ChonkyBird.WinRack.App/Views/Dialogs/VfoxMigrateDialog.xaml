@@ -5,7 +5,15 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   x:Uid="VfoxMigrateDialog"
   DefaultButton="Primary">
-  <StackPanel MinWidth="500" MaxWidth="620" Spacing="12">
+  <ContentDialog.Resources>
+    <x:Double x:Key="ContentDialogMaxWidth">680</x:Double>
+  </ContentDialog.Resources>
+  <ScrollViewer
+    MaxHeight="520"
+    Padding="0,0,14,0"
+    HorizontalScrollMode="Disabled"
+    VerticalScrollBarVisibility="Auto">
+    <StackPanel MinWidth="420" MaxWidth="620" Spacing="12">
     <TextBlock
       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
       Style="{ThemeResource BodyTextBlockStyle}"
@@ -32,14 +40,8 @@
       </StackPanel>
     </Border>
 
-    <Grid ColumnSpacing="10">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*" />
-        <ColumnDefinition Width="*" />
-      </Grid.ColumnDefinitions>
-
+    <StackPanel Spacing="10">
       <Border
-        Grid.Column="0"
         Padding="12"
         Background="{ThemeResource WinRackAccentTintBackgroundBrush}"
         BorderBrush="{ThemeResource WinRackAccentTintBorderBrush}"
@@ -66,7 +68,6 @@
       </Border>
 
       <Border
-        Grid.Column="1"
         Padding="12"
         Background="{ThemeResource WinRackCardBackgroundBrush}"
         BorderBrush="{ThemeResource WinRackCardBorderBrush}"
@@ -91,6 +92,7 @@
             TextWrapping="WrapWholeWords" />
         </StackPanel>
       </Border>
-    </Grid>
-  </StackPanel>
+    </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
 </ContentDialog>

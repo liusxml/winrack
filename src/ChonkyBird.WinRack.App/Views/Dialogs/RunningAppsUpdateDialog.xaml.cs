@@ -34,6 +34,7 @@ public sealed partial class RunningAppsUpdateDialog : ContentDialog
             "RunningAppsUpdateDialog.CloseButtonText",
             "Done");
         Closing += OnDialogClosing;
+        Closed += OnDialogClosed;
     }
 
     /// <summary>
@@ -47,6 +48,12 @@ public sealed partial class RunningAppsUpdateDialog : ContentDialog
         {
             args.Cancel = true;
         }
+    }
+
+    private void OnDialogClosed(ContentDialog sender, ContentDialogClosedEventArgs args)
+    {
+        Closing -= OnDialogClosing;
+        Closed -= OnDialogClosed;
     }
 
     private void OnGracefulCloseAndUpdateClick(object sender, RoutedEventArgs e)

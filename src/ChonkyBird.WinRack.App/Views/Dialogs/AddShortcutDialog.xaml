@@ -8,12 +8,17 @@
   x:Uid="RunAddDialog"
   Title="{x:Bind ViewModel.DialogTitle}"
   DefaultButton="Primary"
-  IsPrimaryButtonEnabled="{x:Bind ViewModel.CanConfirm, Mode=OneWay}">
+  IsPrimaryButtonEnabled="{x:Bind ViewModel.CanConfirm, Mode=OneWay}"
+  PrimaryButtonClick="OnPrimaryButtonClick">
+  <ContentDialog.Resources>
+    <x:Double x:Key="ContentDialogMaxWidth">620</x:Double>
+  </ContentDialog.Resources>
   <ScrollViewer
     MaxHeight="480"
+    Padding="0,0,14,0"
     HorizontalScrollMode="Disabled"
     VerticalScrollBarVisibility="Auto">
-    <StackPanel MinWidth="460" MaxWidth="540" Spacing="12">
+    <StackPanel MinWidth="420" MaxWidth="540" Spacing="12">
       <InfoBar
         IsClosable="False"
         IsOpen="{x:Bind ViewModel.HasSaveError, Mode=OneWay}"

@@ -34,6 +34,16 @@ public static class ViewBindHelpers
         => value ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when neither loading nor populated with results;
+    /// otherwise <see cref="Visibility.Collapsed"/>.
+    /// </summary>
+    /// <param name="isLoading">Whether an asynchronous search or load is in progress.</param>
+    /// <param name="hasResults">Whether results are currently available.</param>
+    /// <returns><see cref="Visibility.Visible"/> only for a settled empty state.</returns>
+    public static Visibility VisibleWhenNotLoadingAndEmpty(bool isLoading, bool hasResults)
+        => !isLoading && !hasResults ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
     /// Returns <see cref="Visibility.Collapsed"/> when <paramref name="value"/> is <see langword="true"/>;
     /// otherwise <see cref="Visibility.Visible"/>.
     /// </summary>
@@ -118,6 +128,16 @@ public static class ViewBindHelpers
     /// <returns>Formatted local timestamp and log text.</returns>
     public static string FormatLogTimestampAndText(DateTimeOffset timestampUtc, string? text)
         => $"[{timestampUtc.ToLocalTime():HH:mm:ss}] {text ?? string.Empty}";
+
+    /// <summary>
+    /// Formats an error task log entry timestamp and line text with an explicit <c>[ERR]</c> text marker
+    /// so errors never rely on color alone.
+    /// </summary>
+    /// <param name="timestampUtc">Entry UTC timestamp.</param>
+    /// <param name="text">Error log message text.</param>
+    /// <returns>Formatted local timestamp, <c>[ERR]</c> marker, and log text.</returns>
+    public static string FormatErrorLogTimestampAndText(DateTimeOffset timestampUtc, string? text)
+        => $"[{timestampUtc.ToLocalTime():HH:mm:ss}] [ERR] {text ?? string.Empty}";
 
     /// <summary>
     /// Maps a Checkup rule severity onto a Segoe Fluent Icons glyph codepoint.

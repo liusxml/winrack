@@ -174,4 +174,12 @@ public sealed partial class TerminalToolsPage : Page, IRefreshablePage, IDeepLin
             ViewModel.SelectedStarshipPreset = preset;
         }
     }
+
+    private void OnStatusInfoBarClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (!_disposed && args.Reason == InfoBarCloseReason.CloseButton)
+        {
+            ViewModel.StatusMessage = null;
+        }
+    }
 }

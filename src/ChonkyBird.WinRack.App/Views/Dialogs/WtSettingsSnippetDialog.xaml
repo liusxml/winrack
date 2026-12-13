@@ -7,7 +7,15 @@
   x:Uid="WtSettingsSnippetDialog"
   DefaultButton="Primary"
   PrimaryButtonClick="OnPrimaryButtonClick">
-  <StackPanel MinWidth="480" MaxWidth="600" Spacing="12">
+  <ContentDialog.Resources>
+    <x:Double x:Key="ContentDialogMaxWidth">660</x:Double>
+  </ContentDialog.Resources>
+  <ScrollViewer
+    MaxHeight="520"
+    Padding="0,0,14,0"
+    HorizontalScrollMode="Disabled"
+    VerticalScrollBarVisibility="Auto">
+    <StackPanel MinWidth="420" MaxWidth="600" Spacing="12">
     <TextBlock
       x:Uid="WtSettingsSnippetDialogIntro"
       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -34,5 +42,6 @@
       IsOpen="{x:Bind ViewModel.HasCopiedFeedback, Mode=OneWay}"
       Message="{x:Bind ViewModel.CopiedFeedback, Mode=OneWay}"
       Severity="Success" />
-  </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
 </ContentDialog>

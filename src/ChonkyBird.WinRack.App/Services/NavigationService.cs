@@ -96,6 +96,7 @@ public sealed partial class NavigationService : INavigationService
             return false;
         }
 
+        _frame.BackStack.Clear();
         CurrentPage = pageKey;
         CurrentParameter = effectiveParameter;
         Navigated?.Invoke(this, new AppNavigationEventArgs(pageKey, effectiveParameter));

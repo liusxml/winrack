@@ -133,7 +133,7 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage, I
         }
 
         var dialogViewModel = ViewModel.CreateAddDialogViewModel(prefillTargetPath);
-        return await PresentAddOrEditDialogLoopAsync(dialogViewModel).ConfigureAwait(true);
+        return await PresentAddOrEditDialogAsync(dialogViewModel).ConfigureAwait(true);
     }
 
     /// <summary>
@@ -294,41 +294,55 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage, I
         }
 
         var dialogViewModel = ViewModel.CreateEditDialogViewModel(item);
-        _ = await PresentAddOrEditDialogLoopAsync(dialogViewModel).ConfigureAwait(true);
+        _ = await PresentAddOrEditDialogAsync(dialogViewModel).ConfigureAwait(true);
     }
 
-    private async Task<bool> PresentAddOrEditDialogLoopAsync(AddShortcutDialogViewModel dialogViewModel)
+    private async Task<bool> PresentAddOrEditDialogAsync(AddShortcutDialogViewModel dialogViewModel)
     {
-        while (!_disposed)
+        if (_disposed)
         {
-            var result = await _dialogService.ShowContentDialogAsync(
-                () => new AddShortcutDialog(dialogViewModel, _localization)).ConfigureAwait(true);
-            if (_disposed)
-            {
-                return false;
-            }
-
-            if (result != ContentDialogResult.Primary)
-            {
-                return true;
-            }
-
-            dialogViewModel.SaveErrorMessage = null;
-            var saved = await ViewModel.CommitAddOrEditAsync(dialogViewModel).ConfigureAwait(true);
-            if (saved)
-            {
-                return true;
-            }
-
-            if (_disposed)
-            {
-                return false;
-            }
-
-            dialogViewModel.SaveErrorMessage ??= ViewModel.ErrorBanner;
+            return false;
         }
 
-        return false;
+        AddShortcutDialog? activeDialog = null;
+        _ = await _dialogService.ShowContentDialogAsync(dismissToken =>
+        {
+            activeDialog = new AddShortcutDialog(
+                dialogViewModel,
+                _localization,
+                async vm =>
+                {
+                    if (_disposed)
+                    {
+                        return true;
+                    }
+
+                    var saved = await ViewModel.CommitAddOrEditAsync(vm).ConfigureAwait(true);
+                    if (!saved && !_disposed)
+                    {
+                        vm.SaveErrorMessage ??= ViewModel.ErrorBanner;
+                    }
+
+                    return saved;
+                },
+                dismissToken);
+            return activeDialog;
+        }).ConfigureAwait(true);
+
+        if (activeDialog?.PendingCommitTask is { IsCompleted: false } pendingCommit)
+        {
+            _ = await pendingCommit.ConfigureAwait(true);
+        }
+
+        return !_disposed;
+    }
+
+    private void OnStatusInfoBarClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (!_disposed && args.Reason == InfoBarCloseReason.CloseButton)
+        {
+            ViewModel.StatusMessage = null;
+        }
     }
 
     private void OnPageDragEnter(object sender, DragEventArgs e)

@@ -116,7 +116,8 @@
           Message="{x:Bind PluginsViewModel.ErrorBanner, Mode=OneWay}"
           Severity="Error" />
         <InfoBar
-          IsClosable="False"
+          Closed="OnPluginsStatusInfoBarClosed"
+          IsClosable="True"
           IsOpen="{x:Bind PluginsViewModel.HasStatusMessage, Mode=OneWay}"
           Message="{x:Bind PluginsViewModel.StatusMessage, Mode=OneWay}"
           Severity="Success" />
@@ -126,7 +127,8 @@
           Message="{x:Bind OverviewViewModel.ErrorBanner, Mode=OneWay}"
           Severity="Error" />
         <InfoBar
-          IsClosable="False"
+          Closed="OnOverviewStatusInfoBarClosed"
+          IsClosable="True"
           IsOpen="{x:Bind OverviewViewModel.HasStatusMessage, Mode=OneWay}"
           Message="{x:Bind OverviewViewModel.StatusMessage, Mode=OneWay}"
           Severity="Success" />
@@ -1017,7 +1019,8 @@
             Message="{x:Bind OverviewViewModel.ErrorBanner, Mode=OneWay}"
             Severity="Error" />
           <InfoBar
-            IsClosable="False"
+            Closed="OnOverviewStatusInfoBarClosed"
+            IsClosable="True"
             IsOpen="{x:Bind OverviewViewModel.HasStatusMessage, Mode=OneWay}"
             Message="{x:Bind OverviewViewModel.StatusMessage, Mode=OneWay}"
             Severity="Success" />
@@ -1344,7 +1347,8 @@
             Message="{x:Bind SettingsViewModel.ErrorBanner, Mode=OneWay}"
             Severity="Error" />
           <InfoBar
-            IsClosable="False"
+            Closed="OnSettingsStatusInfoBarClosed"
+            IsClosable="True"
             IsOpen="{x:Bind SettingsViewModel.HasStatusMessage, Mode=OneWay}"
             Message="{x:Bind SettingsViewModel.StatusMessage, Mode=OneWay}"
             Severity="Success" />

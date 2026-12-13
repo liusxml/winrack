@@ -19,7 +19,8 @@
         Opacity="{x:Bind views:ViewBindHelpers.OpacityWhenTrue(ViewModel.IsBusy), Mode=OneWay}" />
 
       <InfoBar
-        IsClosable="False"
+        Closed="OnStatusInfoBarClosed"
+        IsClosable="True"
         IsOpen="{x:Bind views:ViewBindHelpers.HasText(ViewModel.StatusMessage), Mode=OneWay}"
         Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
         Severity="Success" />

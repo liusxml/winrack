@@ -151,4 +151,12 @@ public sealed partial class AppsMaintenancePage : Page, IRefreshablePage
             ViewModel.Aria2SplitCount = splitCount;
         }
     }
+
+    private void OnStatusInfoBarClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (!_disposed && args.Reason == InfoBarCloseReason.CloseButton)
+        {
+            ViewModel.StatusMessage = null;
+        }
+    }
 }
