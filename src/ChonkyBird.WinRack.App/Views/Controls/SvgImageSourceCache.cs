@@ -12,7 +12,7 @@ internal static class SvgImageSourceCache
 {
     private const int MaxEntries = 128;
 
-    private static readonly Dictionary<(string Uri, int RasterPx), SvgImageSource> Cache = new();
+    private static readonly Dictionary<(string Uri, int RasterPx), SvgImageSource> Cache = [];
     private static readonly Queue<(string Uri, int RasterPx)> EvictionOrder = new();
 
     /// <summary>
