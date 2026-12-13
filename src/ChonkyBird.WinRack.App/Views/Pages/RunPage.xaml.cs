@@ -278,6 +278,33 @@ public sealed partial class RunPage : Page, ISearchablePage, IRefreshablePage, I
         }
     }
 
+    private void OnRowOpenTargetClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: RunShortcutItem item } &&
+            ViewModel.OpenTargetLocationCommand.CanExecute(item))
+        {
+            ViewModel.OpenTargetLocationCommand.Execute(item);
+        }
+    }
+
+    private void OnRowCopyCommandClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: RunShortcutItem item } &&
+            ViewModel.CopyCliLaunchCommand.CanExecute(item))
+        {
+            ViewModel.CopyCliLaunchCommand.Execute(item);
+        }
+    }
+
+    private void OnRowDeleteClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: RunShortcutItem item } &&
+            ViewModel.DeleteShortcutCommand.CanExecute(item))
+        {
+            _ = ViewModel.DeleteShortcutCommand.ExecuteAsync(item);
+        }
+    }
+
     private void OnSelectedEditClick(object sender, RoutedEventArgs e)
     {
         if (ViewModel.SelectedShortcut is { } selected)

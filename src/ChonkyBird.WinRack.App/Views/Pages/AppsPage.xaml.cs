@@ -1,6 +1,7 @@
 using ChonkyBird.WinRack.Presentation.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace ChonkyBird.WinRack.App.Views.Pages;
@@ -11,6 +12,7 @@ namespace ChonkyBird.WinRack.App.Views.Pages;
 public sealed partial class AppsPage : Page, ISearchablePage, IRefreshablePage, IDeepLinkTarget
 {
     private AppsNavigationRequest? _pendingRequest;
+    private int _previousTabIndex = -1;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AppsPage"/> class.
@@ -100,7 +102,8 @@ public sealed partial class AppsPage : Page, ISearchablePage, IRefreshablePage, 
 
     private void OnSelectorSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        var selectedTag = sender.SelectedItem?.Tag as string;
+        var selectedItem = sender.SelectedItem;
+        var selectedTag = selectedItem?.Tag as string;
         var destination = selectedTag switch
         {
             "Explore" => typeof(AppsExplorePage),
@@ -109,10 +112,24 @@ public sealed partial class AppsPage : Page, ISearchablePage, IRefreshablePage, 
             _ => typeof(AppsInstalledPage),
         };
 
+        var nextIndex = selectedItem is null ? 0 : sender.Items.IndexOf(selectedItem);
         var request = _pendingRequest;
         if (SubPageFrame.CurrentSourcePageType != destination)
         {
-            SubPageFrame.Navigate(destination, request);
+            NavigationTransitionInfo transition;
+            if (_previousTabIndex < 0)
+            {
+                transition = new SuppressNavigationTransitionInfo();
+            }
+            else
+            {
+                var effect = nextIndex >= _previousTabIndex
+                    ? SlideNavigationTransitionEffect.FromRight
+                    : SlideNavigationTransitionEffect.FromLeft;
+                transition = new SlideNavigationTransitionInfo { Effect = effect };
+            }
+
+            SubPageFrame.Navigate(destination, request, transition);
             SubPageFrame.BackStack.Clear();
         }
         else if (SubPageFrame.Content is IDeepLinkTarget subTarget && request is not null)
@@ -120,6 +137,7 @@ public sealed partial class AppsPage : Page, ISearchablePage, IRefreshablePage, 
             subTarget.ApplyNavigationParameter(request);
         }
 
+        _previousTabIndex = nextIndex;
         _pendingRequest = null;
     }
 }

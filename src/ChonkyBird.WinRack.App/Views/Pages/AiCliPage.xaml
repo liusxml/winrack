@@ -237,12 +237,13 @@
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <TextBox
+        <AutoSuggestBox
           x:Name="AuditSearchBox"
           x:Uid="AiCliAuditSearchBox"
           Grid.Column="0"
           VerticalAlignment="Center"
           AutomationProperties.Name="{x:Bind AuditSearchLabel}"
+          QueryIcon="Find"
           Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
         <SelectorBar
@@ -282,6 +283,25 @@
                 BorderBrush="{ThemeResource WinRackCardBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}">
+                <Border.ContextFlyout>
+                  <MenuFlyout>
+                    <MenuFlyoutItem
+                      x:Uid="AiCliAuditCtxCopySummary"
+                      Click="OnAuditEntryCopySummaryClick"
+                      Tag="{x:Bind}">
+                      <MenuFlyoutItem.Icon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE8C8;" />
+                      </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem
+                      x:Uid="AiCliAuditCtxOpenFolder"
+                      Click="OnAuditEntryOpenFolderClick">
+                      <MenuFlyoutItem.Icon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE838;" />
+                      </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                  </MenuFlyout>
+                </Border.ContextFlyout>
                 <Grid ColumnSpacing="12">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />

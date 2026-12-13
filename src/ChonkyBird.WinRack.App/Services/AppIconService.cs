@@ -1,11 +1,11 @@
 using ChonkyBird.WinRack.Core.Foundation.Paths;
 using Microsoft.UI.Xaml;
-using WinUIEx;
 
 namespace ChonkyBird.WinRack.App.Services;
 
 /// <summary>
-/// Applies WinRack's bundled multi-resolution icon asset to desktop windows after validating local drive paths.
+/// Applies WinRack's bundled multi-resolution icon asset to desktop windows via native
+/// <see cref="Microsoft.UI.Windowing.AppWindow.SetIcon(string)"/> after validating local drive paths.
 /// </summary>
 public static class AppIconService
 {
@@ -20,7 +20,7 @@ public static class AppIconService
         var candidate = Path.Combine(AppContext.BaseDirectory, "Assets", "WinRack.ico");
         if (LocalPathGuard.TryNormalizeLocalPath(candidate, out var safeIconPath) && File.Exists(safeIconPath))
         {
-            window.SetIcon(safeIconPath);
+            window.AppWindow.SetIcon(safeIconPath);
         }
     }
 }

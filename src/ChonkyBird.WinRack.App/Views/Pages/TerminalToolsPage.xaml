@@ -527,116 +527,69 @@
               TitleKey="Help_Terminal_Profile_Title" />
           </StackPanel>
 
-          <!-- Target path, badges, and terminal component checkboxes -->
-          <StackPanel Spacing="12">
-            <Border
-              Padding="12,8"
-              Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
-              BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-              BorderThickness="1"
-              CornerRadius="{ThemeResource ControlCornerRadius}">
-              <Grid ColumnSpacing="12">
+          <controls:ProfileIntegrationSection
+            ExecutionPolicyBadgeText="{x:Bind ViewModel.ExecutionPolicyBadgeText, Mode=OneWay}"
+            HasManagedBlock="{x:Bind ViewModel.HasManagedBlock, Mode=OneWay}"
+            IsPowerShellSelected="{x:Bind ViewModel.IsPowerShellTabSelected, Mode=OneWay}"
+            ManagedBlockBadgeText="{x:Bind ViewModel.ManagedBlockBadgeText, Mode=OneWay}"
+            ProfilePathDisplay="{x:Bind ViewModel.ProfilePathDisplay, Mode=OneWay}"
+            SnippetPreview="{x:Bind ViewModel.ActiveSnippetPreview, Mode=OneWay}">
+            <controls:ProfileIntegrationSection.OptionsContent>
+              <Grid ColumnSpacing="16" RowSpacing="4">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-
-                <TextBlock
+                <CheckBox
+                  x:Uid="TerminalProfileOptPsReadLine"
                   Grid.Column="0"
-                  VerticalAlignment="Center"
-                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                  IsTextSelectionEnabled="True"
-                  Style="{StaticResource MonospaceCaptionTextBlockStyle}"
-                  Text="{x:Bind ViewModel.ProfilePathDisplay, Mode=OneWay}"
-                  TextTrimming="CharacterEllipsis" />
-
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                  <Border
-                    Padding="8,2"
-                    Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                    CornerRadius="{ThemeResource ControlCornerRadius}">
-                    <TextBlock
-                      Style="{StaticResource CaptionTextBlockStyle}"
-                      Text="{x:Bind ViewModel.ManagedBlockBadgeText, Mode=OneWay}" />
-                  </Border>
-                  <Border
-                    Padding="8,2"
-                    Background="{ThemeResource WinRackSubtleBadgeBackgroundBrush}"
-                    CornerRadius="{ThemeResource ControlCornerRadius}">
-                    <TextBlock
-                      Style="{StaticResource CaptionTextBlockStyle}"
-                      Text="{x:Bind ViewModel.ExecutionPolicyBadgeText, Mode=OneWay}" />
-                  </Border>
-                </StackPanel>
+                  AutomationProperties.AutomationId="TerminalProfileOptPsReadLine"
+                  Content="1. PSReadLine Prediction"
+                  IsChecked="{x:Bind ViewModel.IncludePsReadLine, Mode=TwoWay}" />
+                <CheckBox
+                  x:Uid="TerminalProfileOptStarship"
+                  Grid.Column="1"
+                  AutomationProperties.AutomationId="TerminalProfileOptStarship"
+                  Content="2. Starship Prompt"
+                  IsChecked="{x:Bind ViewModel.IncludeStarship, Mode=TwoWay}" />
+                <CheckBox
+                  x:Uid="TerminalProfileOptZoxide"
+                  Grid.Column="2"
+                  AutomationProperties.AutomationId="TerminalProfileOptZoxide"
+                  Content="3. zoxide init (last)"
+                  IsChecked="{x:Bind ViewModel.IncludeZoxide, Mode=TwoWay}" />
               </Grid>
-            </Border>
-
-            <Grid ColumnSpacing="16" RowSpacing="4">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
-              <CheckBox
-                x:Uid="TerminalProfileOptPsReadLine"
-                Grid.Column="0"
-                AutomationProperties.AutomationId="TerminalProfileOptPsReadLine"
-                Content="1. PSReadLine Prediction"
-                IsChecked="{x:Bind ViewModel.IncludePsReadLine, Mode=TwoWay}" />
-              <CheckBox
-                x:Uid="TerminalProfileOptStarship"
-                Grid.Column="1"
-                AutomationProperties.AutomationId="TerminalProfileOptStarship"
-                Content="2. Starship Prompt"
-                IsChecked="{x:Bind ViewModel.IncludeStarship, Mode=TwoWay}" />
-              <CheckBox
-                x:Uid="TerminalProfileOptZoxide"
-                Grid.Column="2"
-                AutomationProperties.AutomationId="TerminalProfileOptZoxide"
-                Content="3. zoxide init (last)"
-                IsChecked="{x:Bind ViewModel.IncludeZoxide, Mode=TwoWay}" />
-            </Grid>
-          </StackPanel>
-
-          <!-- Live Code Preview -->
-          <Border
-            Padding="12"
-            Background="{ThemeResource WinRackCardSecondaryBackgroundBrush}"
-            BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-            BorderThickness="1"
-            CornerRadius="{ThemeResource ControlCornerRadius}">
-            <TextBlock
-              Style="{StaticResource MonospaceCodeBlockStyle}"
-              Text="{x:Bind ViewModel.ActiveSnippetPreview, Mode=OneWay}" />
-          </Border>
-
-          <!-- Actions -->
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button
-              x:Uid="TerminalProfileWriteButton"
-              AutomationProperties.AutomationId="TerminalProfileWriteButton"
-              Command="{x:Bind ViewModel.WriteManagedProfileCommand}"
-              Content="Write Managed Block"
-              Style="{StaticResource AccentButtonStyle}"
-              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
-            <Button
-              x:Uid="TerminalProfileRemoveButton"
-              AutomationProperties.AutomationId="TerminalProfileRemoveButton"
-              Command="{x:Bind ViewModel.RemoveManagedProfileCommand}"
-              Content="Remove Managed Block"
-              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenBothTrue(ViewModel.IsPowerShellTabSelected, ViewModel.HasManagedBlock), Mode=OneWay}" />
-            <Button
-              x:Uid="TerminalProfileCopyButton"
-              AutomationProperties.AutomationId="TerminalProfileCopyButton"
-              Command="{x:Bind ViewModel.CopyActiveSnippetCommand}"
-              Content="Copy Snippet" />
-            <Button
-              x:Uid="TerminalProfileRevealButton"
-              AutomationProperties.AutomationId="TerminalProfileRevealButton"
-              Command="{x:Bind ViewModel.RevealProfileFileCommand}"
-              Content="Reveal File"
-              Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
-          </StackPanel>
+            </controls:ProfileIntegrationSection.OptionsContent>
+            <controls:ProfileIntegrationSection.ActionsContent>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button
+                  x:Uid="TerminalProfileWriteButton"
+                  AutomationProperties.AutomationId="TerminalProfileWriteButton"
+                  Command="{x:Bind ViewModel.WriteManagedProfileCommand}"
+                  Content="Write Managed Block"
+                  Style="{StaticResource AccentButtonStyle}"
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
+                <Button
+                  x:Uid="TerminalProfileRemoveButton"
+                  AutomationProperties.AutomationId="TerminalProfileRemoveButton"
+                  Command="{x:Bind ViewModel.RemoveManagedProfileCommand}"
+                  Content="Remove Managed Block"
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenBothTrue(ViewModel.IsPowerShellTabSelected, ViewModel.HasManagedBlock), Mode=OneWay}" />
+                <Button
+                  x:Uid="TerminalProfileCopyButton"
+                  AutomationProperties.AutomationId="TerminalProfileCopyButton"
+                  Command="{x:Bind ViewModel.CopyActiveSnippetCommand}"
+                  Content="Copy Snippet" />
+                <Button
+                  x:Uid="TerminalProfileRevealButton"
+                  AutomationProperties.AutomationId="TerminalProfileRevealButton"
+                  Command="{x:Bind ViewModel.RevealProfileFileCommand}"
+                  Content="Reveal File"
+                  Visibility="{x:Bind views:VisibilityBindHelpers.VisibleWhenTrue(ViewModel.IsPowerShellTabSelected), Mode=OneWay}" />
+              </StackPanel>
+            </controls:ProfileIntegrationSection.ActionsContent>
+          </controls:ProfileIntegrationSection>
         </StackPanel>
       </Border>
     </StackPanel>

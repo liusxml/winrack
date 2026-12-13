@@ -5,6 +5,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:checkup="using:ChonkyBird.WinRack.Core.Scoop.Checkup"
   xmlns:controls="using:ChonkyBird.WinRack.App.Views.Controls"
+  xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
   xmlns:views="using:ChonkyBird.WinRack.App.Views"
   Background="Transparent">
   <Grid RowSpacing="12" Background="Transparent">
@@ -318,115 +319,90 @@
           </StackPanel>
         </Border>
 
-        <!-- Full-Width 2-Column Card: Scoop Core Settings -->
-        <Border
-          Padding="16"
-          Background="{ThemeResource WinRackCardBackgroundBrush}"
-          BorderBrush="{ThemeResource WinRackCardBorderBrush}"
-          BorderThickness="1"
-          CornerRadius="{ThemeResource OverlayCornerRadius}">
-          <StackPanel Spacing="12">
-            <Grid ColumnSpacing="12">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-              </Grid.ColumnDefinitions>
-              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <controls:BrandIconChip
-                  ChipSize="26"
-                  IconSize="16"
-                  SvgUri="ms-appx:///Assets/Icons/tools/scoop.svg" />
-                <TextBlock
-                  x:Uid="AppsMaintenanceConfigHeading"
-                  VerticalAlignment="Center"
-                  Style="{StaticResource BodyStrongTextBlockStyle}"
-                  Text="Scoop Core Settings" />
-                <controls:HelpInfoButton
-                  BodyKey="Help_Apps_ScoopConfig_Body"
-                  HelpAutomationId="AppsHelpScoopConfigButton"
-                  TitleKey="Help_Apps_ScoopConfig_Title" />
-              </StackPanel>
-              <Button
-                x:Uid="AppsMaintenanceSaveConfigButton"
-                Grid.Column="1"
-                AutomationProperties.AutomationId="AppsMaintenanceSaveConfigButton"
-                Command="{x:Bind ViewModel.SaveScoopConfigCommand}"
-                Content="Save Scoop settings"
-                IsEnabled="{x:Bind views:VisibilityBindHelpers.Negate(ViewModel.IsSavingScoopConfig), Mode=OneWay}" />
-            </Grid>
+        <!-- Full-Width Native SettingsExpander: Scoop Core Settings -->
+        <toolkit:SettingsExpander IsExpanded="True">
+          <toolkit:SettingsExpander.HeaderIcon>
+            <ImageIcon Width="20" Height="20" Source="ms-appx:///Assets/Icons/tools/scoop.svg" />
+          </toolkit:SettingsExpander.HeaderIcon>
+          <toolkit:SettingsExpander.Header>
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock
+                x:Uid="AppsMaintenanceConfigHeading"
+                VerticalAlignment="Center"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                Text="Scoop Core Settings" />
+              <controls:HelpInfoButton
+                BodyKey="Help_Apps_ScoopConfig_Body"
+                HelpAutomationId="AppsHelpScoopConfigButton"
+                TitleKey="Help_Apps_ScoopConfig_Title" />
+            </StackPanel>
+          </toolkit:SettingsExpander.Header>
+          <Button
+            x:Uid="AppsMaintenanceSaveConfigButton"
+            AutomationProperties.AutomationId="AppsMaintenanceSaveConfigButton"
+            Command="{x:Bind ViewModel.SaveScoopConfigCommand}"
+            Content="Save Scoop settings"
+            IsEnabled="{x:Bind views:VisibilityBindHelpers.Negate(ViewModel.IsSavingScoopConfig), Mode=OneWay}" />
 
-            <Grid ColumnSpacing="20" RowSpacing="8">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
-
-              <StackPanel Grid.Column="0" Spacing="8">
-                <Grid ColumnSpacing="12">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <ToggleSwitch
-                    x:Uid="AppsMaintenanceAria2Toggle"
-                    Grid.Column="0"
-                    AutomationProperties.AutomationId="AppsMaintenanceAria2Toggle"
-                    Header="aria2 multi-connection"
-                    IsOn="{x:Bind ViewModel.Aria2Enabled, Mode=TwoWay}" />
-                  <ComboBox
-                    x:Name="Aria2SplitCombo"
-                    x:Uid="AppsMaintenanceAria2SplitCombo"
-                    Grid.Column="1"
-                    MinWidth="96"
-                    VerticalAlignment="Bottom"
-                    AutomationProperties.AutomationId="AppsMaintenanceAria2SplitCombo"
-                    Header="aria2-split"
-                    IsEnabled="{x:Bind ViewModel.Aria2Enabled, Mode=OneWay}"
-                    ItemsSource="{x:Bind ViewModel.AvailableAria2SplitCounts}"
-                    SelectionChanged="OnAria2SplitSelectionChanged" />
-                </Grid>
+          <toolkit:SettingsExpander.Items>
+            <toolkit:SettingsCard x:Uid="AppsMaintenanceAria2Toggle" Description="aria2-enabled / aria2-split">
+              <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <ComboBox
+                  x:Name="Aria2SplitCombo"
+                  MinWidth="88"
+                  AutomationProperties.AutomationId="AppsMaintenanceAria2SplitCombo"
+                  IsEnabled="{x:Bind ViewModel.Aria2Enabled, Mode=OneWay}"
+                  ItemsSource="{x:Bind ViewModel.AvailableAria2SplitCounts}"
+                  SelectionChanged="OnAria2SplitSelectionChanged" />
                 <ToggleSwitch
-                  x:Uid="AppsMaintenanceLessMsiToggle"
-                  AutomationProperties.AutomationId="AppsMaintenanceLessMsiToggle"
-                  Header="use_lessmsi"
-                  IsOn="{x:Bind ViewModel.UseLessMsi, Mode=TwoWay}" />
-                <ToggleSwitch
-                  x:Uid="AppsMaintenance7ZipToggle"
-                  AutomationProperties.AutomationId="AppsMaintenance7ZipToggle"
-                  Header="use_external_7zip"
-                  IsOn="{x:Bind ViewModel.UseExternal7Zip, Mode=TwoWay}" />
-                <ToggleSwitch
-                  x:Uid="AppsMaintenanceIsolatedPathToggle"
-                  AutomationProperties.AutomationId="AppsMaintenanceIsolatedPathToggle"
-                  Header="use_isolated_path"
-                  IsOn="{x:Bind ViewModel.UseIsolatedPath, Mode=TwoWay}" />
+                  AutomationProperties.AutomationId="AppsMaintenanceAria2Toggle"
+                  IsOn="{x:Bind ViewModel.Aria2Enabled, Mode=TwoWay}" />
               </StackPanel>
+            </toolkit:SettingsCard>
 
-              <StackPanel Grid.Column="1" Spacing="8">
-                <ToggleSwitch
-                  x:Uid="AppsMaintenanceSqliteCacheToggle"
-                  AutomationProperties.AutomationId="AppsMaintenanceSqliteCacheToggle"
-                  Header="use_sqlite_cache"
-                  IsOn="{x:Bind ViewModel.UseSqliteCache, Mode=TwoWay}" />
-                <ToggleSwitch
-                  x:Uid="AppsMaintenanceShowUpdateLogToggle"
-                  AutomationProperties.AutomationId="AppsMaintenanceShowUpdateLogToggle"
-                  Header="show_update_log"
-                  IsOn="{x:Bind ViewModel.ShowUpdateLog, Mode=TwoWay}" />
-                <ToggleSwitch
-                  x:Uid="AppsMaintenanceAutostashToggle"
-                  AutomationProperties.AutomationId="AppsMaintenanceAutostashToggle"
-                  Header="autostash_on_conflict"
-                  IsOn="{x:Bind ViewModel.AutostashOnConflict, Mode=TwoWay}" />
-                <ToggleSwitch
-                  x:Uid="AppsMaintenanceCatStyleToggle"
-                  AutomationProperties.AutomationId="AppsMaintenanceCatStyleToggle"
-                  Header="cat_style = full"
-                  IsOn="{x:Bind ViewModel.CatStyleFull, Mode=TwoWay}" />
-              </StackPanel>
-            </Grid>
-          </StackPanel>
-        </Border>
+            <toolkit:SettingsCard x:Uid="AppsMaintenanceLessMsiToggle" Description="use_lessmsi">
+              <ToggleSwitch
+                AutomationProperties.AutomationId="AppsMaintenanceLessMsiToggle"
+                IsOn="{x:Bind ViewModel.UseLessMsi, Mode=TwoWay}" />
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard x:Uid="AppsMaintenance7ZipToggle" Description="use_external_7zip">
+              <ToggleSwitch
+                AutomationProperties.AutomationId="AppsMaintenance7ZipToggle"
+                IsOn="{x:Bind ViewModel.UseExternal7Zip, Mode=TwoWay}" />
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard x:Uid="AppsMaintenanceIsolatedPathToggle" Description="use_isolated_path">
+              <ToggleSwitch
+                AutomationProperties.AutomationId="AppsMaintenanceIsolatedPathToggle"
+                IsOn="{x:Bind ViewModel.UseIsolatedPath, Mode=TwoWay}" />
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard x:Uid="AppsMaintenanceSqliteCacheToggle" Description="use_sqlite_cache">
+              <ToggleSwitch
+                AutomationProperties.AutomationId="AppsMaintenanceSqliteCacheToggle"
+                IsOn="{x:Bind ViewModel.UseSqliteCache, Mode=TwoWay}" />
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard x:Uid="AppsMaintenanceShowUpdateLogToggle" Description="show_update_log">
+              <ToggleSwitch
+                AutomationProperties.AutomationId="AppsMaintenanceShowUpdateLogToggle"
+                IsOn="{x:Bind ViewModel.ShowUpdateLog, Mode=TwoWay}" />
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard x:Uid="AppsMaintenanceAutostashToggle" Description="autostash_on_conflict">
+              <ToggleSwitch
+                AutomationProperties.AutomationId="AppsMaintenanceAutostashToggle"
+                IsOn="{x:Bind ViewModel.AutostashOnConflict, Mode=TwoWay}" />
+            </toolkit:SettingsCard>
+
+            <toolkit:SettingsCard x:Uid="AppsMaintenanceCatStyleToggle" Description="cat_style = full">
+              <ToggleSwitch
+                AutomationProperties.AutomationId="AppsMaintenanceCatStyleToggle"
+                IsOn="{x:Bind ViewModel.CatStyleFull, Mode=TwoWay}" />
+            </toolkit:SettingsCard>
+          </toolkit:SettingsExpander.Items>
+        </toolkit:SettingsExpander>
 
         <!-- CheckupEngine Header & Status Pills -->
         <Grid ColumnSpacing="12">

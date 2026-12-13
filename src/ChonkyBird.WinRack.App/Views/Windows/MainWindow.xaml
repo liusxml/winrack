@@ -23,6 +23,7 @@
     <TitleBar
       x:Name="AppTitleBar"
       Grid.Row="0"
+      AutoRefreshDragRegions="True"
       IsBackButtonVisible="False"
       IsPaneToggleButtonVisible="{x:Bind ViewModel.ShowWorkbenchChrome, Mode=OneWay}"
       PaneToggleRequested="OnTitleBarPaneToggleRequested"

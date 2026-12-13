@@ -206,6 +206,16 @@ public static class VisibilityBindHelpers
             : Visibility.Collapsed;
 
     /// <summary>
+    /// Returns <see cref="Visibility.Visible"/> when <paramref name="condition"/> is <see langword="false"/>
+    /// and <paramref name="text"/> is neither empty nor whitespace.
+    /// </summary>
+    /// <param name="condition">Boolean flag that must be <see langword="false"/>.</param>
+    /// <param name="text">Text that must be non-empty.</param>
+    /// <returns>Corresponding XAML visibility value.</returns>
+    public static Visibility VisibleWhenFalseAndNonEmpty(bool condition, string? text)
+        => !condition && !string.IsNullOrWhiteSpace(text) ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
     /// Returns <see cref="Visibility.Visible"/> when both <paramref name="first"/> and <paramref name="second"/> are <see langword="true"/>.
     /// </summary>
     /// <param name="first">First boolean condition.</param>

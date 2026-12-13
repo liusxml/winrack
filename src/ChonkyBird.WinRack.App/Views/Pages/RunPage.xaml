@@ -76,11 +76,12 @@
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <TextBox
+        <AutoSuggestBox
           x:Name="SearchBox"
           x:Uid="RunSearchBox"
           Grid.Column="0"
           VerticalAlignment="Center"
+          QueryIcon="Find"
           Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
         <SelectorBar
@@ -154,7 +155,52 @@
             SelectionMode="Single">
             <ListView.ItemTemplate>
               <DataTemplate x:DataType="vmRun:RunShortcutItem">
-                <Grid Padding="8,10" ColumnSpacing="12">
+                <Grid Padding="8,10" Background="Transparent" ColumnSpacing="12">
+                  <Grid.ContextFlyout>
+                    <MenuFlyout>
+                      <MenuFlyoutItem
+                        x:Uid="RunCtxLaunch"
+                        Click="OnRowLaunchClick"
+                        Tag="{x:Bind}">
+                        <MenuFlyoutItem.Icon>
+                          <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE768;" />
+                        </MenuFlyoutItem.Icon>
+                      </MenuFlyoutItem>
+                      <MenuFlyoutItem
+                        x:Uid="RunCtxOpenTarget"
+                        Click="OnRowOpenTargetClick"
+                        Tag="{x:Bind}">
+                        <MenuFlyoutItem.Icon>
+                          <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE838;" />
+                        </MenuFlyoutItem.Icon>
+                      </MenuFlyoutItem>
+                      <MenuFlyoutItem
+                        x:Uid="RunCtxEdit"
+                        Click="OnRowEditClick"
+                        Tag="{x:Bind}">
+                        <MenuFlyoutItem.Icon>
+                          <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE70F;" />
+                        </MenuFlyoutItem.Icon>
+                      </MenuFlyoutItem>
+                      <MenuFlyoutItem
+                        x:Uid="RunCtxCopyAlias"
+                        Click="OnRowCopyCommandClick"
+                        Tag="{x:Bind}">
+                        <MenuFlyoutItem.Icon>
+                          <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE8C8;" />
+                        </MenuFlyoutItem.Icon>
+                      </MenuFlyoutItem>
+                      <MenuFlyoutSeparator />
+                      <MenuFlyoutItem
+                        x:Uid="RunCtxDelete"
+                        Click="OnRowDeleteClick"
+                        Tag="{x:Bind}">
+                        <MenuFlyoutItem.Icon>
+                          <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE74D;" />
+                        </MenuFlyoutItem.Icon>
+                      </MenuFlyoutItem>
+                    </MenuFlyout>
+                  </Grid.ContextFlyout>
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />

@@ -14,6 +14,13 @@ using CommunityToolkit.Mvvm.Input;
 namespace ChonkyBird.WinRack.Presentation.ViewModels.Apps;
 
 /// <summary>
+/// Row projection pairing a Scoop catalog entry with its live local installation state for Explore lists.
+/// </summary>
+/// <param name="Entry">Catalog package metadata.</param>
+/// <param name="IsInstalled">Whether a package with the same name is currently installed locally.</param>
+public sealed record ExploreCatalogRowItem(ScoopCatalogEntry Entry, bool IsInstalled);
+
+/// <summary>
 /// ViewModel driving the Scoop catalog explore page using the in-memory <c>WRC1</c> catalog index,
 /// Master-Detail inspection, bucket filtering, advanced install flags, runtime SDK warnings, and post-install Win+R prompts.
 /// </summary>
@@ -34,6 +41,7 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
 
     private FrozenSet<string> _installedNames = FrozenSet<string>.Empty;
     private string? _pendingPackageSelection;
+    private bool _isSyncingSelection;
     private bool _disposed;
 
     /// <summary>
@@ -82,6 +90,7 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
         SearchQuery = string.Empty;
         SelectedBucketFilter = null;
         SelectedEntry = null;
+        SelectedRow = null;
         AllowRuntimePackageOverride = false;
         InstallGlobal = false;
         InstallSkipHashCheck = false;
@@ -108,6 +117,11 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
     public ObservableCollection<ScoopCatalogEntry> SearchResults { get; } = [];
 
     /// <summary>
+    /// Gets the enriched catalog rows pairing each entry with its local installed state.
+    /// </summary>
+    public ObservableCollection<ExploreCatalogRowItem> SearchResultRows { get; } = [];
+
+    /// <summary>
     /// Gets the available bucket names discovered in the workspace for filtering.
     /// </summary>
     public ObservableCollection<string> AvailableBuckets { get; } = [];
@@ -129,6 +143,12 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty]
     public partial ScoopCatalogEntry? SelectedEntry { get; set; }
+
+    /// <summary>
+    /// Gets or sets the currently selected enriched catalog row in the Explore list.
+    /// </summary>
+    [ObservableProperty]
+    public partial ExploreCatalogRowItem? SelectedRow { get; set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether installing runtime SDK packages via Scoop
@@ -270,7 +290,42 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
     {
         if (!_isInitializing)
         {
+            if (!_isSyncingSelection)
+            {
+                _isSyncingSelection = true;
+                try
+                {
+                    SelectedRow = value is null
+                        ? null
+                        : SearchResultRows.FirstOrDefault(r => ReferenceEquals(r.Entry, value) ||
+                            (string.Equals(r.Entry.BucketName, value.BucketName, StringComparison.OrdinalIgnoreCase) &&
+                             string.Equals(r.Entry.PackageName, value.PackageName, StringComparison.OrdinalIgnoreCase)));
+                }
+                finally
+                {
+                    _isSyncingSelection = false;
+                }
+            }
+
             UpdateSelectedEntryFlags(value);
+        }
+    }
+
+    partial void OnSelectedRowChanged(ExploreCatalogRowItem? value)
+    {
+        if (_isInitializing || _isSyncingSelection)
+        {
+            return;
+        }
+
+        _isSyncingSelection = true;
+        try
+        {
+            SelectedEntry = value?.Entry;
+        }
+        finally
+        {
+            _isSyncingSelection = false;
         }
     }
 
@@ -407,6 +462,7 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
         var pendingName = _pendingPackageSelection;
 
         SearchResults.Clear();
+        SearchResultRows.Clear();
         ScoopCatalogEntry? pendingMatch = null;
         ScoopCatalogEntry? restoredSelection = null;
 
@@ -414,6 +470,7 @@ public sealed partial class AppsExploreViewModel : ObservableObject, IDisposable
         foreach (var match in matches)
         {
             SearchResults.Add(match);
+            SearchResultRows.Add(new ExploreCatalogRowItem(match, _installedNames.Contains(match.PackageName)));
 
             if (pendingName is not null &&
                 string.Equals(match.PackageName, pendingName, StringComparison.OrdinalIgnoreCase))

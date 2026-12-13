@@ -278,6 +278,30 @@ public static class ViewBindHelpers
                 packageName) ?? $"Installed '{packageName}'. Bind a Win+R alias for instant launching?";
 
     /// <summary>
+    /// Formats a localized row action label for an Explore catalog entry (<c>Reinstall</c> when installed, else <c>Install</c>).
+    /// </summary>
+    /// <param name="isInstalled">Whether the catalog package is currently installed locally.</param>
+    /// <returns>Localized action label.</returns>
+    public static string FormatExploreInstallLabel(bool isInstalled)
+        => isInstalled
+            ? _localizationService?.GetStringOrFallback("AppsExplore_Row_ReinstallButton", "Reinstall") ?? "Reinstall"
+            : _localizationService?.GetStringOrFallback("AppsExplore_Row_InstallButton", "Install") ?? "Install";
+
+    /// <summary>
+    /// Returns the localized <c>Installed</c> status pill label for Explore catalog rows.
+    /// </summary>
+    /// <returns>Localized badge text.</returns>
+    public static string FormatExploreInstalledBadge()
+        => _localizationService?.GetStringOrFallback("AppsExplore_Row_InstalledBadge", "Installed") ?? "Installed";
+
+    /// <summary>
+    /// Returns the localized tooltip and accessible label for SDK overflow action buttons.
+    /// </summary>
+    /// <returns>Localized overflow menu label.</returns>
+    public static string FormatSdkMoreActionsTooltip()
+        => _localizationService?.GetStringOrFallback("Sdks_MoreActions_Tooltip", "More actions") ?? "More actions";
+
+    /// <summary>
     /// Formats a localized Explore catalog result count label.
     /// </summary>
     /// <param name="count">Matched catalog entry count.</param>

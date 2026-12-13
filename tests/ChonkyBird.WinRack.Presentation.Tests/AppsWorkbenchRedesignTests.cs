@@ -170,6 +170,15 @@ public sealed class AppsWorkbenchRedesignTests
         vm.SelectedEntry = ripgrep;
         Assert.False(vm.IsSelectedEntryRuntime);
         Assert.True(vm.IsSelectedEntryInstalled);
+        Assert.Equal("ripgrep", vm.SelectedRow?.Entry.PackageName);
+        Assert.True(vm.SelectedRow?.IsInstalled);
+
+        var openjdkRow = vm.SearchResultRows.Single(static r => r.Entry.PackageName == "openjdk21");
+        Assert.False(openjdkRow.IsInstalled);
+        vm.SelectedRow = openjdkRow;
+        Assert.Equal("openjdk21", vm.SelectedEntry?.PackageName);
+        vm.SelectedRow = null;
+        Assert.Null(vm.SelectedEntry);
 
         // Install with advanced flags (--global --skip-hash-check --arch 64bit) and verify post-install Win+R prompt.
         vm.SelectedEntry = vm.SearchResults.Single(static e => e.PackageName == "openjdk21");
