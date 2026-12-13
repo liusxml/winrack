@@ -13,7 +13,7 @@
     Background="{ThemeResource WinRackIconChipBackgroundBrush}"
     BorderBrush="{ThemeResource WinRackIconChipBorderBrush}"
     BorderThickness="1"
-    CornerRadius="8">
+    CornerRadius="{ThemeResource OverlayCornerRadius}">
     <Grid>
       <Image
         x:Name="IconImage"

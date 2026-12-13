@@ -5,23 +5,23 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Button
     x:Name="TriggerButton"
-    Width="24"
-    Height="24"
-    MinWidth="24"
-    MinHeight="24"
+    Width="32"
+    Height="32"
+    MinWidth="32"
+    MinHeight="32"
     Padding="0"
     VerticalAlignment="Center"
     Background="Transparent"
     BorderThickness="0"
-    CornerRadius="4">
+    CornerRadius="{ThemeResource ControlCornerRadius}">
     <FontIcon
       FontFamily="{ThemeResource SymbolThemeFontFamily}"
-      FontSize="13"
+      FontSize="14"
       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
       Glyph="&#xE946;" />
     <Button.Flyout>
       <Flyout Placement="BottomEdgeAlignedLeft">
-        <StackPanel MaxWidth="340" Spacing="6">
+        <StackPanel MaxWidth="340" Spacing="8">
           <TextBlock
             x:Name="TitleTextBlock"
             Style="{StaticResource BodyStrongTextBlockStyle}"

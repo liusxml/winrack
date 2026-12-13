@@ -15,7 +15,7 @@
       Background="{ThemeResource WinRackIconChipBackgroundBrush}"
       BorderBrush="{ThemeResource WinRackIconChipBorderBrush}"
       BorderThickness="1"
-      CornerRadius="6" />
+      CornerRadius="{ThemeResource ControlCornerRadius}" />
     <Image
       x:Name="SvgImage"
       Width="18"

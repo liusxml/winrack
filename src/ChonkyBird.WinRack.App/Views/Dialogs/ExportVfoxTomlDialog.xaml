@@ -15,7 +15,7 @@
   </ContentDialog.Resources>
   <ScrollViewer
     MaxHeight="560"
-    Padding="0,0,14,0"
+    Padding="0,0,16,0"
     HorizontalScrollMode="Disabled"
     VerticalScrollBarVisibility="Auto">
     <Grid MinWidth="420" MaxWidth="620" RowSpacing="12">
@@ -85,7 +85,7 @@
 
     <StackPanel
       Grid.Row="5"
-      Spacing="6"
+      Spacing="8"
       Visibility="{x:Bind views:ViewBindHelpers.VisibleWhenTrue(ViewModel.HasExportableSdks), Mode=OneWay}">
       <TextBlock x:Uid="SdksExportSdksHeading" Style="{StaticResource BodyStrongTextBlockStyle}" />
       <ListView
@@ -96,12 +96,12 @@
           <DataTemplate x:DataType="vmSdks:ExportSdkSelectionItem">
             <Border
               Margin="0,3"
-              Padding="10"
+              Padding="12"
               Background="{ThemeResource WinRackCardBackgroundBrush}"
               BorderBrush="{ThemeResource WinRackCardBorderBrush}"
               BorderThickness="1"
-              CornerRadius="4">
-              <Grid ColumnSpacing="10">
+              CornerRadius="{ThemeResource ControlCornerRadius}">
+              <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto" />
                   <ColumnDefinition Width="*" />
@@ -116,7 +116,7 @@
                   IsChecked="{x:Bind IsSelected, Mode=OneWay}"
                   Tag="{x:Bind}" />
 
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                   <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind SdkName}" />
                   <TextBlock
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"

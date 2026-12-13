@@ -11,7 +11,7 @@
   </ContentDialog.Resources>
   <ScrollViewer
     MaxHeight="500"
-    Padding="0,0,14,0"
+    Padding="0,0,16,0"
     HorizontalScrollMode="Disabled"
     VerticalScrollBarVisibility="Auto">
     <StackPanel MinWidth="420" MaxWidth="580" Spacing="12">
@@ -39,9 +39,9 @@
         IsOpen="{x:Bind ViewModel.HasActiveBlockingTasks}"
         Severity="Warning" />
 
-      <StackPanel Spacing="6">
+      <StackPanel Spacing="8">
         <Border
-          Padding="10"
+          Padding="12"
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
@@ -54,7 +54,7 @@
             TextWrapping="WrapWholeWords" />
         </Border>
         <Border
-          Padding="10"
+          Padding="12"
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"
@@ -67,7 +67,7 @@
             TextWrapping="WrapWholeWords" />
         </Border>
         <Border
-          Padding="10"
+          Padding="12"
           Background="{ThemeResource WinRackCardBackgroundBrush}"
           BorderBrush="{ThemeResource WinRackCardBorderBrush}"
           BorderThickness="1"

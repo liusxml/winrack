@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+  x:Class="ChonkyBird.WinRack.App.Views.Controls.KeycapBadge"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Border
+    x:Name="KeycapBorder"
+    Padding="8,2"
+    VerticalAlignment="Center"
+    Background="{ThemeResource WinRackKeycapBackgroundBrush}"
+    BorderBrush="{ThemeResource WinRackKeycapBorderBrush}"
+    BorderThickness="1"
+    CornerRadius="{ThemeResource ControlCornerRadius}">
+    <TextBlock
+      x:Name="KeycapText"
+      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+      Style="{StaticResource MonospaceCaptionTextBlockStyle}" />
+  </Border>
+</UserControl>

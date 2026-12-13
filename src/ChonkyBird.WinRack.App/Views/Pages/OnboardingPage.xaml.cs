@@ -1,4 +1,4 @@
-using System.Globalization;
+using ChonkyBird.WinRack.App.Views.Controls;
 using ChonkyBird.WinRack.Presentation.Services;
 using ChonkyBird.WinRack.Presentation.ViewModels.Onboarding;
 using Microsoft.Extensions.DependencyInjection;
@@ -71,11 +71,10 @@ public sealed partial class OnboardingPage : Page, IDeepLinkTarget
 
     private void OnStepPillClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: string rawStep } &&
-            int.TryParse(rawStep, NumberStyles.Integer, CultureInfo.InvariantCulture, out var step) &&
-            ViewModel.GoToStepCommand.CanExecute(step))
+        if (sender is WizardStepButton stepButton &&
+            ViewModel.GoToStepCommand.CanExecute(stepButton.StepNumber))
         {
-            ViewModel.GoToStepCommand.Execute(step);
+            ViewModel.GoToStepCommand.Execute(stepButton.StepNumber);
         }
     }
 }
